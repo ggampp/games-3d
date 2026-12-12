@@ -19,6 +19,21 @@ export interface TrainAssist {
   manualHold: boolean;
 }
 
+export interface Passenger {
+  /** Estação de destino. */
+  dest: string;
+}
+
+/** Rota em uso: estações a visitar em ordem, em ciclo. */
+export interface TrainRoute {
+  id: string;
+  stops: string[];
+  index: number;
+}
+
+/** Lugares por carro de passageiros. */
+export const SEATS_PER_CAR = 14;
+
 export interface Train {
   id: string;
   name: string;
@@ -57,6 +72,30 @@ export interface Train {
   atBuffer: boolean;
   /** Aceleração efetiva do último passo (telemetria e áudio). */
   accel: number;
+
+  /** Aceleração lateral na curva, em m/s² (aviso de velocidade e descarrilamento). */
+  lateral: number;
+  /** Tempo acumulado acima do limite lateral. */
+  overspeed: number;
+  derailed: boolean;
+  /** Segundos desde o descarrilamento (anima o tombo). */
+  derailTime: number;
+  /** Para que lado a composição saiu: +1 esquerda, -1 direita. */
+  derailSide: 1 | -1;
+
+  riders: Passenger[];
+  /** Passageiros entregues no destino por este trem. */
+  delivered: number;
+  route: TrainRoute | null;
+  /** O destino da rota não é alcançável pela via. */
+  routeBlocked: boolean;
+  /** Contagem regressiva entre embarques e desembarques. */
+  exchange: number;
+}
+
+/** Lugares da composição: só os carros de passageiros contam. */
+export function seats(tr: Train): number {
+  return tr.def.cars.filter((c) => c === 'passageiros').length * SEATS_PER_CAR;
 }
 
 export function createTrain(id: string, name: string, def: ConsistDef, lineId: string): Train {
@@ -96,6 +135,16 @@ export function createTrain(id: string, name: string, def: ConsistDef, lineId: s
     lapArmed: false,
     atBuffer: false,
     accel: 0,
+    lateral: 0,
+    overspeed: 0,
+    derailed: false,
+    derailTime: 0,
+    derailSide: 1,
+    riders: [],
+    delivered: 0,
+    route: null,
+    routeBlocked: false,
+    exchange: 0,
   };
 }
 

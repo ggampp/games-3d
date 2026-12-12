@@ -3,7 +3,7 @@
 
 import { Vec3, distXZ, mod } from '../core/math';
 import { Polyline, maxGrade, minRadius, sampleClosed } from './curve';
-import { RAIL_LIMITS, RailLayout, Turnout } from './layout';
+import { Bench, RAIL_LIMITS, RailLayout, Turnout } from './layout';
 import { passingPath, spurPath } from './network';
 
 export interface RailIssue {
@@ -41,9 +41,9 @@ function nearJoint(p: Vec3, a: Sampled, b: Sampled): boolean {
   return false;
 }
 
-export function inBench(p: Vec3, margin = 8): boolean {
-  const hw = RAIL_LIMITS.bench.width / 2 - margin;
-  const hd = RAIL_LIMITS.bench.depth / 2 - margin;
+export function inBench(p: Vec3, margin = 8, bench: Bench = RAIL_LIMITS.bench): boolean {
+  const hw = bench.width / 2 - margin;
+  const hd = bench.depth / 2 - margin;
   return Math.abs(p.x) <= hw && Math.abs(p.z) <= hd;
 }
 
@@ -53,7 +53,7 @@ export function turnoutRange(t: Turnout, L: number): [number, number] {
   return [s0, s0 + (t.kind === 'passagem' ? t.length : 18)];
 }
 
-export function validateLayout(layout: RailLayout): RailIssue[] {
+export function validateLayout(layout: RailLayout, bench: Bench = RAIL_LIMITS.bench): RailIssue[] {
   const issues: RailIssue[] = [];
   const sampled: Sampled[] = [];
   const fmt = (n: number): string => n.toFixed(0);
@@ -88,7 +88,7 @@ export function validateLayout(layout: RailLayout): RailIssue[] {
         track: line.id,
       });
     }
-    const out = line.points.find((p) => !inBench(p));
+    const out = line.points.find((p) => !inBench(p, 8, bench));
     if (out) {
       issues.push({ code: 'limite', message: `${line.name}: ponto fora da bancada.`, pos: out, track: line.id });
     }
@@ -120,7 +120,7 @@ export function validateLayout(layout: RailLayout): RailIssue[] {
             track: t.id,
           });
         }
-        const off = path.pts.find((p) => !inBench(p, 5));
+        const off = path.pts.find((p) => !inBench(p, 5, bench));
         if (off) issues.push({ code: 'limite', message: `${t.name}: via de passagem fora da bancada.`, pos: off, track: t.id });
         const a = loop.pointAt(sA);
         const b = loop.pointAt(mod(sA + t.length, L));
@@ -154,7 +154,7 @@ export function validateLayout(layout: RailLayout): RailIssue[] {
             track: t.id,
           });
         }
-        const off = path.pts.find((p) => !inBench(p, 5));
+        const off = path.pts.find((p) => !inBench(p, 5, bench));
         if (off) issues.push({ code: 'limite', message: `${t.name}: ramal fora da bancada.`, pos: off, track: t.id });
         const a = loop.pointAt(sA);
         lineSample.joints.push({ p: a, r: 55 });

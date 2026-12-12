@@ -41,6 +41,17 @@ export interface TrackAnchor {
   at: number;
 }
 
+/**
+ * Tamanho do terreno (bancada), em metros. A grade de relevo tem células de 2 m e o
+ * terreno cresce a partir do centro: múltiplos de 100 m mantêm a grade nova alinhada
+ * com a antiga, sem borrar o relevo a cada mudança.
+ */
+export interface Bench {
+  width: number;
+  depth: number;
+}
+export const BENCH_LIMITS = { minWidth: 200, maxWidth: 800, minDepth: 200, maxDepth: 600, step: 100 } as const;
+
 export const RAIL_LIMITS = {
   minRadius: 30,
   maxGrade: 0.04,

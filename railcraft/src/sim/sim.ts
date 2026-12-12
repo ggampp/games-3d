@@ -3,10 +3,10 @@
 
 import { STEP } from '../core/clock';
 import { Emitter } from '../core/events';
-import { clamp } from '../core/math';
+import { clamp, rng } from '../core/math';
 import { RAIL_LIMITS, TrackAnchor } from '../rail/layout';
 import { DirSeg, NetNode, NetPos, Network, SwitchNode, hop, resolveAnchor } from '../rail/network';
-import { Train, interiorNodes, moveTrain } from './train';
+import { Passenger, Train, interiorNodes, moveTrain, poseBack, seats } from './train';
 
 export interface StopDef {
   id: string;
@@ -49,6 +49,8 @@ export type Command =
   | { type: 'lights'; train: string; value: boolean }
   | { type: 'bell'; train: string; value: boolean }
   | { type: 'horn'; train: string }
+  | { type: 'rerail'; train: string }
+  | { type: 'route'; train: string; route: { id: string; stops: string[] } | null }
   | { type: 'switch'; node: string; state?: 0 | 1 };
 
 export interface SimEvents {
@@ -63,6 +65,22 @@ export interface SimEvents {
   emergency: { train: Train; on: boolean };
   horn: { train: Train };
   started: { train: Train };
+  derailed: { train: Train; speed: number };
+  rerailed: { train: Train };
+  routeBlocked: { train: Train; stop: StopRt };
+  exchange: { train: Train; stop: StopRt; kind: 'embarque' | 'desembarque' };
+}
+
+/** Aceleração lateral, em m/s², a partir da qual a composição sai dos trilhos. */
+export const DERAIL_LATERAL = 7.5;
+/** No máximo esta fração do limite quando o trem dirige sozinho numa rota. */
+const ROUTE_LATERAL = 0.5;
+const WAITING_MAX = 12;
+
+interface RoutePlan {
+  dist: number;
+  /** Agulhas de ponta no caminho, na ordem em que aparecem. */
+  choices: { node: SwitchNode; exit: 0 | 1; dist: number }[];
 }
 
 const G = 9.81;
@@ -76,6 +94,14 @@ export class Sim {
   readonly events = new Emitter<SimEvents>();
   time = 0;
   steps = 0;
+  /** Descarrilar ao entrar rápido demais nas curvas. */
+  derailEnabled = true;
+  /** Passageiros esperando em cada estação. */
+  waiting = new Map<string, Passenger[]>();
+  /** Total entregue no destino nesta sessão. */
+  delivered = 0;
+  private spawnTimer = 4;
+  private random = rng(20261212);
   private queue: Command[] = [];
 
   constructor(net: Network) {
@@ -88,6 +114,26 @@ export class Sim {
       const pos = resolveAnchor(this.net, d.anchor);
       if (pos) this.stops.push({ ...d, pos });
     }
+    // Quem esperava numa estação removida vai embora; rotas perdem as paradas que sumiram.
+    const alive = new Set(this.stops.filter((x) => x.kind === 'estacao').map((x) => x.id));
+    for (const id of [...this.waiting.keys()]) if (!alive.has(id)) this.waiting.delete(id);
+    for (const list of this.waiting.values()) {
+      for (let i = list.length - 1; i >= 0; i -= 1) if (!alive.has(list[i].dest)) list.splice(i, 1);
+    }
+    for (const tr of this.trains) {
+      tr.riders = tr.riders.filter((p) => alive.has(p.dest));
+      if (tr.route) {
+        const current = tr.route.stops[tr.route.index];
+        tr.route.stops = tr.route.stops.filter((id) => alive.has(id));
+        if (tr.route.stops.length < 2) tr.route = null;
+        else tr.route.index = Math.max(0, tr.route.stops.indexOf(current));
+      }
+    }
+  }
+
+  /** Circuito a que uma estação pertence (passageiros só viajam dentro dele). */
+  private lineOf(stop: StopRt): string {
+    return this.net.segments.get(stop.pos.seg)?.lineId ?? '';
   }
 
   train(id: string): Train | undefined {
@@ -171,6 +217,31 @@ export class Sim {
         break;
       case 'bell':
         tr.bell = cmd.value;
+        break;
+      case 'rerail':
+        if (tr.derailed) {
+          tr.derailed = false;
+          tr.derailTime = 0;
+          tr.overspeed = 0;
+          tr.lateral = 0;
+          tr.v = 0;
+          tr.throttle = 0;
+          tr.brake = 0;
+          tr.emergency = false;
+          this.events.emit('rerailed', { train: tr });
+        }
+        break;
+      case 'route':
+        tr.route = cmd.route && cmd.route.stops.length >= 2 ? { id: cmd.route.id, stops: [...cmd.route.stops], index: 0 } : null;
+        tr.routeBlocked = false;
+        tr.assist.state = 'procurando';
+        tr.assist.target = null;
+        tr.assist.wait = 0;
+        // Com rota, o trem parte sozinho.
+        if (tr.route && !tr.emergency && !tr.derailed) {
+          tr.brake = 0;
+          tr.throttle = Math.max(tr.throttle, 0.4);
+        }
         break;
       case 'horn':
         this.events.emit('horn', { train: tr });
@@ -262,16 +333,25 @@ export class Sim {
     this.flush();
     const dt = STEP;
     for (const tr of this.trains) this.stepTrain(tr, dt);
+    this.stepPassengers(dt);
     this.time += dt;
     this.steps += 1;
   }
 
   private stepTrain(tr: Train, dt: number): void {
     if (tr.path.length === 0) return;
+    if (tr.derailed) {
+      // Fora dos trilhos: parado até ser recolocado.
+      tr.v = 0;
+      tr.lastDs = 0;
+      tr.accel = 0;
+      tr.derailTime += dt;
+      return;
+    }
     const loco = tr.loco;
     const net = this.net;
     const vBefore = tr.v;
-    const sense: 1 | -1 = tr.v > 0.001 ? 1 : tr.v < -0.001 ? -1 : tr.reverser;
+    let sense: 1 | -1 = tr.v > 0.001 ? 1 : tr.v < -0.001 ? -1 : tr.reverser;
 
     // --- Condução manual: tração, arrasto, inclinação e freio.
     const vAbs = Math.abs(tr.v);
@@ -298,7 +378,48 @@ export class Sim {
     }
 
     // --- Limites automáticos: fim de via (sempre) e parada assistida.
-    const route = this.route(tr, sense, 900);
+    // --- Rota: alinha as agulhas até a próxima estação e inverte se ela ficou para trás.
+    const as = tr.assist;
+    const lineLength = net.lines.get(tr.lineId)?.length ?? 900;
+    let wanted: string | null = null;
+    if (tr.route) {
+      wanted = tr.route.stops[tr.route.index] ?? null;
+      const targetStop = this.stops.find((x) => x.id === wanted);
+      if (!targetStop) {
+        tr.route = null;
+        wanted = null;
+      } else if (as.state !== 'aguardando') {
+        const ahead = this.plan(tr, sense, targetStop);
+        if (ahead) {
+          tr.routeBlocked = false;
+          const first = ahead.choices[0];
+          if (first && first.dist < 200 && first.node.state !== first.exit && !this.lockedBy(first.node.id)) {
+            first.node.state = first.exit;
+            this.events.emit('switchChanged', { node: first.node, by: 'trem' });
+          }
+          // O trem da rota anda sozinho: retoma o regulador se estiver parado e solto.
+          if (thr === 0 && vAbs < 0.05 && tr.brake === 0 && !tr.emergency) tr.throttle = Math.max(tr.throttle, as.resumeThrottle);
+        } else if (this.plan(tr, (sense * -1) as 1 | -1, targetStop)) {
+          tr.routeBlocked = false;
+          if (Math.abs(v) < 0.02) {
+            // A estação ficou para trás (ramal, fim de linha): segue de ré.
+            v = 0;
+            tr.reverser = (tr.reverser * -1) as 1 | -1;
+            tr.atBuffer = false;
+            sense = tr.reverser;
+            if (!tr.emergency && tr.brake === 0) tr.throttle = Math.max(tr.throttle, as.resumeThrottle);
+          } else {
+            const mag = Math.max(0, Math.abs(v) - loco.serviceBrake * dt);
+            v = Math.sign(v) * mag;
+          }
+        } else if (!tr.routeBlocked) {
+          tr.routeBlocked = true;
+          this.events.emit('routeBlocked', { train: tr, stop: targetStop });
+        }
+      }
+    }
+
+    const route = this.route(tr, sense, Math.max(900, lineLength + 80));
     const decelMax = loco.emergencyBrake;
     const profileA = loco.serviceBrake * 0.85;
     const limit = (d: number): number => Math.sqrt(2 * profileA * Math.max(d, 0));
@@ -326,14 +447,18 @@ export class Sim {
       tr.atBuffer = false;
     }
 
-    const as = tr.assist;
-    if (as.enabled) {
+    // Numa rota o trem se dirige: respeita as curvas à frente com folga.
+    if (tr.route) capTo(Math.sqrt(ROUTE_LATERAL * DERAIL_LATERAL * this.radiusAhead(tr, route)));
+
+    if (as.enabled || tr.route) {
       if (as.state === 'aguardando') {
         v = 0;
         as.wait -= dt;
         if (as.wait <= 1e-9) {
           const stop = this.stops.find((s) => s.id === as.target);
           if (as.target) as.served.set(as.target, 0);
+          // Rota: passa para a próxima estação da lista, em ciclo.
+          if (tr.route && as.target === tr.route.stops[tr.route.index]) tr.route.index = (tr.route.index + 1) % tr.route.stops.length;
           as.state = 'procurando';
           as.target = null;
           const auto = !as.manualHold && tr.brake === 0 && !tr.emergency;
@@ -342,7 +467,7 @@ export class Sim {
           if (stop) this.events.emit('stopDeparted', { train: tr, stop, auto });
         }
       } else {
-        const ev = route.events.find((e) => e.type === 'parada' && !as.served.has(e.stop.id));
+        const ev = route.events.find((e) => e.type === 'parada' && (wanted ? e.stop.id === wanted : !as.served.has(e.stop.id)));
         if (!ev || ev.type !== 'parada') {
           as.state = 'procurando';
           as.target = null;
@@ -352,17 +477,32 @@ export class Sim {
           if (as.target !== ev.stop.id) {
             // Parada nova: confere se ainda dá para frear a tempo.
             if (d < 1.5 && mag < 0.05) {
-              // Já está parado sobre o marcador: só rearma depois de sair da zona.
-              as.served.set(ev.stop.id, 0);
+              if (wanted) {
+                // A rota começa nesta estação: embarca aqui antes de seguir.
+                v = 0;
+                as.target = ev.stop.id;
+                as.state = 'aguardando';
+                as.wait = ev.stop.wait;
+                as.manualHold = false;
+                tr.throttle = 0;
+                this.events.emit('stopArrived', { train: tr, stop: ev.stop, error: d });
+              } else {
+                // Já está parado sobre o marcador: só rearma depois de sair da zona.
+                as.served.set(ev.stop.id, 0);
+              }
             } else if ((mag * mag) / (2 * decelMax * 0.9) > d + 0.5) {
-              as.served.set(ev.stop.id, 0);
-              this.events.emit('stopMissed', { train: tr, stop: ev.stop });
+              // Sem distância para frear: uma parada avulsa fica para a próxima passagem;
+              // numa rota o trem volta a procurá-la.
+              if (!wanted) {
+                as.served.set(ev.stop.id, 0);
+                this.events.emit('stopMissed', { train: tr, stop: ev.stop });
+              }
             } else {
               as.target = ev.stop.id;
               as.state = 'aproximando';
             }
           }
-          if (as.target === ev.stop.id) {
+          if (as.target === ev.stop.id && as.state !== 'aguardando') {
             if (as.state !== 'freando' && d <= (mag * mag) / (2 * profileA) + 4) {
               as.state = 'freando';
               as.resumeThrottle = clamp(tr.throttle, 0.25, 0.6);
@@ -409,6 +549,32 @@ export class Sim {
     tr.lapNet += moved;
     if (wasStopped && Math.abs(v) > 1e-4) this.events.emit('started', { train: tr });
 
+    // --- Curvas: aceleração lateral, aviso e descarrilamento.
+    const speed = Math.abs(v);
+    if (speed > 1) {
+      const radius = this.radiusAt(tr, 0);
+      tr.lateral = (speed * speed) / radius;
+      if (this.derailEnabled && tr.lateral > DERAIL_LATERAL) {
+        tr.overspeed += dt;
+        if (tr.overspeed > 0.3) {
+          tr.derailed = true;
+          tr.derailTime = 0;
+          tr.derailSide = this.curveSide(tr);
+          tr.v = 0;
+          tr.lastDs = 0;
+          tr.throttle = 0;
+          tr.assist.state = 'procurando';
+          tr.assist.target = null;
+          this.events.emit('derailed', { train: tr, speed });
+        }
+      } else {
+        tr.overspeed = Math.max(0, tr.overspeed - dt * 2);
+      }
+    } else {
+      tr.lateral = 0;
+      tr.overspeed = 0;
+    }
+
     // Rearma paradas depois que a composição deixou a zona.
     if (moved !== 0 && as.served.size > 0) {
       for (const [id, dist] of as.served) {
@@ -416,6 +582,162 @@ export class Sim {
         if (total > tr.length + 25) as.served.delete(id);
         else as.served.set(id, total);
       }
+    }
+  }
+
+  /** Raio da curva, em planta, `back` metros atrás da cabeça (três pontos sobre o caminho). */
+  private radiusAt(tr: Train, back: number): number {
+    const a = poseBack(this.net, tr, back).pos;
+    const b = poseBack(this.net, tr, back + 7).pos;
+    const c = poseBack(this.net, tr, back + 14).pos;
+    return circumradius(a.x, a.z, b.x, b.z, c.x, c.z);
+  }
+
+  /** Lado de fora da curva sob a locomotiva: é para lá que o trem tomba. */
+  private curveSide(tr: Train): 1 | -1 {
+    const a = poseBack(this.net, tr, 14).pos;
+    const b = poseBack(this.net, tr, 7).pos;
+    const c = poseBack(this.net, tr, 0).pos;
+    const cross = (b.x - a.x) * (c.z - b.z) - (b.z - a.z) * (c.x - b.x);
+    // cross > 0: a via vira para a direita de quem anda (z cresce para a direita de +x).
+    return cross > 0 ? 1 : -1;
+  }
+
+  /** Menor raio nos próximos 60 m da rota prevista. */
+  private radiusAhead(tr: Train, route: Route): number {
+    const pts: { x: number; z: number }[] = [];
+    let left = 60;
+    for (const span of route.spans) {
+      const seg = this.net.segments.get(span.seg)!;
+      const len = span.to - span.from;
+      for (let d = 0; d <= Math.min(len, left); d += 6) {
+        const p = seg.path.pointAt(span.dir > 0 ? span.from + d : span.to - d);
+        pts.push({ x: p.x, z: p.z });
+      }
+      left -= len;
+      if (left <= 0) break;
+    }
+    let min = this.radiusAt(tr, 0);
+    for (let i = 0; i + 2 < pts.length; i += 1) {
+      min = Math.min(min, circumradius(pts[i].x, pts[i].z, pts[i + 1].x, pts[i + 1].z, pts[i + 2].x, pts[i + 2].z));
+    }
+    return min;
+  }
+
+  /**
+   * Caminho mais curto da ponta que lidera até uma estação, explorando as duas saídas
+   * de cada agulha de ponta. Devolve as escolhas de agulha, ou null se não há caminho.
+   */
+  plan(tr: Train, sense: 1 | -1, target: StopRt): RoutePlan | null {
+    if (tr.path.length === 0) return null;
+    let start: DirSeg;
+    let s0: number;
+    if (sense > 0) {
+      start = tr.path[tr.path.length - 1];
+      s0 = tr.headS;
+    } else {
+      const first = tr.path[0];
+      start = { seg: first.seg, dir: (first.dir * -1) as 1 | -1 };
+      s0 = this.net.segments.get(first.seg)!.length - tr.tailS;
+    }
+    let best: RoutePlan | null = null;
+    const visit = (cur: DirSeg, from: number, acc: number, choices: RoutePlan['choices'], seen: Set<string>, depth: number): void => {
+      if (depth > 40 || (best && acc >= best.dist)) return;
+      const key = `${cur.seg}|${cur.dir}`;
+      if (seen.has(key)) return;
+      const seg = this.net.segments.get(cur.seg)!;
+      const L = seg.length;
+      if (target.pos.seg === cur.seg) {
+        const along = (cur.dir > 0 ? target.pos.s : L - target.pos.s) - from;
+        if (along >= -0.05) {
+          const dist = acc + Math.max(along, 0);
+          if (!best || dist < best.dist) best = { dist, choices };
+          return;
+        }
+      }
+      const next = new Set(seen).add(key);
+      const node = this.net.nodes.get(cur.dir > 0 ? seg.b : seg.a)!;
+      const end = acc + (L - from);
+      if (node.type === 'end') return;
+      if (node.type === 'joint') {
+        const h = hop(this.net, cur);
+        if (h.next) visit(h.next, 0, end, choices, next, depth + 1);
+        return;
+      }
+      const arriving = cur.dir > 0 ? 'b' : 'a';
+      const facing = node.trunk.seg === cur.seg && node.trunk.end === arriving;
+      if (!facing) {
+        visit({ seg: node.trunk.seg, dir: node.trunk.end === 'a' ? 1 : -1 }, 0, end, choices, next, depth + 1);
+        return;
+      }
+      for (const exit of [0, 1] as const) {
+        const e = node.exits[exit];
+        visit({ seg: e.seg, dir: e.end === 'a' ? 1 : -1 }, 0, end, [...choices, { node, exit, dist: end }], next, depth + 1);
+      }
+    };
+    visit(start, s0, 0, [], new Set(), 0);
+    return best;
+  }
+
+  /** Distância da estação atrás da cabeça ao longo do caminho ocupado, ou null se ela não está sob o trem. */
+  private stationUnder(tr: Train, stop: StopRt): number | null {
+    let behind = 0;
+    for (let i = tr.path.length - 1; i >= 0; i -= 1) {
+      const entry = tr.path[i];
+      const L = this.net.segments.get(entry.seg)!.length;
+      const top = i === tr.path.length - 1 ? tr.headS : L;
+      if (entry.seg === stop.pos.seg) {
+        const at = entry.dir > 0 ? stop.pos.s : L - stop.pos.s;
+        const d = behind + (top - at);
+        if (d >= -12 && d <= tr.length + 2) return d;
+      }
+      behind += top;
+    }
+    return null;
+  }
+
+  /** Passageiros: chegam às estações com destino, embarcam e descem com o trem parado. */
+  private stepPassengers(dt: number): void {
+    const stations = this.stops.filter((x) => x.kind === 'estacao');
+    this.spawnTimer -= dt;
+    if (this.spawnTimer <= 0) {
+      this.spawnTimer = 2.5 + this.random() * 4.5;
+      if (stations.length >= 2) {
+        const origin = stations[Math.floor(this.random() * stations.length)];
+        const others = stations.filter((x) => x.id !== origin.id && this.lineOf(x) === this.lineOf(origin));
+        const list = this.waiting.get(origin.id) ?? [];
+        if (others.length > 0 && list.length < WAITING_MAX) {
+          list.push({ dest: others[Math.floor(this.random() * others.length)].id });
+          this.waiting.set(origin.id, list);
+        }
+      }
+    }
+    for (const tr of this.trains) {
+      if (tr.derailed || Math.abs(tr.v) > 0.05 || tr.path.length === 0) {
+        tr.exchange = 0.6;
+        continue;
+      }
+      const stop = stations.find((x) => this.stationUnder(tr, x) !== null);
+      if (!stop) continue;
+      tr.exchange -= dt;
+      if (tr.exchange > 0) continue;
+      tr.exchange = 0.35;
+      // Primeiro desce quem chegou; depois sobe quem espera, enquanto houver lugar.
+      const out = tr.riders.findIndex((p) => p.dest === stop.id);
+      if (out >= 0) {
+        tr.riders.splice(out, 1);
+        tr.delivered += 1;
+        this.delivered += 1;
+        this.events.emit('exchange', { train: tr, stop, kind: 'desembarque' });
+        continue;
+      }
+      const list = this.waiting.get(stop.id);
+      if (!list || list.length === 0 || tr.riders.length >= seats(tr)) continue;
+      // Numa rota, só embarca quem vai para uma estação que ela atende.
+      const pick = list.findIndex((p) => !tr.route || tr.route.stops.includes(p.dest));
+      if (pick < 0) continue;
+      tr.riders.push(list.splice(pick, 1)[0]);
+      this.events.emit('exchange', { train: tr, stop, kind: 'embarque' });
     }
   }
 
@@ -447,4 +769,12 @@ export class Sim {
     const seg = this.net.segments.get(entry.seg)!;
     return seg.path.pointAt(entry.dir > 0 ? s : seg.length - s).y;
   }
+}
+
+function circumradius(ax: number, az: number, bx: number, bz: number, cx: number, cz: number): number {
+  const ab = Math.hypot(bx - ax, bz - az);
+  const bc = Math.hypot(cx - bx, cz - bz);
+  const ca = Math.hypot(ax - cx, az - cz);
+  const area2 = Math.abs((bx - ax) * (cz - az) - (bz - az) * (cx - ax));
+  return area2 < 1e-6 ? 1e6 : (ab * bc * ca) / (2 * area2);
 }

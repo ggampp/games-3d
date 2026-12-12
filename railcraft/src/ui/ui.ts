@@ -32,8 +32,17 @@ const BRUSHES = [
   { id: 'agua', label: 'Água' },
 ];
 
+const MAP_KEY = 'linha-da-serra:mapa';
+const MAP_MIN = { w: 300, h: 230 };
+
 export class UI {
   readonly map = new MapView();
+  private mapWindow = $('map-window');
+  /** Janela do mapa: tela cheia por padrão; em janela, o tamanho é do jogador. */
+  private mapWin = { full: true, w: 760, h: 560 };
+  /** Tamanho de terreno escolhido nos controles, ainda não aplicado. */
+  private benchDraft: { width: number; depth: number } | null = null;
+  private mapShown = false;
   private panel = $('panel');
   private panelKey = '';
   private busy = false;
@@ -61,6 +70,7 @@ export class UI {
     $('coach-skip').addEventListener('click', () => this.coachHandlers?.skip());
     $('project-name').addEventListener('click', () => actions.rename());
     $('show-ui').addEventListener('click', () => actions.hideUi());
+    this.setupMapWindow();
     // A dica flutua logo acima da barra de condução, qualquer que seja a altura dela.
     const transport = $('transport');
     new ResizeObserver(() => document.documentElement.style.setProperty('--tp-h', `${transport.offsetHeight}px`)).observe(transport);
@@ -162,6 +172,157 @@ export class UI {
     $('btn-stop').addEventListener('click', () => a.emergency());
   }
 
+  // --- Janela do mapa ---------------------------------------------------------
+
+  private get narrow(): boolean {
+    return window.matchMedia('(max-width: 880px)').matches;
+  }
+
+  /** O mapa cobre a tela inteira (a cena 3D não precisa ser desenhada). */
+  get mapCovers(): boolean {
+    return this.mapShown && (this.mapWin.full || this.narrow);
+  }
+
+  private setupMapWindow(): void {
+    try {
+      const saved = JSON.parse(localStorage.getItem(MAP_KEY) ?? 'null') as Partial<typeof this.mapWin> | null;
+      if (saved) {
+        this.mapWin.full = saved.full !== false;
+        if (Number.isFinite(saved.w) && Number.isFinite(saved.h)) {
+          this.mapWin.w = Number(saved.w);
+          this.mapWin.h = Number(saved.h);
+        }
+      }
+    } catch {
+      // Sem preferência salva: fica em tela cheia.
+    }
+    this.mapWindow.prepend(this.map.root);
+    this.map.insets = () => this.mapInsets();
+
+    // Canto inferior direito: arrastar redimensiona a janela.
+    const handle = $('map-resize');
+    let start: { x: number; y: number; w: number; h: number } | null = null;
+    handle.addEventListener('pointerdown', (ev) => {
+      handle.setPointerCapture(ev.pointerId);
+      start = { x: ev.clientX, y: ev.clientY, w: this.mapWin.w, h: this.mapWin.h };
+      ev.preventDefault();
+    });
+    handle.addEventListener('pointermove', (ev) => {
+      if (!start) return;
+      this.mapWin.w = start.w + ev.clientX - start.x;
+      this.mapWin.h = start.h + ev.clientY - start.y;
+      this.applyMapWindow(false);
+    });
+    const end = (): void => {
+      if (!start) return;
+      start = null;
+      this.applyMapWindow(true);
+    };
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+    handle.addEventListener('keydown', (ev) => {
+      const step = ev.shiftKey ? 80 : 24;
+      const d: Record<string, [number, number]> = { ArrowRight: [step, 0], ArrowLeft: [-step, 0], ArrowDown: [0, step], ArrowUp: [0, -step] };
+      const delta = d[ev.key];
+      if (!delta) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.mapWin.w += delta[0];
+      this.mapWin.h += delta[1];
+      this.applyMapWindow(true);
+    });
+    window.addEventListener('resize', () => {
+      // Só reposiciona; o próprio mapa decide se reenquadra ou mantém o zoom do jogador.
+      if (this.mapShown) this.applyMapWindow(false, false);
+    });
+  }
+
+  /** Espaço máximo da janela do mapa, entre as placas e a barra de condução. */
+  private mapRoom(): { left: number; top: number; w: number; h: number } {
+    const left = Math.round($('modes').getBoundingClientRect().right + 12);
+    const top = Math.round($('plate').getBoundingClientRect().bottom + 12);
+    const bottom = $('transport').getBoundingClientRect().top - 12;
+    // A janela para antes do painel lateral, para a alça de redimensionar nunca ficar coberta.
+    const panel = this.panel.getBoundingClientRect();
+    const right = panel.width > 0 && panel.height > 0 ? panel.left - 12 : window.innerWidth - 14;
+    return { left, top, w: Math.max(MAP_MIN.w, right - left), h: Math.max(MAP_MIN.h, bottom - top) };
+  }
+
+  private applyMapWindow(save: boolean, refit = true): void {
+    const win = this.mapWin;
+    const room = this.mapRoom();
+    win.w = Math.round(Math.max(MAP_MIN.w, Math.min(room.w, win.w)));
+    win.h = Math.round(Math.max(MAP_MIN.h, Math.min(room.h, win.h)));
+    const full = win.full || this.narrow;
+    this.mapWindow.classList.toggle('full', full);
+    this.mapWindow.classList.toggle('windowed', !full);
+    const st = this.mapWindow.style;
+    st.setProperty('--map-left', `${room.left}px`);
+    st.setProperty('--map-top', `${room.top}px`);
+    st.setProperty('--map-w', `${win.w}px`);
+    st.setProperty('--map-h', `${win.h}px`);
+    if (save) {
+      try {
+        localStorage.setItem(MAP_KEY, JSON.stringify(win));
+      } catch {
+        // Sem armazenamento: o tamanho vale só nesta sessão.
+      }
+      this.panelKey = '';
+    }
+    // Reenquadra depois que o navegador aplicar o novo tamanho.
+    if (refit) requestAnimationFrame(() => this.map.fit());
+  }
+
+  /** Quanto da janela do mapa fica sob placas, painel e barra de condução. */
+  private mapInsets(): { top: number; right: number; bottom: number; left: number } {
+    if (!this.mapWin.full && !this.narrow) return { top: 12, right: 12, bottom: 12, left: 12 };
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const rect = (id: string): DOMRect => $(id).getBoundingClientRect();
+    const panel = this.panel.getBoundingClientRect();
+    const panelOn = panel.width > 0 && panel.height > 0;
+    const tp = rect('transport');
+    if (this.narrow) {
+      return { top: rect('modes').bottom + 8, left: 8, right: 8, bottom: vh - (panelOn ? panel.top : tp.top) + 8 };
+    }
+    return {
+      top: Math.max(rect('plate').bottom, rect('tools-top').bottom) + 10,
+      left: rect('modes').right + 12,
+      right: panelOn ? vw - panel.left + 12 : 14,
+      bottom: vh - tp.top + 12,
+    };
+  }
+
+  private mapAction(act: string): void {
+    if (act === 'mapEdit' || act === 'mapOperate') return this.actions.setMapEdit(act === 'mapEdit');
+    const win = this.mapWin;
+    const room = this.mapRoom();
+    if (act === 'mapFull') win.full = true;
+    else if (act === 'mapWindowed') {
+      win.full = false;
+    } else if (act === 'mapLarger') {
+      if (win.full) return;
+      // Já no limite do espaço livre: o passo seguinte é a tela cheia.
+      if (win.w >= room.w - 2 && win.h >= room.h - 2) win.full = true;
+      else {
+        win.w *= 1.25;
+        win.h *= 1.25;
+      }
+    } else if (act === 'mapSmaller') {
+      if (win.full) {
+        win.full = false;
+        win.w = room.w * 0.7;
+        win.h = room.h * 0.7;
+      } else {
+        win.w *= 0.8;
+        win.h *= 0.8;
+      }
+    } else if (act === 'mapZoomIn') return this.map.zoomBy(1.3);
+    else if (act === 'mapZoomOut') return this.map.zoomBy(1 / 1.3);
+    else if (act === 'mapFit') return this.map.fit();
+    this.applyMapWindow(true);
+  }
+
   private fill(input: HTMLInputElement): void {
     const min = Number(input.min || 0);
     const max = Number(input.max || 100);
@@ -187,12 +348,12 @@ export class UI {
     $('btn-sound').setAttribute('aria-label', s.muted ? 'Ligar o som' : 'Silenciar');
 
     // Barra de condução.
-    const inBuild = s.mode === 'oficina';
+    const inBuild = s.editing;
     const play = $('btn-play');
     this.setHtml(
       'btn-play',
       inBuild
-        ? `${icon('lock')}<span>Tempo parado</span>`
+        ? `${icon('lock')}<span>Parado</span>`
         : s.paused
           ? `${icon('play')}<span>${s.everStarted ? 'Continuar' : 'Iniciar'}</span>`
           : `${icon('pause')}<span>Pausar</span>`,
@@ -234,8 +395,14 @@ export class UI {
       $('btn-assist').setAttribute('aria-pressed', String(t.assist));
       const stop = $('btn-stop');
       stop.setAttribute('aria-pressed', String(t.emergency));
-      this.setHtml('btn-stop', `${icon('stop')}<span>${t.emergency ? (t.speed < 0.02 ? 'Rearmar' : 'Parando') : 'Emergência'}</span>`);
-      const status = t.emergency
+      this.setHtml('btn-stop', `${icon(t.derailed ? 'rotate' : 'stop')}<span>${t.derailed ? 'Recolocar' : t.emergency ? (t.speed < 0.02 ? 'Rearmar' : 'Parando') : 'Emergência'}</span>`);
+      // Aviso de curva: texto e cor mudam juntos, antes do limite de descarrilamento.
+      const warn = !t.derailed && t.curve > 0.72;
+      $('g-speed').parentElement!.classList.toggle('warn', warn);
+      if (warn) $('g-unit').textContent = 'devagar!';
+      const status = t.derailed
+        ? '<b>Descarrilou</b>Aperte Recolocar para pôr o trem de volta nos trilhos.'
+        : t.emergency
         ? `<b>Emergência</b>${t.speed < 0.02 ? 'Aperte Rearmar para soltar o freio.' : 'Freio aplicado até parar.'}`
         : t.brake > 0 && t.throttle > 0
           ? '<b>Freio aplicado</b>A tração fica cortada enquanto houver freio.'
@@ -245,6 +412,15 @@ export class UI {
       this.setHtml('tp-status', status);
       for (const id of ['btn-rev', 'btn-horn', 'btn-bell', 'btn-lights', 'btn-assist', 'btn-stop']) ($(id) as HTMLButtonElement).disabled = inBuild;
     }
+
+    // Janela do mapa: aparece só no modo Mapa, por cima da cena 3D.
+    const mapOn = s.mode === 'mapa';
+    if (mapOn !== this.mapShown) {
+      this.mapShown = mapOn;
+      this.mapWindow.hidden = !mapOn;
+      if (mapOn) this.applyMapWindow(false);
+    }
+    this.map.editing = mapOn && s.mapEdit;
 
     // Painel da tarefa.
     this.panel.dataset.mode = s.mode;
@@ -258,8 +434,6 @@ export class UI {
         const focus = document.activeElement instanceof HTMLElement && this.panel.contains(document.activeElement) ? this.focusKey(document.activeElement) : null;
         const scroll = this.panel.scrollTop;
         this.panel.innerHTML = html;
-        const mount = this.panel.querySelector('[data-mount="map"]');
-        if (mount) mount.replaceWith(this.map.root);
         this.panel.querySelectorAll<HTMLInputElement>('input[type="range"]').forEach((r) => this.fill(r));
         this.panel.scrollTop = scroll;
         if (focus) this.panel.querySelector<HTMLElement>(focus)?.focus();
@@ -268,6 +442,12 @@ export class UI {
     for (const [k, v] of Object.entries(live)) {
       const node = this.panel.querySelector<HTMLElement>(`[data-live="${k}"]`);
       if (node && node.textContent !== v) node.textContent = v;
+    }
+    // O espaço livre muda quando o painel aparece ou a barra quebra em duas linhas:
+    // a janela do mapa nunca pode ficar maior que ele.
+    if (this.mapShown && !this.mapWin.full && !this.narrow) {
+      const room = this.mapRoom();
+      if (this.mapWin.w > room.w + 1 || this.mapWin.h > room.h + 1) this.applyMapWindow(false);
     }
   }
 
@@ -300,8 +480,13 @@ export class UI {
       live.fDist = `${Math.round(t.lineDist)} / ${Math.round(t.lineLength)} m`;
       live.fOdo = fmtDist(t.odometer);
       live.fSense = t.reverser > 0 ? 'Para a frente' : 'Ré';
-      live.assist = t.assist ? t.assistText : 'Desligada';
+      live.assist = t.routeId ? `Rota — ${t.assistText}` : t.assist ? t.assistText : 'Desligada';
+      live.riders = t.seats ? `${t.riders} de ${t.seats} lugares` : 'trem de carga, sem lugares';
+      live.delivered = String(t.delivered);
+      live.routeNext = t.routeNext ?? '—';
     }
+    live.deliveredAll = String(s.delivered);
+    for (const st of s.stations) live[`w:${st.id}`] = st.waiting === 0 ? 'ninguém esperando' : st.waiting === 1 ? '1 pessoa esperando' : `${st.waiting} pessoas esperando`;
 
     const switches = s.switches.length
       ? s.switches
@@ -331,31 +516,115 @@ export class UI {
         <section class="sec"><h2>A seguir</h2>
           <p class="strong"><span data-live="nextLabel"></span> · <b data-live="nextDist"></b></p>
           <p>Parada assistida: <span data-live="assist"></span></p></section>
+        <section class="sec"><h2>Rota e passageiros</h2>
+          <div class="row"><label for="sel-route">Rota</label><select id="sel-route" data-act="assignRoute">
+            <option value="">Sem rota — você dirige</option>
+            ${s.routes.map((r) => `<option value="${r.id}" ${t?.routeId === r.id ? 'selected' : ''} ${r.usable ? '' : 'disabled'}>${esc(r.name)}</option>`).join('')}
+          </select></div>
+          ${t?.routeId ? '<p>Próxima estação: <b data-live="routeNext"></b></p>' : '<p class="note">Com uma rota, o trem anda sozinho entre as estações, alinha as agulhas e respeita as curvas.</p>'}
+          <p>A bordo: <b data-live="riders"></b><br/>Entregues por este trem: <b data-live="delivered"></b></p>
+          <button class="btn small ghost block" data-act="startRoute">${icon('plus')}Criar rota no mapa</button>
+        </section>
         <section class="sec"><h2>Desvios</h2>${switches}</section>
         <section class="sec"><h2>Câmera <small>C alterna</small></h2><div class="grid3">${cams}</div></section>
         <section class="sec"><h2>Atalhos</h2>
           <p class="note"><kbd>W</kbd>/<kbd>S</kbd> regulador · <kbd>D</kbd>/<kbd>A</kbd> freio · <kbd>R</kbd> inverter · <kbd>X</kbd> emergência · <kbd>Espaço</kbd> pausa · <kbd>Tab</kbd> trocar trem · <kbd>H</kbd> apito · <kbd>P</kbd> assistida · <kbd>V</kbd> mapa</p></section>`;
-      return { key: `c|${JSON.stringify([s.card, s.switches, s.camera])}`, html, live };
+      return { key: `c|${JSON.stringify([s.card, s.switches, s.camera, s.routes, t?.routeId, t?.seats])}`, html, live };
     }
 
     if (s.mode === 'mapa') {
       const personal = s.stops.filter((x) => x.kind === 'parada');
-      const html = `
+      const head = `
         <section class="sec"><h2>Mapa <small>mesma rede do mundo 3D</small></h2>
-          <div data-mount="map"></div>
+          <div class="grid2">
+            <button class="btn small ghost" data-act="mapOperate" aria-pressed="${!s.mapEdit}">${icon('drive')}Operar</button>
+            <button class="btn small ghost" data-act="mapEdit" aria-pressed="${s.mapEdit}">${icon('build')}Editar</button>
+          </div>
+          <div class="grid2">
+            <button class="btn small ghost" data-act="mapFull" aria-pressed="${this.mapWin.full}">${icon('full')}Tela cheia</button>
+            <button class="btn small ghost" data-act="mapWindowed" aria-pressed="${!this.mapWin.full}">${icon('map')}Janela</button>
+            <button class="btn small ghost" data-act="mapSmaller">${icon('minus')}Mapa menor</button>
+            <button class="btn small ghost" data-act="mapLarger" ${this.mapWin.full ? 'disabled' : ''}>${icon('plus')}Mapa maior</button>
+            <button class="btn small ghost" data-act="mapZoomOut">${icon('minus')}Afastar</button>
+            <button class="btn small ghost" data-act="mapZoomIn">${icon('plus')}Aproximar</button>
+          </div>
+          <button class="btn small ghost block" data-act="mapFit" style="margin-bottom:8px">Enquadrar o terreno</button>
+          ${
+            s.mapEdit
+              ? '<p class="note">Roda do mouse aproxima. O botão esquerdo usa a ferramenta; arraste com o <b>botão direito</b> (ou dois dedos) para mover o mapa.</p></section>'
+              : ''
+          }`;
+      if (s.mapEdit) {
+        const b = s.editor.bench;
+        const d = this.benchDraft ?? b;
+        const terrain = `
+          <section class="sec"><h2>Terreno <small>${b.width} × ${b.depth} m</small></h2>
+            <div class="row"><label for="rng-bw">Largura</label><input id="rng-bw" type="range" min="200" max="800" step="100" value="${d.width}" data-act="benchWidth" data-unit=" m"/><output>${d.width} m</output></div>
+            <div class="row"><label for="rng-bd">Profundidade</label><input id="rng-bd" type="range" min="200" max="600" step="100" value="${d.depth}" data-act="benchDepth" data-unit=" m"/><output>${d.depth} m</output></div>
+            <button class="btn small block" data-act="benchApply">Aplicar tamanho</button>
+            <p class="note" style="margin-top:8px">O terreno cresce ou encolhe a partir do centro. Para diminuir, nada pode ficar de fora. Mudar o tamanho limpa o histórico de desfazer e guarda uma cópia da maquete.</p>
+          </section>`;
+        return {
+          key: `me|${JSON.stringify([s.editor, this.mapWin.full, d])}`,
+          html: `${head}${this.editorHtml(s, 'Editar', 'tempo congelado')}${terrain}`,
+          live,
+        };
+      }
+      const html = `${head}
           <div class="map-legend">
             <span><svg viewBox="0 0 14 14"><rect x="2" y="2" width="10" height="10" rx="2" fill="#174e4c"/></svg>Estação</span>
             <span><svg viewBox="0 0 14 14"><path d="M7 1l6 6-6 6-6-6z" fill="#7a1f2b"/></svg>Parada sua</span>
             <span><svg viewBox="0 0 14 14"><path d="M7 2l5 10H2z" fill="#f4ead0" stroke="#174e4c" stroke-width="1.5"/></svg>Agulha</span>
             <span><svg viewBox="0 0 14 14"><path d="M1 7h12" stroke="#e0a030" stroke-width="4" stroke-linecap="round"/></svg>Caminho previsto</span>
           </div>
-          <p class="note">Toque na via para criar uma parada de 8 s. Toque num losango para removê-la.</p></section>
+          <p class="note">Roda do mouse ou pinça aproximam; arraste para mover. Em janela, arraste o canto inferior direito para mudar o tamanho.</p>
+          <p class="note">Toque na via para criar uma parada de 8 s, num losango para removê-la e numa agulha para mudá-la.</p></section>
         <section class="sec"><h2>${t ? esc(t.name) : 'Trem'}</h2>
           <div class="facts">
             <div>Sentido<b data-live="fSense"></b></div><div>Velocidade<b data-live="fSpeed"></b></div>
             <div>Voltas<b data-live="fLaps"></b></div><div>No circuito<b data-live="fDist"></b></div>
             <div>Percorrido<b data-live="fOdo"></b></div><div>A seguir<b><span data-live="nextLabel"></span> · <span data-live="nextDist"></span></b></div>
           </div></section>
+        <section class="sec"><h2>Rotas <small>o trem segue sozinho</small></h2>
+          ${
+            s.routeDraft
+              ? `<p class="strong">Nova rota: ${s.routeDraft.length ? esc(s.routeDraft.join(' → ')) : 'toque nas estações do mapa, na ordem da viagem'}</p>
+                 <div class="grid2">
+                   <button class="btn small" data-act="finishRoute" ${s.routeDraft.length < 2 ? 'disabled' : ''}>${icon('check')}Concluir</button>
+                   <button class="btn small ghost" data-act="cancelRoute">Cancelar</button>
+                 </div>
+                 <p class="note">Escolha pelo menos duas estações do mesmo circuito. O trem as visita em ordem e recomeça.</p>`
+              : `${
+                  s.routes.length
+                    ? s.routes
+                        .map(
+                          (r) => `<div class="switch-item"><div><b>${esc(r.name)}</b><span>${esc(r.stops.join(' → '))}</span></div>
+                            <div style="display:flex;gap:4px">
+                              <button class="btn small ghost" data-act="assignRoute" data-arg="${r.id}" aria-pressed="${t?.routeId === r.id}" ${r.usable ? '' : 'disabled'} title="${r.usable ? 'Pôr o trem ativo nesta rota' : 'As estações desta rota ficam em outro circuito'}">Usar</button>
+                              <button class="btn small ghost" data-act="deleteRoute" data-arg="${r.id}" title="Excluir rota">${icon('trash')}</button>
+                            </div></div>`,
+                        )
+                        .join('')
+                    : '<p class="note">Nenhuma rota ainda. Uma rota liga duas ou mais estações.</p>'
+                }
+                 <div class="grid2" style="margin-top:8px">
+                   <button class="btn small" data-act="startRoute">${icon('plus')}Nova rota</button>
+                   <button class="btn small ghost" data-act="assignRoute" data-arg="" ${t?.routeId ? '' : 'disabled'}>Dirigir eu mesmo</button>
+                 </div>`
+          }
+        </section>
+        <section class="sec"><h2>Estações <small>entregues: <span data-live="deliveredAll"></span></small></h2>
+          ${
+            s.stations.length
+              ? s.stations
+                  .map(
+                    (st) => `<div class="switch-item"><div><b>${esc(st.name)}</b><span data-live="w:${st.id}"></span></div>
+                      <button class="btn small ghost" data-act="renameStop" data-arg="${st.id}">Renomear</button></div>`,
+                  )
+                  .join('')
+              : '<p class="note">Sem estações. Em Editar → Cenário, coloque uma Estação perto da via: ela ganha plataforma e parada.</p>'
+          }
+        </section>
         <section class="sec"><h2>Desvios</h2>${switches}</section>
         ${
           personal.length
@@ -364,10 +633,53 @@ export class UI {
                 .join('')}</section>`
             : ''
         }`;
-      return { key: `m|${JSON.stringify([s.switches, s.stops, t?.name])}`, html, live };
+      return { key: `m|${JSON.stringify([s.switches, s.stops, t?.name, this.mapWin.full, s.mapEdit, s.routes, s.routeDraft, t?.routeId])}`, html, live };
     }
 
     // Oficina
+    const e = s.editor;
+
+    const fleet = s.trains
+      .map((x) => {
+        const locos = Object.values(LOCOS).map((l) => `<option value="${l.id}" ${l.id === x.loco ? 'selected' : ''}>${esc(l.name)}</option>`).join('');
+        const liveries = LIVERIES.map((l) => `<option value="${l.id}" ${l.id === x.livery ? 'selected' : ''}>${esc(l.name)}</option>`).join('');
+        const lines = e.lines.map((l) => `<option value="${l.id}" ${l.id === x.lineId ? 'selected' : ''} ${l.train && l.id !== x.lineId ? 'disabled' : ''}>${esc(l.name)}</option>`).join('');
+        const cars = Object.values(CARS).map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+        return `<div class="card" style="margin-bottom:8px"><h3>${x.index} · ${esc(x.name)}</h3>
+          <div class="row"><label>Locomotiva</label><select data-act="setLoco" data-arg="${x.id}">${locos}</select></div>
+          <div class="row"><label>Pintura</label><select data-act="setLivery" data-arg="${x.id}">${liveries}</select></div>
+          <div class="row"><label>Via</label><select data-act="assignLine" data-arg="${x.id}">${lines}</select></div>
+          <div class="row"><label>${x.cars.length} ${x.cars.length === 1 ? 'carro' : 'carros'}</label><select id="car-${x.id}">${cars}</select></div>
+          <div class="grid2">
+            <button class="btn small ghost" data-act="addCar" data-arg="${x.id}" ${x.cars.length >= MAX_CARS ? 'disabled' : ''}>${icon('plus')}Engatar</button>
+            <button class="btn small ghost" data-act="removeCar" data-arg="${x.id}" ${x.cars.length === 0 ? 'disabled' : ''}>${icon('minus')}Desengatar</button>
+          </div>
+          <p class="note">Composição com ${Math.round(x.length)} m.</p></div>`;
+      })
+      .join('');
+
+    const html = `
+      ${this.editorHtml(s, 'Oficina', 'tempo congelado')}
+      <section class="sec"><h2>Frota</h2>${fleet}</section>
+      <section class="sec"><h2>Arquivos</h2>
+        <p class="note">${esc(s.save.text)}. O projeto fica neste navegador; exporte para guardar uma cópia fora dele.</p>
+        <div class="grid2">
+          <button class="btn small ghost" data-act="newProject">${icon('file')}Nova maquete</button>
+          <button class="btn small ghost" data-act="duplicateProject">${icon('copy')}Duplicar</button>
+          <button class="btn small ghost" data-act="importProject">Importar JSON</button>
+          <button class="btn small ghost" data-act="exportProject">Exportar JSON</button>
+          <button class="btn small ghost" data-act="restoreInitial">Restaurar inicial</button>
+          <button class="btn small ghost" data-act="openBackups">Cópias guardadas</button>
+        </div></section>`;
+    return {
+      key: `o|${JSON.stringify([e, s.save.text, s.trains.map((x) => [x.id, x.loco, x.livery, x.lineId, x.cars.length, Math.round(x.length)])])}`,
+      html,
+      live,
+    };
+  }
+
+  /** Abas de ferramenta, desfazer/refazer, avisos e opções: usado na oficina e no mapa. */
+  private editorHtml(s: ViewState, title: string, note: string): string {
     const e = s.editor;
     const tabs = TOOLS.map((x) => `<button class="btn ghost" data-act="setTool" data-arg="${x.id}" aria-pressed="${e.tool === x.id}">${icon(x.icon)}<span>${x.label}</span></button>`).join('');
     const issues = e.issues.map((i) => `<p class="issue">${icon('warn')}<span>${esc(i)}</span></p>`).join('');
@@ -431,7 +743,8 @@ export class UI {
       opts = `<div class="grid2">${BRUSHES.map((b) => `<button class="btn small ghost" data-act="brushKind" data-arg="${b.id}" aria-pressed="${e.brush.kind === b.id}">${b.label}</button>`).join('')}</div>
         <div class="row"><label for="rng-brad">Raio</label><input id="rng-brad" type="range" min="4" max="40" step="1" value="${e.brush.radius}" data-act="brushRadius" data-unit=" m"/><output>${e.brush.radius} m</output></div>
         <div class="row"><label for="rng-bstr">Força</label><input id="rng-bstr" type="range" min="10" max="100" step="5" value="${Math.round(e.brush.strength * 100)}" data-act="brushStrength" data-unit="%"/><output>${Math.round(e.brush.strength * 100)}%</output></div>
-        <p class="note">Arraste sobre o relevo. <kbd>Shift</kbd>+roda ajusta o raio. Nivelar usa a altura do ponto onde o gesto começa. O leito da via é preservado; sobre água a via ganha ponte.</p>`;
+        <p class="note">Arraste sobre o relevo. <kbd>Shift</kbd>+roda ajusta o raio. Nivelar usa a altura do ponto onde o gesto começa. O leito da via é preservado; sobre água a via ganha ponte.</p>
+        <p class="note">Rio: use <b>Água</b> para abrir o leito e <b>Elevar</b> ou <b>Nivelar</b> para aterrar. No mapa só a água aparece.</p>`;
     } else {
       const groups = ['Edificações', 'Vegetação', 'Detalhes'] as const;
       opts =
@@ -447,27 +760,8 @@ export class UI {
          <div class="row"><label for="rng-forest">Mata</label><input id="rng-forest" type="range" min="0" max="100" step="5" value="${Math.round(e.forest * 100)}" data-act="forest" data-unit="%"/><output>${Math.round(e.forest * 100)}%</output></div>`;
     }
 
-    const fleet = s.trains
-      .map((x) => {
-        const locos = Object.values(LOCOS).map((l) => `<option value="${l.id}" ${l.id === x.loco ? 'selected' : ''}>${esc(l.name)}</option>`).join('');
-        const liveries = LIVERIES.map((l) => `<option value="${l.id}" ${l.id === x.livery ? 'selected' : ''}>${esc(l.name)}</option>`).join('');
-        const lines = e.lines.map((l) => `<option value="${l.id}" ${l.id === x.lineId ? 'selected' : ''} ${l.train && l.id !== x.lineId ? 'disabled' : ''}>${esc(l.name)}</option>`).join('');
-        const cars = Object.values(CARS).map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
-        return `<div class="card" style="margin-bottom:8px"><h3>${x.index} · ${esc(x.name)}</h3>
-          <div class="row"><label>Locomotiva</label><select data-act="setLoco" data-arg="${x.id}">${locos}</select></div>
-          <div class="row"><label>Pintura</label><select data-act="setLivery" data-arg="${x.id}">${liveries}</select></div>
-          <div class="row"><label>Via</label><select data-act="assignLine" data-arg="${x.id}">${lines}</select></div>
-          <div class="row"><label>${x.cars.length} ${x.cars.length === 1 ? 'carro' : 'carros'}</label><select id="car-${x.id}">${cars}</select></div>
-          <div class="grid2">
-            <button class="btn small ghost" data-act="addCar" data-arg="${x.id}" ${x.cars.length >= MAX_CARS ? 'disabled' : ''}>${icon('plus')}Engatar</button>
-            <button class="btn small ghost" data-act="removeCar" data-arg="${x.id}" ${x.cars.length === 0 ? 'disabled' : ''}>${icon('minus')}Desengatar</button>
-          </div>
-          <p class="note">Composição com ${Math.round(x.length)} m.</p></div>`;
-      })
-      .join('');
-
-    const html = `
-      <section class="sec"><h2>Oficina <small>tempo congelado</small></h2>
+    return `
+      <section class="sec"><h2>${title} <small>${note}</small></h2>
         <div class="tool-tabs">${tabs}</div>
         <div class="grid2" style="margin-top:8px">
           <button class="btn small ghost" data-act="undo" ${e.undo ? '' : 'disabled'} title="${e.undo ? `Desfazer: ${esc(e.undo)}` : 'Nada para desfazer'}">${icon('undo')}Desfazer</button>
@@ -476,23 +770,7 @@ export class UI {
         ${issues}
         ${e.hint ? `<p class="note">${esc(e.hint)}</p>` : ''}
       </section>
-      <section class="sec"><h2>${TOOLS.find((x) => x.id === e.tool)!.label}</h2>${opts}</section>
-      <section class="sec"><h2>Frota</h2>${fleet}</section>
-      <section class="sec"><h2>Arquivos</h2>
-        <p class="note">${esc(s.save.text)}. O projeto fica neste navegador; exporte para guardar uma cópia fora dele.</p>
-        <div class="grid2">
-          <button class="btn small ghost" data-act="newProject">${icon('file')}Nova maquete</button>
-          <button class="btn small ghost" data-act="duplicateProject">${icon('copy')}Duplicar</button>
-          <button class="btn small ghost" data-act="importProject">Importar JSON</button>
-          <button class="btn small ghost" data-act="exportProject">Exportar JSON</button>
-          <button class="btn small ghost" data-act="restoreInitial">Restaurar inicial</button>
-          <button class="btn small ghost" data-act="openBackups">Cópias guardadas</button>
-        </div></section>`;
-    return {
-      key: `o|${JSON.stringify([e, s.save.text, s.trains.map((x) => [x.id, x.loco, x.livery, x.lineId, x.cars.length, Math.round(x.length)])])}`,
-      html,
-      live,
-    };
+      <section class="sec"><h2>${TOOLS.find((x) => x.id === e.tool)!.label}</h2>${opts}</section>`;
   }
 
   private onPanelClick(ev: Event): void {
@@ -500,11 +778,18 @@ export class UI {
     if (!btn || (btn as HTMLButtonElement).disabled) return;
     const a = this.actions;
     const arg = btn.dataset.arg ?? '';
+    if (btn.dataset.act?.startsWith('map')) return this.mapAction(btn.dataset.act);
     switch (btn.dataset.act) {
       case 'toggleSwitch': return a.toggleSwitch(arg);
       case 'setCamera': return a.setCamera(arg as never);
       case 'resetCard': return a.resetCard();
       case 'removeStop': return a.removeStop(arg);
+      case 'startRoute': return a.startRoute();
+      case 'finishRoute': return a.finishRoute();
+      case 'cancelRoute': return a.cancelRoute();
+      case 'deleteRoute': return a.deleteRoute(arg);
+      case 'assignRoute': return a.assignRoute(arg || null);
+      case 'renameStop': return a.renameStop(arg);
       case 'setTool': return a.setTool(arg as Tool);
       case 'undo': return a.undo();
       case 'redo': return a.redo();
@@ -528,6 +813,12 @@ export class UI {
       case 'exportProject': return a.exportProject();
       case 'restoreInitial': return a.restoreInitial();
       case 'openBackups': return a.openBackups();
+      case 'benchApply': {
+        const d = this.benchDraft ?? this.state?.editor.bench;
+        this.benchDraft = null;
+        if (d) a.resizeBench(d.width, d.depth);
+        return;
+      }
     }
   }
 
@@ -541,6 +832,12 @@ export class UI {
     const a = this.actions;
     switch (input.dataset.act) {
       case 'turnoutLength': return a.setTurnout({ length: v });
+      case 'benchWidth':
+      case 'benchDepth': {
+        const base = this.benchDraft ?? this.state?.editor.bench ?? { width: 400, depth: 300 };
+        this.benchDraft = input.dataset.act === 'benchWidth' ? { ...base, width: v } : { ...base, depth: v };
+        return;
+      }
       case 'brushRadius': return a.setBrush({ radius: v });
       case 'brushStrength': return a.setBrush({ strength: v / 100 });
     }
@@ -552,6 +849,7 @@ export class UI {
     const arg = node.dataset.arg ?? '';
     const a = this.actions;
     if (act === 'forest') a.setForest(Number(node.value) / 100);
+    else if (act === 'assignRoute') a.assignRoute(node.value || null);
     else if (act === 'setLoco') a.setLoco(arg, node.value);
     else if (act === 'setLivery') a.setLivery(arg, node.value);
     else if (act === 'assignLine') a.assignLine(arg, node.value);
@@ -679,6 +977,7 @@ export class UI {
       ${check('dof', 'Foco seletivo (efeito de miniatura)', s.settings.dof)}
       ${check('shadows', 'Sombras', s.settings.shadows)}
       ${check('reducedMotion', 'Movimento reduzido (sem transições de câmera)', s.settings.reducedMotion)}
+      ${check('derail', 'Descarrilar nas curvas em alta velocidade', s.derailOn)}
       ${check('perf', 'Medidor de quadros', s.settings.perf)}
       <p>O foco seletivo é desligado na cabine e na Oficina para manter a leitura.</p>
       <div class="dlg-actions"><button class="btn" data-r="1">Fechar</button></div>`);

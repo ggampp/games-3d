@@ -59,6 +59,8 @@ export class CameraRig {
   /** Ponto de interesse, usado pelo foco seletivo e pelas sombras. */
   readonly focus = new THREE.Vector3();
   reducedMotion = false;
+  /** Meio tamanho do terreno, em metros: limita deslocamento e zoom. */
+  bounds = { halfW: 200, halfD: 150 };
   hooks: PointerHooks = {};
   groundAt: (x: number, z: number) => number = () => 0;
 
@@ -108,7 +110,7 @@ export class CameraRig {
     this.fromQuat.copy(this.persp.quaternion);
     if (mode === 'bancada') {
       this.target.set(0, 0, 10);
-      this.dist = 640;
+      this.dist = Math.max(this.bounds.halfW * 3.2, this.bounds.halfD * 4.2);
       this.pitch = 0.5;
       this.yaw = 0.08;
     } else if (this.mode === 'bancada' && (mode === 'orbita' || mode === 'acompanhar')) {
@@ -161,8 +163,8 @@ export class CameraRig {
     if (this.mode === 'acompanhar' && subject) this.target.lerp(subject.locoPos, this.reducedMotion ? 1 : 1 - Math.exp(-dt * 6));
 
     if (this.mode === 'superior') {
-      this.target.x = clamp(this.target.x, -230, 230);
-      this.target.z = clamp(this.target.z, -180, 180);
+      this.target.x = clamp(this.target.x, -this.bounds.halfW - 30, this.bounds.halfW + 30);
+      this.target.z = clamp(this.target.z, -this.bounds.halfD - 30, this.bounds.halfD + 30);
       this.ortho.position.set(this.target.x, 600, this.target.z);
       this.ortho.up.set(0, 0, -1);
       this.ortho.lookAt(this.target.x, 0, this.target.z);
@@ -206,11 +208,12 @@ export class CameraRig {
       cam.fov = 30;
       this.focus.copy(subject.locoPos);
     } else {
-      const maxDist = this.mode === 'bancada' ? 980 : 720;
+      const span = Math.max(this.bounds.halfW, this.bounds.halfD * 1.3);
+      const maxDist = this.mode === 'bancada' ? span * 5 : span * 3.6;
       this.dist = clamp(this.dist, 9, maxDist);
       this.pitch = clamp(this.pitch, 0.05, 1.5);
-      this.target.x = clamp(this.target.x, -260, 260);
-      this.target.z = clamp(this.target.z, -210, 210);
+      this.target.x = clamp(this.target.x, -this.bounds.halfW - 60, this.bounds.halfW + 60);
+      this.target.z = clamp(this.target.z, -this.bounds.halfD - 60, this.bounds.halfD + 60);
       if (this.mode !== 'acompanhar') {
         const gy = this.groundAt(this.target.x, this.target.z);
         this.target.y += (Math.max(gy, -1) - this.target.y) * k;
@@ -248,7 +251,11 @@ export class CameraRig {
   // --- Gestos --------------------------------------------------------------
 
   private onDown(ev: PointerEvent): void {
-    this.dom.setPointerCapture(ev.pointerId);
+    try {
+      this.dom.setPointerCapture(ev.pointerId);
+    } catch {
+      // Ponteiro sem captura: o gesto segue sem ela.
+    }
     this.pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, button: ev.button });
     this.blend = 1;
     if (this.pointers.size === 1) {
@@ -320,7 +327,7 @@ export class CameraRig {
       const nx = ((ev.clientX - r.left) / r.width) * 2 - 1;
       const ny = ((ev.clientY - r.top) / r.height) * 2 - 1;
       const before = this.zoom;
-      this.zoom = clamp(this.zoom * factor, 18, 200);
+      this.zoom = clamp(this.zoom * factor, 18, Math.max(this.bounds.halfD, this.bounds.halfW / this.persp.aspect) * 1.3);
       const dz = before - this.zoom;
       this.target.x += nx * dz * this.persp.aspect;
       this.target.z += ny * dz;
@@ -330,7 +337,7 @@ export class CameraRig {
   }
 
   private zoomBy(factor: number): void {
-    if (this.mode === 'superior') this.zoom = clamp(this.zoom * factor, 18, 200);
+    if (this.mode === 'superior') this.zoom = clamp(this.zoom * factor, 18, Math.max(this.bounds.halfD, this.bounds.halfW / this.persp.aspect) * 1.3);
     else if (this.mode !== 'cabine' && this.mode !== 'passagem') this.dist *= factor;
   }
 

@@ -23,8 +23,8 @@ export interface ObjectType {
 }
 
 export const OBJECT_TYPES: ObjectType[] = [
-  { id: 'estacao', name: 'Estação', group: 'Edificações', radius: 13, size: 26, height: 8, spacing: 30, clearance: 7.5, model: 'estacao' },
-  { id: 'armazem', name: 'Armazém', group: 'Edificações', radius: 12, size: 24, height: 8, spacing: 28, clearance: 7, model: 'armazem' },
+  { id: 'estacao', name: 'Estação', group: 'Edificações', radius: 13, size: 26, height: 8, spacing: 30, clearance: 11, model: 'estacao' },
+  { id: 'armazem', name: 'Armazém', group: 'Edificações', radius: 12, size: 24, height: 8, spacing: 28, clearance: 9, model: 'armazem' },
   { id: 'casa', name: 'Casa', group: 'Edificações', radius: 6, size: 11, height: 6, spacing: 14, clearance: 8, model: 'casa' },
   { id: 'caixa_dagua', name: 'Caixa-d’água', group: 'Edificações', radius: 3.5, size: 6.5, height: 11, spacing: 12, clearance: 5.5, model: 'caixa_dagua' },
   { id: 'arvore', name: 'Árvore de copa larga', group: 'Vegetação', radius: 3.2, size: 11, height: 11, spacing: 9, clearance: 6.5, model: 'arvore' },
@@ -35,6 +35,7 @@ export const OBJECT_TYPES: ObjectType[] = [
   { id: 'poste', name: 'Poste', group: 'Detalhes', radius: 0.6, size: 2.2, height: 8, spacing: 24, clearance: 4, model: 'poste' },
   { id: 'banco', name: 'Banco', group: 'Detalhes', radius: 1, size: 2.2, height: 1.1, spacing: 4, clearance: 3.4, model: 'banco' },
   { id: 'placa', name: 'Placa', group: 'Detalhes', radius: 1.2, size: 3.2, height: 2.6, spacing: 8, clearance: 3.6, model: 'placa' },
+  { id: 'carro', name: 'Automóvel', group: 'Detalhes', radius: 2.4, size: 4.6, height: 1.7, spacing: 7, clearance: 4.4, model: 'carro' },
 ];
 
 export const OBJECT_BY_ID = new Map(OBJECT_TYPES.map((t) => [t.id, t]));
@@ -89,7 +90,8 @@ export function scatterForest(
   const rand = rng(seed * 7919 + 13);
   const zone = valueNoise(seed + 501);
   const out: ForestItem[] = [];
-  const total = 2200;
+  // Candidatos proporcionais à área da bancada, com teto para não pesar na placa de vídeo.
+  const total = Math.min(5200, Math.round((2200 * terrain.halfW * terrain.halfD * 4) / 120000));
   const blocked = (x: number, z: number, r: number): boolean => {
     for (const o of objects) {
       const t = OBJECT_BY_ID.get(o.type);

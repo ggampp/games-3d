@@ -18,6 +18,19 @@ import { TrainView } from './trainMesh';
 export type TimeOfDay = 'dia' | 'entardecer';
 export type Quality = 'economica' | 'equilibrada' | 'alta';
 
+/** Um passageiro esperando na plataforma. */
+export interface PersonSpot {
+  x: number;
+  y: number;
+  z: number;
+  /** Variação de roupa e altura. */
+  seed: number;
+}
+
+const PEOPLE_MAX = 260;
+const CLOTHES = [0x7a1f2b, 0x1f5c5a, 0xd9b45a, 0x3b5b7a, 0xeadfc6, 0x8a6a48, 0xb5553a, 0x4f6b3a];
+const SKIN = [0xe8c39e, 0xc68c5a, 0x8d5a3b, 0xf0d2b6];
+
 export interface StageSettings {
   quality: Quality;
   dof: boolean;
@@ -53,6 +66,8 @@ export class Stage {
   private forestGroup = new THREE.Group();
   private glowGroup = new THREE.Group();
   private glowMat: THREE.SpriteMaterial;
+  private bodies: THREE.InstancedMesh;
+  private heads: THREE.InstancedMesh;
   private sun: THREE.DirectionalLight;
   private hemi: THREE.HemisphereLight;
   private room: THREE.Group;
@@ -105,7 +120,18 @@ export class Stage {
       transparent: true,
     });
     this.glowGroup.visible = false;
-    this.world.add(this.track.group, this.objectsGroup, this.forestGroup, this.glowGroup);
+    // Passageiros: corpo e cabeça instanciados, com cor por pessoa.
+    const body = new THREE.CapsuleGeometry(0.24, 0.72, 3, 8);
+    body.translate(0, 0.6, 0);
+    this.bodies = new THREE.InstancedMesh(body, new THREE.MeshStandardMaterial({ roughness: 0.85 }), PEOPLE_MAX);
+    this.heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.19, 10, 8), new THREE.MeshStandardMaterial({ roughness: 0.8 }), PEOPLE_MAX);
+    for (const mesh of [this.bodies, this.heads]) {
+      mesh.count = 0;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+    }
+    this.world.add(this.track.group, this.objectsGroup, this.forestGroup, this.glowGroup, this.bodies, this.heads);
     this.scene.add(this.world, this.overlay);
 
     const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
@@ -315,6 +341,31 @@ export class Stage {
       list.push(m);
     }
     for (const [type, mats] of byType) this.forestGroup.add(instanced(this.assets.objectLod(type), mats));
+  }
+
+  /** Passageiros esperando nas plataformas. */
+  setPeople(spots: PersonSpot[]): void {
+    const n = Math.min(spots.length, PEOPLE_MAX);
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    const color = new THREE.Color();
+    for (let i = 0; i < n; i += 1) {
+      const s = spots[i];
+      const tall = 0.9 + (s.seed % 7) * 0.03;
+      q.setFromAxisAngle(up, s.seed * 1.7);
+      m.compose(new THREE.Vector3(s.x, s.y, s.z), q, new THREE.Vector3(1, tall, 1));
+      this.bodies.setMatrixAt(i, m);
+      this.bodies.setColorAt(i, color.setHex(CLOTHES[s.seed % CLOTHES.length]));
+      m.compose(new THREE.Vector3(s.x, s.y + 1.42 * tall, s.z), q, new THREE.Vector3(1, 1, 1));
+      this.heads.setMatrixAt(i, m);
+      this.heads.setColorAt(i, color.setHex(SKIN[(s.seed >> 3) % SKIN.length]));
+    }
+    for (const mesh of [this.bodies, this.heads]) {
+      mesh.count = n;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
   }
 
   pickObject(raycaster: THREE.Raycaster): string | null {

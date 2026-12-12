@@ -33,16 +33,20 @@ export interface TerrainData {
 
 export class Terrain {
   readonly cell = 2;
-  readonly cols = RAIL_LIMITS.bench.width / 2 + 1;
-  readonly rows = RAIL_LIMITS.bench.depth / 2 + 1;
-  readonly halfW = RAIL_LIMITS.bench.width / 2;
-  readonly halfD = RAIL_LIMITS.bench.depth / 2;
+  readonly cols: number;
+  readonly rows: number;
+  readonly halfW: number;
+  readonly halfD: number;
   base: Float32Array;
   final: Float32Array;
   /** Peso do leito por célula (0..1), útil para pintar lastro e barrar objetos. */
   bed: Float32Array;
 
-  constructor() {
+  constructor(width: number = RAIL_LIMITS.bench.width, depth: number = RAIL_LIMITS.bench.depth) {
+    this.cols = Math.round(width / this.cell) + 1;
+    this.rows = Math.round(depth / this.cell) + 1;
+    this.halfW = width / 2;
+    this.halfD = depth / 2;
     const n = this.cols * this.rows;
     this.base = new Float32Array(n);
     this.final = new Float32Array(n);
@@ -197,6 +201,33 @@ export class Terrain {
     for (let i = 0; i < this.base.length; i += 1) this.base[i] = view.getInt16(i * 2, true) / 100;
     return true;
   }
+}
+
+/**
+ * Copia o relevo para uma bancada de outro tamanho, mantendo o centro. O que sobra é
+ * cortado; o que falta nasce como terreno baixo, emendado suavemente à borda antiga.
+ */
+export function resizeTerrain(old: Terrain, width: number, depth: number, seed = 1): Terrain {
+  const next = new Terrain(width, depth);
+  const noise = valueNoise(seed + 311);
+  for (let iz = 0; iz < next.rows; iz += 1) {
+    for (let ix = 0; ix < next.cols; ix += 1) {
+      const x = next.gx(ix);
+      const z = next.gz(iz);
+      const outX = Math.max(0, Math.abs(x) - old.halfW);
+      const outZ = Math.max(0, Math.abs(z) - old.halfD);
+      const edge = old.baseAt(clamp(x, -old.halfW, old.halfW), clamp(z, -old.halfD, old.halfD));
+      const out = Math.hypot(outX, outZ);
+      let h = edge;
+      if (out > 0) {
+        const flat = 0.25 + (fbm(noise, x * 0.035, z * 0.035, 3) - 0.5) * 1.2;
+        // A água da borda não se espalha pela área nova.
+        h = lerp(Math.max(edge, WATER_LEVEL + 0.4), flat, smoothstep(out / 26));
+      }
+      next.base[next.idx(ix, iz)] = h;
+    }
+  }
+  return next;
 }
 
 /** Une dois retângulos de células. */

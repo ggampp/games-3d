@@ -6,3 +6,4 @@ logs
 generated_images
 generated_models
 *.local
+.herenow

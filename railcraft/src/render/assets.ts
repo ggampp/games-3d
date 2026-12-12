@@ -29,6 +29,7 @@ const OBJECT_FIT: Record<string, ModelFit> = {
   poste: { by: 'altura', value: 8 },
   banco: { by: 'planta', value: 2.3 },
   placa: { by: 'planta', value: 3.4 },
+  carro: { by: 'planta', value: 4.6 },
 };
 
 /** Veículos gerados: inverter quando a frente do modelo ficou para trás. */
@@ -194,6 +195,14 @@ function proceduralObject(type: string): THREE.Object3D {
       for (const x of [-1.2, 1.2]) g.add(box(0.16, 2.4, 0.16, PALETTE.darkWood, x, 0, 0));
       g.add(box(3, 0.9, 0.1, PALETTE.teal, 0, 1.5, 0));
       g.add(box(2.7, 0.66, 0.12, mat(0x245f5c, 0.5), 0, 1.62, 0));
+      break;
+    }
+    case 'carro': {
+      g.add(box(4.4, 0.7, 1.8, PALETTE.wine, 0, 0.35));
+      g.add(box(2.2, 0.65, 1.6, PALETTE.cream, -0.2, 1.05));
+      const tyre = new THREE.CylinderGeometry(0.36, 0.36, 0.26, 10);
+      tyre.rotateX(Math.PI / 2);
+      for (const [x, z] of [[-1.4, -0.85], [1.4, -0.85], [-1.4, 0.85], [1.4, 0.85]] as const) g.add(mesh(tyre, PALETTE.iron, x, 0.36, z));
       break;
     }
     default:

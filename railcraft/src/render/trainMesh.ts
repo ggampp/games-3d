@@ -217,6 +217,8 @@ export class TrainView {
     const y = new THREE.Vector3();
     const z = new THREE.Vector3();
     const m = new THREE.Matrix4();
+    const tilt = new THREE.Quaternion();
+    const euler = new THREE.Euler();
     const spin = (tr.travel - back) / WHEEL_R;
     this.vehicles.forEach((v, i) => {
       const pf = poseBack(net, tr, v.front + back).pos;
@@ -227,6 +229,17 @@ export class TrainView {
       m.makeBasis(x, y, z);
       v.group.quaternion.setFromRotationMatrix(m);
       v.group.position.set((pf.x + pr.x) / 2, (pf.y + pr.y) / 2 + RAIL_TOP, (pf.z + pr.z) / 2);
+      if (tr.derailed) {
+        // Tombo para o lado de fora da curva, cada veículo num ângulo, em sanfona.
+        const t = Math.min(1, tr.derailTime / 0.7);
+        const p = t * t * (3 - 2 * t);
+        const side = tr.derailSide;
+        const roll = -side * (0.42 + 0.14 * ((i * 5) % 3)) * p;
+        const yaw = (i % 2 ? 1 : -1) * 0.16 * p;
+        v.group.position.addScaledVector(x, side * (1.1 + 0.55 * (i % 3)) * p);
+        v.group.position.y -= 0.12 * p;
+        v.group.quaternion.multiply(tilt.setFromEuler(euler.set(0, yaw, roll, 'YXZ')));
+      }
       for (const w of v.wheels) w.rotation.x = spin;
       if (i === 0) {
         this.locoPos.copy(v.group.position);
