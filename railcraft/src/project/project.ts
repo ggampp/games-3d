@@ -2,7 +2,7 @@
 // A sessão — velocidades, caminho ocupado, câmera, relógio — fica fora daqui.
 
 import { Vec3, newId } from '../core/math';
-import type { RailLayout, TrackAnchor } from '../rail/layout';
+import type { Bench, RailLayout, TrackAnchor } from '../rail/layout';
 import type { ConsistDef } from '../sim/catalog';
 import type { StopDef } from '../sim/sim';
 import type { SceneObject } from '../world/objects';
@@ -18,11 +18,22 @@ export interface TrainDef {
   lineId: string;
   /** Posição inicial da cabeça. */
   anchor: TrackAnchor;
+  /** Rota que o trem segue sozinho; sem ela, quem dirige é o jogador. */
+  routeId?: string;
+}
+
+/** Rota: estações a visitar em ordem, em ciclo. */
+export interface RouteDef {
+  id: string;
+  name: string;
+  stops: string[];
 }
 
 export interface StopData extends StopDef {
   /** Lado da plataforma em relação ao sentido crescente (só estações). */
   side?: 1 | -1;
+  /** Peça "Estação" a que esta parada pertence; some junto com ela. */
+  objectId?: string;
 }
 
 export interface Project {
@@ -32,8 +43,11 @@ export interface Project {
   name: string;
   region: 'serra-do-cafe';
   seed: number;
+  /** Tamanho do terreno, em metros. */
+  bench: Bench;
   rail: RailLayout;
   stops: StopData[];
+  routes: RouteDef[];
   objects: SceneObject[];
   trains: TrainDef[];
   forest: { density: number };
@@ -158,8 +172,10 @@ export function createDefaultProject(): Project {
     name: 'Serra do Café',
     region: 'serra-do-cafe',
     seed,
+    bench: { width: 400, depth: 300 },
     rail,
     stops,
+    routes: [{ id: 'serra-plataforma-b', name: 'Estação Serra → Plataforma B', stops: ['estacao-serra', 'plataforma-b'] }],
     objects,
     trains: [
       {
@@ -210,6 +226,7 @@ export function createBlankProject(): Project {
     seed,
     rail: { lines: [{ id: 'linha-1', name: 'Circuito 1', points }], turnouts: [] },
     stops: [],
+    routes: [],
     objects: [],
     trains: [{ ...base.trains[0], lineId: 'linha-1', anchor: { track: 'linha-1', at: 0.75 } }],
     forest: { density: 0.25 },

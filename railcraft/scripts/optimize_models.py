@@ -23,7 +23,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DST = os.path.join(ROOT, "public", "models")
 RAW = os.path.join(ROOT, "generated_models", "_raw")
 
-SMALL = {"arbusto", "rocha", "cerca", "poste", "banco", "placa"}
+SMALL = {"arbusto", "rocha", "cerca", "poste", "banco", "placa", "carro"}
 RAW_THRESHOLD = 3_000_000  # acima disso o arquivo em public/models ainda é o cru
 
 

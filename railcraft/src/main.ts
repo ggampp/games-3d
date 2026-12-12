@@ -7,6 +7,8 @@ const game = new Game();
 game.boot().then(
   () => {
     game.ui.map.onTrackClick = (pos) => game.addStopAt(pos);
+    game.ui.map.onSwitchClick = (id) => game.sim.command({ type: 'switch', node: id });
+    game.ui.map.onStationClick = (id) => game.stationClicked(id);
     game.ui.map.onStopClick = (id) => {
       const stop = game.project.stops.find((s) => s.id === id);
       if (stop?.kind === 'parada') {

@@ -34,6 +34,24 @@ export interface TrainInfo {
   odometer: number;
   lineDist: number;
   lineLength: number;
+  /** Passageiros a bordo, lugares e entregues por este trem. */
+  riders: number;
+  seats: number;
+  delivered: number;
+  routeId: string | null;
+  /** Próxima estação da rota, se houver. */
+  routeNext: string | null;
+  derailed: boolean;
+  /** Aceleração lateral na curva em relação ao limite de descarrilamento (1 = limite). */
+  curve: number;
+}
+
+export interface RouteInfo {
+  id: string;
+  name: string;
+  stops: string[];
+  /** O trem ativo consegue seguir esta rota (todas as estações no circuito dele). */
+  usable: boolean;
 }
 
 export interface SwitchInfo {
@@ -65,10 +83,16 @@ export interface EditorInfo {
   turnouts: { id: string; name: string; kind: string }[];
   forest: number;
   objects: number;
+  /** Tamanho do terreno, em metros. */
+  bench: { width: number; depth: number };
 }
 
 export interface ViewState {
   mode: Mode;
+  /** Edição pelo mapa 2D ligada (as mesmas ferramentas da oficina). */
+  mapEdit: boolean;
+  /** Alguma edição em curso (oficina ou mapa): o tempo fica congelado. */
+  editing: boolean;
   paused: boolean;
   everStarted: boolean;
   scale: number;
@@ -86,6 +110,13 @@ export interface ViewState {
   editor: EditorInfo;
   settings: { quality: Quality; dof: boolean; shadows: boolean; reducedMotion: boolean; perf: boolean };
   stops: { id: string; name: string; kind: string }[];
+  routes: RouteInfo[];
+  /** Estações já escolhidas de uma rota em criação, ou null. */
+  routeDraft: string[] | null;
+  stations: { id: string; name: string; waiting: number }[];
+  /** Passageiros entregues no destino nesta sessão. */
+  delivered: number;
+  derailOn: boolean;
 }
 
 export interface Actions {
@@ -127,6 +158,15 @@ export interface Actions {
   raisePoint(dir: 1 | -1): void;
   removeLine(id: string): void;
   setForest(density: number): void;
+  setMapEdit(on: boolean): void;
+  startRoute(): void;
+  finishRoute(): void;
+  cancelRoute(): void;
+  deleteRoute(id: string): void;
+  /** Rota do trem ativo; null devolve a condução ao jogador. */
+  assignRoute(id: string | null): void;
+  renameStop(id: string): void;
+  resizeBench(width: number, depth: number): void;
   // Frota
   setLoco(trainId: string, loco: string): void;
   addCar(trainId: string, car: string): void;
@@ -142,6 +182,6 @@ export interface Actions {
   importProject(): void;
   openBackups(): void;
   // Preferências
-  setSetting(key: 'quality' | 'dof' | 'shadows' | 'reducedMotion' | 'perf' | 'units', value: string | boolean): void;
+  setSetting(key: 'quality' | 'dof' | 'shadows' | 'reducedMotion' | 'perf' | 'units' | 'derail', value: string | boolean): void;
   openSettings(): void;
 }

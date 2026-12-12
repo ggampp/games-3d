@@ -2,11 +2,11 @@
 // conferir tamanho, versão, números finitos, limites de entidades e referências.
 
 import type { Vec3 } from '../core/math';
-import type { RailLayout, TrackLine, Turnout } from '../rail/layout';
+import { BENCH_LIMITS, Bench, RailLayout, TrackLine, Turnout } from '../rail/layout';
 import { validateLayout } from '../rail/validate';
 import { CARS, LIVERIES, LOCOS, MAX_CARS } from '../sim/catalog';
 import { OBJECT_BY_ID, OBJECT_LIMIT, SceneObject } from '../world/objects';
-import { FORMAT, FORMAT_VERSION, Project, StopData, TrainDef } from './project';
+import { FORMAT, FORMAT_VERSION, Project, RouteDef, StopData, TrainDef } from './project';
 
 export const MAX_FILE_BYTES = 3_000_000;
 
@@ -31,10 +31,6 @@ const arr = (v: unknown, what: string, min: number, max: number): unknown[] => {
   if (!Array.isArray(v)) return fail(`${what}: lista ausente.`);
   if (v.length < min || v.length > max) return fail(`${what}: ${v.length} itens (permitido de ${min} a ${max}).`);
   return v;
-};
-const point = (v: unknown, what: string): Vec3 => {
-  if (!isObj(v)) return fail(`${what}: ponto inválido.`);
-  return { x: num(v.x, what, -200, 200), y: num(v.y, what, -20, 45), z: num(v.z, what, -150, 150) };
 };
 
 /** Migrações de versões anteriores, sempre aplicadas numa cópia. */
@@ -65,6 +61,20 @@ export function validateProjectData(input: unknown): ParseResult {
       );
     }
     data = migrate(data);
+
+    // Arquivos antigos não trazem o tamanho: valem os 400 × 300 m originais.
+    const benchIn = isObj(data.bench) ? data.bench : { width: 400, depth: 300 };
+    const bench: Bench = {
+      width: num(benchIn.width, 'Largura do terreno', BENCH_LIMITS.minWidth, BENCH_LIMITS.maxWidth),
+      depth: num(benchIn.depth, 'Profundidade do terreno', BENCH_LIMITS.minDepth, BENCH_LIMITS.maxDepth),
+    };
+    if (bench.width % 4 !== 0 || bench.depth % 4 !== 0) fail('Tamanho do terreno inválido.');
+    const hw = bench.width / 2;
+    const hd = bench.depth / 2;
+    const point = (v: unknown, what: string): Vec3 => {
+      if (!isObj(v)) return fail(`${what}: ponto inválido.`);
+      return { x: num(v.x, what, -hw, hw), y: num(v.y, what, -20, 45), z: num(v.z, what, -hd, hd) };
+    };
 
     const railIn = isObj(data.rail) ? data.rail : fail('Traçado ausente.');
     const lines: TrackLine[] = arr(railIn.lines, 'Circuitos', 1, 8).map((l, i) => {
@@ -117,8 +127,23 @@ export function validateProjectData(input: unknown): ParseResult {
         wait: num(s.wait, what, 0, 120),
       };
       if (s.side === 1 || s.side === -1) out.side = s.side;
+      if (typeof s.objectId === 'string' && s.objectId.length <= 60) out.objectId = s.objectId;
       return out;
     });
+
+    const stationIds = new Set(stops.filter((s) => s.kind === 'estacao').map((s) => s.id));
+    const routes: RouteDef[] = arr(data.routes ?? [], 'Rotas', 0, 12).map((r, i) => {
+      if (!isObj(r)) return fail('Rota inválida.');
+      const what = `Rota ${i + 1}`;
+      const list = arr(r.stops, `${what}: estações`, 2, 12).map((id) => {
+        const stop = str(id, what, 60);
+        if (!stationIds.has(stop)) fail(`${what}: aponta para uma estação inexistente.`);
+        return stop;
+      });
+      return { id: str(r.id, what, 60), name: str(r.name, what), stops: list };
+    });
+    const routeIds = new Set(routes.map((r) => r.id));
+    if (routeIds.size !== routes.length) fail('Rotas com identificador repetido.');
 
     const objects: SceneObject[] = arr(data.objects ?? [], 'Objetos', 0, OBJECT_LIMIT).map((o, i) => {
       if (!isObj(o)) return fail('Objeto inválido.');
@@ -128,8 +153,8 @@ export function validateProjectData(input: unknown): ParseResult {
       return {
         id: str(o.id, what, 60),
         type,
-        x: num(o.x, what, -200, 200),
-        z: num(o.z, what, -150, 150),
+        x: num(o.x, what, -hw, hw),
+        z: num(o.z, what, -hd, hd),
         rot: num(o.rot, what, -1000, 1000),
         scale: num(o.scale, what, 0.3, 4),
       };
@@ -150,13 +175,15 @@ export function validateProjectData(input: unknown): ParseResult {
       if (!LIVERIES.some((l) => l.id === livery)) fail(`${what}: pintura desconhecida.`);
       const lineId = str(t.lineId, what, 60);
       if (!lineIds.has(lineId)) fail(`${what}: circuito inexistente.`);
-      return { id: str(t.id, what, 60), name: str(t.name, what), consist: { loco, cars, livery }, lineId, anchor: anchor(t.anchor, what) };
+      const out: TrainDef = { id: str(t.id, what, 60), name: str(t.name, what), consist: { loco, cars, livery }, lineId, anchor: anchor(t.anchor, what) };
+      if (typeof t.routeId === 'string' && routeIds.has(t.routeId)) out.routeId = t.routeId;
+      return out;
     });
     if (new Set(trains.map((t) => t.lineId)).size !== trains.length) fail('Há mais de um trem no mesmo circuito.');
 
     const terrainIn = isObj(data.terrain) ? data.terrain : fail('Relevo ausente.');
-    const cols = num(terrainIn.cols, 'Relevo', 201, 201);
-    const rows = num(terrainIn.rows, 'Relevo', 151, 151);
+    const cols = num(terrainIn.cols, 'Relevo', hw + 1, hw + 1);
+    const rows = num(terrainIn.rows, 'Relevo', hd + 1, hd + 1);
     const cell = num(terrainIn.cell, 'Relevo', 2, 2);
     const heights = typeof terrainIn.heights === 'string' ? terrainIn.heights : fail('Relevo sem alturas.');
     const expected = Math.ceil((cols * rows * 2) / 3) * 4;
@@ -171,8 +198,10 @@ export function validateProjectData(input: unknown): ParseResult {
       name: str(data.name, 'Nome'),
       region: 'serra-do-cafe',
       seed: num(data.seed, 'Semente', 0, 2 ** 31),
+      bench,
       rail,
       stops,
+      routes,
       objects,
       trains,
       forest: { density: forest.density === undefined ? 0.7 : num(forest.density, 'Densidade da mata', 0, 1) },
@@ -181,7 +210,9 @@ export function validateProjectData(input: unknown): ParseResult {
       updatedAt: typeof data.updatedAt === 'number' && Number.isFinite(data.updatedAt) ? data.updatedAt : Date.now(),
     };
 
-    const issues = validateLayout(rail);
+    // Paradas ligadas a uma estação que não existe mais ficam sem o vínculo.
+    for (const s of stops) if (s.objectId && !objects.some((o) => o.id === s.objectId)) delete s.objectId;
+    const issues = validateLayout(rail, bench);
     const fatal = issues.find((i) => i.code === 'pontos');
     if (fatal) fail(fatal.message);
     return { ok: true, project, warnings: issues.map((i) => i.message) };

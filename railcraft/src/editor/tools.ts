@@ -14,7 +14,7 @@ import type { EditorInfo, Tool } from '../ui/types';
 import { OBJECT_BY_ID, OBJECT_LIMIT, SceneObject, placementIssue } from '../world/objects';
 import { MAX_BRIDGE_SPAN, Rect, Terrain, unionRect } from '../world/terrain';
 import type { History } from './history';
-import { Snapshot, applyRail, capture, checkRail, longestBridge, snapshotEntry, terrainEntry } from './ops';
+import { Snapshot, accommodatePoint, anchorStation, applyRail, capture, checkRail, longestBridge, snapshotEntry, syncStations, terrainEntry } from './ops';
 
 export interface EditorHost {
   project: Project;
@@ -43,6 +43,16 @@ interface Handle {
 
 const COLORS = { ok: 0xf6ecd2, bad: 0xd8392b, pick: 0xe0a030, point: 0x174e4c };
 
+/** O que as ferramentas estão mostrando, em planta, para o mapa 2D desenhar. */
+export interface Overlay2D {
+  lines: { pts: Vec3[]; color: number }[];
+  ring: { x: number; z: number; r: number; color: number } | null;
+  sel: { x: number; z: number; r: number } | null;
+  handles: { x: number; z: number; selected: boolean; spur: boolean }[];
+  /** Pontos já marcados de um circuito em desenho. */
+  points: Vec3[];
+}
+
 function lineObject(color: number): THREE.Line {
   const geo = new THREE.BufferGeometry();
   const mat = new THREE.LineBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.95 });
@@ -61,6 +71,7 @@ function setLine(line: THREE.Line, pts: Vec3[], lift = 0.7): void {
   line.geometry.setAttribute('position', new THREE.BufferAttribute(arr, 3));
   line.geometry.computeBoundingSphere();
   line.visible = pts.length > 1;
+  line.userData.pts = pts;
 }
 
 export class EditorTools {
@@ -70,6 +81,13 @@ export class EditorTools {
   objectType = 'arvore';
   turnout: EditorInfo['turnout'] = { kind: 'ramal', side: 1, length: 120 };
   issues: string[] = [];
+  /**
+   * Ponto do terreno informado pelo mapa 2D. Quando preenchido, substitui o raio da
+   * câmera: as mesmas ferramentas servem à cena 3D e ao mapa.
+   */
+  flat: THREE.Vector3 | null = null;
+  /** Tolerância de clique do mapa, em metros (depende do zoom). */
+  flatTol = 4;
   private selection: Selection = null;
   private group = new THREE.Group();
   private handles: Handle[] = [];
@@ -86,7 +104,7 @@ export class EditorTools {
   private ghostRot = 0;
   // Estado do gesto em curso.
   private drag:
-    | { kind: 'ponto'; handle: Handle; working: RailLayout; before: Snapshot; moved: boolean }
+    | { kind: 'ponto'; handle: Handle; working: RailLayout; before: Snapshot; moved: boolean; adjusted: number }
     | { kind: 'objeto'; id: string; start: SceneObject; before: Snapshot; offset: THREE.Vector3; moved: boolean }
     | { kind: 'relevo'; before: Float32Array; rect: Rect | null; level: number; last: THREE.Vector3 | null }
     | { kind: 'cenario'; before: Snapshot; placed: number; last: THREE.Vector3 | null }
@@ -238,6 +256,7 @@ export class EditorTools {
   // --- Gestos -------------------------------------------------------------------
 
   private ground(ev: { clientX: number; clientY: number }): THREE.Vector3 | null {
+    if (this.flat) return new THREE.Vector3(this.flat.x, this.host.terrain.heightAt(this.flat.x, this.flat.z), this.flat.z);
     const ray = this.host.rig.rayFrom(ev);
     const hit = this.host.stage.pickGround(ray);
     if (hit) return hit;
@@ -246,6 +265,18 @@ export class EditorTools {
   }
 
   private pickHandle(ev: PointerEvent): Handle | null {
+    if (this.flat) {
+      let best: Handle | null = null;
+      let bestD = Math.max(this.flatTol, 3);
+      for (const h of this.handles) {
+        const d = Math.hypot(h.mesh.position.x - this.flat.x, h.mesh.position.z - this.flat.z);
+        if (d < bestD) {
+          bestD = d;
+          best = h;
+        }
+      }
+      return best;
+    }
     const hits = this.host.rig.rayFrom(ev).intersectObjects(
       this.handles.map((h) => h.mesh),
       false,
@@ -262,13 +293,13 @@ export class EditorTools {
       if (h) {
         this.selection = { kind: 'ponto', key: h.key };
         this.paintHandles();
-        this.drag = { kind: 'ponto', handle: h, working: cloneProject(host.project.rail), before: capture(host.project, host.sim), moved: false };
+        this.drag = { kind: 'ponto', handle: h, working: cloneProject(host.project.rail), before: capture(host.project, host.sim), moved: false, adjusted: 0 };
         return true;
       }
       return false;
     }
     if (this.tool === 'selecionar') {
-      const id = host.stage.pickObject(host.rig.rayFrom(ev));
+      const id = this.flat ? this.pickObjectFlat() : host.stage.pickObject(host.rig.rayFrom(ev));
       if (id) {
         const o = host.project.objects.find((x) => x.id === id)!;
         const g = this.ground(ev);
@@ -311,11 +342,19 @@ export class EditorTools {
     if (d && dragging && g) {
       if (d.kind === 'ponto') {
         d.moved = true;
+        // Recomeça do traçado original a cada movimento: os vizinhos se ajustam em função
+        // de onde o ponto está agora e voltam ao lugar se o jogador recuar.
+        d.working = cloneProject(host.project.rail);
         const pt = this.pointOf(d.working, d.handle);
         if (pt) {
-          pt.x = clamp(g.x, -192, 192);
-          pt.z = clamp(g.z, -142, 142);
-          d.handle.mesh.position.set(pt.x, pt.y + 0.9, pt.z);
+          pt.x = clamp(g.x, -host.terrain.halfW + 8, host.terrain.halfW - 8);
+          pt.z = clamp(g.z, -host.terrain.halfD + 8, host.terrain.halfD - 8);
+          const origin = this.pointOf(host.project.rail, d.handle) ?? pt;
+          d.adjusted = accommodatePoint(d.working, d.handle, this.bench(), 'planta', origin).adjusted;
+          for (const h of this.handles) {
+            const p = this.pointOf(d.working, h);
+            if (p) h.mesh.position.set(p.x, p.y + 0.9, p.z);
+          }
           this.previewRail(d.working, d.handle.owner === 'linha' ? d.handle.id : (d.working.turnouts.find((t) => t.id === d.handle.id)?.lineId ?? ''));
         }
       } else if (d.kind === 'objeto') {
@@ -363,7 +402,7 @@ export class EditorTools {
         this.rebuildHandles();
         return;
       }
-      this.commitRail('Mover ponto da via', d.working, d.before);
+      if (this.commitRail('Mover ponto da via', d.working, d.before) && d.adjusted > 0) this.neighboursNote(d.adjusted, 'o raio mínimo de 30 m');
     } else if (d.kind === 'objeto') {
       const o = host.project.objects.find((x) => x.id === d.id);
       (this.selRing.material as THREE.MeshBasicMaterial).color.set(COLORS.pick);
@@ -378,6 +417,9 @@ export class EditorTools {
         return;
       }
       this.issues = [];
+      // A estação leva a parada e a plataforma junto.
+      if (o.type === 'estacao') anchorStation(host.project, host.sim.net, o.id);
+      this.stations();
       host.history.push(snapshotEntry('Mover peça', host.project, host.sim, d.before, capture(host.project, host.sim), () => this.afterUndo()));
       host.objectsChanged();
     } else if (d.kind === 'relevo') {
@@ -391,7 +433,7 @@ export class EditorTools {
         host.sound('erro');
         return;
       }
-      const helper = new Terrain();
+      const helper = new Terrain(host.terrain.halfW * 2, host.terrain.halfD * 2);
       helper.base.set(d.before);
       const patch = { rect, before: helper.copyRect(rect), after: host.terrain.copyRect(rect) };
       const labels = { elevar: 'Elevar relevo', rebaixar: 'Rebaixar relevo', nivelar: 'Nivelar relevo', agua: 'Pintar água' };
@@ -400,6 +442,7 @@ export class EditorTools {
     } else if (d.kind === 'cenario') {
       if (d.placed === 0) return;
       const label = d.placed > 1 ? `Distribuir ${d.placed} peças` : 'Colocar peça';
+      if (this.stations()) host.toast('Estação ligada à via: ganhou plataforma e parada.', 'ok');
       host.history.push(snapshotEntry(label, host.project, host.sim, d.before, capture(host.project, host.sim), () => this.afterUndo()));
       host.sound('ferramenta');
       host.objectsChanged();
@@ -423,7 +466,7 @@ export class EditorTools {
           this.finishDrawing();
           return;
         }
-        this.drawing.push({ x: clamp(g.x, -192, 192), y: 0, z: clamp(g.z, -142, 142) });
+        this.drawing.push({ x: clamp(g.x, -host.terrain.halfW + 8, host.terrain.halfW - 8), y: 0, z: clamp(g.z, -host.terrain.halfD + 8, host.terrain.halfD - 8) });
         host.sound('clique');
         this.previewDrawing(g);
         return;
@@ -516,6 +559,64 @@ export class EditorTools {
     return true;
   }
 
+  private bench(): { width: number; depth: number } {
+    return { width: this.host.terrain.halfW * 2, depth: this.host.terrain.halfD * 2 };
+  }
+
+  private neighboursNote(count: number, limit: string): void {
+    this.host.toast(`${count === 1 ? 'Um ponto vizinho acompanhou' : `${count} pontos vizinhos acompanharam`} para manter ${limit}.`, 'info');
+  }
+
+  /** Atualiza as paradas das estações antes de fechar a entrada de histórico. */
+  private stations(): boolean {
+    const changed = syncStations(this.host.project, this.host.sim.net);
+    this.host.sim.setStops(this.host.project.stops);
+    return changed;
+  }
+
+  /** Peça sob o ponto do mapa: a de centro mais próximo dentro da própria área ocupada. */
+  private pickObjectFlat(): string | null {
+    if (!this.flat) return null;
+    let best: string | null = null;
+    let bestScore = 1;
+    for (const o of this.host.project.objects) {
+      const t = OBJECT_BY_ID.get(o.type);
+      if (!t) continue;
+      const reach = Math.max(t.radius * o.scale * 0.85, this.flatTol);
+      const score = Math.hypot(o.x - this.flat.x, o.z - this.flat.z) / reach;
+      if (score < bestScore) {
+        bestScore = score;
+        best = o.id;
+      }
+    }
+    return best;
+  }
+
+  /** Prévia em planta das ferramentas, para o mapa 2D. */
+  overlay2d(): Overlay2D {
+    const out: Overlay2D = { lines: [], ring: null, sel: null, handles: [], points: [] };
+    if (!this.active) return out;
+    for (const line of [this.preview, this.preview2]) {
+      const pts = line.userData.pts as Vec3[] | undefined;
+      if (line.visible && pts && pts.length > 1) out.lines.push({ pts, color: (line.material as THREE.LineBasicMaterial).color.getHex() });
+    }
+    if (this.ring.visible) {
+      out.ring = { x: this.ring.position.x, z: this.ring.position.z, r: this.ring.scale.x, color: (this.ring.material as THREE.MeshBasicMaterial).color.getHex() };
+    }
+    const sel = this.selection;
+    if (sel?.kind === 'objeto') {
+      const o = this.host.project.objects.find((x) => x.id === sel.id);
+      const t = o && OBJECT_BY_ID.get(o.type);
+      if (o && t) out.sel = { x: o.x, z: o.z, r: t.radius * o.scale };
+    }
+    const selKey = sel?.kind === 'ponto' ? sel.key : null;
+    for (const h of this.handles) {
+      out.handles.push({ x: h.mesh.position.x, z: h.mesh.position.z, selected: h.key === selKey, spur: h.owner === 'ramal' });
+    }
+    if (this.drawing) out.points = this.drawing;
+    return out;
+  }
+
   // --- Trilho -------------------------------------------------------------------
 
   private previewRail(rail: RailLayout, lineId: string): void {
@@ -553,6 +654,7 @@ export class EditorTools {
     const lost = host.project.rail.turnouts.filter((t) => !rail.turnouts.some((x) => x.id === t.id)).map((t) => t.id);
     const displaced = host.sim.trains.filter((tr) => tr.path.some((d) => lost.includes(host.sim.net.segments.get(d.seg)?.trackId ?? '')));
     applyRail(host.project, host.sim, rail);
+    this.stations();
     for (const tr of displaced) host.toast(`${tr.name} foi reposicionado na linha principal.`, 'info');
     host.history.push(snapshotEntry(label, host.project, host.sim, before, capture(host.project, host.sim), () => this.afterUndo()));
     this.issues = [];
@@ -614,8 +716,10 @@ export class EditorTools {
     const rail = cloneProject(this.host.project.rail);
     const pt = this.pointOf(rail, h);
     if (!pt) return;
+    const origin = { ...pt };
     pt.y = clamp(Math.round((pt.y + dir * 0.5) * 2) / 2, -1, 30);
-    this.commitRail(dir > 0 ? 'Subir ponto da via' : 'Descer ponto da via', rail, before);
+    const adjusted = accommodatePoint(rail, h, this.bench(), 'altura', origin).adjusted;
+    if (this.commitRail(dir > 0 ? 'Subir ponto da via' : 'Descer ponto da via', rail, before) && adjusted > 0) this.neighboursNote(adjusted, 'a rampa máxima de 4%');
   }
 
   removeLine(id: string): void {
@@ -795,6 +899,7 @@ export class EditorTools {
       const copy: SceneObject = { ...o, id: newId('obj'), x, z };
       host.project.objects.push(copy);
       this.selection = { kind: 'objeto', id: copy.id };
+      this.stations();
       host.history.push(snapshotEntry('Duplicar peça', host.project, host.sim, before, capture(host.project, host.sim), () => this.afterUndo()));
       host.objectsChanged();
       return;
@@ -810,6 +915,7 @@ export class EditorTools {
     if (sel.kind === 'objeto') {
       host.project.objects = host.project.objects.filter((o) => o.id !== sel.id);
       this.selection = null;
+      this.stations();
       host.history.push(snapshotEntry('Excluir peça', host.project, host.sim, before, capture(host.project, host.sim), () => this.afterUndo()));
       host.objectsChanged();
     } else if (sel.kind === 'ponto') {

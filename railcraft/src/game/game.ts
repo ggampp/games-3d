@@ -3,9 +3,9 @@
 import * as THREE from 'three';
 import { AudioEngine } from '../audio/audio';
 import { FixedClock } from '../core/clock';
-import { newId } from '../core/math';
+import { leftOf, newId } from '../core/math';
 import { History } from '../editor/history';
-import { TRAIN_FIT_MARGIN, syncTrainDefs } from '../editor/ops';
+import { TRAIN_FIT_MARGIN, benchIssue, pruneRoutes, syncTrainDefs } from '../editor/ops';
 import { EditorTools } from '../editor/tools';
 import { Project, StopData, cloneProject, createBlankProject, createDefaultProject } from '../project/project';
 import { buildSim, resetMotion } from '../project/runtime';
@@ -14,16 +14,16 @@ import type { TrackAnchor } from '../rail/layout';
 import { NetPos, anchorFor, lineDistance, pointOf, resolveAnchor } from '../rail/network';
 import { Assets, loadAssets } from '../render/assets';
 import { CAMERA_ORDER, CameraMode, CameraRig, CameraState, Subject } from '../render/cameras';
-import { Quality, Stage } from '../render/stage';
+import { PersonSpot, Quality, Stage } from '../render/stage';
 import { CARS, LOCOS, MAX_CARS, consistLength } from '../sim/catalog';
-import { Sim } from '../sim/sim';
-import { Train, headNetPos, placeTrain, setConsist } from '../sim/train';
+import { DERAIL_LATERAL, Sim } from '../sim/sim';
+import { Train, headNetPos, placeTrain, seats, setConsist } from '../sim/train';
 import { IndexedKV, MemoryKV, ProjectStore } from '../storage/store';
 import type { MapDynamic } from '../ui/map';
 import type { Actions, Mode, Tool, Units, ViewState } from '../ui/types';
 import { UI } from '../ui/ui';
 import { coffeeRows, scatterForest } from '../world/objects';
-import { Rect, Terrain, generateSerra } from '../world/terrain';
+import { Rect, Terrain, generateSerra, resizeTerrain } from '../world/terrain';
 import { OperationCard } from './card';
 
 interface Prefs {
@@ -35,6 +35,8 @@ interface Prefs {
   units: Units;
   muted: boolean;
   coachDone: boolean;
+  /** Descarrilar nas curvas em alta velocidade. */
+  derail: boolean;
 }
 
 interface Session {
@@ -42,7 +44,8 @@ interface Session {
   camera: CameraState;
   scale: number;
   activeId: string;
-  trains: { id: string; anchor: TrackAnchor; reverser: 1 | -1; lights: boolean; laps: number }[];
+  trains: { id: string; anchor: TrackAnchor; reverser: 1 | -1; lights: boolean; laps: number; delivered?: number }[];
+  delivered?: number;
 }
 
 const PREFS_KEY = 'linha-da-serra:preferencias';
@@ -62,7 +65,7 @@ type CoachKey = keyof typeof COACH;
 export class Game {
   project!: Project;
   sim!: Sim;
-  readonly terrain = new Terrain();
+  terrain = new Terrain();
   stage!: Stage;
   rig!: CameraRig;
   ui!: UI;
@@ -74,9 +77,14 @@ export class Game {
   private store!: ProjectStore;
   private assets!: Assets;
   mode: Mode = 'conducao';
+  /** Edição pelo mapa 2D (as ferramentas da oficina recebendo pontos do mapa). */
+  private mapEdit = false;
+  /** Oficina ou edição pelo mapa em curso: o tempo fica congelado. */
+  private editing = false;
+  private stopsKey = '';
   activeId = '';
   private everStarted = false;
-  private prefs: Prefs = { quality: 'equilibrada', dof: true, shadows: true, reducedMotion: false, perf: false, units: 'kmh', muted: false, coachDone: false };
+  private prefs: Prefs = { quality: 'equilibrada', dof: true, shadows: true, reducedMotion: false, perf: false, units: 'kmh', muted: false, coachDone: false, derail: true };
   private save: ViewState['save'] = { state: 'salvo', text: 'Sem alterações' };
   private saveTimer = 0;
   private saveFailedOnce = false;
@@ -91,6 +99,9 @@ export class Game {
   private coachSeen = new Set<CoachKey>();
   private coachDelay = 0;
   private uiHidden = false;
+  /** Estações escolhidas para uma rota em criação. */
+  private routeDraft: string[] | null = null;
+  private peopleKey = '';
   private unsub: (() => void)[] = [];
 
   async boot(): Promise<void> {
@@ -129,7 +140,9 @@ export class Game {
       get sim() {
         return game.sim;
       },
-      terrain: this.terrain,
+      get terrain() {
+        return game.terrain;
+      },
       stage: this.stage,
       rig: this.rig,
       history: this.history,
@@ -146,6 +159,25 @@ export class Game {
     };
 
     this.bindInput();
+    // No mapa, as ferramentas recebem o ponto do terreno direto, sem raio de câmera.
+    const flat = <T>(p: { x: number; z: number }, tol: number, fn: () => T): T => {
+      this.editor.flat = new THREE.Vector3(p.x, 0, p.z);
+      this.editor.flatTol = tol;
+      try {
+        return fn();
+      } finally {
+        this.editor.flat = null;
+        this.ui.map.setOverlay(this.editor.overlay2d());
+        this.uiTimer = Math.min(this.uiTimer, 0.03);
+      }
+    };
+    this.ui.map.edit = {
+      down: (p, tol, ev) => flat(p, tol, () => this.editor.down(ev)),
+      move: (p, tol, ev, dragging) => flat(p, tol, () => this.editor.move(ev, dragging)),
+      up: (p, tol, ev, wasClick) => flat(p, tol, () => this.editor.up(ev, wasClick)),
+      click: (p, tol, ev) => flat(p, tol, () => this.editor.click(ev)),
+      wheel: (ev) => this.editor.wheel(ev),
+    };
     this.card.onProgress = (step, done) => {
       this.audio.ui('confirma');
       this.ui.toast(done ? 'Cartão concluído: manobra no armazém.' : `Etapa ${step} de 3 concluída.`, 'ok');
@@ -174,8 +206,14 @@ export class Game {
     for (const off of this.unsub) off();
     this.unsub = [];
     this.project = project;
+    this.terrain = new Terrain(project.bench.width, project.bench.depth);
     if (!this.terrain.load(project.terrain)) generateSerra(this.terrain, project.seed);
+    this.rig.bounds = { halfW: this.terrain.halfW, halfD: this.terrain.halfD };
+    this.stopsKey = JSON.stringify(project.stops);
     this.sim = buildSim(project);
+    this.sim.derailEnabled = this.prefs.derail;
+    this.routeDraft = null;
+    this.peopleKey = '';
     this.wireSim();
     this.terrain.conform(this.sim.net);
     this.stage.setTerrain(this.terrain);
@@ -195,10 +233,12 @@ export class Game {
           tr.reverser = st.reverser === -1 ? -1 : 1;
           tr.lights = !!st.lights;
           tr.laps = Number(st.laps) || 0;
+          tr.delivered = Number(st.delivered) || 0;
         }
       }
       if (this.sim.train(session.activeId)) this.activeId = session.activeId;
       if ([0.5, 1, 2].includes(session.scale)) this.clock.scale = session.scale;
+      this.sim.delivered = Number(session.delivered) || 0;
     }
     // O regulador começa em 25% para o primeiro movimento ser imediato.
     const active = this.active;
@@ -238,6 +278,7 @@ export class Game {
       ...(this.project.region === 'serra-do-cafe' && this.project.forest.density > 0 ? coffeeRows(this.project.seed, this.sim.net, this.terrain) : []),
     ];
     this.stage.rebuildForest(items, this.terrain);
+    this.ui.map.setForest(items);
   }
 
   private scheduleForest(): void {
@@ -247,7 +288,7 @@ export class Game {
 
   private updateMapStatic(): void {
     const stops = this.sim.stops.map((s) => ({ ...(s as StopData), point: pointOf(this.sim.net, s.pos) }));
-    this.ui.map.setStatic(this.sim.net, stops, this.terrain);
+    this.ui.map.setStatic(this.sim.net, stops, this.terrain, this.project.objects);
   }
 
   railChanged(): void {
@@ -258,12 +299,25 @@ export class Game {
     this.stage.rebuildObjects(this.project.objects, this.terrain);
     for (const view of this.stage.trains.values()) view.update(this.sim.net, 1);
     this.scheduleForest();
+    this.stopsKey = JSON.stringify(this.project.stops);
+    pruneRoutes(this.project);
     this.updateMapStatic();
     this.markDirty();
   }
 
   objectsChanged(): void {
     this.stage.rebuildObjects(this.project.objects, this.terrain);
+    // Estações criam e removem paradas: plataformas e marcadores acompanham.
+    const key = JSON.stringify(this.project.stops);
+    if (key !== this.stopsKey) {
+      this.stopsKey = key;
+      this.sim.setStops(this.project.stops);
+      pruneRoutes(this.project);
+      this.stage.rebuildTrack(this.sim.net, this.terrain, this.project.stops);
+      this.updateMapStatic();
+    } else {
+      this.ui.map.setObjects(this.project.objects);
+    }
     this.scheduleForest();
     this.markDirty();
   }
@@ -271,7 +325,11 @@ export class Game {
   terrainChanged(rect: Rect | null, final: boolean): void {
     this.terrain.conform(this.sim.net);
     this.stage.terrainView?.update(rect ?? undefined);
-    if (!final) return;
+    if (!final) {
+      // O rio aparece no mapa enquanto o pincel passa.
+      if (this.mode === 'mapa') this.ui.map.setWater(this.terrain);
+      return;
+    }
     this.stage.rebuildTrack(this.sim.net, this.terrain, this.project.stops);
     this.stage.rebuildObjects(this.project.objects, this.terrain);
     this.scheduleForest();
@@ -323,7 +381,8 @@ export class Game {
       activeId: this.activeId,
       trains: this.sim.trains
         .filter((t) => t.path.length)
-        .map((t) => ({ id: t.id, anchor: anchorFor(this.sim.net, headNetPos(this.sim.net, t)), reverser: t.reverser, lights: t.lights, laps: t.laps })),
+        .map((t) => ({ id: t.id, anchor: anchorFor(this.sim.net, headNetPos(this.sim.net, t)), reverser: t.reverser, lights: t.lights, laps: t.laps, delivered: t.delivered })),
+      delivered: this.sim.delivered,
     };
     try {
       await this.store.saveSession(session);
@@ -398,6 +457,20 @@ export class Game {
       ev.on('horn', ({ train }) => this.audio.horn(train, this.proximity(train))),
       ev.on('started', ({ train }) => {
         if (train.id === this.activeId && this.coachKey === 'inicio') this.showCoach('conduzir', 1.2);
+      }),
+      ev.on('derailed', ({ train, speed }) => {
+        this.audio.world3d('batente', 1);
+        this.audio.world3d('engate', 0.9);
+        this.ui.toast(`${train.name} descarrilou na curva a ${Math.round(speed * 3.6)} km/h! Aperte Recolocar (X) e entre mais devagar.`, 'erro', 8000);
+        this.uiTimer = 0;
+      }),
+      ev.on('rerailed', ({ train }) => {
+        this.audio.ui('confirma');
+        this.ui.toast(`${train.name} de volta aos trilhos.`, 'ok', 2600);
+      }),
+      ev.on('routeBlocked', ({ train, stop }) => {
+        this.audio.ui('erro');
+        this.ui.toast(`${train.name} não tem caminho até ${stop.name}. Confira se a estação fica no mesmo circuito do trem.`, 'aviso', 7000);
       }),
     );
   }
@@ -476,7 +549,8 @@ export class Game {
     this.editor.frame();
     this.stage.track.setArrowsVisible(this.rig.mode !== 'cabine' || this.mode === 'oficina');
     const dofOk = this.mode !== 'oficina' && this.rig.mode !== 'cabine' && this.rig.mode !== 'bancada';
-    this.stage.render(this.rig.active, this.rig.focus, dofOk);
+    // Com o mapa em tela cheia a cena 3D fica coberta: não há o que desenhar.
+    if (!this.ui.mapCovers) this.stage.render(this.rig.active, this.rig.focus, dofOk);
     this.audio.update(realDt, this.sim.trains, (t) => this.proximity(t), this.clock.paused, this.rig.mode === 'cabine');
 
     if (this.coachDelay > 0 && !this.clock.paused) {
@@ -564,6 +638,8 @@ export class Game {
       }
     }
 
+    const stopName = new Map(this.project.stops.map((st) => [st.id, st.name]));
+    const stationLine = new Map(sim.stops.filter((st) => st.kind === 'estacao').map((st) => [st.id, net.segments.get(st.pos.seg)?.lineId ?? '']));
     const trains = sim.trains.map((tr, i) => {
       const line = net.lines.get(tr.lineId);
       const pos: NetPos | null = tr.path.length ? headNetPos(net, tr) : null;
@@ -602,12 +678,21 @@ export class Game {
         odometer: tr.odometer,
         lineDist: pos ? lineDistance(net, pos) : 0,
         lineLength: line?.length ?? 0,
+        riders: tr.riders.length,
+        seats: seats(tr),
+        delivered: tr.delivered,
+        routeId: tr.route?.id ?? null,
+        routeNext: tr.route ? (stopName.get(tr.route.stops[tr.route.index]) ?? null) : null,
+        derailed: tr.derailed,
+        curve: tr.lateral / DERAIL_LATERAL,
       };
     });
 
     const info = this.editor.info();
     const state: ViewState = {
       mode: this.mode,
+      mapEdit: this.mapEdit,
+      editing: this.editing,
       paused: this.clock.paused,
       everStarted: this.everStarted,
       scale: this.clock.scale,
@@ -635,16 +720,31 @@ export class Game {
         turnouts: this.project.rail.turnouts.map((t) => ({ id: t.id, name: t.name, kind: t.kind })),
         forest: this.project.forest.density,
         objects: this.project.objects.length,
+        bench: { ...this.project.bench },
       },
       settings: { quality: this.prefs.quality, dof: this.prefs.dof, shadows: this.prefs.shadows, reducedMotion: this.prefs.reducedMotion, perf: this.prefs.perf },
       stops: this.project.stops.map((s) => ({ id: s.id, name: s.name, kind: s.kind })),
+      routes: this.project.routes.map((r) => ({
+        id: r.id,
+        name: r.name,
+        stops: r.stops.map((id) => stopName.get(id) ?? '?'),
+        usable: !!active && r.stops.every((id) => stationLine.get(id) === active.lineId),
+      })),
+      routeDraft: this.routeDraft ? this.routeDraft.map((id) => stopName.get(id) ?? '?') : null,
+      stations: sim.stops.filter((st) => st.kind === 'estacao').map((st) => ({ id: st.id, name: st.name, waiting: sim.waiting.get(st.id)?.length ?? 0 })),
+      delivered: sim.delivered,
+      derailOn: this.prefs.derail,
     };
     this.ui.render(state);
 
     if (this.mode === 'mapa') {
+      this.ui.map.setOverlay(this.mapEdit ? this.editor.overlay2d() : null);
       this.ui.map.update({
         route,
         end,
+        stations: sim.stops
+          .filter((st) => st.kind === 'estacao')
+          .map((st) => ({ id: st.id, waiting: sim.waiting.get(st.id)?.length ?? 0, order: this.routeDraft ? this.routeDraft.indexOf(st.id) + 1 : 0 })),
         switches: net.switches.map((sw) => ({ id: sw.id, state: sw.state, locked: locked.has(sw.id) })),
         trains: sim.trains
           .filter((t) => t.path.length)
@@ -662,6 +762,8 @@ export class Game {
           }),
       });
     }
+
+    this.updatePeople();
 
     if (this.prefs.perf) {
       const sorted = [...this.frames].sort((a, b) => a - b);
@@ -712,11 +814,11 @@ export class Game {
       if (ev.ctrlKey || ev.metaKey) {
         if (key === 'z') {
           ev.preventDefault();
-          if (this.mode === 'oficina') ev.shiftKey ? a.redo() : a.undo();
+          if (this.editing) ev.shiftKey ? a.redo() : a.undo();
         } else if (key === 'y') {
           ev.preventDefault();
-          if (this.mode === 'oficina') a.redo();
-        } else if (key === 'd' && this.mode === 'oficina') {
+          if (this.editing) a.redo();
+        } else if (key === 'd' && this.editing) {
           ev.preventDefault();
           a.duplicateSelection();
         }
@@ -727,9 +829,14 @@ export class Game {
         a.hideUi();
         return;
       }
+      if (this.mode === 'mapa' && (key === '+' || key === '=' || key === '-' || key === '0')) {
+        if (key === '0') this.ui.map.fit();
+        else this.ui.map.zoomBy(key === '-' ? 1 / 1.3 : 1.3);
+        return;
+      }
       if (key === 'c') return a.cycleCamera();
       if (key === 'v') return a.setMode(this.mode === 'mapa' ? 'conducao' : 'mapa');
-      if (this.mode === 'oficina') {
+      if (this.editing) {
         if (key === 'escape') {
           if (this.editor.cancelGesture()) this.ui.toast('Gesto cancelado.', 'info', 1800);
         } else if (key === 'q') a.rotateSelection(-1);
@@ -774,27 +881,38 @@ export class Game {
     if (mode === this.mode) return;
     void this.audio.start();
     this.audio.ui('clique');
-    const wasBuild = this.mode === 'oficina';
+    const prev = this.mode;
+    this.mode = mode;
     if (mode === 'oficina') {
-      // Entrar na oficina congela o tempo e guarda o estado anterior.
-      this.pausedBeforeBuild = this.clock.paused;
       this.cameraBeforeBuild = this.rig.state;
+      if (this.rig.mode === 'cabine' || this.rig.mode === 'passagem' || this.rig.mode === 'acompanhar') this.rig.setMode('orbita');
+      if (this.coachKey === 'oficina' || (!this.prefs.coachDone && !this.coachSeen.has('construir'))) this.showCoach('construir');
+    } else if (prev === 'oficina') {
+      if (this.cameraBeforeBuild) this.rig.restore(this.cameraBeforeBuild);
+      this.cameraBeforeBuild = null;
+      if (this.coachKey === 'construir') this.showCoach('voltar');
+    }
+    this.syncEditing();
+    this.uiTimer = 0;
+  }
+
+  /** Liga ou desliga as ferramentas conforme o modo. Editar congela o tempo e guarda o estado anterior. */
+  private syncEditing(): void {
+    const want = this.mode === 'oficina' || (this.mode === 'mapa' && this.mapEdit);
+    if (want === this.editing) return;
+    this.editing = want;
+    if (want) {
+      this.pausedBeforeBuild = this.clock.paused;
       this.clock.paused = true;
       this.clock.discard();
-      if (this.rig.mode === 'cabine' || this.rig.mode === 'passagem' || this.rig.mode === 'acompanhar') this.rig.setMode('orbita');
       this.editor.enter();
-      if (this.coachKey === 'oficina' || (!this.prefs.coachDone && !this.coachSeen.has('construir'))) this.showCoach('construir');
-    } else if (wasBuild) {
+    } else {
       this.editor.leave();
       this.clock.paused = this.pausedBeforeBuild;
       this.clock.discard();
-      if (this.cameraBeforeBuild) this.rig.restore(this.cameraBeforeBuild);
-      this.cameraBeforeBuild = null;
+      this.ui.map.setOverlay(null);
       void this.saveNow();
-      if (this.coachKey === 'construir') this.showCoach('voltar');
     }
-    this.mode = mode;
-    this.uiTimer = 0;
   }
 
   // --- Ações da interface -----------------------------------------------------------
@@ -811,7 +929,7 @@ export class Game {
     };
     return {
       togglePause: () => {
-        if (this.mode === 'oficina') return;
+        if (this.editing) return;
         void this.audio.start();
         this.audio.ui('clique');
         this.clock.paused = !this.clock.paused;
@@ -840,7 +958,7 @@ export class Game {
           cmd({ type: 'assist', train: tr.id, value: !tr.assist.enabled });
           this.ui.toast(!tr.assist.enabled ? 'Parada assistida ligada: o trem freia sozinho na próxima parada.' : 'Parada assistida desligada.', 'info', 2600);
         }),
-      emergency: () => withTrain((tr) => cmd(tr.emergency ? { type: 'reset', train: tr.id } : { type: 'emergency', train: tr.id })),
+      emergency: () => withTrain((tr) => cmd(tr.derailed ? { type: 'rerail', train: tr.id } : tr.emergency ? { type: 'reset', train: tr.id } : { type: 'emergency', train: tr.id })),
       setMode: (mode) => this.setMode(mode),
       setCamera: (mode) => this.setCamera(mode),
       cycleCamera: () => {
@@ -875,6 +993,82 @@ export class Game {
         this.uiHidden = !this.uiHidden;
         this.ui.setHidden(this.uiHidden);
         if (!this.uiHidden) this.presentCoach();
+      },
+      startRoute: () => {
+        if (this.sim.stops.filter((st) => st.kind === 'estacao').length < 2) {
+          this.ui.toast('Uma rota precisa de pelo menos duas estações. Em Mapa → Editar → Cenário, coloque uma Estação perto da via.', 'aviso', 7000);
+          return;
+        }
+        if (this.mapEdit) {
+          this.mapEdit = false;
+          this.syncEditing();
+        }
+        if (this.mode !== 'mapa') this.setMode('mapa');
+        this.routeDraft = [];
+        this.audio.ui('clique');
+        this.ui.toast('Nova rota: toque nas estações do mapa, na ordem da viagem.', 'info', 5200);
+        this.uiTimer = 0;
+      },
+      finishRoute: () => {
+        const draft = this.routeDraft;
+        if (!draft || draft.length < 2) return;
+        if (this.project.routes.length >= 12) {
+          this.ui.toast('Limite de 12 rotas atingido. Exclua uma para criar outra.', 'aviso');
+          return;
+        }
+        const names = draft.map((id) => this.project.stops.find((st) => st.id === id)?.name ?? '?');
+        const name = `${names[0]} → ${names[names.length - 1]}${draft.length > 2 ? ` (${draft.length} estações)` : ''}`.slice(0, 80);
+        const route = { id: newId('rota'), name, stops: [...draft] };
+        this.project.routes.push(route);
+        this.routeDraft = null;
+        this.audio.ui('confirma');
+        this.ui.toast(`Rota criada: ${name}. Toque em Usar para o trem ativo segui-la.`, 'ok', 6000);
+        this.markDirty();
+        this.uiTimer = 0;
+      },
+      cancelRoute: () => {
+        this.routeDraft = null;
+        this.uiTimer = 0;
+      },
+      deleteRoute: (id) => {
+        const route = this.project.routes.find((r) => r.id === id);
+        if (!route) return;
+        this.project.routes = this.project.routes.filter((r) => r.id !== id);
+        for (const tr of this.sim.trains) if (tr.route?.id === id) cmd({ type: 'route', train: tr.id, route: null });
+        this.ui.toast(`Rota excluída: ${route.name}.`, 'info', 2600);
+        this.markDirty();
+        this.uiTimer = 0;
+      },
+      assignRoute: (id) =>
+        withTrain((tr) => {
+          if (!id) {
+            if (!tr.route) return;
+            cmd({ type: 'route', train: tr.id, route: null });
+            this.ui.toast(`${tr.name}: rota desligada. Agora quem dirige é você.`, 'info', 3200);
+            this.markDirty();
+            return;
+          }
+          const route = this.project.routes.find((r) => r.id === id);
+          if (!route) return;
+          const lines = new Map(this.sim.stops.map((st) => [st.id, this.sim.net.segments.get(st.pos.seg)?.lineId ?? '']));
+          if (!route.stops.every((st) => lines.get(st) === tr.lineId)) {
+            this.audio.ui('erro');
+            this.ui.toast(`${tr.name} circula em outro circuito: esta rota tem estações que ele não alcança.`, 'aviso', 6000);
+            return;
+          }
+          cmd({ type: 'route', train: tr.id, route: { id: route.id, stops: route.stops } });
+          this.audio.ui('confirma');
+          this.ui.toast(`${tr.name} na rota ${route.name}. ${this.clock.paused ? 'Aperte Iniciar para ele partir.' : 'Ele parte sozinho.'}`, 'ok', 5200);
+          this.markDirty();
+        }),
+      renameStop: (id) => {
+        const stop = this.project.stops.find((st) => st.id === id);
+        if (!stop) return;
+        void this.ui.prompt('Nome da estação', 'Nome', stop.name).then((name) => {
+          if (!name || name === stop.name) return;
+          stop.name = name;
+          this.stopsChanged(`Estação renomeada para ${name}.`);
+        });
       },
       removeStop: (id) => {
         const stop = this.project.stops.find((s) => s.id === id);
@@ -927,6 +1121,13 @@ export class Game {
           if (ok) this.editor.removeLine(id);
         });
       },
+      setMapEdit: (on) => {
+        this.mapEdit = on;
+        this.audio.ui('clique');
+        this.syncEditing();
+        this.uiTimer = 0;
+      },
+      resizeBench: (width, depth) => void this.resizeBench(width, depth),
       setForest: (density) => {
         this.project.forest.density = density;
         this.scheduleForest();
@@ -953,6 +1154,10 @@ export class Game {
       openBackups: () => void this.openBackups(),
       setSetting: (key, value) => {
         if (key === 'units') this.prefs.units = value === 'mph' ? 'mph' : 'kmh';
+        else if (key === 'derail') {
+          this.prefs.derail = !!value;
+          this.sim.derailEnabled = this.prefs.derail;
+        }
         else if (key === 'quality') this.prefs.quality = value as Quality;
         else (this.prefs[key] as boolean) = !!value;
         this.rig.reducedMotion = this.prefs.reducedMotion;
@@ -990,8 +1195,67 @@ export class Game {
     this.stopsChanged(`${stop.name} criada: espera de 8 s. Ligue a Parada assistida para o trem atendê-la.`);
   }
 
+  /** Toque numa estação do mapa: entra na rota em criação. */
+  stationClicked(id: string): void {
+    const stop = this.sim.stops.find((st) => st.id === id);
+    if (!stop) return;
+    const draft = this.routeDraft;
+    if (!draft) {
+      const n = this.sim.waiting.get(id)?.length ?? 0;
+      this.ui.toast(`${stop.name}: ${n === 0 ? 'ninguém esperando' : n === 1 ? '1 pessoa esperando' : `${n} pessoas esperando`}. Para ligar estações, use Nova rota.`, 'info', 3600);
+      return;
+    }
+    if (draft[draft.length - 1] === id) return;
+    const lineOf = (stopId: string): string => {
+      const st = this.sim.stops.find((x) => x.id === stopId);
+      return st ? (this.sim.net.segments.get(st.pos.seg)?.lineId ?? '') : '';
+    };
+    if (draft.length > 0 && lineOf(draft[0]) !== lineOf(id)) {
+      this.audio.ui('erro');
+      this.ui.toast(`${stop.name} fica em outro circuito, sem ligação com as estações já escolhidas.`, 'aviso', 5200);
+      return;
+    }
+    if (draft.length >= 12) {
+      this.ui.toast('Uma rota tem no máximo 12 estações.', 'aviso');
+      return;
+    }
+    draft.push(id);
+    this.audio.ui('clique');
+    this.uiTimer = 0;
+  }
+
+  /** Passageiros esperando: figuras nas plataformas, em lugares fixos por estação. */
+  private updatePeople(): void {
+    const sim = this.sim;
+    const stations = sim.stops.filter((st) => st.kind === 'estacao');
+    const key = stations.map((st) => `${st.id}:${sim.waiting.get(st.id)?.length ?? 0}:${st.pos.seg}:${st.pos.s.toFixed(0)}`).join('|');
+    if (key === this.peopleKey) return;
+    this.peopleKey = key;
+    const spots: PersonSpot[] = [];
+    for (const st of stations) {
+      const n = sim.waiting.get(st.id)?.length ?? 0;
+      const seg = sim.net.segments.get(st.pos.seg);
+      if (!n || !seg) continue;
+      const side = (st as StopData).side ?? 1;
+      let h = 0;
+      for (let i = 0; i < st.id.length; i += 1) h = (h * 31 + st.id.charCodeAt(i)) >>> 0;
+      for (let i = 0; i < n; i += 1) {
+        const seed = (h + i * 2654435761) >>> 0;
+        // A plataforma vai de 60 m atrás do marcador até 4 m à frente dele.
+        const s = Math.max(0.5, st.pos.s - 3 - ((seed % 997) / 997) * 52);
+        const p = seg.path.pointAt(s);
+        const left = leftOf(seg.path.tangentAt(s));
+        const lateral = side * (2.9 + (((seed >>> 10) % 100) / 100) * 2.1);
+        spots.push({ x: p.x + left.x * lateral, y: p.y + 0.62, z: p.z + left.z * lateral, seed: seed % 100000 });
+      }
+    }
+    this.stage.setPeople(spots);
+  }
+
   private stopsChanged(message: string): void {
     this.sim.setStops(this.project.stops);
+    pruneRoutes(this.project);
+    this.stopsKey = JSON.stringify(this.project.stops);
     this.stage.rebuildTrack(this.sim.net, this.terrain, this.project.stops);
     this.updateMapStatic();
     this.audio.ui('confirma');
@@ -1062,13 +1326,55 @@ export class Game {
   }
 
   private openProject(project: Project): void {
-    if (this.mode === 'oficina') {
+    if (this.editing) {
       this.editor.leave();
+      this.editing = false;
+      this.mapEdit = false;
       this.mode = 'conducao';
+      this.cameraBeforeBuild = null;
     }
     this.loadProject(project);
     void this.saveNow();
     this.uiTimer = 0;
+  }
+
+  /** Muda o tamanho do terreno a partir do centro, mantendo relevo, vias e peças. */
+  private async resizeBench(width: number, depth: number): Promise<void> {
+    const old = this.project.bench;
+    if (old.width === width && old.depth === depth) {
+      this.ui.toast('O terreno já tem esse tamanho.', 'info', 2400);
+      return;
+    }
+    const issue = benchIssue(this.project, { width, depth });
+    if (issue) {
+      this.audio.ui('erro');
+      this.ui.toast(issue, 'aviso', 7000);
+      return;
+    }
+    const ok = await this.ui.confirm(
+      'Mudar o tamanho do terreno',
+      `De ${old.width} × ${old.depth} m para ${width} × ${depth} m. O relevo, as vias e as peças ficam onde estão. O histórico de desfazer é limpo e uma cópia da maquete atual fica em Cópias guardadas.`,
+      'Mudar tamanho',
+    );
+    if (!ok) return;
+    try {
+      await this.store.backup(cloneProject(this.snapshotProject()), 'Antes de mudar o tamanho');
+    } catch {
+      // Sem espaço para a cópia: a mudança segue e pode ser revertida escolhendo o tamanho anterior.
+    }
+    this.terrain = resizeTerrain(this.terrain, width, depth, this.project.seed);
+    this.project.bench = { width, depth };
+    this.project.terrain = this.terrain.serialize();
+    this.rig.bounds = { halfW: this.terrain.halfW, halfD: this.terrain.halfD };
+    this.terrain.conform(this.sim.net);
+    this.stage.setTerrain(this.terrain);
+    this.history.clear();
+    this.rebuildWorld();
+    this.editor.refresh();
+    this.ui.map.fit();
+    this.audio.ui('confirma');
+    this.ui.toast(`Terreno com ${width} × ${depth} m.`, 'ok');
+    this.markDirty();
   }
 
   private async duplicateProject(): Promise<void> {

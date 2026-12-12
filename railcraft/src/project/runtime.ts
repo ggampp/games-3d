@@ -15,6 +15,8 @@ export function buildSim(project: Project): Sim {
     const pos = resolveAnchor(net, def.anchor) ?? firstPos(net, def.lineId);
     if (pos) {
       placeTrain(net, tr, pos, 1);
+      const route = def.routeId ? project.routes.find((r) => r.id === def.routeId) : undefined;
+      if (route) tr.route = { id: route.id, stops: [...route.stops], index: 0 };
       sim.trains.push(tr);
     }
   }
