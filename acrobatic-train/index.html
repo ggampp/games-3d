@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="index.css">
+  <link rel="stylesheet" href="src/ui/menu.css">
 </head>
 <body>
   <div id="app">
@@ -103,17 +104,11 @@
 
     <!-- Locomotive Driver Cab Console (Painel de Comando do Maquinista) -->
     <footer id="keyboard-hud" class="cab-console-panel">
-      <div class="cab-console-badge">
-        <span class="cab-badge-rivet"></span>
-        <span class="cab-badge-text">🚂 CABINE DO MAQUINISTA • COMANDOS FERROVIÁRIOS</span>
-        <span class="cab-badge-rivet"></span>
-      </div>
-
       <div class="cab-console-content">
         <!-- Front Bogie / Direction Guide -->
         <div class="bogie-control-group">
           <div class="bogie-title">
-            <span class="bogie-name">TRUQUE FRONTAL (AGULHA)</span>
+            <span class="bogie-name">FRENTE</span>
             <span class="bogie-track-indicator" id="front-track-label">AMV: VIA CENTRAL</span>
           </div>
           <div class="key-cluster">
@@ -126,14 +121,10 @@
 
         <!-- Cab Levers: Straighten, Whistle/Horn, Brake/Pause -->
         <div class="bogie-control-group">
-          <div class="bogie-title">
-            <span class="bogie-name">MANOBRA & CORNETA</span>
-            <span class="bogie-track-indicator">VÁLVULAS DE CABINE</span>
-          </div>
           <div class="key-cluster">
             <div class="key-cap" id="key-W">W<small>ALINHAR VIA</small></div>
-            <div class="key-cap" id="key-H">H<small>APITO AR</small></div>
-            <div class="key-cap" id="key-P">P<small>FREIO PARADA</small></div>
+            <div class="key-cap" id="key-H">H<small>APITO</small></div>
+            <div class="key-cap" id="key-P">P<small>PAUSA</small></div>
           </div>
         </div>
 
@@ -142,7 +133,7 @@
         <!-- Rear Bogie / Traction Axle -->
         <div class="bogie-control-group">
           <div class="bogie-title">
-            <span class="bogie-name">TRUQUE TRASEIRO (TRAÇÃO)</span>
+            <span class="bogie-name">TRASEIRA</span>
             <span class="bogie-track-indicator" id="rear-track-label">AMV: VIA CENTRAL</span>
           </div>
           <div class="key-cluster">
@@ -203,89 +194,52 @@
     </nav>
 
     <!-- Tutorial / Instructions Modal -->
-    <div id="tutorial-modal" class="overlay-modal">
-      <div class="modal-card start-menu-card">
-        <header class="start-menu-header">
-          <div class="start-badge">
-            <span class="start-badge-dot"></span>
-            <span>SIMULAÇÃO FERROVIÁRIA 3D • BITOLA TRIPLA</span>
-          </div>
-          <h1 class="modal-title">🚄 MANUAL DE OPERAÇÃO DO MAQUINISTA</h1>
-          <p class="modal-subtitle">Assuma a cabine de comando da composição de alta velocidade! Manobre os truques de forma independente pelas 3 vias paralelas e execute acrobacias aéreas!</p>
-        </header>
-
-        <div class="start-menu-grid">
-          <!-- Coluna Esquerda: Instruções de Pilotagem -->
-          <div class="start-col start-col-guide">
-            <div class="start-col-header">
-              <span class="start-col-icon">🎮</span>
-              <span>CONTROLES & MANOBRAS</span>
-            </div>
-
-            <div class="tutorial-keys-grid">
-              <div class="tut-key-box">
-                <div class="tut-key-header">🕹️ Truque Frontal</div>
-                <div class="tut-key-desc">Use <span class="tut-key-chip">A</span> e <span class="tut-key-chip">D</span> para desviar a agulha dianteira entre as 3 vias.</div>
-              </div>
-              <div class="tut-key-box">
-                <div class="tut-key-header">🕹️ Truque Traseiro</div>
-                <div class="tut-key-desc">Use <span class="tut-key-chip">←</span> <span class="tut-key-chip">→</span> ou <span class="tut-key-chip">J</span> <span class="tut-key-chip">L</span> para mudar o truque traseiro.</div>
-              </div>
-              <div class="tut-key-box">
-                <div class="tut-key-header">🤸 Desvio & Drift</div>
-                <div class="tut-key-desc">Vias diferentes geram <strong>Drift Contínuo</strong>! Rampa reta: <em>Backflip</em> | Rampa diagonal: <em>Barrel Roll</em>!</div>
-              </div>
-              <div class="tut-key-box">
-                <div class="tut-key-header">⌨️ Válvulas de Cabine</div>
-                <div class="tut-key-desc"><span class="tut-key-chip">W</span> Alinhar | <span class="tut-key-chip">H/Espaço</span> Apito | <span class="tut-key-chip">P</span> Freio | <span class="tut-key-chip">T</span> Trem.</div>
-              </div>
-            </div>
-
-            <div class="start-campaign-callout">
-              <span class="callout-icon">🏆</span>
-              <p class="callout-text"><strong>Campanha (9 Fases):</strong> Desvie de obras, trilhos partidos, pórticos e cruzamentos até o troféu. Chegar vivo libera a próxima fase!</p>
-            </div>
-          </div>
-
-          <!-- Coluna Direita: Central de Partida e Modos -->
-          <div class="start-col start-col-actions">
-            <div class="start-col-header">
-              <span class="start-col-icon">🚦</span>
-              <span>CENTRAL DE PARTIDA</span>
-            </div>
-
-            <p class="campaign-save-status" role="status"></p>
-
-            <button id="continue-campaign-btn" class="action-btn btn-primary start-continue-btn">CONTINUAR CAMPANHA</button>
-
-            <div class="start-modes-grid">
-              <button id="start-game-btn" class="action-btn btn-secondary start-mode-btn">
-                <span class="mode-icon">🗺️</span>
-                <span>ESCOLHER FASE</span>
-              </button>
-              <button id="start-infinite-btn" class="action-btn btn-secondary start-mode-btn">
-                <span class="mode-icon">⚡</span>
-                <span>MODO INFINITO</span>
-              </button>
-              <button id="start-online-btn" class="action-btn btn-secondary start-mode-btn">
-                <span class="mode-icon">🌐</span>
-                <span>CORRIDA ONLINE 1v1</span>
-              </button>
-              <button id="menu-store-btn" class="action-btn btn-secondary start-mode-btn">
-                <span class="mode-icon">🛍️</span>
-                <span>LOJA DE TRENS</span>
-              </button>
-            </div>
-          </div>
+    <section id="tutorial-modal" class="overlay-modal">
+      <div class="station">
+        <h1>ACROBATIC <span>TRAIN<i></i></span></h1>
+        <nav aria-label="Menu principal">
+          <button id="continue-campaign-btn">Jogar campanha</button>
+          <button id="start-game-btn"><svg viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg>Escolher fase</button>
+          <button id="start-infinite-btn"><svg viewBox="0 0 24 24"><path d="M12 12C5 -1 -3 17 7 17c4 0 6-10 10-10 9 0 2 18-5 5Z"/></svg>Modo infinito</button>
+          <button id="start-online-btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>Corrida online <small>1 × 1</small></button>
+          <button id="menu-store-btn"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="15" rx="4"/><path d="M5 11h14M8 14h2m4 0h2M8 18l-3 4m11-4 3 4"/></svg>Garagem</button>
+          <button id="manual-btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2l-2 2v1m0 2v2"/></svg>Como jogar</button>
+        </nav>
+        <p class="campaign-save-status" role="status"></p>
+        <div class="records">RECORDE <b id="menu-best"></b> <span>◆</span> <b id="menu-bank"></b> CRÉDITOS</div>
+        <div class="fleet">
+          <button id="prev-train" aria-label="Trem anterior">‹</button>
+          <img id="menu-preview" alt="">
+          <div aria-live="polite"><small id="menu-speed"></small><strong id="menu-train"></strong></div>
+          <button id="next-train" aria-label="Próximo trem">›</button>
         </div>
       </div>
-    </div>
+    </section>
+    <section id="manual" class="overlay-modal" hidden>
+      <div class="modal-card">
+        <h2 class="modal-title">Como jogar</h2>
+        <p>Desvie dos obstáculos e colete anéis. Mova as duas pontas para a mesma via para passar por trechos estreitos.</p>
+        <p><b>A / D</b> movem a frente. <b>← / →</b> movem a traseira. <b>W</b> alinha o trem e <b>S</b> centraliza.</p>
+        <p>Entre na rampa reto para um mortal ou na diagonal para um rolamento. No modo infinito, a primeira rampa fica no centro, aos 45 m. No solo, use <b>F</b> ou toque no botão de manobra para escolher o próximo salto. Pouse para ganhar o bônus.</p>
+        <p><b>P</b> pausa · <b>H</b> apita · <b>M</b> alterna o som. No celular, use os botões na tela. A corrida online usa o Cyber e saltos automáticos.</p>
+        <button id="manual-close" class="action-btn btn-primary">Voltar ao menu</button>
+      </div>
+    </section>
+    <button id="trick-btn" hidden>F · Automático</button>
 
     <!-- Pause Modal -->
     <section id="campaign-map-modal" class="overlay-modal" role="dialog" aria-modal="true" aria-labelledby="campaign-map-title" hidden>
       <div class="modal-card campaign-map-card">
-        <h2 id="campaign-map-title" class="modal-title">SUA VIAGEM</h2>
-        <p class="modal-subtitle">Complete uma fase para liberar a próxima. Compras e progresso ficam salvos separadamente.</p>
+        <header class="atlas-head">
+            <h2 id="campaign-map-title">ESCOLHER <em>FASE</em></h2>
+            <button id="map-menu-btn">‹ &nbsp; Menu</button>
+          </header>
+        <div class="atlas-nav">
+            <button data-filter="all" aria-pressed="true">Todas</button>
+            <button data-filter="main" aria-pressed="false">Campanha</button>
+            <button data-filter="extra" aria-pressed="false">Especiais <b>3</b></button>
+          </div>
+          <p id="atlas-summary"></p>
         <p class="campaign-save-status" role="status"></p>
         <div id="campaign-grid" class="campaign-grid"></div>
         <section id="campaign-gallery" class="campaign-gallery" aria-label="Galeria da campanha">
@@ -293,7 +247,6 @@
           <p id="campaign-gallery-trophy" class="campaign-gallery-trophy"></p>
           <ol id="campaign-gallery-list" class="campaign-gallery-list"></ol>
         </section>
-        <button id="map-menu-btn" class="action-btn btn-secondary">VOLTAR AO MENU</button>
       </div>
     </section>
     <section id="level-briefing-modal" class="overlay-modal" role="dialog" aria-modal="true" aria-labelledby="briefing-title" hidden>
@@ -413,10 +366,7 @@
     </div>
   </div>
 
-  <!-- Three.js (r128) -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-
-  <!-- Game Modules (ESM) -->
+  <script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
   <script type="module" src="src/core/game.js"></script>
 </body>
 </html>

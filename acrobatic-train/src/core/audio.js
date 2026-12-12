@@ -1,6 +1,6 @@
 /**
  * Procedural Web Audio Sound Engine for Acrobatic Train 3D
- * Synthesizes all SFX in real time without external audio files.
+ * Local ElevenLabs samples with a synthesized fallback during loading.
  */
 
 class SoundEngine {
@@ -52,6 +52,7 @@ class SoundEngine {
 
   toggleSound() {
     this.soundOn = !this.soundOn;
+    if (this.master) this.master.gain.value = this.soundOn ? this.volume : 0;
     return this.soundOn;
   }
 
@@ -118,12 +119,14 @@ class SoundEngine {
 
   // Stunt jump takeoff
   launch(spin) {
+    if (this.playSample('launch', 0.55)) return;
     this.playNoise('bandpass', 400, 3200, spin ? 0.45 : 0.35, 0.38, 0, 1.2);
     this.playTone('sawtooth', 180, 620, 0.25, 0.08);
   }
 
   // Heavy landing after aerial stunt
   bigLand() {
+    if (this.playSample('bigLand', 0.72)) return;
     this.playTone('sine', 115, 38, 0.3, 0.85);
     this.playNoise('lowpass', 1400, 300, 0.28, 0.45);
     this.playTone('square', 520, 470, 0.16, 0.06, 0.01);
@@ -132,6 +135,7 @@ class SoundEngine {
 
   // Ring collection chime
   point(level = 0) {
+    if (this.playSample('point', 0.24)) return;
     const baseFreqs = [880, 1047, 1319];
     const base = baseFreqs[Math.min(level, baseFreqs.length - 1)];
     this.playTone('triangle', base, base, 0.08, 0.24);
@@ -140,17 +144,20 @@ class SoundEngine {
 
   // Campaign trophy fanfare (respects mute like every tone)
   trophy() {
+    if (this.playSample('trophy', 0.72)) return;
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.playTone('triangle', f, f, 0.22, 0.3, i * 0.14));
     this.playTone('triangle', 1046.5, 1318.5, 0.6, 0.32, 0.6);
   }
 
   // Level-crossing bell when a gate ahead starts its warning
   gateBell() {
+    if (this.playSample('gateBell', 0.62)) return;
     for (let i = 0; i < 3; i++) this.playTone('triangle', 1568, 1480, 0.12, 0.18, i * 0.22);
   }
 
   // Two-tone alert when a maintenance wagon starts crossing
   wagonAlert() {
+    if (this.playSample('wagonAlert', 0.6)) return;
     this.playTone('square', 660, 660, 0.14, 0.08);
     this.playTone('square', 495, 495, 0.18, 0.08, 0.16);
   }
@@ -237,8 +244,17 @@ class SoundEngine {
     if (typeof window === 'undefined' || !this.actx || this.samplesLoaded) return;
     this.samplesLoaded = true;
     const samplesToLoad = {
+      trophy: '/assets/audio/trophy.mp3',
+      point: '/assets/audio/point.mp3',
+      crash: '/assets/audio/crash.mp3',
+      wagonAlert: '/assets/audio/wagonAlert.mp3',
+      gateBell: '/assets/audio/gateBell.mp3',
+      bigLand: '/assets/audio/bigLand.mp3',
+      launch: '/assets/audio/launch.mp3',
+      clack: '/assets/audio/clack.mp3',
       steam: '/assets/audio/whistle-steam.mp3',
       cyber: '/assets/audio/horn-cyber.mp3',
+      highspeed: '/assets/audio/horn-cyber.mp3',
       british: '/assets/audio/horn-british.mp3',
       class395: '/assets/audio/horn-british.mp3',
       passenger: '/assets/audio/horn-cyber.mp3',
@@ -309,6 +325,7 @@ class SoundEngine {
 
   // Derailment or crash blast
   crash() {
+    if (this.playSample('crash', 0.7)) return;
     this.playNoise('lowpass', 3000, 250, 0.9, 0.8);
     this.playTone('sawtooth', 320, 40, 0.6, 0.25);
     [0, 0.09, 0.2, 0.33].forEach((d, i) => {
@@ -318,6 +335,7 @@ class SoundEngine {
 
   // Rhythmic wheel joint clack
   clack() {
+    if (this.playSample('clack', 0.28)) return;
     this.playNoise('bandpass', 1600, 1200, 0.035, 0.14, 0, 2);
     this.playTone('sine', 190, 120, 0.05, 0.16);
   }

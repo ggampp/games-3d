@@ -1,3 +1,5 @@
+import { EXCURSIONS } from '../levels/level-config.js';
+const extraIds = new Set(EXCURSIONS.map(level => level.id));
 export const PROGRESS_KEY = 'acrobatic_train_campaign_v1';
 export const CONTENT_VERSION = 'm4-v1';
 export const TROPHY_ID = 'campaign-9-complete';
@@ -32,11 +34,17 @@ export class ProgressStore {
       this.data.results[id] = { completed: true, bestScore: result.bestScore, bestTimeS: result.bestTimeS, completions: validScore(result.completions) && result.completions > 0 ? result.completions : 1 };
     }
     this.data.highestUnlockedLevel = Math.min(9, Object.keys(this.data.results).length + 1);
-    if (version === 1 && ((value.highestUnlockedLevel !== undefined && value.highestUnlockedLevel !== this.data.highestUnlockedLevel) || Object.keys(results).some(id => !ids.includes(id) || !this.data.results[id]))) this.warning = 'Progresso inválido parcialmente recuperado. Compras preservadas.';
+    for (const id of extraIds) {
+      const r = results[id];
+      if (r?.completed === true && validScore(r.bestScore) && validTime(r.bestTimeS)) {
+        this.data.results[id] = { completed: true, bestScore: r.bestScore, bestTimeS: r.bestTimeS, completions: validScore(r.completions) && r.completions > 0 ? r.completions : 1 };
+      }
+    }
+    if (version === 1 && ((value.highestUnlockedLevel !== undefined && value.highestUnlockedLevel !== this.data.highestUnlockedLevel) || Object.keys(results).some(id => !this.data.results[id] || (!ids.includes(id) && !extraIds.has(id))))) this.warning = 'Progresso inválido parcialmente recuperado. Compras preservadas.';
     // The trophy is derived from nine valid official results; a stored flag alone never grants it.
-    this.data.achievements = Object.keys(this.data.results).length === 9 ? [TROPHY_ID] : [];
+    this.data.achievements = ids.every(id => this.data.results[id]) ? [TROPHY_ID] : [];
   }
-  canPlay(id) { return PLAYABLE_LEVELS.includes(id) && Number(id.slice(-2)) <= this.data.highestUnlockedLevel; }
+  canPlay(id) { return extraIds.has(id) || (PLAYABLE_LEVELS.includes(id) && Number(id.slice(-2)) <= this.data.highestUnlockedLevel); }
   continueLevelId() {
     for (const id of PLAYABLE_LEVELS) if (this.canPlay(id) && !this.data.results[id]) return id;
     return `level-0${Math.min(PLAYABLE_LEVELS.length, this.data.highestUnlockedLevel)}`;
@@ -46,8 +54,8 @@ export class ProgressStore {
     this.#seen.add(eventId);
     const previous = this.data.results[levelId];
     this.data.results[levelId] = { completed: true, bestScore: Math.max(previous?.bestScore ?? 0, score), bestTimeS: Math.min(previous?.bestTimeS ?? Infinity, timeS), completions: Math.min(Number.MAX_SAFE_INTEGER, (previous?.completions ?? 0) + 1) };
-    this.data.highestUnlockedLevel = Math.max(this.data.highestUnlockedLevel, Math.min(9, Number(levelId.slice(-2)) + 1));
-    if (Object.keys(this.data.results).length === 9 && !this.data.achievements.includes(TROPHY_ID)) this.data.achievements = [TROPHY_ID];
+    if (!extraIds.has(levelId)) this.data.highestUnlockedLevel = Math.max(this.data.highestUnlockedLevel, Math.min(9, Number(levelId.slice(-2)) + 1));
+    if (ids.every(id => this.data.results[id]) && !this.data.achievements.includes(TROPHY_ID)) this.data.achievements = [TROPHY_ID];
     if (!this.readOnly) {
       try { if (!this.storage) throw Error('unavailable'); this.storage.setItem(PROGRESS_KEY, JSON.stringify(this.data)); }
       catch { this.storageError = true; this.warning = 'Não foi possível salvar. O progresso foi mantido nesta sessão.'; }

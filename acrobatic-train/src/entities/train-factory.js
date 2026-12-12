@@ -1,3 +1,4 @@
+import * as THREE from '../../node_modules/three/build/three.module.js';
 /**
  * Train Factory & 3D Procedural Mesh Assembler for Acrobatic Train 3D
  * Assembles specialized 3D train models:
@@ -120,6 +121,22 @@ export const TRAIN_CATALOG = {
       handling: 'Composição de 12 Vagões',
       special: '12 Carros & Bônus de Pontuação x1.5'
     }
+  },
+  vulcao: {
+    id: 'vulcao', name: 'Vulcão GT', subtitle: 'Diesel de montanha',
+    price: 0, unlockedDefault: true, badge: 'LIVRE', accentColor: '#ff9042',
+    description: 'Cabine elevada, grades de ventilação e pintura laranja. Acelera rápido na saída e tem limite menor no infinito.',
+    whistleType: 'diesel', maxCars: 1,
+    gameplay: { maxSpeedMps: 76 / 3.6, accelerationMps2: 0.62 },
+    specs: { speed: '76 km/h', accel: 'Forte', special: 'Arrancada rápida' }
+  },
+  aurora: {
+    id: 'aurora', name: 'Aurora X', subtitle: 'Expresso polar',
+    price: 0, unlockedDefault: true, badge: 'LIVRE', accentColor: '#62ffd6',
+    description: 'Carroceria turquesa com cabine panorâmica e aletas traseiras. Ganha velocidade aos poucos no infinito.',
+    whistleType: 'highspeed', maxCars: 1,
+    gameplay: { maxSpeedMps: 89 / 3.6, accelerationMps2: 0.28 },
+    specs: { speed: '89 km/h', accel: 'Progressiva', special: 'Alta velocidade' }
   }
 };
 
@@ -250,6 +267,51 @@ export function buildTrainBody(trainId, constants) {
   };
 
   switch (trainId) {
+    case 'vulcao':
+    case 'aurora': {
+      const diesel = trainId === 'vulcao';
+      const shell = std(diesel ? 0xff5314 : 0x00bcae, 0.26, 0.34);
+      const glass = std(0x102441, 0.38, 0.16);
+      const frame = std(0x293244, 0.45, 0.44);
+      const trim = std(0xffedcd, 0.26, 0.37);
+      const glow = std(0xffffff, 0.1, 0.18, { emissive: diesel ? 0xffaa22 : 0x24ffdf });
+      const tail = std(0xff3524, 0.1, 0.3, { emissive: 0xff1f12 });
+      const end = CAR_LEN / 2;
+      const part = (w,h,d,mat,x,y,z=0) => add(box(w,h,d),mat,x,BODY_Y+y,z);
+      function hull(points, depth, material) {
+        const profile = new THREE.Shape(points.map(([x,y]) => new THREE.Vector2(x,y)));
+        const geo = new THREE.ExtrudeGeometry(profile, { depth: depth - 0.12, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 3 });
+        return add(geo, material, 0, BODY_Y, -depth / 2 + 0.06);
+      }
+      part(CAR_LEN,0.24,CAR_W,frame,0,0.12);
+      if (diesel) {
+        part(CAR_LEN-0.18,1.12,1.38,shell,0,0.78);
+        part(2.35,1.35,1.68,shell,2.45,0.96);
+        part(2.22,0.6,1.64,glass,2.45,1.84);
+        part(2.54,0.15,1.84,trim,2.45,2.18);
+        for (const x of [-3,-1.3]) {
+          add(cyl(0.55,0.12),frame,x,BODY_Y+1.38,0);
+          add(cyl(0.38,0.14),glass,x,BODY_Y+1.38,0);
+        }
+        for (let i=0; i<10; i++) part(0.1,0.58,1.42,frame,-3.8+i*0.35,0.94);
+        part(0.12,0.62,1.2,frame,-end+0.06,0.93);
+      } else {
+        hull([[-end,0.25],[end,0.25],[end-0.28,0.72],[2,1.32],[-end,1.32]],1.62,shell);
+        hull([[-end,1.34],[2,1.34],[0.45,2],[-end+0.65,2]],1.51,glass);
+        part(4.5,0.1,1.36,trim,-1.7,2.06);
+        for (const side of [-1,1]) {
+          part(1.8,0.64,0.1,shell,-3.72,1.95,side*0.76).rotation.z=-0.32;
+        }
+        part(0.12,0.12,1.52,glow,-end-0.04,1.25);
+      }
+      for (const side of [-1,1]) {
+        part(CAR_LEN-0.2,0.13,0.06,diesel ? trim : glow,0,0.44,side*0.84);
+        part(0.12,0.15,0.36,tail,-end,0.52,side*0.53);
+        part(0.15,0.14,0.3,glow,end-0.1,0.5,side*0.52);
+      }
+      trainMeta.accentColor = TRAIN_CATALOG[trainId].accentColor;
+      break;
+    }
     case 'steam': {
       // ==========================================
       // 1. STEAM TRAIN 1880 (MARIA-FUMAÇA)
@@ -288,7 +350,7 @@ export function buildTrainBody(trainId, constants) {
       add(cyl(0.24, 0.95, 16), ironMat, chimX, chimBaseY + 0.45, 0);
       // Flared brass lip
       add(cyl(0.35, 0.18, 16), brassMat, chimX, chimBaseY + 0.95, 0);
-      trainMeta.chimneyPos.set(chimX, chimBaseY + 1.05, 0);
+      trainMeta.chimneyPos.set(1.95, RAIL_TOP + 2.8, 0);
 
       // Steam Dome (High dome with safety valve)
       const domeX = 0.4;
@@ -555,7 +617,7 @@ export function buildTrainBody(trainId, constants) {
 
     default: // 'cyber' - Original Cyber Shinkansen
     {
-      const cyberBodyMat = std(0xdfe6ed, 0.8, 0.2);
+      const cyberBodyMat = std(0xdfe6ed, 0.27, 0.32);
       const cyberBandMat = std(0x00f2fe, 0.2, 0.3, { emissive: 0x00f2fe, emissiveIntensity: 0.8 });
       const cyberDarkMat = std(0x181e26, 0.8, 0.3);
 
@@ -564,6 +626,16 @@ export function buildTrainBody(trainId, constants) {
       const mainBody = add(box(CAR_LEN, SIDE_H, CAR_W), cyberBodyMat, 0, BODY_Y + SIDE_H / 2, 0);
       trainMeta.bodyMeshes.push(mainBody);
 
+      // Rear cab and signal bar are visible in chase view.
+      add(box(0.09,0.75,1.55),cyberDarkMat,rearBaseX-0.04,BODY_Y+1.23,0);
+      add(box(0.11,0.085,1.56),cyberBandMat,rearBaseX-0.045,BODY_Y+0.8,0);
+      add(box(CAR_LEN-0.35,0.11,1.34),cyberDarkMat,0,BODY_Y+SIDE_H+0.04,0);
+      const rearLamp = std(0xff3b24,0.2,0.3,{emissive:0xff2200});
+      for (const side of [-1,1]) {
+        add(box(0.12,0.13,0.34),rearLamp,rearBaseX,BODY_Y+0.38,side*0.51);
+        add(box(CAR_LEN-0.32,0.54,0.05),cyberDarkMat,0,BODY_Y+1.25,side*W2);
+        add(box(CAR_LEN-0.5,0.055,0.13),cyberBandMat,0,BODY_Y+SIDE_H+0.09,side*0.53);
+      }
       const noseLower = add(box(1.2, 0.78, CAR_W - 0.04), cyberBodyMat, noseBaseX + 0.52, BODY_Y + 0.4, 0);
       trainMeta.bodyMeshes.push(noseLower);
       const noseUpper = add(box(0.9, 0.5, CAR_W - 0.1), cyberBodyMat, noseBaseX + 0.38, BODY_Y + 0.92, 0);

@@ -11,6 +11,8 @@ const MIME_TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.glb': 'model/gltf-binary',
+  '.woff2': 'font/woff2',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml',
@@ -129,12 +131,12 @@ wss.on('connection', ws => {
 const shutdown = () => { for (const ws of wss.clients) ws.terminate(); wss.close(); server.close(() => process.exit(0)); };
 process.on('SIGTERM', shutdown); process.on('SIGINT', shutdown);
 
-server.listen(PORT, () => {
+server.listen(PORT, process.env.HOST || undefined, () => {
   console.log(`\n🚀 Acrobatic Train 3D rodando em: http://localhost:${PORT}`);
   console.log(`🎮 Controles pelo Teclado:`);
   console.log(`   - Vagão Dianteiro: [A] Esquerda | [D] Direita`);
   console.log(`   - Vagão Traseiro:  [←] Esquerda | [→] Direita (ou [J] / [L])`);
   console.log(`   - Alinhar Trem:    [W] (ou [↑])`);
   console.log(`   - Centralizar:     [S] (ou [↓])`);
-  console.log(`   - Iniciar/Retry:   [Espaço] ou [Enter]\n`);
+  console.log(`   - Escolher manobra: [F] · Reiniciar:   [Espaço] ou [Enter]\n`);
 });

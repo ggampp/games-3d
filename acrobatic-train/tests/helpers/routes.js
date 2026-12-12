@@ -21,3 +21,10 @@ export const OPEN_GATE_ROUTE = [{ atM: 60, front: -1, rear: -1 }, { atM: 380, fr
 export const L6_AIR_ROUTE = [{ atM: 60, front: 1, rear: 1 }, { atM: 230, front: -1, rear: -1 }, { atM: 440, front: 1, rear: 1 }, { atM: 700, front: 0, rear: 0 }, { atM: 880, front: 1, rear: 1 }];
 export const AIR_ROUTE = [{ atM: 340, front: 1, rear: 0 }, { atM: 445, front: 0, rear: 0 }, { atM: 645, front: -1, rear: -1 }];
 export const ZERO_SCORE_ROUTE = [{ atM: 55, front: 1, rear: 1 }, { atM: 230, front: -1, rear: -1 }, { atM: 415, front: 1, rear: 1 }];
+
+const switches = rows => rows.map(([atM,lane]) => ({ atM,front:lane,rear:lane }));
+export const EXPRESS_ROUTES = {
+  'level-10': switches([[50,-1],[550,0],[705,1]]),
+  'level-11': switches([[60,-1],[200,0],[330,1],[485,-1],[770,0],[900,-1],[1030,1]]),
+  'level-12': switches([[60,1],[195,0],[330,-1],[590,0],[725,1],[855,-1],[980,0],[1240,-1],[1360,1]])
+};

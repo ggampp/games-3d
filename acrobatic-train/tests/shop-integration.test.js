@@ -12,7 +12,7 @@ const storage = initial => {
 };
 
 test('M0-T01: catalog profiles use numeric SI units and preserve requested prices', () => {
-  assert.deepEqual(Object.values(TRAIN_CATALOG).map(t => t.price), [0, 50, 100, 1000, 2000]);
+  assert.deepEqual(Object.values(TRAIN_CATALOG).map(t => t.price), [0, 50, 100, 1000, 2000, 0, 0]);
   for (const train of Object.values(TRAIN_CATALOG)) {
     const profile = getTrainGameplayProfile(train.id);
     assert.equal(profile.totalCars, train.maxCars);
@@ -30,7 +30,7 @@ test('M0-T02: saves load independently, preserve zero and recover corrupt owned 
     const store = storage({ [SHOP_KEYS.bank]: String(bank), [SHOP_KEYS.best]: '95', [SHOP_KEYS.owned]: '["cyber","steam"]', [SHOP_KEYS.selected]: 'steam' });
     const shop = new ShopState(store);
     assert.equal(shop.bank, bank); assert.equal(shop.best, 95); assert.equal(shop.selected, 'steam');
-    assert.deepEqual(shop.owned, ['cyber', 'steam']);
+    assert.deepEqual(shop.owned, ['cyber', 'vulcao', 'aurora', 'steam']);
     assert.equal(store.map.size, 4); // Load does not rewrite legacy keys.
   }
   const shop = new ShopState(storage({ [SHOP_KEYS.bank]: '2000', [SHOP_KEYS.best]: '42', [SHOP_KEYS.owned]: '{', [SHOP_KEYS.selected]: 'class395' }));

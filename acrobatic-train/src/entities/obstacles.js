@@ -17,7 +17,7 @@ export function createWorkBarrier(Three, { length = 1.6, width = 2.2, height = 3
 
 const shade = o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; };
 /** Railway gate: post, striped boom and warning lights driven by the simulation cycle. */
-export function createRailGate(Three, gate) {
+export function createRailGate(Three, gate, models) {
   const group = new Three.Group(), red = new Three.MeshStandardMaterial({ color: 0xd62839, roughness: 0.5 });
   const white = new Three.MeshStandardMaterial({ color: 0xf4f4f4, roughness: 0.5 });
   const lamp = new Three.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2020, emissiveIntensity: 0 });
@@ -33,6 +33,10 @@ export function createRailGate(Three, gate) {
     const bar = new Three.Mesh(new Three.BoxGeometry(GATE.boomRadius * 2, GATE.boomRadius * 2, piece), i % 2 ? white : red);
     bar.position.z = piece * (i + 0.5); arm.add(bar);
   }
+  models?.fit('boom', group, arm, [GATE.thickness, GATE.boomRadius*2, GATE.boomLength],
+    [0,0,GATE.boomLength/2], { hide: [...arm.children] });
+  models?.fit('pole', group, group, [GATE.postRadius*2, GATE.postHeight, GATE.postRadius*2],
+    [0,GATE.postHeight/2,gate.pivotLat], {hide:[post]});
   pivot.add(arm); group.add(pivot); group.traverse(shade);
   const update = timeS => {
     const cycle = gateCycle(gate, timeS);
@@ -44,12 +48,14 @@ export function createRailGate(Three, gate) {
   return { group, movers: [arm], update, dispose: () => disposeObject(group) };
 }
 /** Gantry: side panels and lintel from the same boxes used by the collider, plus a downward arrow over the opening. */
-export function createGantry(Three, gantry) {
+export function createGantry(Three, gantry, models) {
   const group = new Three.Group(), steel = new Three.MeshStandardMaterial({ color: 0x9aa5b4, metalness: 0.35, roughness: 0.5, emissive: 0x1c2733, emissiveIntensity: 0.6 });
   const sign = new Three.MeshStandardMaterial({ color: 0x0b3d1f, emissive: 0x2bd96b, emissiveIntensity: 0.9, side: Three.DoubleSide });
   for (const box of gantryBoxes(gantry)) {
     const mesh = new Three.Mesh(new Three.BoxGeometry(box.length, box.yMax - box.yMin, box.width), steel);
     mesh.position.set(0, (box.yMin + box.yMax) / 2, box.lat); group.add(mesh);
+    if (box.yMin === 0) models?.fit('panel', group, group, [box.length, box.yMax, box.width],
+      mesh.position.toArray(), {hide:[mesh]});
   }
   const arrow = new Three.Shape(); arrow.moveTo(-0.45, 0.5); arrow.lineTo(0.45, 0.5); arrow.lineTo(0, -0.35); arrow.closePath();
   const marker = new Three.Mesh(new Three.ShapeGeometry(arrow), sign);
@@ -58,7 +64,7 @@ export function createGantry(Three, gantry) {
   return { group, movers: [], update: () => '', dispose: () => disposeObject(group) };
 }
 /** Maintenance wagon on a perpendicular spur; the ground arrow shows its travel direction. */
-export function createMaintenanceWagon(Three, wagon) {
+export function createMaintenanceWagon(Three, wagon, models) {
   const group = new Three.Group(), body = new Three.Group();
   const paint = new Three.MeshStandardMaterial({ color: 0xff8c1a, roughness: 0.55 });
   const dark = new Three.MeshStandardMaterial({ color: 0x1c2229, roughness: 0.8 });
@@ -70,6 +76,8 @@ export function createMaintenanceWagon(Three, wagon) {
     const wheel = new Three.Mesh(new Three.CylinderGeometry(wheelH / 2, wheelH / 2, 0.2, 12), dark);
     wheel.rotation.z = Math.PI / 2; wheel.position.set(x, wheelH / 2, z); body.add(wheel);
   }
+  models?.fit('wagon', group, body, [WAGON.depth, WAGON.height, WAGON.length],
+    [0,WAGON.height/2,0], { hide: [...body.children], reverse: wagon.side > 0 });
   const beacon = new Three.Mesh(new Three.CylinderGeometry(0.18, 0.18, 0.25, 12), beaconMat);
   beacon.position.y = WAGON.height + 0.125; body.add(beacon);
   for (const x of [-0.75, 0.75]) {

@@ -44,3 +44,16 @@ export function stepAcrobatics({ dist, speed, dt, ends, moves, jump, riding, ram
   }
   return { slant, half, jy, jPitch, lf: Math.max(moveLift(moves.front), rh.front), lr: Math.max(moveLift(moves.rear), rh.rear), events };
 }
+
+// Choose before launch. The pose never changes the collision envelope or flight time.
+export const TRICKS = [
+  { name: 'Automático', bonus: 0 },
+  { name: 'Giro 360°', axis: [0, 1, 0], turns: 1, bonus: 15 },
+  { name: 'Rolamento duplo', axis: [1, 0, 0], turns: 2, bonus: 25 },
+  { name: 'Parafuso', axis: [1, 0.65, 0], turns: 2, bonus: 35 }
+];
+export function flightTrick(index, spin) {
+  if (index) return TRICKS[index];
+  return { name: spin ? 'Barrel roll 360°' : 'Backflip vertical',
+    axis: spin ? [1, 0, 0] : [0, 0, 1], turns: 1, bonus: 0 };
+}

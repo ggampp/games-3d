@@ -2,6 +2,7 @@
 export function disposeObject(root) {
   const geometries = new Set(), materials = new Set(), textures = new Set();
   root.traverse(object => {
+    if (object.userData?.sharedModel) return;
     if (object.geometry) geometries.add(object.geometry);
     for (const material of Array.isArray(object.material) ? object.material : [object.material]) if (material) materials.add(material);
   });

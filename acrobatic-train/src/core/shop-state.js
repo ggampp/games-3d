@@ -29,7 +29,8 @@ export class ShopState {
     this.bank = integer(read(SHOP_KEYS.bank), 50);
     let owned = [];
     try { owned = JSON.parse(read(SHOP_KEYS.owned) || '[]'); } catch { /* Recover this key independently. */ }
-    this.owned = [...new Set(['cyber', ...(Array.isArray(owned) ? owned.filter(id => Object.hasOwn(TRAIN_CATALOG, id)) : [])])];
+    const defaults = Object.values(TRAIN_CATALOG).filter(train => train.unlockedDefault).map(train => train.id);
+    this.owned = [...new Set([...defaults, ...(Array.isArray(owned) ? owned.filter(id => Object.hasOwn(TRAIN_CATALOG, id)) : [])])];
     const selected = read(SHOP_KEYS.selected);
     this.selected = this.owned.includes(selected) ? selected : 'cyber';
   }

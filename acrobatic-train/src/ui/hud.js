@@ -1,10 +1,14 @@
+import { Dialogs } from './dialogs.js';
+
+import { TRAIN_CATALOG } from '../entities/train-factory.js';
+export const previewImages = Object.fromEntries(Object.keys(TRAIN_CATALOG).map(id =>
+  [id, `/assets/images/trains/${id}-muse.jpg`]));
+
 /**
  * Decoupled HUD Manager for Acrobatic Train 3D
  * Throttles DOM updates to avoid layout thrashing during the 60fps render loop.
  * (Rule 3 compliant: No direct DOM mutation in physics loop)
  */
-
-import { Dialogs } from './dialogs.js';
 
 export class HudManager {
   constructor() {
@@ -81,6 +85,11 @@ export class HudManager {
     if (val < -1) return 'AMV: Via 1 (Esq)';
     if (val > 1) return 'AMV: Via 3 (Dir)';
     return 'AMV: Via Central';
+  }
+
+  clearStunt() {
+    clearTimeout(this.stuntTimer);
+    this.stuntBanner?.classList.remove('show');
   }
 
   showStunt(message, aiTitle = null) {
@@ -288,14 +297,6 @@ export class HudManager {
     if (!this.storeGrid) return;
     this.updateCoins(bankPoints);
     this.storeGrid.innerHTML = '';
-
-    const previewImages = {
-      cyber: '/assets/images/trains/cyber_shinkansen.jpg',
-      steam: '/assets/images/trains/steam_train_1880.jpg',
-      passenger: '/assets/images/trains/passenger_express.jpg',
-      highspeed: '/assets/images/trains/aero_highspeed.jpg',
-      class395: '/assets/images/trains/class395_javelin.jpg'
-    };
 
     const previewIcons = {
       cyber: '🚄',

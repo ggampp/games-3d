@@ -87,6 +87,9 @@ export class KeyboardController {
         break;
 
       // Locomotive Horn / Whistle
+      case 'KeyF':
+        this.handlers.onTrick?.();
+        break;
       case 'KeyH':
         e.preventDefault();
         this.handlers.onHorn?.();

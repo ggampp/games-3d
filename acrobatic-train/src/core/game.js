@@ -1,3 +1,6 @@
+import { MuseAssets } from '../entities/muse-trains.js';
+import { alpineGrove, ballastTexture } from '../scene/alpine.js';
+import * as THREE from '../../node_modules/three/build/three.module.js';
 /**
  * Acrobatic Train 3D - High-Octane Engine & Gameplay Coordinator
  * Features:
@@ -19,7 +22,7 @@ import { ShopState, getTrainGameplayProfile } from './shop-state.js';
 import { FixedClock } from './fixed-clock.js';
 import { createRng } from './rng.js';
 import { RunSession } from '../levels/campaign.js';
-import { LEVEL_ONE, LEVELS, getLevel, createLevelContent, getWarning } from '../levels/level-config.js';
+import { LEVEL_ONE, ALL_LEVELS, getLevel, createLevelContent, getWarning } from '../levels/level-config.js';
 import { ProgressStore } from './progress-store.js';
 import { CampaignUi } from '../ui/campaign-ui.js';
 import { createWorkBarrier, OBSTACLE_MESHES } from '../entities/obstacles.js';
@@ -27,7 +30,8 @@ import { HazardWorld } from '../physics/hazards.js';
 import { OnlineClient, SnapshotBuffer, TICK_MS } from '../network/online-client.js';
 import { contentHash } from '../network/protocol.js';
 import { OnlineUi } from '../ui/online-ui.js';
-import { stepAcrobatics, TRAIN_GEOMETRY, JUMP_SETTINGS } from '../physics/acrobatics.js';
+import { setupMenu } from "../ui/menu.js";
+import { TRICKS, flightTrick, stepAcrobatics, TRAIN_GEOMETRY, JUMP_SETTINGS } from '../physics/acrobatics.js';
 import { segAt, trackRetention } from '../entities/track.js';
 import { ease, easeD, moveLift, targetMove, stepMove } from '../physics/train-motion.js';
 import { gapUnder as containsGap, hitsBarrier, hitsPole, canCollect } from '../physics/collisions.js';
@@ -55,8 +59,7 @@ import { TransformInterpolation } from '../scene/interpolation.js';
   const RAIL_H = 0.14;
   const RAIL_TOP = RAIL_BASE + RAIL_H;
 
-  const BLUR_N = 5;
-  const BLUR_A = 1 - Math.pow(0.05, 1 / BLUR_N);
+
 
   // Train Carriage Geometry
   const BOGIE = TRAIN_GEOMETRY.bogie;
@@ -127,10 +130,9 @@ import { TransformInterpolation } from '../scene/interpolation.js';
   // Vectors
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   const UP = V(0, 1, 0);
-  const SPIN_AXIS = V(1, 0, 0);
+
   const FLIP_AXIS = V(0, 0, 1);
-  const FLIP_TURNS = 1;
-  const FLIP_DIR = 1;
+
 
   const rnd = (a, b) => a + Math.random() * (b - a);
   let trackRandom = createRng('infinite-initial');
@@ -147,7 +149,7 @@ import { TransformInterpolation } from '../scene/interpolation.js';
   const progress = new ProgressStore(storage);
   // Online rooms may pick any shipped phase; it never unlocks or writes the solo campaign.
   const run = new RunSession({ canStartLevel: level => getLevel(level.id) === level && (selectedMode === 'online' || progress.canPlay(level.id)) });
-  const campaignUi = new CampaignUi(hud, progress, LEVELS);
+  const campaignUi = new CampaignUi(hud, progress, ALL_LEVELS);
   let selectedLevelId = progress.continueLevelId();
   let selectedMode = 'campaign';
   let activeLevel = LEVEL_ONE;
@@ -267,16 +269,17 @@ import { TransformInterpolation } from '../scene/interpolation.js';
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setClearColor(0x0a0e17);
   renderer.shadowMap.enabled = !window.__TRAIN_TEST_CONFIG__?.disableShadows;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
 
+  const models = new MuseAssets();
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0x0a101d, 0.0028);
+  scene.fog = new THREE.FogExp2(0xf4b69b, 0.0055);
 
   const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 3000);
 
   // Cinematic Lighting
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x1b2838, 0.45));
-  const sun = new THREE.DirectionalLight(0xfff5e6, 0.95);
+  scene.add(new THREE.HemisphereLight(0xdbedff, 0xffbf95, 1.65));
+  const sun = new THREE.DirectionalLight(0xffdfad, 2.25);
   sun.position.set(8, 20, 10);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -289,37 +292,70 @@ import { TransformInterpolation } from '../scene/interpolation.js';
 
   // Background Environment & Mountains
   const bg = new THREE.Group();
+  let paintSky;
   {
-    const R = 2600, geo = new THREE.SphereGeometry(R, 32, 16);
-    const pos = geo.attributes.position, col = [];
-    const top = new THREE.Color(0x050b14), hor = new THREE.Color(0x0e2238), c = new THREE.Color();
-    for (let i = 0; i < pos.count; i++) {
-      c.copy(hor).lerp(top, Math.pow(Math.max(0, pos.getY(i) / R), 0.6));
-      col.push(c.r, c.g, c.b);
-    }
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    const sky = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, depthTest: false, depthWrite: false }));
+    const R = 2600, geo = new THREE.SphereGeometry(R, 48, 64);
+    const pos = geo.attributes.position;
+    const skyColors = new THREE.BufferAttribute(new Float32Array(pos.count*3),3);
+    geo.setAttribute('color', skyColors);
+    const sky = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ fog: false, vertexColors: true, side: THREE.BackSide, depthTest: false, depthWrite: false }));
     sky.renderOrder = -1;
     bg.add(sky);
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(65, 48),
+      new THREE.MeshBasicMaterial({ color: 0xfff2b4, fog: false }));
+    disc.position.set(2250, 404, -565);
+    disc.lookAt(0, 0, 0);
+    bg.add(disc);
 
     const MOUNTAINS = [
-      { r: 2200, h: [90, 260], color: 0x091929, seed: 1 },
-      { r: 1500, h: [40, 150], color: 0x0c251f, seed: 7 },
+      { r: 2200, h: [100, 460], color: 0xb4868a, seed: 1 },
+      { r: 1500, h: [40, 230], color: 0x696688, seed: 7 },
     ];
-    MOUNTAINS.forEach((m) => {
-      const N = 360, v = [], idx = [];
+    const ranges = MOUNTAINS.map((m) => {
+      const N = 360, v = [], idx = [], colors = [];
       for (let i = 0; i <= N; i++) {
         const a = (i / N) * Math.PI * 2;
         const w = 0.5 + 0.5 * (0.5 * Math.sin(a * 3 + m.seed) + 0.3 * Math.sin(a * 7 + m.seed * 2.3) + 0.2 * Math.sin(a * 17 + m.seed * 4.1));
-        const h = m.h[0] + (m.h[1] - m.h[0]) * w;
+        const h = m.h[0] + (m.h[1] - m.h[0]) * w + 34*Math.sin(57*a+m.seed) + 17*Math.sin(101*a);
+        const peak = new THREE.Color(m.color);
+        colors.push(...new THREE.Color(0xf4b69b).toArray(), ...peak.toArray());
         v.push(Math.cos(a) * m.r, -20, Math.sin(a) * m.r, Math.cos(a) * m.r, h, Math.sin(a) * m.r);
         if (i < N) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
       g.setIndex(idx);
-      bg.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: m.color, side: THREE.DoubleSide })));
+      g.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+      bg.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ fog: false, vertexColors: true, side: THREE.DoubleSide })));
+      return g.attributes.color;
     });
+    paintSky = number => {
+      const snow = [5,8,12].includes(number);
+      const dusk = [4,6,9,11].includes(number);
+      const horizon = new THREE.Color(snow ? 0xd8f2ff : dusk ? 0xff9960 : 0xffd29c);
+      const top = new THREE.Color(snow ? 0x2174cb : dusk ? 0x532671 : 0x217cce);
+      const c = new THREE.Color();
+      for (let i=0; i<pos.count; i++) {
+        c.copy(horizon).lerp(top, Math.min(1,Math.max(0,pos.getY(i)/R)*3.6));
+        skyColors.setXYZ(i,c.r,c.g,c.b);
+      }
+      skyColors.needsUpdate = true;
+      ranges.forEach((colors,index) => {
+        const peak = new THREE.Color(snow ? [0xf8fcff,0x689bc2][index] : dusk ? [0xb95f65,0x583f61][index] : [0xbd918c,0x656b89][index]);
+        for (let i=0; i<colors.count; i+=2) {
+          colors.setXYZ(i,horizon.r,horizon.g,horizon.b);
+          colors.setXYZ(i+1,peak.r,peak.g,peak.b);
+        }
+        colors.needsUpdate = true;
+      });
+      scene.fog.color.copy(horizon);
+      sun.color.setHex(snow ? 0xe0f3ff : dusk ? 0xffb171 : 0xffe3bf);
+      ground.material.color.setHex(snow ? 0xd7ecff : dusk ? 0xdc9a6b : 0xffffff);
+      ground.material.map = snow ? snowMap : grass;
+      ground.material.needsUpdate = true;
+      disc.position.set(2300, dusk ? 290 : 435, number%2 ? 530 : -520);
+      disc.lookAt(0,0,0);
+    };
   }
   scene.add(bg);
 
@@ -328,22 +364,26 @@ import { TransformInterpolation } from '../scene/interpolation.js';
     const S = 512, cv = document.createElement('canvas');
     cv.width = cv.height = S;
     const g = cv.getContext('2d');
-    g.fillStyle = '#112217';
+    g.fillStyle = '#466f55';
     g.fillRect(0, 0, S, S);
     for (let i = 0; i < 70; i++) {
       const x = Math.random() * S, y = Math.random() * S, r = 20 + Math.random() * 60;
       const gr = g.createRadialGradient(x, y, 0, x, y, r);
-      gr.addColorStop(0, 'rgba(28, 55, 36, 0.7)');
-      gr.addColorStop(1, 'rgba(28, 55, 36, 0)');
+      gr.addColorStop(0, 'rgba(132, 134, 65, 0.7)');
+      gr.addColorStop(1, 'rgba(132, 134, 65, 0)');
       g.fillStyle = gr;
       g.fillRect(x - r, y - r, r * 2, r * 2);
     }
     const t = new THREE.CanvasTexture(cv);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(120, 120);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.repeat.set(50, 50);
     return t;
   }
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshStandardMaterial({ map: makeGrassTexture(), roughness: 0.9, metalness: 0 }));
+  const grass = makeGrassTexture();
+  const snowMap = ballastTexture();
+  snowMap.repeat.set(32,32);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200, 64, 64), new THREE.MeshStandardMaterial({ map: grass, roughness: 0.9, metalness: 0 }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.01;
   ground.receiveShadow = true;
@@ -440,7 +480,7 @@ import { TransformInterpolation } from '../scene/interpolation.js';
   const offsetPt = (p, l) => ({ x: p.x - Math.sin(p.h) * l, z: p.z + Math.cos(p.h) * l });
 
   function sweepSeg(seg, profile, closed, uLen, ua = 0, ub = seg.len) {
-    const n = seg.k === 0 ? 1 : Math.max(2, Math.ceil((ub - ua) / 1.5));
+    const n = seg.k === 0 ? Math.ceil((ub-ua)/24) : Math.max(2, Math.ceil((ub - ua) / 1.5));
     const pos = [], uv = [], idx = [], m = profile.length;
     for (let i = 0; i <= n; i++) {
       const u = ua + ((ub - ua) * i) / n, p = segAt(seg, u);
@@ -467,7 +507,7 @@ import { TransformInterpolation } from '../scene/interpolation.js';
   }
 
   // Materials
-  const ballastMat = std(0x565c66, 0.1, 0.9, { side: THREE.DoubleSide });
+  const ballastMat = std(0x827e7a, 0.1, 0.9, { map: ballastTexture(), side: THREE.DoubleSide });
   const BW = TRACK_SPACING;
   const BALLAST_PROFILE = [[-BW - 1.6, 0], [-BW - 1.15, BALLAST_H], [BW + 1.15, BALLAST_H], [BW + 1.6, 0]];
   const RAIL_PROFILE = [
@@ -476,7 +516,8 @@ import { TransformInterpolation } from '../scene/interpolation.js';
   ];
   const railMat = std(0x8a929a, 0.8, 0.4, { flatShading: true, side: THREE.DoubleSide });
   const railTopMat = std(0xe0e6ed, 0.95, 0.15, { side: THREE.DoubleSide });
-  const gapMat = std(0x2d1f14, 0, 1, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const edgeMat = std(0xf14b25,0.2,0.4,{emissive:0xb9280a});
+  const gapMat = std(0x160e12, 0, 1, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 
   const ramps = [], poles = [], items = [], gaps = [], barriers = [], hazardMeshes = [];
 
@@ -493,6 +534,8 @@ import { TransformInterpolation } from '../scene/interpolation.js';
 
   function buildSeg(seg) {
     seg.meshes = [];
+    seg.grove = alpineGrove(seg, models, activeLevel);
+    scene.add(seg.grove.root);
     const ballast = new THREE.Mesh(sweepSeg(seg, BALLAST_PROFILE, false, BALLAST_U), ballastMat);
     ballast.receiveShadow = true;
     seg.meshes.push(ballast);
@@ -516,6 +559,13 @@ import { TransformInterpolation } from '../scene/interpolation.js';
       const m = new THREE.Mesh(sweepSeg(seg, [[g.tz - 0.95, BALLAST_H + 0.01], [g.tz + 0.95, BALLAST_H + 0.01]], false, 1, g.a - seg.s0, g.b - seg.s0), gapMat);
       m.receiveShadow = true;
       seg.meshes.push(m);
+      for (const edge of [g.a, g.b]) {
+        const p = segAt(seg, edge - seg.s0), q = offsetPt(p,g.tz);
+        const sill = new THREE.Mesh(box(0.32,0.28,2.02), edgeMat);
+        sill.position.set(q.x,BALLAST_H+0.14,q.z);
+        sill.rotation.y = -p.h;
+        seg.meshes.push(sill);
+      }
     });
 
 
@@ -523,8 +573,10 @@ import { TransformInterpolation } from '../scene/interpolation.js';
   }
 
   function disposeSeg(seg) {
+    seg.grove.dispose();
     seg.meshes.forEach((m) => {
       scene.remove(m);
+      if (m.isInstancedMesh) m.dispose();
       if (m.geometry) m.geometry.dispose();
     });
     const drop = (list, arr) => list.forEach((o) => {
@@ -553,18 +605,16 @@ import { TransformInterpolation } from '../scene/interpolation.js';
   const sleepers = new THREE.InstancedMesh(box(0.24, 0.1, GAUGE + 0.8), std(0xa0a5ab, 0, 0.85), sleeperCount);
   sleepers.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 
-  const ties = new THREE.Group();
-  const tieLayers = [];
-  for (let i = 0; i < BLUR_N; i++) {
-    const layer = new THREE.Group();
-    const m = new THREE.InstancedMesh(sleepers.geometry, std(0xa0a5ab, 0, 0.85, { transparent: true, opacity: BLUR_A, depthWrite: false }), sleepers.count);
-    m.instanceMatrix = sleepers.instanceMatrix;
-    m.frustumCulled = false;
-    layer.add(m);
-    ties.add(layer);
-    tieLayers.push(layer);
-  }
-  scene.add(ties);
+  sleepers.frustumCulled = false;
+  scene.add(sleepers);
+  models.use('sleeper', sleepers, (template,size) => {
+    sleepers.geometry.dispose();
+    sleepers.material.dispose();
+    sleepers.geometry = template.geometry;
+    sleepers.material = template.material;
+    sleepers.userData.sharedModel = true;
+    sleepers.userData.turn = size.x > size.z;
+  });
 
   const gapAt = (tz, s) => gaps.some((g) => g.tz === tz && s >= g.a && s <= g.b);
   const gapUnder = (lat, s) => containsGap(gaps, lat, s, RAMP_HIT);
@@ -575,11 +625,14 @@ import { TransformInterpolation } from '../scene/interpolation.js';
     for (let i = 0; i < tiesPerTrack; i++) {
       const sk = (k0 + i) * SLEEPER_STEP;
       const p = pathAt(sk);
-      tmpObj.rotation.set(0, -p.h, 0);
+      tmpObj.rotation.set(0, -p.h + (sleepers.userData.turn ? Math.PI/2 : 0), 0);
       TRACKS.forEach((tz) => {
         const q = offsetPt(p, tz);
         tmpObj.position.set(q.x, BALLAST_H, q.z);
-        tmpObj.scale.setScalar(gapAt(tz, sk) ? 0 : 1);
+        if (gapAt(tz, sk)) tmpObj.scale.setScalar(0);
+        else if (!sleepers.userData.sharedModel) tmpObj.scale.setScalar(1);
+        else if (sleepers.userData.turn) tmpObj.scale.set(GAUGE+0.8,0.11,0.26);
+        else tmpObj.scale.set(0.26,0.11,GAUGE+0.8);
         tmpObj.updateMatrix();
         sleepers.setMatrixAt(n, tmpObj.matrix);
         n++;
@@ -605,10 +658,14 @@ import { TransformInterpolation } from '../scene/interpolation.js';
 
   function addRamp(seg, s, tz) {
     const p = segAt(seg, s - seg.s0), q = offsetPt(p, tz);
-    const mesh = new THREE.Mesh(rampGeo, rampMat);
+    const mesh = new THREE.Group();
+    const wedge = new THREE.Mesh(rampGeo, rampMat);
+    mesh.add(wedge);
+    models.fit('ramp', mesh, mesh, [RAMP_LEN, RAMP_H, RAMP_W],
+      [RAMP_LEN/2, RAIL_TOP + RAMP_H/2, 0], { axis: 'x', reverse: true, hide: [wedge] });
     mesh.position.set(q.x, 0, q.z);
     mesh.rotation.y = -p.h;
-    mesh.castShadow = mesh.receiveShadow = true;
+    wedge.castShadow = wedge.receiveShadow = true;
     scene.add(mesh);
     const r = { s, tz, mesh };
     ramps.push(r);
@@ -621,9 +678,12 @@ import { TransformInterpolation } from '../scene/interpolation.js';
   const poleMat = std(0xef476f, 0.2, 0.4, { emissive: 0xef476f, emissiveIntensity: 0.4 });
   function addPole(seg, s, lat) {
     const p = segAt(seg, s - seg.s0), q = offsetPt(p, lat);
-    const mesh = new THREE.Mesh(poleGeo, poleMat);
+    const mesh = new THREE.Group();
+    const cylinder = new THREE.Mesh(poleGeo, poleMat);
+    mesh.add(cylinder);
+    models.fit('pole', mesh, mesh, [POLE_R*2, POLE_H, POLE_R*2], [0, POLE_H/2, 0], { hide: [cylinder] });
     mesh.position.set(q.x, BALLAST_H, q.z);
-    mesh.castShadow = mesh.receiveShadow = true;
+    cylinder.castShadow = cylinder.receiveShadow = true;
     scene.add(mesh);
     const o = { s, lat, mesh, h: POLE_H, r: POLE_R };
     seg.poles.push(o);
@@ -644,10 +704,14 @@ import { TransformInterpolation } from '../scene/interpolation.js';
     const p = segAt(seg, s - seg.s0), q = offsetPt(p, lat);
     const y = (level === 0 ? 0 : level === 1 ? LINE_AIR1 : LINE_AIR2) + ITEM_Y;
     const ring = level > 0;
-    const mesh = new THREE.Mesh(ring ? ringGeo : itemGeo, itemMats[level]);
+    const mesh = new THREE.Group();
+    const pickup = new THREE.Mesh(ring ? ringGeo : itemGeo, itemMats[level]);
+    mesh.add(pickup);
+    models.fit(ring ? 'ring' : 'gem', mesh, mesh, ring ? [4.3,4.3,0.36] : [0.85,0.95,0.85],
+      [0,0,0], { axis: 'x', hide: [pickup] });
     mesh.position.set(q.x, y, q.z);
     mesh.rotation.y = ring ? Math.PI / 2 - p.h : -p.h + Math.PI / 4;
-    mesh.castShadow = true;
+    pickup.castShadow = true;
     scene.add(mesh);
     const o = { s, lat, y, level, mesh, taken: false, diag, pts, ring };
     seg.items.push(o);
@@ -756,7 +820,7 @@ import { TransformInterpolation } from '../scene/interpolation.js';
 
   /** M3 families: the mesh samples the same simulation-time state the HazardWorld collides with. */
   function addHazard(seg, family, data) {
-    const asset = OBSTACLE_MESHES[family](THREE, data), point = segAt(seg, data.s - seg.s0);
+    const asset = OBSTACLE_MESHES[family](THREE, data, models), point = segAt(seg, data.s - seg.s0);
     asset.group.position.set(point.x, 0, point.z); asset.group.rotation.y = -point.h; scene.add(asset.group);
     const object = { family, data, s: data.s, mesh: asset.group, movers: asset.movers, update: asset.update, dispose: asset.dispose, phase: asset.update(run.timeS) };
     hazardMeshes.push(object); seg.hazards.push(object);
@@ -774,6 +838,7 @@ import { TransformInterpolation } from '../scene/interpolation.js';
   }
 
   function initTrack() {
+    paintSky(activeLevel?.number ?? 0);
     levelContent = null; hazardWorld = new HazardWorld({}, TRAIN_GEOMETRY);
     if (activeLevel) {
       const seg = newSeg(-TRACK_BEHIND - 10, TRACK_BEHIND + 10 + activeLevel.lengthM + 100, -TRACK_BEHIND - 10, 0, 0, 0);
@@ -789,6 +854,8 @@ import { TransformInterpolation } from '../scene/interpolation.js';
         const asset = createWorkBarrier(THREE, block);
         const point = offsetPt(segAt(seg, block.s - seg.s0), block.lane * TRACK_SPACING);
         asset.group.position.set(point.x, 0, point.z); scene.add(asset.group);
+        models.fit('barrier', asset.group, asset.group, [block.length, block.height, block.width],
+          [0, block.height/2, 0], { hide: [...asset.group.children] });
         const object = { ...block, lat: block.lane * TRACK_SPACING, mesh: asset.group, dispose: asset.dispose };
         barriers.push(object); seg.barriers.push(object);
       }
@@ -800,6 +867,7 @@ import { TransformInterpolation } from '../scene/interpolation.js';
       buildSeg(seg); segs.push(seg); return;
     }
     const seg = newSeg(-TRACK_BEHIND - 10, TRACK_BEHIND + 10 + 140, -TRACK_BEHIND - 10, 0, 0, 0);
+    addRamp(seg, 45, 0);
     placeHazards(seg, SAFE_START);
     buildSeg(seg);
     segs.push(seg);
@@ -899,6 +967,7 @@ import { TransformInterpolation } from '../scene/interpolation.js';
     return b;
   }
 
+
   let currentTrainBodyGroup = null;
   let currentTrainDisposables = null;
   let smokeEmitter = null;
@@ -906,7 +975,8 @@ import { TransformInterpolation } from '../scene/interpolation.js';
   let bodyPivot = null;
 
   const TRAIN_CONSTANTS = { CAR_LEN, CAR_W, SIDE_H, BODY_Y, ROOF_Y, BOGIE, GAUGE, RAIL_TOP, WHEEL_R, WC };
-  function applyTrainModel(trainId) {
+  function applyTrainModel(trainId, bogies = car.userData.bogies) {
+    for (const bogie of bogies) bogie.visible = true;
     if (!TRAIN_CATALOG[trainId]) trainId = 'cyber';
     TRACK_BEHIND = trackRetention(TRAIN_CATALOG[trainId].maxCars, CAR_LEN);
     const constants = TRAIN_CONSTANTS;
@@ -937,9 +1007,11 @@ import { TransformInterpolation } from '../scene/interpolation.js';
     // 3. Assemble new 3D train body using TrainFactory
     const { group, meta, disposables } = buildTrainBody(trainId, constants);
     group.position.y = -BODY_Y;
+    group.traverse(object => { if (object.isMesh) object.castShadow = object.receiveShadow = true; });
     if (bodyPivot) bodyPivot.add(group);
     currentTrainBodyGroup = group;
     currentTrainDisposables = disposables;
+    models.attach(trainId, group, bogies, constants);
 
     // 4. Smoke emitter for steam locomotive (Maria-fumaça)
     if (meta.chimneyPos && (trainId === 'steam' || TRAIN_CATALOG[trainId]?.hasSmoke)) {
@@ -952,6 +1024,8 @@ import { TransformInterpolation } from '../scene/interpolation.js';
       const cMesh = buildCarriage(trainId, i, totalCars, constants);
       cMesh.visible = false;
       scene.add(cMesh);
+      models.fit(trainId === 'steam' ? 'tender' : 'coach', cMesh, cMesh,
+        [CAR_LEN * 0.94, 2.3, CAR_W], [0, RAIL_TOP + 1.15, 0], { hide: [...cMesh.children], axis: 'x' });
       carriages.push({
         index: i,
         mesh: cMesh,
@@ -980,7 +1054,7 @@ import { TransformInterpolation } from '../scene/interpolation.js';
     car.userData.bogies = bogies;
     car.userData.wheelsets = bogies.flatMap((b) => b.userData.wheelsets);
 
-    applyTrainModel(currentTrainId);
+    applyTrainModel(currentTrainId, bogies);
 
     car.traverse((o) => {
       if (o.isMesh) {
@@ -1033,11 +1107,25 @@ import { TransformInterpolation } from '../scene/interpolation.js';
     }
   }
 
+  let trickIndex = 0;
+  let airborneTrick = null;
+  const trickAxis = new THREE.Vector3();
+  const trickButton = document.getElementById('trick-btn');
+  function cycleTrick() {
+    if (mode !== 'playing' || selectedMode === 'online' || jump.on) return;
+    trickIndex = (trickIndex + 1) % TRICKS.length;
+    trickButton.textContent = 'F · ' + TRICKS[trickIndex].name;
+    trickButton.blur();
+  }
+  trickButton.onclick = cycleTrick;
+
   function launch(event) {
     const isDiagonal = event.spin;
     sound.launch(isDiagonal);
 
-    const stuntName = isDiagonal ? 'BARREL ROLL 360°' : 'BACKFLIP VERTICAL';
+    airborneTrick = flightTrick(trickIndex, isDiagonal);
+    trickAxis.fromArray(airborneTrick.axis).normalize();
+    const stuntName = airborneTrick.name.toUpperCase();
     const pts = addPoints(Math.round(50 * driftCombo));
     present(() => hud.showStunt(`${stuntName}! +${pts}`));
     sound.stunt();
@@ -1047,7 +1135,14 @@ import { TransformInterpolation } from '../scene/interpolation.js';
   }
 
   function landJump() {
-    if (run.state.mode === 'playing') run.metrics.stuntsLanded += 1;
+    if (run.state.mode === 'playing') {
+      run.metrics.stuntsLanded += 1;
+      if (airborneTrick?.bonus) {
+        const earned = addPoints(airborneTrick.bonus, 'landing');
+        present(() => hud.showStunt('POUSO PERFEITO +' + earned));
+      }
+    }
+    airborneTrick = null;
     riding.front = riding.rear = null;
     ['front', 'rear'].forEach((e) => {
       sag[e].v -= SAG_HIT * JUMP_LAND;
@@ -1175,10 +1270,10 @@ import { TransformInterpolation } from '../scene/interpolation.js';
     } else {
       // In landscape: centered or subtle balanced perspective
       targetX = 4.0;
-      targetY = 0.8;
-      distBack = -13.5;
-      heightUp = 4.3;
-      lateralOffset = aspect > 1.6 ? 1.4 : 0;
+      targetY = 1.15;
+      distBack = -17.5;
+      heightUp = 4.55;
+      lateralOffset = aspect > 1.5 ? 2.4 : 0;
 
       if (camera.fov !== 55) {
         camera.fov = 55;
@@ -1186,6 +1281,7 @@ import { TransformInterpolation } from '../scene/interpolation.js';
       }
     }
 
+    if (carriages.length) heightUp += 1.6;
     const camTarget = V(targetX, targetY, 0);
     const camOffset = V(distBack, heightUp, lateralOffset);
     const camLook = V(0, 0, 0);
@@ -1234,6 +1330,7 @@ import { TransformInterpolation } from '../scene/interpolation.js';
       setTarget('front', 0);
       setTarget('rear', 0);
     },
+    onTrick: cycleTrick,
     onHorn: blowHorn,
     onCycleSkin: cycleSkin,
     onStoreToggle: () => toggleStore(),
@@ -1250,12 +1347,13 @@ import { TransformInterpolation } from '../scene/interpolation.js';
     }
   });
 
-  function cycleSkin() {
+  const refreshMenu = setupMenu(hud, shop, TRAIN_CATALOG, cycleSkin);
+  function cycleSkin(direction = 1) {
     if (onlineBlocks()) return;
     const catalogKeys = Object.keys(TRAIN_CATALOG);
     const unlocked = catalogKeys.filter((k) => unlockedTrains.includes(k) || TRAIN_CATALOG[k].price === 0);
     const currIdx = unlocked.indexOf(shop.selected);
-    const nextIdx = (currIdx + 1) % unlocked.length;
+    const nextIdx = (currIdx + direction + unlocked.length) % unlocked.length;
     equipTrain(unlocked[nextIdx]);
   }
 
@@ -1289,19 +1387,20 @@ import { TransformInterpolation } from '../scene/interpolation.js';
 
   function buyTrain(trainId) {
     if (!shop.buy(trainId)) return;
-    sound.storePurchase(); equipTrain(trainId); renderStore();
+    sound.storePurchase(); equipTrain(trainId);
   }
 
   function equipTrain(trainId) {
     if (!shop.equip(trainId)) return;
+    refreshMenu();
     if (!online?.race && (mode === 'ready' || mode === 'over' || mode === 'levelComplete')) {
       currentTrainId = shop.selected;
       activeProfile = getTrainGameplayProfile(currentTrainId, activeLevel);
       applyTrainModel(currentTrainId);
     }
     sound.playWhistle(TRAIN_CATALOG[trainId].whistleType || trainId);
-    renderStore();
-    hud.showStunt(mode === 'playing' || mode === 'paused' ? 'Trem selecionado para a próxima tentativa' : `EQUIPADO: ${TRAIN_CATALOG[trainId].name}`);
+    if (!hud.storeModal.hidden) renderStore();
+    if (mode !== "ready") hud.showStunt(mode === 'playing' || mode === 'paused' ? 'Trem selecionado para a próxima tentativa' : `EQUIPADO: ${TRAIN_CATALOG[trainId].name}`);
   }
 
   function togglePause() {
@@ -1314,6 +1413,11 @@ import { TransformInterpolation } from '../scene/interpolation.js';
   }
 
   function clearAttempt() {
+    hud.clearStunt();
+    trickIndex = 0;
+    airborneTrick = null;
+    trickButton.hidden = selectedMode === 'online' || run.state.mode !== 'playing';
+    trickButton.textContent = 'F · Automático';
     for (const controller of pendingJudges) controller.abort();
     pendingJudges.clear(); uiCommands = [];
     segs.forEach(disposeSeg); segs.length = 0;
@@ -1352,7 +1456,7 @@ import { TransformInterpolation } from '../scene/interpolation.js';
     if (selectedMode === 'online') selectedMode = 'campaign';
     activeLevel = selectedMode === 'campaign' ? getLevel(selectedLevelId) : null;
     activeProfile = getTrainGameplayProfile(shop.selected, activeLevel);
-    clearAttempt(); campaignUi.hide(); hud.showTutorial(); hud.showRun(null); campaignUi.refreshMenu();
+    clearAttempt(); refreshMenu(); campaignUi.hide(); hud.showTutorial(); hud.showRun(null); campaignUi.refreshMenu();
   }
 
   function openMap() {
@@ -1364,7 +1468,7 @@ import { TransformInterpolation } from '../scene/interpolation.js';
     selectedLevelId = id; campaignUi.showBriefing(getLevel(id)); hud.hideTutorial(); run.state.showScreen('briefing'); return true;
   }
 
-  campaignUi.bind({ chooseLevel, openMap, menu: returnToMenu, start: () => startGame('campaign', selectedLevelId), next: () => chooseLevel(`level-0${Number(selectedLevelId.slice(-2)) + 1}`), infinite: () => startGame('infinite') });
+  campaignUi.bind({ chooseLevel, openMap, menu: returnToMenu, start: () => startGame('campaign', selectedLevelId), next: () => chooseLevel(ALL_LEVELS[getLevel(selectedLevelId).number]?.id), infinite: () => startGame('infinite') });
 
   run.events.on('gameOver', snapshot => present(() => {
     if (online?.race) { if (!online.race.result) hud.showStunt('VOCÊ CAIU · ASSISTINDO O ADVERSÁRIO'); return; }
@@ -1389,7 +1493,7 @@ import { TransformInterpolation } from '../scene/interpolation.js';
   document.getElementById('resume-btn')?.addEventListener('click', togglePause);
   document.getElementById('horn-btn')?.addEventListener('click', blowHorn);
   document.getElementById('pause-btn')?.addEventListener('click', togglePause);
-  document.getElementById('skin-toggle-btn')?.addEventListener('click', cycleSkin);
+  document.getElementById('skin-toggle-btn')?.addEventListener('click', () => cycleSkin());
   document.getElementById('sound-btn')?.addEventListener('click', () => hud.setSoundActive(sound.toggleSound()));
   hud.storeBtn?.addEventListener('click', () => toggleStore());
   document.getElementById('menu-store-btn')?.addEventListener('click', () => toggleStore(true));
@@ -1403,7 +1507,7 @@ import { TransformInterpolation } from '../scene/interpolation.js';
   });
 
   // ---------- M5: ONLINE RACE (2 players, server-authoritative) ----------
-  const onlineUi = new OnlineUi(hud, LEVELS);
+  const onlineUi = new OnlineUi(hud, ALL_LEVELS);
   const testNetwork = window.__TRAIN_TEST_CONFIG__?.network || null;
   const onlineUrl = () => `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
 
@@ -1500,7 +1604,7 @@ import { TransformInterpolation } from '../scene/interpolation.js';
   }
   run.events.on('remoteArrival', () => present(() => { if (online?.race && !online.race.result) hud.showStunt('CHEGADA! AGUARDANDO RESULTADO OFICIAL'); }));
 
-  /** Opponent as a translucent ghost of the room's train; shares no resources with the local car. */
+  /** The opponent shares the Cyber mesh and uses a separate translucent material. */
   function buildGhost() {
     disposeGhost();
     const { group, disposables } = buildTrainBody('cyber', TRAIN_CONSTANTS);
@@ -1508,6 +1612,12 @@ import { TransformInterpolation } from '../scene/interpolation.js';
     group.traverse(o => { if (o.isMesh) { o.material = material; o.castShadow = false; } });
     new Set(disposables.materials).forEach(m => m.dispose());
     const root = new THREE.Group(); root.add(group); root.visible = false; scene.add(root);
+    models.fit('cyber', root, root, [CAR_LEN,2.4,CAR_W], [0,RAIL_TOP+1.2,0], {
+      axis:'x', hide:[group], ready: mesh => {
+        mesh.material = material;
+        mesh.castShadow = mesh.receiveShadow = false;
+      }
+    });
     ghost = { root, geometries: new Set(disposables.geometries), material };
   }
   function disposeGhost() {
@@ -1530,7 +1640,6 @@ import { TransformInterpolation } from '../scene/interpolation.js';
 
   // ---------- MAIN ENGINE LOOP (60 FPS) ----------
   initTrack();
-  applyTrainModel(currentTrainId);
   hud.updateCoins(bankPoints);
 
   function stepWorld(dt) {
@@ -1610,8 +1719,7 @@ import { TransformInterpolation } from '../scene/interpolation.js';
       // Stunt rotation (Axial Roll or Vertical Flip)
       if (jump.on) {
         const k = jump.t / jump.T, e = k * k * (3 - 2 * k);
-        if (jump.spin) qSpin.setFromAxisAngle(SPIN_AXIS, jump.dir * Math.PI * 2 * e);
-        else qSpin.setFromAxisAngle(FLIP_AXIS, FLIP_DIR * Math.PI * 2 * FLIP_TURNS * e);
+        qSpin.setFromAxisAngle(trickAxis, 2 * Math.PI * airborneTrick.turns * e);
         pivA.set(0, SPIN_PIVOT_Y, 0).applyQuaternion(car.quaternion);
         car.quaternion.multiply(qSpin);
         pivB.set(0, SPIN_PIVOT_Y, 0).applyQuaternion(car.quaternion);
@@ -1656,10 +1764,11 @@ import { TransformInterpolation } from '../scene/interpolation.js';
       camH += Math.atan2(Math.sin(pc.h - camH), Math.cos(pc.h - camH)) * Math.min(1, dt * 5);
       placeCamera();
       placeTies();
+      for (const segment of segs) segment.grove.update(dist);
 
       sun.target.position.set(cx, 0, cz);
       sun.position.set(cx, 0, cz).add(SUN_OFFSET);
-      ground.position.set(cx, -0.01, cz);
+      ground.position.set(Math.round(cx / 24)*24, -0.01, Math.round(cz / 24)*24);
     } else if (mode === 'crash') {
       car.quaternion.copy(rb.q);
       car.position.copy(rb.p);
@@ -1682,14 +1791,14 @@ import { TransformInterpolation } from '../scene/interpolation.js';
     else if (!window.__TRAIN_TEST_CONFIG__?.manualClock) clock.frame(now, simulationStep, () => {
       run.pause('manual'); mode = run.state.mode; hud.showPause(mode === 'paused');
     });
-    if (mode === 'ready') stepWorld(0);
+    if (mode === 'ready' && hud.tutorialModal.hidden && campaignUi.map.hidden) stepWorld(0);
     const commands = uiCommands; uiCommands = [];
     for (const command of commands) if (command.runId === run.state.runId) command.callback();
     renderOpponent();
     bg.position.set(camera.position.x, 0, camera.position.z);
     // Test-only: a software-GPU harness may space out draws to keep the main thread free for timers/sockets.
     const drawEvery = window.__TRAIN_TEST_CONFIG__?.renderIntervalMs ?? 0;
-    if (!drawEvery || now - lastDrawMs >= drawEvery) {
+    if (hud.tutorialModal.hidden && campaignUi.map.hidden && campaignUi.briefing.hidden && (!drawEvery || now - lastDrawMs >= drawEvery)) {
       lastDrawMs = now;
       interpolation.render(interpolated(), window.__TRAIN_TEST_CONFIG__?.manualClock ? 1 : clock.accumulator / clock.stepS, () => renderer.render(scene, camera));
       renderedFrames += 1;
@@ -1701,7 +1810,24 @@ import { TransformInterpolation } from '../scene/interpolation.js';
   }
 
   if (window.__TRAIN_TEST_CONFIG__) window.__TRAIN_TEST_HOOKS__ = {
-    snapshot: () => ({ ...run.snapshot(), air: pose.air, progress: progress.snapshot(), jump: { ...jump }, barriers: barriers.map(b => ({ s: b.s, lat: b.lat, length: b.length, width: b.width, height: b.height })), ramps: ramps.map(r => ({ s: r.s, tz: r.tz })), renderedFrames, clock: { lastMs: clock.lastMs, accumulator: clock.accumulator }, testConfig: { ...window.__TRAIN_TEST_CONFIG__ }, shop: shop.snapshot(), currentTrainId, ends: { ...ends }, targets: { front: moves.front.to, rear: moves.rear.to }, gaps: gaps.map(g => ({ tz: g.tz, a: g.a, b: g.b })), hazards: hazardMeshes.map(h => ({ family: h.family, id: h.data.id, s: h.s, phase: h.phase, movers: h.movers.map(m => ({ z: m.position.z, rx: m.rotation.x })) })), warning: getWarning(activeLevel, dist, { timeS: run.timeS, content: levelContent }), track: segs.map(s => ({ s0: s.s0, len: s.len, k: s.k })), layout: items.map(i => ({ s: i.s, lat: i.lat, id: i.id })), memory: { ...renderer.info.memory }, pendingJudges: pendingJudges.size, soundOn: sound.soundOn, carriages: carriages.length, smokeParticles: smokeEmitter?.particles.length ?? 0 }),
+    assets: async () => {
+      await models.ready();
+      const names = new Set();
+      scene.traverse(o => { if (o.name.startsWith('muse-')) names.add(o.name.slice(5)); });
+      return { models: [...names], samples: Object.keys(sound.samples) };
+    },
+    photo: (position, target, fov = 50) => {
+      if (mode === 'ready') stepWorld(0);
+      sun.target.position.set(...target);
+      sun.position.copy(sun.target.position).add(SUN_OFFSET);
+      const view = new THREE.PerspectiveCamera(fov, camera.aspect, 0.1, 3000);
+      view.position.fromArray(position);
+      view.lookAt(...target);
+      bg.position.set(position[0],0,position[2]);
+      renderer.render(scene, view);
+      return canvas.toDataURL('image/jpeg',0.92);
+    },
+    snapshot: () => ({ ...run.snapshot(), air: pose.air, progress: progress.snapshot(), jump: { ...jump }, barriers: barriers.map(b => ({ s: b.s, lat: b.lat, length: b.length, width: b.width, height: b.height })), ramps: ramps.map(r => ({ s: r.s, tz: r.tz })), renderedFrames, clock: { lastMs: clock.lastMs, accumulator: clock.accumulator }, testConfig: { ...window.__TRAIN_TEST_CONFIG__ }, shop: shop.snapshot(), currentTrainId, museModel: currentTrainBodyGroup?.getObjectByName("muse-" + currentTrainId)?.name, ends: { ...ends }, targets: { front: moves.front.to, rear: moves.rear.to }, gaps: gaps.map(g => ({ tz: g.tz, a: g.a, b: g.b })), hazards: hazardMeshes.map(h => ({ family: h.family, id: h.data.id, s: h.s, phase: h.phase, movers: h.movers.map(m => ({ z: m.position.z, rx: m.rotation.x })) })), warning: getWarning(activeLevel, dist, { timeS: run.timeS, content: levelContent }), track: segs.map(s => ({ s0: s.s0, len: s.len, k: s.k })), layout: items.map(i => ({ s: i.s, lat: i.lat, id: i.id })), memory: { ...renderer.info.memory }, pendingJudges: pendingJudges.size, soundOn: sound.soundOn, carriages: carriages.length, smokeParticles: smokeEmitter?.particles.length ?? 0 }),
     step: ticks => { for (let i = 0; i < Math.min(10000, ticks); i++) simulationStep(1 / 60); },
     openMap, chooseLevel, startLevel: id => startGame('campaign', id), menu: returnToMenu,
     online: () => online && ({ roomId: online.roomId, me: online.me, levelId: online.levelId, rtt: online.client.rtt, offset: online.client.offset,
@@ -1734,11 +1860,14 @@ import { TransformInterpolation } from '../scene/interpolation.js';
     for (const controller of pendingJudges) controller.abort();
     keyboard.dispose(); hud.dispose(); sound.dispose();
     window.removeEventListener('resize', onResize);
-    scene.traverse(object => { object.shadow?.map?.dispose(); object.shadow?.mapPass?.dispose(); });
+    scene.traverse(object => { if (object.isInstancedMesh) object.dispose(); object.shadow?.map?.dispose(); object.shadow?.mapPass?.dispose(); });
     smokeEmitter?.dispose();
+    disposeGhost();
+    models.dispose();
     const disposed = disposeObject(scene);
+    for (const map of [grass,snowMap]) if (!disposed.textures.has(map)) map.dispose();
     for (const geometry of [...geoCache.values(), rampGeo, poleGeo, ringGeo, itemGeo]) if (!disposed.geometries.has(geometry)) geometry.dispose();
-    for (const material of [rampMat, poleMat, railMat, railTopMat, ballastMat, gapMat, ...itemMats]) if (!disposed.materials.has(material)) material.dispose();
+    for (const material of [rampMat, poleMat, railMat, railTopMat, ballastMat, gapMat, edgeMat, ...itemMats]) if (!disposed.materials.has(material)) material.dispose();
     renderer.dispose();
   }
   window.addEventListener('pagehide', destroy);

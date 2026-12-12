@@ -2,7 +2,7 @@ import { createRng, RNG_VERSION } from '../core/rng.js';
 import { rampRewardPosition, TRAIN_GEOMETRY } from '../physics/acrobatics.js';
 import { HAZARD_FAMILIES, isHazardFamily } from './hazard-registry.js';
 const config = (number, name, lengthM, startSpeedMps, maxSpeedMps, briefing, objective, encounters, version = 'm2-v1') => Object.freeze({
-  id: `level-0${number}`, number, name, version, seed: `acrobatic-campaign-v1-0${number}`, rngVersion: RNG_VERSION,
+  id: `level-${String(number).padStart(2, "0")}`, number, name, version, seed: `acrobatic-campaign-v1-${String(number).padStart(2, "0")}`, rngVersion: RNG_VERSION,
   lengthM, startSpeedMps, maxSpeedMps, accelerationMps2: 0.35, briefing, objective,
   encounters: Object.freeze(encounters.map(e => Object.freeze({ ...e, lanes: Object.freeze(e.lanes) }))),
 });
@@ -121,7 +121,57 @@ export function budgetFor(level) {
   if (level.number <= 8) return { reactionS: 0.7, warningS: 1.6, restS: 1.6 };
   return { reactionS: 0.45, warningS: 1.2, restS: 1.2 };
 }
-export const getLevel = id => LEVELS.find(level => level.id === id) || null;
+// Independent excursions. Each route has a continuous ground line for every train.
+function excursion(number, name, length, start, top, briefing, objective, layout) {
+  const lengths = { barrier: 1.6, gantry: 1.2, gate: 0.4, ramp: 7, gap: 12, poles: 10.5, wagon: 2.6 };
+  return config(number, name, length, start, top, briefing, objective,
+    layout.map(([s, type, lanes, safeLane, message], i) => ({
+      id: `${type}-${i+1}`, s, type, lanes, safeLane, message, length: lengths[type],
+      ...(type === 'gate' ? { arrivalCycleS: lanes.map(() => 6) } : {})
+    })), 'express-v1');
+}
+export const EXCURSIONS = Object.freeze([
+  excursion(10, 'Vale dos saltos', 1060, 19, 28,
+    'Use F antes das rampas. As duas primeiras estão no centro. A última fica à esquerda, depois do pórtico.',
+    'Extra opcional: pouse três manobras.', [
+      [100,'ramp',[0],-1,'RAMPA CENTRAL · esquerda livre'],
+      [240,'ramp',[0],-1,'SEGUNDO SALTO · centro ou esquerda'],
+      [380,'barrier',[0,1],-1,'OBRAS · siga à esquerda'],
+      [510,'gantry',[0,1],-1,'PÓRTICO · alinhe à esquerda'],
+      [640,'ramp',[-1],0,'RAMPA À ESQUERDA · centro livre'],
+      [785,'gap',[-1,0],1,'TRILHOS ROMPIDOS · direita'],
+      [920,'poles',[],1,'POSTES · mantenha o alinhamento']
+    ]),
+  excursion(11, 'Pátio de cobre', 1250, 24, 34,
+    'Os vagões atravessam o pátio pelos dois lados. Troque de via logo depois de passar por cada cruzamento.',
+    'Extra opcional: colete 25 cristais.', [
+      [135,'wagon',[1,0],-1,'VAGÃO DA DIREITA · vá à esquerda'],
+      [275,'gate',[-1,1],0,'CANCELAS LATERAIS · centro livre'],
+      [420,'wagon',[-1,0],1,'VAGÃO DA ESQUERDA · vá à direita'],
+      [565,'barrier',[0,1],-1,'BLOQUEIO DUPLO · esquerda'],
+      [710,'ramp',[0],-1,'RAMPA CENTRAL · esquerda livre'],
+      [840,'gantry',[-1,1],0,'PÓRTICO · centro'],
+      [975,'wagon',[1,0],-1,'CRUZAMENTO · esquerda'],
+      [1110,'gate',[-1,0],1,'CANCELAS · termine pela direita']
+    ]),
+  excursion(12, 'Expresso glacial', 1650, 31, 42,
+    'Alterne as vias nas passagens estreitas. Use W para alinhar a traseira antes de atravessar cada pórtico.',
+    'Extra opcional: atravesse os dois anéis aéreos.', [
+      [140,'gantry',[-1,0],1,'PÓRTICO · direita'],
+      [265,'ramp',[1],0,'SALTO À DIREITA · centro livre'],
+      [405,'gap',[0,1],-1,'RUPTURA DUPLA · esquerda'],
+      [525,'poles',[],-1,'POSTES · fique alinhado'],
+      [655,'gate',[-1,1],0,'CANCELAS · centro'],
+      [790,'wagon',[-1,0],1,'VAGÃO · direita'],
+      [920,'barrier',[1,0],-1,'BLOQUEIO · esquerda'],
+      [1050,'ramp',[-1],0,'SALTO À ESQUERDA · centro livre'],
+      [1180,'gantry',[-1,1],0,'PÓRTICO · centro'],
+      [1305,'wagon',[1,0],-1,'VAGÃO · esquerda'],
+      [1430,'gantry',[-1,0],1,'ÚLTIMO PÓRTICO · direita']
+    ])
+]);
+export const ALL_LEVELS = Object.freeze([...LEVELS, ...EXCURSIONS]);
+export const getLevel = id => ALL_LEVELS.find(level => level.id === id) || null;
 
 /** Compatibility fixture for the M1 travel regression; gameplay uses full content. */
 export function createBasicLayout(level = LEVEL_ONE) {
@@ -176,7 +226,7 @@ export function createLevelContent(level) {
 }
 export function validateLevel(level) {
   const errors = [];
-  if (!level || !/^level-0[1-9]$/.test(level.id)) return ['Invalid level ID'];
+  if (!level || !/^level-(0[1-9]|1[0-2])$/.test(level.id)) return ['Invalid level ID'];
   if (!Number.isFinite(level.lengthM) || level.lengthM < 300 || !Number.isFinite(level.startSpeedMps) || !Number.isFinite(level.maxSpeedMps) || level.startSpeedMps <= 0 || level.maxSpeedMps < level.startSpeedMps || level.maxSpeedMps > 42 || !Number.isFinite(level.accelerationMps2) || level.accelerationMps2 < 0 || typeof level.seed !== 'string' || !level.seed) errors.push('Invalid dimensions/speed/seed');
   if (!Array.isArray(level.encounters)) return [...errors, 'Invalid encounters'];
   let previous = null, families = new Set();
