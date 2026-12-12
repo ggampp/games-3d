@@ -1,0 +1,25 @@
+{
+ "models": [
+  "araucaria",
+  "araucaria_lod",
+  "arbusto",
+  "arbusto_lod",
+  "armazem",
+  "arvore",
+  "arvore_lod",
+  "banco",
+  "caixa_dagua",
+  "carro_passageiros",
+  "casa",
+  "cerca",
+  "estacao",
+  "locomotiva",
+  "locomotiva_vapor",
+  "placa",
+  "poste",
+  "rocha",
+  "rocha_lod",
+  "vagao_fechado",
+  "vagao_gondola"
+ ]
+}

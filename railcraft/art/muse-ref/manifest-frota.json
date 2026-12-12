@@ -1,0 +1,34 @@
+﻿{
+    "assets":  [
+                   {
+                       "nota":  "Diesel creme/vinho 40k faces; referencia saiu como cab-unit arredondada em vez de hood road-switcher.",
+                       "ok":  true,
+                       "id":  "locomotiva",
+                       "file":  "locomotiva.glb"
+                   },
+                   {
+                       "nota":  "Vapor tanque teal com domo de latao, rodas vinho e cabine de madeira, 40k faces.",
+                       "ok":  true,
+                       "id":  "locomotiva_vapor",
+                       "file":  "locomotiva_vapor.glb"
+                   },
+                   {
+                       "nota":  "Carro creme/vinho com teto cinza arqueado e dois truques, 30k faces.",
+                       "ok":  true,
+                       "id":  "carro_passageiros",
+                       "file":  "carro_passageiros.glb"
+                   },
+                   {
+                       "nota":  "Boxcar de tabuas vinho-oxido com porta corredica, 20k faces; referencia com rodeiros simples.",
+                       "ok":  true,
+                       "id":  "vagao_fechado",
+                       "file":  "vagao_fechado.glb"
+                   },
+                   {
+                       "nota":  "Gondola teal com sacas de cafe, 20k faces; referencia com dois eixos.",
+                       "ok":  true,
+                       "id":  "vagao_gondola",
+                       "file":  "vagao_gondola.glb"
+                   }
+               ]
+}
