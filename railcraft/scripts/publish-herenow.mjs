@@ -1,7 +1,9 @@
 // Publica dist/ no here.now pela API pública (mesmo fluxo do publish.sh do skill
 // here-now, sem depender de jq): criar/atualizar → enviar arquivos → finalizar.
 //
-// Uso: npm run build && node scripts/publish-herenow.mjs [--slug <slug>]
+// Uso: npm run build && node scripts/publish-herenow.mjs [--slug <slug>] [--new] [--overwrite]
+// --new publica num endereço novo em vez de atualizar o último (útil quando o site anterior
+// foi reivindicado para uma conta e a atualização passa a exigir a chave dela).
 // Sem chave (HERENOW_API_KEY ou ~/.herenow/credentials) o site é anônimo e expira em 24 h.
 // O estado (slug, link de reivindicação) fica em .herenow/state.json, fora do git.
 import { createHash } from 'node:crypto';
@@ -47,7 +49,7 @@ const flag = (name) => {
 if (!existsSync(join(DIR, 'index.html'))) throw new Error('dist/index.html não existe: rode "npm run build" antes.');
 
 const state = existsSync(STATE_FILE) ? JSON.parse(readFileSync(STATE_FILE, 'utf8')) : { publishes: {} };
-const slug = flag('--slug') ?? state.current;
+const slug = args.includes('--new') ? undefined : (flag('--slug') ?? state.current);
 const prior = slug ? state.publishes[slug] : undefined;
 
 let apiKey = process.env.HERENOW_API_KEY;
@@ -87,7 +89,11 @@ const created = await fetch(`${BASE}/api/v1/publish${updating ? `/${slug}` : ''}
 });
 const publish = await created.json().catch(() => ({}));
 if (!created.ok || publish.error) {
-  throw new Error(`criação recusada (HTTP ${created.status}): ${publish.error ?? ''} ${publish.details ? JSON.stringify(publish.details) : ''}`);
+  const hint =
+    created.status === 401 && updating && !apiKey
+      ? ' O site provavelmente já foi reivindicado para uma conta: salve a chave dela em ~/.herenow/credentials (ou HERENOW_API_KEY) e rode de novo, ou use --new para publicar num endereço novo.'
+      : '';
+  throw new Error(`criação recusada (HTTP ${created.status}): ${publish.error ?? ''} ${publish.details ? JSON.stringify(publish.details) : ''}${hint}`);
 }
 const { versionId, finalizeUrl, uploads = [], skipped = [] } = publish.upload;
 console.log(`${updating ? 'atualizando' : 'criado'} ${publish.slug ?? slug}: ${uploads.length} para enviar, ${skipped.length} já no servidor`);
