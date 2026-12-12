@@ -1,0 +1,48 @@
+// Ícones de traço simples, sempre acompanhados de rótulo de texto na interface.
+
+const P: Record<string, string> = {
+  play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>',
+  pause: '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" stroke="none"/>',
+  drive: '<circle cx="12" cy="13" r="8"/><path d="M12 13l4.5-5M5.5 17h13"/>',
+  map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>',
+  build: '<path d="M14.5 5.5l4 4M4 20l1-5L15.5 4.5a2.1 2.1 0 013 0l1 1a2.1 2.1 0 010 3L9 19z"/>',
+  camera: '<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+  dusk: '<path d="M4 16a8 8 0 0116 0M2 16h20M5 20h14M12 3v3M4.5 8l2 2M19.5 8l-2 2"/>',
+  sound: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4zM15.5 9a4 4 0 010 6M18 6.5a8 8 0 010 11"/>',
+  mute: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4zM16 9.5l5 5M21 9.5l-5 5"/>',
+  full: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
+  photo: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 15l5-4 4 3 3-2 6 4"/><circle cx="16" cy="9.5" r="1.4"/>',
+  gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+  horn: '<path d="M3 10v4h3l8 4V6l-8 4zM17.5 9.5a4 4 0 010 5M20 7.5a7.5 7.5 0 010 9"/>',
+  bell: '<path d="M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4M12 3v2"/>',
+  light: '<path d="M9 17h6M10 20.5h4M8 13.5A6 6 0 1116 13.5c-.8.8-1 1.6-1 3.5H9c0-1.900-.2-2.700-1-3.500z"/>',
+  forward: '<path d="M4 12h15M13 6l6 6-6 6"/>',
+  reverse: '<path d="M20 12H5M11 6l-6 6 6 6"/>',
+  stop: '<path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z"/><path d="M9 9l6 6M15 9l-6 6"/>',
+  assist: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+  undo: '<path d="M8 5L4 9l4 4M4 9h10a6 6 0 010 12h-3"/>',
+  redo: '<path d="M16 5l4 4-4 4M20 9H10a6 6 0 000 12h3"/>',
+  select: '<path d="M5 3l14 8-6 1.500 3.500 6.500-2.500 1.300-3.400-6.600L5 19z"/>',
+  track: '<path d="M7 3v18M17 3v18M4 7h16M4 12h16M4 17h16"/>',
+  turnout: '<path d="M8 21V3M8 17c0-7 8-7 8-14"/><circle cx="8" cy="17" r="1.6" fill="currentColor"/>',
+  terrain: '<path d="M2 19l6.500-11 4 6 2.500-4 7 9z"/>',
+  scenery: '<path d="M12 21v-6M12 3l5 7h-3l4 6H6l4-6H7z"/>',
+  warn: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 17.600v.4"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.600v.4"/>',
+  check: '<path d="M4 12.500l5 5L20 6.500"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
+  save: '<path d="M5 3h11l3 3v15H5zM8 3v6h7V3M8 21v-7h8v7"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/>',
+  rotate: '<path d="M20 12a8 8 0 11-2.300-5.700M20 4v5h-5"/>',
+  file: '<path d="M6 3h8l4 4v14H6zM14 3v4h4"/>',
+  train: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 21l1.500-4M15 21l-1.500-4"/><circle cx="9" cy="14" r="0.800" fill="currentColor"/><circle cx="15" cy="14" r="0.800" fill="currentColor"/>',
+  hide: '<path d="M3 3l18 18M10.600 6.200A9.600 9.600 0 0112 6c5 0 8.500 4 10 6a17 17 0 01-3.300 3.700M6.300 7.800A16 16 0 002 12c1.500 2 5 6 10 6 1.200 0 2.300-.2 3.300-.6M9.900 9.900a3 3 0 004.200 4.200"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/>',
+};
+
+export function icon(name: keyof typeof P | string): string {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] ?? ''}</svg>`;
+}

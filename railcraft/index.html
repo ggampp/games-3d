@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#174e4c" />
+    <title>Linha da Serra · Ferromodelismo</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23174e4c'/%3E%3Cpath d='M7 22h18M9 22l3-12h8l3 12M12 15h8' stroke='%23f4ead0' stroke-width='2.2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <canvas id="stage" aria-label="Maquete ferroviária em 3D"></canvas>
+
+    <div id="ui">
+      <header id="plate" class="plate">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <div>
+            <strong>Linha da Serra</strong>
+            <button id="project-name" class="linkish" title="Renomear a maquete"></button>
+          </div>
+        </div>
+        <div id="save-state" class="save-state" role="status" aria-live="polite"></div>
+      </header>
+
+      <nav id="modes" class="plate" aria-label="Modo"></nav>
+
+      <div id="tools-top" class="plate" aria-label="Exibição"></div>
+
+      <div id="toasts" role="status" aria-live="polite"></div>
+
+      <aside id="panel" aria-label="Painel da tarefa"></aside>
+
+      <div id="coach" hidden>
+        <div class="coach-body">
+          <p id="coach-text"></p>
+          <div class="coach-actions">
+            <button id="coach-ok" class="btn small">Entendi</button>
+            <button id="coach-skip" class="linkish">Pular dicas</button>
+          </div>
+        </div>
+      </div>
+
+      <footer id="transport" class="plate" aria-label="Condução"></footer>
+
+      <div id="perf" hidden></div>
+    </div>
+
+    <button id="show-ui" class="btn" hidden>Mostrar controles</button>
+
+    <div id="loading">
+      <div class="loading-card">
+        <span class="brand-mark big" aria-hidden="true"></span>
+        <h1>Linha da Serra</h1>
+        <p id="loading-text">Montando a maquete…</p>
+        <div class="bar"><i id="loading-bar"></i></div>
+      </div>
+    </div>
+
+    <dialog id="dialog"></dialog>
+    <input id="file-input" type="file" accept=".json,application/json" hidden />
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

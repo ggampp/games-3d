@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {"id": "estacao", "file": "estacao.glb", "ok": true, "nota": "Estação térrea creme, telha terracota, marquise com postes de madeira, relógio no frontão e base de plataforma em pedra."},
+    {"id": "armazem", "file": "armazem.glb", "ok": true, "nota": "Armazém longo com portas corrediças teal e sacas de café; a referência incluiu um curto trecho de trilho ao lado da doca."},
+    {"id": "casa", "file": "casa.glb", "ok": true, "nota": "Casa de fazenda creme com telhado terracota, venezianas teal e pequena varanda."},
+    {"id": "caixa_dagua", "file": "caixa_dagua.glb", "ok": true, "nota": "Tanque rebitado vinho sobre cavalete de madeira com pés de tijolo e bica; há uma casinha auxiliar sob o tanque."},
+    {"id": "arvore", "file": "arvore.glb", "ok": true, "nota": "Árvore de sombra de copa larga; a referência adicionou uma base circular decorativa que pode precisar de corte ou de ser enterrada no terreno."},
+    {"id": "araucaria", "file": "araucaria.glb", "ok": true, "nota": "Araucária de tronco reto e copa em candelabro; há uma pequena base circular na referência."},
+    {"id": "arbusto", "file": "arbusto.glb", "ok": true, "nota": "Arbusto de café arredondado com cerejas vermelhas; a referência incluiu uma caixa de plantio na base."},
+    {"id": "rocha", "file": "rocha.glb", "ok": true, "nota": "Aglomerado de matacões de granito com musgo; a referência incluiu um muretão frontal, verificar no modelo."},
+    {"id": "cerca", "file": "cerca.glb", "ok": true, "nota": "Trecho de cerca com três mourões e duas réguas; os mourões têm capitéis decorativos da paleta."},
+    {"id": "poste", "file": "poste.glb", "ok": true, "nota": "Poste de madeira com travessa, isoladores cerâmicos e luminária esmaltada teal."},
+    {"id": "banco", "file": "banco.glb", "ok": true, "nota": "Banco de plataforma com laterais de ferro fundido teal e réguas de madeira clara."},
+    {"id": "placa", "file": "placa.glb", "ok": true, "nota": "Placa esmaltada teal em branco com borda creme sobre dois postes curtos, sem letreiro."}
+  ]
+}
