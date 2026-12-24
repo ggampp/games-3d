@@ -1,0 +1,298 @@
+class_name Hud
+extends Control
+## Toda a interface, desenhada em código.
+
+const BONE := Color(0.93, 0.90, 0.80)
+const AMBER := Color(0.94, 0.66, 0.13)
+const RED := Color(0.86, 0.24, 0.15)
+const INK := Color(0.055, 0.065, 0.04, 0.78)
+const DIM := Color(0.93, 0.90, 0.80, 0.82)
+const FACES := {"batedora": Rect2(222, 74, 150, 150), "lider": Rect2(635, 24, 165, 165), "pesado": Rect2(1130, 4, 170, 170)}
+const HELP := [
+	["W A S D", "Mover"], ["Shift / C", "Correr / agachar"], ["Mouse", "Mirar e atirar"], ["R", "Recarregar"], ["X", "Trocar de arma"],
+	["1  2  3", "Trocar de personagem"], ["Q", "Habilidade do personagem"], ["E", "Interagir (segure)"],
+	["F", "Líder: mandar avançar ou atacar"], ["G", "Equipe: seguir ou esperar"], ["F2", "Gramado: cheio, leve ou sem"], ["Esc", "Pausar"],
+]
+
+var main: Node
+var art: Texture2D
+var font: SystemFont
+var bold: SystemFont
+var messages: Array[Dictionary] = []
+var icons := {}
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	mouse_filter = MOUSE_FILTER_IGNORE
+	art = load("res://art/equipe.webp")
+	font = SystemFont.new()
+	font.font_names = PackedStringArray(["Bahnschrift", "DIN Alternate", "Roboto Condensed", "Arial"])
+	bold = font.duplicate()
+	bold.font_weight = 700
+	bold.font_stretch = 75
+	Game.message.connect(func(text: String, secs: float) -> void:
+		messages.append({"text": text, "left": secs})
+		if messages.size() > 3:
+			messages.pop_front())
+
+
+func _process(delta: float) -> void:
+	if not get_tree().paused:
+		for m in messages:
+			m.left -= delta
+		messages = messages.filter(func(m: Dictionary) -> bool: return m.left > 0.0)
+	queue_redraw()
+
+
+func _text(f: Font, pos: Vector2, s: String, px: int, c: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
+	draw_string(f, pos + Vector2(1, 2), s, align, width, px, Color(0, 0, 0, 0.55 * c.a))
+	draw_string(f, pos, s, align, width, px, c)
+
+
+func _center(f: Font, y: float, s: String, px: int, c: Color) -> void:
+	_text(f, Vector2(0, y), s, px, c, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+
+
+func _draw() -> void:
+	match main.screen:
+		0: _title()
+		1: _play()
+		2:
+			draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.04, 0.02, 0.8))
+			_text(bold, Vector2(120, 190), "Pausa", 84, BONE)
+			_help(Vector2(120, 270))
+			_text(font, Vector2(120, size.y - 90), "Enter: continuar      R: reiniciar a missão      F10: sair", 24, AMBER)
+		3: _end()
+
+
+func _cover_art() -> void:
+	var ts := art.get_size()
+	var k := maxf(size.x / ts.x, size.y / ts.y)
+	draw_texture_rect(art, Rect2(Vector2((size.x - ts.x * k) * 0.5, (size.y - ts.y * k) * 0.12), ts * k), false)
+
+
+func _title() -> void:
+	_cover_art()
+	var h := size.y
+	var clear := Color(0.03, 0.04, 0.02, 0.0)
+	var solid := Color(0.03, 0.04, 0.02, 0.96)
+	draw_polygon([Vector2(0, h * 0.42), Vector2(size.x, h * 0.42), Vector2(size.x, h * 0.78), Vector2(0, h * 0.78)], [clear, clear, solid, solid])
+	draw_rect(Rect2(0, h * 0.78, size.x, h * 0.22), solid)
+	_text(bold, Vector2(72, h * 0.78), "Incursão", 150, BONE)
+	_text(font, Vector2(80, h * 0.78 + 48), "Três operadores. Um acampamento escondido na mata.", 23, DIM)
+	_text(bold, Vector2(80, h * 0.78 + 122), "Enter para começar", 36, AMBER)
+	for i in HELP.size():
+		var p := Vector2(size.x - 860 + (i / 4) * 275, h * 0.78 + 26 + (i % 4) * 44)
+		_text(bold, p, HELP[i][0], 20, AMBER)
+		_text(font, p + Vector2(0, 19), HELP[i][1], 18, BONE)
+
+
+func _help(at: Vector2) -> void:
+	for i in HELP.size():
+		var p := at + Vector2(0, i * 40)
+		_text(bold, p, HELP[i][0], 26, AMBER)
+		_text(font, p + Vector2(150, 0), HELP[i][1], 24, BONE)
+
+
+func _end() -> void:
+	_cover_art()
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.04, 0.02, 0.84))
+	var y := size.y * 0.42
+	_text(bold, Vector2(120, y), "Missão cumprida" if Game.victory else "Missão fracassada", 110, BONE if Game.victory else RED)
+	_text(font, Vector2(126, y + 56), Game.end_text, 30, BONE)
+	_text(font, Vector2(126, y + 110), "Tempo %d:%02d      Inimigos neutralizados: %d" % [int(Game.elapsed) / 60, int(Game.elapsed) % 60, Game.kills], 24, DIM)
+	_text(bold, Vector2(126, y + 190), "Enter para jogar de novo", 34, AMBER)
+
+
+func _play() -> void:
+	var p := Game.player
+	if p == null:
+		return
+	var shade := Color(0.03, 0.04, 0.02, 0.72)
+	var none := Color(shade, 0.0)
+	draw_polygon([Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x, 150), Vector2(0, 150)], [shade, shade, none, none])
+	draw_polygon([Vector2(0, size.y - 190), Vector2(size.x, size.y - 190), size, Vector2(0, size.y)], [none, none, shade, shade])
+	_damage(p)
+	_objective()
+	_squad()
+	_weapon(p)
+	_crosshair(p)
+	_interaction(p)
+	for i in messages.size():
+		var m := messages[i]
+		_center(font, size.y * 0.24 + i * 36, m.text, 27, Color(BONE, minf(1.0, m.left * 2.0)))
+
+
+func _damage(p: Operative) -> void:
+	var low := clampf(1.0 - p.hp / (p.max_hp * 0.5), 0.0, 1.0) * 0.35
+	var a := maxf(low, 0.5 - p.hurt_ago)
+	if a > 0.01:
+		var c := Color(0.55, 0.06, 0.03, a)
+		var n := Color(c, 0.0)
+		var w := size.x * 0.16
+		draw_polygon([Vector2.ZERO, Vector2(w, 0), Vector2(w, size.y), Vector2(0, size.y)], [c, n, n, c])
+		draw_polygon([Vector2(size.x, 0), Vector2(size.x - w, 0), Vector2(size.x - w, size.y), size], [c, n, n, c])
+	if p.hurt_ago < 1.5 and p.hurt_from != Vector3.INF:
+		_arc_to(p.hurt_from, 150.0, Color(RED, 1.0 - p.hurt_ago / 1.5), 0.3, 7.0)
+	# quem está quase percebendo a equipe
+	for e in Game.enemies:
+		if not e.dead and e.state != Enemy.State.COMBAT and e.detect > 0.12:
+			_arc_to(e.global_position, 118.0, Color(AMBER, 0.35 + e.detect * 0.6), 0.06 + 0.2 * e.detect, 5.0)
+
+
+func _arc_to(world_pos: Vector3, r: float, c: Color, half: float, w: float) -> void:
+	var d := world_pos - Game.player.global_position
+	var ang := atan2(d.x, -d.z) + Game.camera.yaw - PI * 0.5
+	draw_arc(size * 0.5, r, ang - half, ang + half, 16, c, w, true)
+
+
+func _objective() -> void:
+	_text(bold, Vector2(40, 58), Game.objective_text(), 32, BONE)
+	var sub := "%d m" % int(Game.flat_dist(Game.objective_pos(), Game.player.global_position))
+	if Game.phase == Game.Phase.LOCATE:
+		sub = "Siga a trilha para o norte. A Batedora marca o acampamento de longe com Q."
+	elif Game.phase == Game.Phase.EXTRACT and Game.in_extraction(Game.player):
+		sub = "Helicóptero em %d s. Fique na clareira." % ceili(Game.extract_left)
+	_text(font, Vector2(40, 88), sub, 21, DIM)
+	if Game.alarm:
+		_text(bold, Vector2(40, 124), "Alarme acionado", 24, RED)
+	_compass()
+	if Game.phase == Game.Phase.LOCATE or Game.phase == Game.Phase.ENDED:
+		return
+	var at := Game.objective_pos() + Vector3.UP * 2.6
+	var cam := Game.camera.cam
+	if not cam.is_position_behind(at):
+		var s := cam.unproject_position(at)
+		s = s.clamp(Vector2(50, 150), size - Vector2(50, 200))
+		draw_colored_polygon([s + Vector2(0, -11), s + Vector2(9, 0), s + Vector2(0, 11), s + Vector2(-9, 0)], AMBER)
+		_text(font, s + Vector2(-40, 32), sub if not Game.in_extraction(Game.player) else "", 18, BONE, HORIZONTAL_ALIGNMENT_CENTER, 80)
+
+
+func _compass() -> void:
+	var c := Vector2(size.x * 0.5, 44)
+	var names := {0.0: "N", 45.0: "NE", 90.0: "L", 135.0: "SE", 180.0: "S", 225.0: "SO", 270.0: "O", 315.0: "NO"}
+	var head := rad_to_deg(-Game.camera.yaw)
+	for i in 24:
+		var deg := i * 15.0
+		var off := wrapf(deg - head, -180.0, 180.0)
+		if absf(off) > 62.0:
+			continue
+		var x := c.x + off * 4.6
+		var a := 1.0 - pow(absf(off) / 66.0, 3.0)
+		if names.has(deg):
+			_text(bold, Vector2(x - 25, c.y + 6), names[deg], 21, Color(BONE, a), HORIZONTAL_ALIGNMENT_CENTER, 50)
+		else:
+			draw_line(Vector2(x, c.y - 6), Vector2(x, c.y + 3), Color(BONE, a * 0.6), 2.0)
+	if Game.phase != Game.Phase.LOCATE:
+		var d := Game.objective_pos() - Game.player.global_position
+		var off := clampf(wrapf(rad_to_deg(atan2(d.x, -d.z)) - head, -180.0, 180.0), -62.0, 62.0)
+		var x := c.x + off * 4.6
+		draw_colored_polygon([Vector2(x - 7, c.y + 14), Vector2(x + 7, c.y + 14), Vector2(x, c.y + 24)], AMBER)
+
+
+func _squad() -> void:
+	var y := size.y - 112
+	var x := 40.0
+	for i in 3:
+		var o := Game.squad[i]
+		var on := o == Game.player
+		var w := 250.0 if on else 200.0
+		var r := Rect2(x, y - (12 if on else 0), w, 84 if on else 72)
+		draw_rect(r, INK)
+		var side := r.size.y
+		var tint := Color.WHITE if o.active() else Color(0.55, 0.3, 0.28)
+		draw_texture_rect_region(art, Rect2(r.position, Vector2(side, side)), FACES[o.id], tint)
+		if on:
+			draw_rect(Rect2(r.position + Vector2(0, side), Vector2(w, 4)), AMBER)
+		var t := r.position + Vector2(side + 12, 26)
+		_text(bold, t, "%d  %s" % [i + 1, o.info.name], 23, BONE if on else DIM)
+		var bar := Rect2(t + Vector2(0, 11), Vector2(w - side - 26, 7))
+		draw_rect(bar, Color(0, 0, 0, 0.6))
+		var state := ""
+		if o.dead:
+			state = "Perdido"
+		elif o.downed:
+			draw_rect(Rect2(bar.position, Vector2(bar.size.x * o.bleed / Operative.BLEED_TIME, 7)), RED)
+			state = "Caído: %d s" % ceili(o.bleed)
+		else:
+			var k := o.hp / o.max_hp
+			draw_rect(Rect2(bar.position, Vector2(bar.size.x * k, 7)), RED if k < 0.35 else Color(0.62, 0.70, 0.36))
+			if o.hidden_in_bush and o.crouching:
+				state = "Escondido"
+			elif on:
+				state = "Agachado" if o.crouching else o.info.role
+			elif o.order != Vector3.INF:
+				state = "Em posição" if Game.flat_dist(o.order, o.global_position) < 2.0 else "Avançando"
+			else:
+				state = "Esperando" if o.hold_pos != Vector3.INF else "Seguindo"
+		_text(font, t + Vector2(0, 39), state, 17, AMBER if state == "Escondido" else (RED if not o.active() else DIM))
+		x += w + 12
+
+
+func _weapon(p: Operative) -> void:
+	var right := size.x - 40
+	var y := size.y - 124
+	var count := "Recarregando" if p.reload_left > 0.0 else str(p.ammo)
+	_text(bold, Vector2(right - 400, y + 48), count, 34 if p.reload_left > 0.0 else 62, RED if p.ammo <= p.weapon.mag * 0.2 else BONE, HORIZONTAL_ALIGNMENT_RIGHT, 325)
+	_text(font, Vector2(right - 66, y + 48), "/ %d" % p.reserve, 24, DIM)
+	# desenho da arma em uso e, menor ao lado, a que está guardada
+	_gun_icon(p.weapon.model, Rect2(right - 270, y - 92, 270, 84), BONE)
+	var other: Dictionary = p.guns[1 - p.slot]
+	var spare := Rect2(right - 420, y - 60, 122, 42)
+	_gun_icon(other.model, spare, Color(BONE, 0.5))
+	_text(bold, Vector2(spare.position.x, spare.end.y + 24), "X", 20, AMBER, HORIZONTAL_ALIGNMENT_RIGHT, 78)
+	_text(font, Vector2(spare.position.x + 84, spare.end.y + 24), str(p.bags[1 - p.slot][0] + p.bags[1 - p.slot][1]), 18, DIM)
+	var bar := Rect2(right - 270, y + 66, 270, 38)
+	draw_rect(bar, INK)
+	var charge: float = 1.0 - p.ability_wait / p.info.recharge
+	if p.suppress_left > 0.0:
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * p.suppress_left / 6.0, 38)), Color(AMBER, 0.55))
+	elif charge < 1.0:
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * charge, 38)), Color(BONE, 0.14))
+	_text(bold, bar.position + Vector2(12, 27), "Q", 23, AMBER if charge >= 1.0 else DIM)
+	_text(font, bar.position + Vector2(40, 26), p.info.ability, 20, BONE if charge >= 1.0 else DIM)
+
+
+## Desenha a arma encostada à direita e centrada na altura da caixa.
+func _gun_icon(model: String, box: Rect2, c: Color) -> void:
+	if not icons.has(model):
+		icons[model] = load("res://art/armas/%s.png" % model)
+	var t: Texture2D = icons[model]
+	# pistolas ficam menores que as armas longas
+	var k := minf(box.size.x / t.get_width(), box.size.y / t.get_height()) * (0.8 if (model.begins_with("pistola") or model == "revolver") else 1.0)
+	var s := t.get_size() * k
+	var at := Vector2(box.end.x - s.x, box.position.y + (box.size.y - s.y) * 0.5)
+	draw_texture_rect(t, Rect2(at + Vector2(2, 3), s), false, Color(0, 0, 0, 0.55 * c.a))
+	draw_texture_rect(t, Rect2(at, s), false, c)
+
+
+func _crosshair(p: Operative) -> void:
+	if not p.active():
+		return
+	var c := size * 0.5
+	var aim := Input.is_action_pressed("aim")
+	var gap: float = 5.0 + (p.weapon.spread * (1.0 if aim else 2.2) + p.bloom) * 5.0
+	var col := RED if Game.camera.aimed_enemy() else Color(BONE, 0.9)
+	for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		draw_line(c + d * gap, c + d * (gap + 9), Color(0, 0, 0, 0.5), 4.0)
+		draw_line(c + d * gap, c + d * (gap + 9), col, 2.0)
+	draw_circle(c, 1.6, col)
+	if Game.hit_flash > 0.0:
+		for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			draw_line(c + d * 8, c + d * 15, Color(1, 1, 1, Game.hit_flash), 2.5)
+
+
+func _interaction(p: Operative) -> void:
+	if p.interact.is_empty():
+		return
+	var y := size.y * 0.64
+	if p.interact.has("blocked"):
+		_center(font, y, p.interact.label, 25, BONE)
+		return
+	_center(font, y, "E   " + p.interact.label, 27, BONE)
+	var w := 220.0
+	var r := Rect2(size.x * 0.5 - w * 0.5, y + 14, w, 6)
+	draw_rect(r, INK)
+	draw_rect(Rect2(r.position, Vector2(w * clampf(p.interact_t / p.interact.time, 0, 1), 6)), AMBER)

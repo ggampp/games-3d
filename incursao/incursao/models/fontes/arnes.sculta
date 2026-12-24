@@ -1,0 +1,35 @@
+# Suspensório e cinto da Batedora, no espaço do tronco (origem no quadril).
+_tf = [105, 115, 122, 123, 115, 113, 117, 120, 136, 141, 117, 86, 55, 18, -38]
+_tc = [130, 122, 100, 86, 70, 62, 64, 72, 90, 107, 112, 110, 103, 83, 38]
+def d(x, z) = relevo(_tf, x, z, 75, 176)
+def c(x, z) = relevo(_tc, x, z, 75, 176)
+def correia(s, w, o, f, b) = sheet([[(s * x + k * w / 2, d(s * x + k * w / 2, z) + o, z) for (x, z) in f] + [(s * f[len(f) - 1][0] + k * w / 2, -36, 574 + o)] + [(s * x + k * w / 2, 0 - c(s * x + k * w / 2, z) - o, z) for (x, z) in b] for k in [-1, 0, 1]], t=4.5)
+_f = [(58, 96), (62, 150), (68, 210), (76, 270), (82, 330), (88, 390), (92, 440), (93, 485), (93, 525), (93, 556)]
+_b = [(91, 556), (86, 520), (73, 472), (44, 420), (8, 370), (-28, 310), (-60, 240), (-82, 160), (-90, 96)]
+alca_d = correia(1, 34, 8, _f, _b) | fita()
+alca_e = correia(-1, 34, 12, _f, _b) | fita()
+_fa = [(80, 320), (86, 370), (91, 420), (93, 465), (93, 505), (93, 535), (93, 556)]
+_ba = [(92, 556), (89, 525), (80, 485)]
+acolch_d = correia(1, 54, 13, _fa, _ba) | lona()
+acolch_e = correia(-1, 54, 17, _fa, _ba) | lona()
+# tirante cruzado na frente, do ombro esquerdo ao quadril direito
+_c = [(-74, 340), (-52, 290), (-26, 230), (0, 180), (28, 125), (50, 75), (64, 30)]
+tirante = sheet([[(x + k * 14, d(x + k * 14, z) + 19, z) for (x, z) in _c] for k in [-1, 0, 1]], t=4) | fita()
+costas = box(64, 6, 64) | bevel(all, 1.6) | rot(0, 45, 0) | move(0, -118, 366) | lona()
+
+cinto = cinta(175, 131, 78, 46, 6) | move(0, -5, 0) | fita()
+passantes = [volta(box(20, 6, 54), a, 183, 139, 78) | move(0, -5, 0) for a in [-150, -115, 115, 150, 180, 28, -18]] | fita()
+fecho = engate(66, 40) | move(4, 138, 78) | fivela()
+pas1 = [passador(36, 30) | move(s * 74, d(74, 250) + 18, 252) for s in [-1, 1]] | fivela()
+pas2 = [passador(36, 30) | move(s * 66, d(66, 170) + 18, 180) for s in [-1, 1]] | fivela()
+pas3 = [passador(38, 30) | rot(0, s * 24, 0) | move(s * 66, 0 - c(66, 220) - 19, 218) for s in [-1, 1]] | fivela()
+
+grande = volta(bolso(84, 46, 122), 84, 180, 136, 44) | move(0, -5, 0) | mat("camo_caqui", color=(0.34, 0.31, 0.19), roughness=0.95)
+grande_aba = volta(aba(84, 46, 122), 84, 180, 136, 44) | move(0, -5, 0) | mat("camo_caqui", color=(0.34, 0.31, 0.19), roughness=0.95)
+pequenos = [volta(bolso(52, 36, 96), a, 180, 136, 60) | move(0, -5, 0) for a in [-34, -62]] | mat("camo_caqui", color=(0.34, 0.31, 0.19), roughness=0.95)
+pequenos_aba = [volta(aba(52, 36, 96), a, 180, 136, 60) | move(0, -5, 0) for a in [-34, -62]] | mat("camo_caqui", color=(0.34, 0.31, 0.19), roughness=0.95)
+tiras = [volta(tira(52, 36, 96), a, 180, 136, 60) | move(0, -5, 0) for a in [-34, -62]] + [volta(tira(84, 46, 122), 84, 180, 136, 44) | move(0, -5, 0)] | fita()
+botoes = [volta(botao(52, 36, 96), a, 180, 136, 60) | move(0, -5, 0) for a in [-34, -62]] + [volta(botao(84, 46, 122), 84, 180, 136, 44) | move(0, -5, 0)] | pino()
+
+emblema = pata_base() | scale(0.86, 1, 0.86) | move(-88, d(88, 392) + 23, 392) | preto()
+emblema_pata = pata() | scale(0.86, 1, 0.86) | move(-88, d(88, 392) + 23, 392) | ambar()

@@ -1,0 +1,541 @@
+class_name Operative
+extends Soldier
+## Um dos três operadores: obedece ao jogador ou à IA de companheiro.
+
+const DATA := {
+	"batedora": {
+		"name": "Batedora", "role": "Reconhecimento", "hp": 80.0, "walk": 3.7, "run": 6.9, "sneak": 2.3,
+		"noise": 0.5, "visibility": 0.75, "ability": "Marcar inimigos", "recharge": 8.0,
+		"weapon": {"name": "Carabina silenciada", "model": "carabina_furtiva", "auto": true, "damage": 26.0, "rate": 0.14, "mag": 30, "reserve": 150, "spread": 0.5, "range": 110.0, "noise": 11.0, "reload": 1.9, "suppress": 0.15, "sound": "carabina"},
+		"second": {"name": "Pistola silenciada", "model": "pistola_silenciada", "auto": false, "damage": 30.0, "rate": 0.17, "mag": 15, "reserve": 60, "spread": 0.8, "range": 60.0, "noise": 6.0, "reload": 1.4, "suppress": 0.1, "sound": "pistola_silenciada"},
+	},
+	"lider": {
+		"name": "Líder", "role": "Comando", "hp": 110.0, "walk": 3.4, "run": 6.1, "sneak": 1.9,
+		"noise": 1.0, "visibility": 1.0, "ability": "Morteiro pelo rádio", "recharge": 60.0,
+		"weapon": {"name": "Fuzil de assalto", "model": "fuzil", "auto": true, "damage": 29.0, "rate": 0.12, "mag": 30, "reserve": 180, "spread": 0.8, "range": 100.0, "noise": 38.0, "reload": 2.2, "suppress": 0.25, "sound": "fuzil"},
+		"second": {"name": "Revólver", "model": "revolver", "auto": false, "drum": true, "damage": 58.0, "rate": 0.34, "mag": 6, "reserve": 36, "spread": 0.7, "range": 70.0, "noise": 38.0, "reload": 2.4, "suppress": 0.25, "sound": "revolver"},
+	},
+	"pesado": {
+		"name": "Pesado", "role": "Força", "hp": 175.0, "walk": 2.9, "run": 4.9, "sneak": 1.5,
+		"noise": 1.6, "visibility": 1.25, "ability": "Fogo de supressão", "recharge": 25.0,
+		"weapon": {"name": "Metralhadora", "model": "metralhadora", "auto": true, "damage": 21.0, "rate": 0.085, "mag": 100, "reserve": 300, "spread": 1.7, "range": 90.0, "noise": 42.0, "reload": 4.2, "suppress": 0.35, "sound": "metralhadora"},
+		"second": {"name": "Escopeta", "model": "escopeta", "auto": false, "pellets": 8, "damage": 15.0, "rate": 0.8, "mag": 7, "reserve": 35, "spread": 3.2, "range": 32.0, "noise": 45.0, "reload": 3.0, "suppress": 0.5, "sound": "escopeta"},
+	},
+}
+const BLEED_TIME := 60.0
+const MARK_RANGE := 75.0
+
+var id := ""
+var guns: Array[Dictionary] = []
+var bags: Array[Array] = [] ## munição guardada de cada arma: [no carregador, reserva]
+var slot := 0
+var info := {}
+var ability_wait := 0.0
+var suppress_left := 0.0
+var bleed := BLEED_TIME
+var hidden_in_bush := false
+var visibility := 1.0
+var bloom := 0.0
+var interact := {}
+var interact_t := 0.0
+var order := Vector3.INF
+var hold_pos := Vector3.INF
+var focus: Enemy
+var hurt_from := Vector3.INF
+var hurt_ago := 99.0
+var _exposed := 0.0
+var _step := 0.0
+var _think := 0.0
+var _burst := 0
+var _target: Enemy
+var _revive_t := 0.0
+# companheiro: cada um tem lugar, cautela e ritmo próprios
+var _post := Vector3.INF ## onde está parado ou para onde vai
+var _heading := Vector3.FORWARD ## rumo de quem ele segue
+var _moving := false
+var _low := false
+var _low_t := 0.0
+var _look_dir := Vector3.ZERO
+var _look_t := 0.0
+
+
+func init(kind: String) -> void:
+	id = kind
+	info = DATA[kind]
+	guns = [info.weapon, info.second]
+	bags = [[info.weapon.mag, info.weapon.reserve], [info.second.mag, info.second.reserve]]
+	weapon = guns[0]
+	hp = info.hp
+	max_hp = info.hp
+	ammo = weapon.mag
+	reserve = weapon.reserve
+	target_mask = Game.L_ENEMY
+
+
+func _ready() -> void:
+	_setup(id, Game.L_SQUAD)
+
+
+func on_control() -> void:
+	order = Vector3.INF
+	hold_pos = Vector3.INF
+	_post = Vector3.INF
+	interact_t = 0.0
+	Sfx.play("click", -6.0)
+
+
+func suppress_radius() -> float:
+	return 6.0 if suppress_left > 0.0 else (2.6 if id == "pesado" else 1.6)
+
+
+func _physics_process(delta: float) -> void:
+	_tick(delta)
+	ability_wait = maxf(0.0, ability_wait - delta)
+	suppress_left = maxf(0.0, suppress_left - delta)
+	bloom = maxf(0.0, bloom - delta * 5.0)
+	hurt_ago += delta
+	_exposed = maxf(0.0, _exposed - delta)
+	if Game.phase == Game.Phase.ENDED:
+		aiming = false
+		_move(Vector3.ZERO, 0, delta)
+	elif not active():
+		_move(Vector3.ZERO, 0, delta)
+		_bleed(delta)
+	else:
+		if hurt_ago > 6.0 and hp < max_hp * 0.6:
+			hp = minf(max_hp * 0.6, hp + 6.0 * delta)
+		if Game.player == self:
+			_player(delta)
+		else:
+			_companion(delta)
+		_stealth(delta)
+	_animate(delta)
+
+
+func _stealth(delta: float) -> void:
+	hidden_in_bush = Game.in_bush(global_position)
+	var speed := Vector2(velocity.x, velocity.z).length()
+	visibility = info.visibility
+	if crouching:
+		visibility *= 0.12 if hidden_in_bush else 0.5
+	elif hidden_in_bush:
+		visibility *= 0.5
+	if speed > 4.2:
+		visibility *= 1.4
+	var discreet := Game.player != self and not Game.weapons_free()
+	if discreet: # companheiros não estragam a furtividade do jogador
+		visibility = minf(visibility * 0.5, info.visibility * 0.25)
+	if _exposed > 0.0:
+		visibility = maxf(visibility, 1.6)
+	_step -= speed * delta
+	if _step <= 0.0 and speed > 0.5:
+		_step = 1.8
+		var r := 1.0 if crouching else (14.0 if speed > 4.2 else 6.0)
+		Game.noise(global_position, r * info.noise * (0.4 if discreet else 1.0))
+
+
+# --- controle do jogador -----------------------------------------------------------
+
+func _player(delta: float) -> void:
+	var cam := Game.camera
+	var iv := Input.get_vector("left", "right", "forward", "back")
+	var dir := (Basis(Vector3.UP, cam.yaw) * Vector3(iv.x, 0, iv.y)).limit_length(1.0)
+	if Input.is_action_just_pressed("crouch"):
+		crouching = not crouching
+	var firing := Input.is_action_pressed("fire")
+	var pull: bool = firing if weapon.auto else Input.is_action_just_pressed("fire")
+	var running := Input.is_action_pressed("run") and dir.length() > 0.1 and not firing and not Input.is_action_pressed("aim")
+	if running:
+		crouching = false
+	aiming = firing or Input.is_action_pressed("aim") or _exposed > 0.4
+	var speed: float = info.run if running else (info.sneak if crouching else info.walk)
+	if Input.is_action_pressed("aim"):
+		speed *= 0.65
+	if suppress_left > 0.0:
+		speed *= 0.6
+	_move(dir, speed, delta)
+	aim_point = cam.aim_point()
+	_face(aim_point - global_position if aiming else dir, delta, 16.0 if aiming else 10.0)
+	if Input.is_action_just_pressed("reload"):
+		start_reload()
+	if pull and can_fire():
+		_fire_player()
+	elif firing and ammo == 0:
+		start_reload()
+	if Input.is_action_just_pressed("ability"):
+		use_ability()
+	if Input.is_action_just_pressed("order"):
+		give_order()
+	if Input.is_action_just_pressed("hold"):
+		toggle_hold()
+	_update_interaction(delta)
+
+
+func _fire_player() -> void:
+	var spread: float = weapon.spread + bloom
+	if not Input.is_action_pressed("aim"):
+		spread *= 2.2
+	if crouching:
+		spread *= 0.7
+	var was := ammo
+	if _shoot(aim_point, spread):
+		Game.hit_flash = 1.0
+		Sfx.play("hit", -8.0)
+	if suppress_left > 0.0:
+		ammo = was
+		cooldown *= 0.7
+	bloom = minf(bloom + 0.35, 2.5)
+	Game.camera.kick(0.35 if id != "pesado" else 0.22)
+
+
+func _on_shot(from: Vector3, to: Vector3) -> void:
+	_exposed = 1.2 if id != "batedora" else 0.5
+	Game.squad_shot(self, from, to)
+
+
+## Alterna entre a arma principal e a secundária.
+func swap_weapon(to := -1) -> void:
+	to = 1 - slot if to < 0 else to
+	if to == slot or not active() or suppress_left > 0.0:
+		return
+	bags[slot] = [ammo, reserve]
+	slot = to
+	weapon = guns[slot]
+	ammo = bags[slot][0]
+	reserve = bags[slot][1]
+	reload_left = 0.0
+	cooldown = 0.4
+	rig.set_weapon(weapon.model)
+	Sfx.play_at("troca", global_position)
+
+
+## Enche a reserva das duas armas.
+func refill() -> void:
+	reserve = weapon.reserve
+	bags[1 - slot][1] = guns[1 - slot].reserve
+
+
+## Um carregador do inimigo; devolve quanto coube. Se a arma em uso está cheia, vai para a outra.
+func take_ammo() -> int:
+	var n := mini(mini(weapon.mag, 50), weapon.reserve - reserve)
+	reserve += n
+	if n == 0:
+		var other := guns[1 - slot]
+		n = mini(mini(other.mag, 50), other.reserve - bags[1 - slot][1])
+		bags[1 - slot][1] += n
+	return n
+
+
+func use_ability() -> void:
+	if ability_wait > 0.0:
+		Game.say("%s: disponível em %d s." % [info.ability, ceili(ability_wait)], 1.5)
+		return
+	match id:
+		"batedora": _mark_enemies()
+		"lider": _call_mortar()
+		"pesado":
+			swap_weapon(0)
+			suppress_left = 6.0
+			ability_wait = info.recharge
+			ammo = maxi(ammo, 20)
+			reload_left = 0.0
+			Game.say("Fogo de supressão! Segure o gatilho para travar os inimigos.", 3.0)
+
+
+func _mark_enemies() -> void:
+	ability_wait = info.recharge
+	Sfx.play("radio", -10.0)
+	var cam := Game.camera
+	var n := 0
+	for e in Game.enemies:
+		if e.dead:
+			continue
+		var d := e.head() - cam.eye()
+		if d.length() < MARK_RANGE and d.angle_to(cam.look_dir()) < deg_to_rad(28) and Game.can_see(cam.eye(), e.head()):
+			e.marked = 30.0
+			n += 1
+			if e.guards_camp():
+				Game.locate_camp()
+	if n == 0:
+		Game.say("Nenhum inimigo à vista nessa direção.", 2.0)
+	elif Game.phase != Game.Phase.DATA or n > 0:
+		Game.say("%d inimigo%s marcado%s." % [n, "s" if n > 1 else "", "s" if n > 1 else ""], 2.0)
+
+
+func _call_mortar() -> void:
+	var p := Game.camera.aim_point()
+	if p.distance_to(global_position) > 85.0 or p.y > 4.0:
+		Game.say("Mire em um ponto no chão, a até 85 m.", 2.0)
+		return
+	ability_wait = info.recharge
+	p.y = 0.0
+	Sfx.play("radio")
+	Game.say("Morteiro a caminho. Afastem-se do alvo!", 3.0)
+	Fx.ring(p, 6.0, Color(1.0, 0.45, 0.12, 1.0), 5.0)
+	for i in 4:
+		var o := Vector3(randf_range(-2.8, 2.8), 0, randf_range(-2.8, 2.8)) if i > 0 else Vector3.ZERO
+		var tw := create_tween()
+		tw.tween_interval(2.8 + i * 0.45)
+		tw.tween_callback(Game.explode.bind(p + o, 6.0, 130.0))
+
+
+func give_order() -> void:
+	if id != "lider":
+		Game.say("Só o Líder dá ordens de avanço (tecla 2 para assumir).", 2.5)
+		return
+	var p := Game.camera.aim_point()
+	var foe := Game.camera.aimed_enemy()
+	Sfx.play("radio", -4.0)
+	var i := 0
+	for o in Game.squad:
+		if o == self or not o.active():
+			continue
+		if foe:
+			o.focus = foe
+		else:
+			var side := Basis(Vector3.UP, Game.camera.yaw) * Vector3(-1.0 if i == 0 else 1.0, 0, 0)
+			o.order = Game.on_nav(Vector3(p.x, 0, p.z) + side)
+			o.hold_pos = Vector3.INF
+		i += 1
+	if foe:
+		Game.say("Equipe: fogo no alvo!", 2.0)
+	else:
+		Fx.ring(Vector3(p.x, 0, p.z), 1.4, Color(0.95, 0.68, 0.15, 1.0), 1.6)
+		Game.say("Equipe: avancem para a posição.", 2.0)
+
+
+func toggle_hold() -> void:
+	Game.following = not Game.following
+	Sfx.play("radio", -8.0)
+	for o in Game.squad:
+		o.order = Vector3.INF
+		o.hold_pos = Vector3.INF if Game.following else o.global_position
+	Game.say("Equipe: comigo." if Game.following else "Equipe: segurem posição.", 2.0)
+
+
+# --- interação ----------------------------------------------------------------------
+
+func _find_interaction() -> Dictionary:
+	for o in Game.squad:
+		if o != self and o.downed and not o.dead and Game.flat_dist(o.global_position, global_position) < 2.0:
+			return {"label": "Reanimar %s" % o.info.name, "time": 3.0, "action": o.revive}
+	for e in Game.enemies:
+		if not e.dead and e.state != Enemy.State.COMBAT and Game.flat_dist(e.global_position, global_position) < 1.9:
+			if (-e.global_basis.z).dot((global_position - e.global_position).normalized()) < 0.1:
+				return {"label": "Neutralizar em silêncio", "time": 0.5, "action": e.takedown}
+	for i in Game.interactables:
+		if Game.flat_dist(i.pos, global_position) < i.radius:
+			if i.only != "" and i.only != id:
+				return {"label": i.denied, "time": 0.0, "blocked": true}
+			return i
+	return {}
+
+
+func _update_interaction(delta: float) -> void:
+	var found := _find_interaction()
+	if found.get("label", "") != interact.get("label", ""):
+		interact_t = 0.0
+	interact = found
+	if interact.is_empty() or interact.has("blocked") or not Input.is_action_pressed("interact"):
+		interact_t = 0.0
+		return
+	interact_t += delta
+	if interact_t >= interact.time:
+		interact_t = 0.0
+		var done := interact
+		interact = {}
+		Game.interactables.erase(done)
+		done.action.call()
+
+
+# --- companheiro controlado pela IA ---------------------------------------------------
+
+func _companion(delta: float) -> void:
+	interact = {}
+	if slot != 0:
+		swap_weapon(0)
+	var lead := Game.player
+	_think -= delta
+	if _think <= 0.0:
+		_think = 0.25
+		_target = _pick_target()
+		_choose_posture()
+	var goal := _goal(lead)
+	var dist := Game.flat_dist(goal, global_position)
+	var patient := _patient()
+	if patient:
+		goal = patient.global_position
+		dist = Game.flat_dist(goal, global_position)
+		if dist < 1.6:
+			crouching = true
+			_revive_t += delta
+			if _revive_t > 4.0:
+				_revive_t = 0.0
+				patient.revive()
+			_move(Vector3.ZERO, 0, delta)
+			aiming = false
+			return
+	_revive_t = 0.0
+	var settled := order != Vector3.INF or hold_pos != Vector3.INF
+	crouching = _low if not settled else (dist < 1.5)
+	var dir := Vector3.ZERO
+	var slack := 0.9 if settled else 0.7
+	if dist > slack:
+		dir = _nav_dir(goal)
+	var speed: float = info.walk
+	if dist > 7.0 or (lead.velocity.length() > 4.5 and dist > 2.5):
+		speed = info.run * 1.08
+		crouching = false
+	elif crouching:
+		speed = maxf(info.sneak, 2.3)
+	elif dist < 3.0 and not settled: # chega andando devagar, sem parar de repente
+		speed *= clampf(dist / 3.0, 0.45, 1.0)
+	_move((dir + _separation(Game.squad)).limit_length(1.0), speed, delta)
+	aiming = _target != null
+	if _target:
+		aim_point = _target.chest()
+		_face(aim_point - global_position, delta, 10.0)
+		if can_fire() and absf(angle_difference(rotation.y, atan2(global_position.x - aim_point.x, global_position.z - aim_point.z))) < 0.3:
+			_shoot(aim_point, weapon.spread + 1.6)
+			_burst += 1
+			if _burst >= (10 if id == "pesado" else 4):
+				_burst = 0
+				cooldown = randf_range(0.6, 1.1)
+	elif dir != Vector3.ZERO:
+		_face(dir, delta)
+		_look_t = randf_range(0.6, 1.5)
+	else:
+		_watch(delta)
+	if ammo == 0 or (_target == null and ammo < weapon.mag * 0.4):
+		start_reload()
+	if reserve == 0:
+		reserve = weapon.mag
+
+
+func _goal(lead: Operative) -> Vector3:
+	if order != Vector3.INF:
+		return order
+	if hold_pos != Vector3.INF:
+		return hold_pos
+	# segue quando o principal se afasta; parado, escolhe um lugar e fica nele
+	var v := Vector3(lead.velocity.x, 0, lead.velocity.z)
+	var going := v.length() > 0.8
+	if going:
+		_heading = _heading.slerp(v.normalized(), 0.08).normalized() if _heading.dot(v) > -0.9 * v.length() else v.normalized()
+	var gap := Game.flat_dist(lead.global_position, global_position)
+	if _post == Vector3.INF or gap > 5.0:
+		_moving = true
+	elif not going and Game.flat_dist(_post, global_position) < 0.9:
+		_moving = false
+	if _moving and (going or _post == Vector3.INF or Game.flat_dist(_post, lead.global_position) > 6.0):
+		var slot := Vector2(-2.3, 1.8) if id == "batedora" else Vector2(1.9, 2.6)
+		if id == "pesado":
+			slot = Vector2(2.4 if lead.id == "lider" else -1.6, 3.6)
+		var right := _heading.cross(Vector3.UP)
+		_post = Game.on_nav(lead.global_position + right * slot.x - _heading * slot.y)
+	return _post
+
+
+## Fica em pé ou se abaixa por conta própria: perto de inimigos que ainda não viram
+## a equipe, ao levar tiro, ao recarregar ou para atirar com mais firmeza.
+func _choose_posture() -> void:
+	_low_t -= _think
+	if _low_t > 0.0:
+		return
+	var want := false
+	if Game.weapons_free():
+		var still := Vector2(velocity.x, velocity.z).length() < 0.6
+		if still and _target and not Game.can_see(global_position + Vector3.UP * 0.85, _target.chest()):
+			want = false # abaixado, a cobertura taparia o tiro
+		elif still:
+			want = hurt_ago < 3.0 or reload_left > 0.0 or (_target != null and randf() < 0.3)
+	else:
+		var care: float = {"batedora": 24.0, "lider": 17.0, "pesado": 12.0}[id]
+		for e in Game.enemies:
+			if not e.dead and e.global_position.distance_to(global_position) < care:
+				want = true
+				break
+	if want != _low:
+		_low = want
+		_low_t = randf_range(1.5, 3.5)
+
+
+## Parado, cada um vigia um lado e muda o olhar de tempos em tempos.
+func _watch(delta: float) -> void:
+	_look_t -= delta
+	if _look_t <= 0.0:
+		_look_t = randf_range(2.5, 6.0)
+		var side: float = {"batedora": 0.7, "lider": -0.6, "pesado": -2.3}[id]
+		_look_dir = _heading.rotated(Vector3.UP, side + randf_range(-0.7, 0.7))
+	_face(_look_dir, delta, 2.5)
+
+
+func _patient() -> Operative:
+	for o in Game.squad:
+		if o.downed and not o.dead and Game.flat_dist(o.global_position, global_position) < 40.0:
+			for other in Game.squad:
+				if other != self and other != Game.player and other.active():
+					if Game.flat_dist(other.global_position, o.global_position) < Game.flat_dist(global_position, o.global_position):
+						return null
+			return o
+	return null
+
+
+func _pick_target() -> Enemy:
+	if focus and (focus.dead or not is_instance_valid(focus)):
+		focus = null
+	if focus and Game.can_see(head(), focus.chest()):
+		return focus
+	if not Game.weapons_free():
+		return null
+	var best: Enemy = null
+	var best_d := 45.0
+	for e in Game.enemies:
+		if e.dead:
+			continue
+		var d := e.global_position.distance_to(global_position)
+		if e.state != Enemy.State.COMBAT:
+			d += 15.0
+		if d < best_d and Game.can_see(head(), e.chest()):
+			best = e
+			best_d = d
+	return best
+
+
+# --- dano e reanimação -----------------------------------------------------------------
+
+func hurt(amount: float, from: Vector3) -> void:
+	if not active() or Game.phase == Game.Phase.ENDED:
+		return
+	hp -= amount * (1.0 if Game.player == self else 0.5)
+	hurt_from = from
+	hurt_ago = 0.0
+	if hp <= 0.0:
+		hp = 0.0
+		downed = true
+		bleed = BLEED_TIME
+		aiming = false
+		reload_left = 0.0
+		suppress_left = 0.0
+		interact = {}
+		Game.say("%s caiu! Reanime com E." % info.name, 4.0)
+		Game.operative_fell()
+
+
+func _bleed(delta: float) -> void:
+	if dead:
+		return
+	bleed -= delta
+	if bleed <= 0.0:
+		dead = true
+		Game.say("Perdemos: %s." % info.name, 5.0)
+
+
+func revive() -> void:
+	if dead:
+		return
+	downed = false
+	hp = max_hp * 0.45
+	hurt_ago = 0.0
+	order = Vector3.INF
+	Game.say("%s de volta à ação." % info.name, 2.5)

@@ -1,0 +1,238 @@
+extends Node
+## Estado global da missão: fase, alarme, equipe, inimigos, ruído e ordens.
+
+signal message(text: String, secs: float)
+signal ended(victory: bool, reason: String)
+
+enum Phase { LOCATE, DATA, EXTRACT, ENDED }
+
+const L_WORLD := 1
+const L_SQUAD := 2
+const L_ENEMY := 4
+const L_NAV := 16 ## só a navegação da IA enxerga
+const L_BARRIER := 8 ## bloqueia corpos, mas não balas nem visão
+
+const EXTRACT_TIME := 25.0
+
+var phase := Phase.LOCATE
+var alarm := false
+var squad: Array[Operative] = []
+var enemies: Array[Enemy] = []
+var player: Operative
+var world: World
+var camera: CameraRig
+var bushes: Array[Vector3] = [] ## x, raio, z
+var covers: Array[Vector3] = [] ## x, raio, z
+var interactables: Array[Dictionary] = []
+var ammo_drops: Array[Node3D] = []
+var following := true
+var extract_left := EXTRACT_TIME
+var player_shot_ago := 99.0
+var hit_flash := 0.0
+var kills := 0
+var elapsed := 0.0
+var end_text := ""
+var victory := false
+
+
+func reset() -> void:
+	phase = Phase.LOCATE
+	alarm = false
+	squad.clear()
+	enemies.clear()
+	bushes.clear()
+	covers.clear()
+	interactables.clear()
+	ammo_drops.clear()
+	Fx.clear_shells()
+	player = null
+	following = true
+	extract_left = EXTRACT_TIME
+	player_shot_ago = 99.0
+	kills = 0
+	elapsed = 0.0
+	end_text = ""
+	victory = false
+
+
+func say(text: String, secs := 3.5) -> void:
+	message.emit(text, secs)
+
+
+func _physics_process(delta: float) -> void:
+	if player == null or phase == Phase.ENDED or get_tree().paused:
+		return
+	elapsed += delta
+	player_shot_ago += delta
+	hit_flash = maxf(0.0, hit_flash - delta * 5.0)
+	_collect_ammo()
+	if phase == Phase.LOCATE and flat_dist(player.global_position, World.CAMP) < 34.0:
+		locate_camp()
+	if phase == Phase.EXTRACT:
+		_update_extraction(delta)
+
+
+## Quem o jogador controla recolhe a munição ao passar por cima.
+func _collect_ammo() -> void:
+	if not player.active():
+		return
+	for d in ammo_drops:
+		if flat_dist(d.global_position, player.global_position) < 1.5:
+			var n := player.take_ammo()
+			if n > 0:
+				ammo_drops.erase(d)
+				d.queue_free()
+				Sfx.play("click")
+				say("+%d munição" % n, 1.5)
+				return
+
+
+func _update_extraction(delta: float) -> void:
+	if extract_left < EXTRACT_TIME:
+		world.fly_helicopter(extract_left, delta)
+	if in_extraction(player):
+		var before := extract_left
+		extract_left -= delta
+		if before == EXTRACT_TIME:
+			say("Helicóptero a caminho. Segurem a clareira!", 5.0)
+		if extract_left <= 0.0:
+			var saved := squad.filter(func(o: Operative) -> bool: return not o.dead and in_extraction(o)).size()
+			finish(true, "%d de 3 operadores extraídos com os dados." % saved)
+
+
+func in_extraction(o: Operative) -> bool:
+	return flat_dist(o.global_position, World.EXTRACTION) < World.EXTRACTION_R
+
+
+func finish(won: bool, reason: String) -> void:
+	if phase == Phase.ENDED:
+		return
+	phase = Phase.ENDED
+	victory = won
+	end_text = reason
+	ended.emit(won, reason)
+
+
+func objective_text() -> String:
+	match phase:
+		Phase.LOCATE: return "Localize o acampamento inimigo"
+		Phase.DATA: return "Recupere os dados na tenda de comando"
+		Phase.EXTRACT: return "Chegue à clareira de extração"
+	return ""
+
+
+func objective_pos() -> Vector3:
+	match phase:
+		Phase.DATA: return World.DATA_POS
+		Phase.EXTRACT: return World.EXTRACTION
+	return World.CAMP
+
+
+func locate_camp() -> void:
+	if phase != Phase.LOCATE:
+		return
+	phase = Phase.DATA
+	say("Acampamento localizado. Os dados estão na tenda de comando.", 5.0)
+
+
+func take_data() -> void:
+	phase = Phase.EXTRACT
+	say("Dados recuperados! Sigam para a extração.", 5.0)
+	raise_alarm()
+
+
+func raise_alarm() -> void:
+	if alarm or phase == Phase.ENDED:
+		return
+	alarm = true
+	Sfx.play("alarm", -8.0)
+	say("ALARME! Reforços inimigos a caminho.", 5.0)
+	for e in enemies:
+		if not e.dead and flat_dist(e.global_position, World.CAMP) < 45.0:
+			e.alert(player.global_position)
+	world.spawn_reinforcements()
+
+
+## Um som se espalha: quem estiver dentro do raio vai investigar.
+func noise(pos: Vector3, radius: float) -> void:
+	for e in enemies:
+		if not e.dead and e.global_position.distance_to(pos) < radius:
+			e.hear(pos)
+
+
+## Tiros da equipe fazem barulho e suprimem inimigos perto da trajetória.
+func squad_shot(shooter: Operative, from: Vector3, to: Vector3) -> void:
+	if shooter == player:
+		player_shot_ago = 0.0
+	noise(from, shooter.weapon.noise)
+	var radius := shooter.suppress_radius()
+	for e in enemies:
+		if e.dead:
+			continue
+		var c := e.global_position + Vector3.UP
+		if Geometry3D.get_closest_point_to_segment(c, from, to).distance_to(c) < radius:
+			e.suppress(shooter.weapon.suppress)
+
+
+## A equipe só abre fogo por conta própria depois que o combate começou.
+func weapons_free() -> bool:
+	if alarm or player_shot_ago < 3.0:
+		return true
+	for e in enemies:
+		if not e.dead and e.state == Enemy.State.COMBAT:
+			return true
+	return false
+
+
+func in_bush(pos: Vector3) -> bool:
+	for b in bushes:
+		if Vector2(b.x - pos.x, b.z - pos.z).length_squared() < b.y * b.y:
+			return true
+	return false
+
+
+func can_see(from: Vector3, to: Vector3) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(from, to, L_WORLD)
+	return get_viewport().find_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## Ponto caminhável mais próximo.
+func on_nav(pos: Vector3) -> Vector3:
+	var map := get_viewport().find_world_3d().navigation_map
+	return NavigationServer3D.map_get_closest_point(map, pos) if NavigationServer3D.map_get_iteration_id(map) > 0 else pos
+
+
+func switch_to(op: Operative) -> void:
+	if op == player or op.downed or op.dead:
+		return
+	player = op
+	op.on_control()
+
+
+func operative_fell() -> void:
+	for o in squad:
+		if not o.downed and not o.dead:
+			if player.downed or player.dead:
+				switch_to(o)
+			return
+	finish(false, "Toda a equipe foi abatida.")
+
+
+func explode(pos: Vector3, radius: float, damage: float) -> void:
+	Fx.explosion(pos, radius)
+	Sfx.play_at("explosao", pos)
+	noise(pos, 70.0)
+	for e in enemies:
+		_blast(e, pos, radius, damage)
+	for o in squad:
+		_blast(o, pos, radius, damage * 0.4)
+
+
+func _blast(s: Soldier, pos: Vector3, radius: float, damage: float) -> void:
+	var d := s.global_position.distance_to(pos)
+	if d < radius and not s.dead:
+		s.hurt(damage * (1.0 - 0.6 * d / radius), pos)
+
+
+static func flat_dist(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()

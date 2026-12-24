@@ -1,0 +1,24 @@
+# Lenço do Líder, no espaço do tronco.
+def areia(m) = m | mat("areia", color=(0.62, 0.49, 0.32), roughness=1.0)
+def escuro(m) = m | mat("caqui", color=(0.38, 0.30, 0.19), roughness=1.0)
+_tf = [100, 108, 113, 102, 95, 98, 98, 97, 102, 110, 92, 70, 42, -5, -45]
+_tc = [140, 130, 118, 117, 110, 114, 121, 133, 145, 158, 161, 158, 143, 133, 95]
+def d(x, z) = relevo(_tf, x, z, 100, 200)
+def c(x, z) = relevo(_tc, x, z, 100, 200)
+def dobra(rx, ry, z, r, inc, y) = tube([(rx * cos(i * pi / 14), y + ry * sin(i * pi / 14), z - inc * sin(i * pi / 14) + 5 * sin(i * pi / 14 * 3)) for i in range(29)], r=r)
+g1 = dobra(84, 82, 612, 17, 12, -4) | areia()
+g2 = dobra(98, 96, 590, 19, 24, 0) | areia()
+g3 = dobra(112, 108, 566, 19, 38, 4) | areia()
+_t = [i / 8 for i in range(9)]
+def larg(t) = 124 * (1 - t) + 11
+def alt(t) = 545 - 165 * t
+def prof(x, z) = (d(x, z) + 40) if z < 470 else (d(x, 470) + 40 - (z - 470) * 0.25)
+pano = sheet([[(k * larg(t), prof(k * larg(t) * 0.8, alt(t)) + 4 * sin(k * 5) * (1 - t), alt(t) + 34 * k * k * (1 - t)) for t in _t] for k in [-1, -0.6, -0.2, 0.2, 0.6, 1]], t=5) | areia()
+def barra(o) = tube([(0 - larg(t) * o, prof(larg(t) * o * 0.8, alt(t)) + 6, alt(t) + 34 * o * o * (1 - t) + 2) for t in _t], r=3.2)
+barras = [barra(0.88), barra(0.74)] | mirror(x) | escuro()
+_ft = [0.06 + 0.117 * i for i in range(8)]
+def fx(t) = larg(t) + 1
+def fy(t) = prof(larg(t) * 0.8, alt(t))
+def fz(t) = alt(t) + 34 * (1 - t)
+nos = [cyl(4.2, 9, segs=8, at=(fx(t), fy(t), fz(t) - 8)) for t in _ft] | mirror(x) | areia()
+franjas = [cone(5, 3.4, 26, segs=8) | move(fx(t), fy(t), fz(t) - 25) for t in _ft] | mirror(x) | areia()

@@ -1,0 +1,49 @@
+# Colete do Líder com cinto, no espaço do tronco (origem no quadril).
+def camo(m) = m | mat("camo_marrom", color=(0.35, 0.28, 0.17), roughness=0.95)
+def escuro(m) = m | mat("caqui", color=(0.40, 0.33, 0.21), roughness=0.95)
+_tf = [100, 108, 113, 102, 95, 98, 98, 97, 102, 110, 92, 70, 42, -5, -45]
+_tc = [140, 130, 118, 117, 110, 114, 121, 133, 145, 158, 161, 158, 143, 133, 95]
+def d(x, z) = relevo(_tf, x, z, 100, 200)
+def c(x, z) = relevo(_tc, x, z, 100, 200)
+def placa(s, w, zs, o, t) = sheet([[(k * w, d(k * w, z) + o if s > 0 else 0 - c(k * w, z) - o, z) for z in zs] for k in [-1, -0.66, -0.33, 0, 0.33, 0.66, 1]], t=t)
+casca = cinta(193, 143, 228, 330, 13) | move(0, -13, 0) | camo()
+peito = placa(1, 112, [370, 400, 430, 460, 490], 10, 14) | camo()
+dorso = placa(-1, 118, [370, 400, 430, 460, 490], 10, 14) | camo()
+_f = [(98, 440), (100, 475), (101, 510), (101, 540), (101, 570)]
+_b = [(101, 576), (101, 545), (100, 500), (98, 450)]
+def ombro(s, w, o, t) = sheet([[(s * x + k * w / 2, d(s * x + k * w / 2, z) + o, z) for (x, z) in _f] + [(s * 101 + k * w / 2, -60, 592 + o)] + [(s * x + k * w / 2, 0 - c(s * x + k * w / 2, z) - o, z) for (x, z) in _b] for k in [-1, -0.33, 0.33, 1]], t=t)
+ombro_d = ombro(1, 64, 14, 12) | camo()
+ombro_e = ombro(-1, 64, 14, 12) | camo()
+fita_d = ombro(1, 34, 24, 4) | fita()
+fita_e = ombro(-1, 34, 24, 4) | fita()
+regul = [passador(38, 28) | rot(-34, 0, 0) | move(s * 100, d(100, 480) + 32, 482) for s in [-1, 1]] | fivela()
+
+# fitas horizontais, bolsos de carregador e laterais
+faixas = [placa(1, 104, [z, z + 9, z + 18], 23, 4) for z in [340, 368, 396, 424]] | escuro()
+_ang = [-31, -10.3, 10.3, 31]
+bolsos = [volta(bolso(65, 40, 124), a, 209, 160, 218) | move(0, -13, 0) for a in _ang] | camo()
+abas = [volta(aba(65, 40, 124), a, 209, 160, 218) | move(0, -13, 0) for a in _ang] | camo()
+tiras = [volta(tira(65, 40, 124), a, 209, 160, 218) | move(0, -13, 0) for a in _ang] | fita()
+botoes = [volta(botao(65, 40, 124), a, 209, 160, 218) | move(0, -13, 0) for a in _ang] | pino()
+laterais = [cinta(206, 156, z, 26, 4) | move(0, -13, 0) for z in [305, 170]] | escuro()
+fechos = [volta(engate(52, 34), a, 215, 165, 305) | move(0, -13, 0) for a in [-88, 88]] | fivela()
+
+# painel das costas com fitas
+painel = box(196, 24, 312, at=(0, -186, 300)) | bevel(all, 8, segs=2) | camo()
+molle = [box(202, 6, 22, at=(0, -199, 172 + i * 42)) for i in range(7)] | escuro()
+
+# cinto
+cinto = cinta(199, 150, 52, 50, 7) | move(0, -16, 0) | fita()
+fecho = engate(72, 46) | move(4, 147, 52) | fivela()
+_cb = [-72, 72, -104, 104]
+cbolsos = [volta(bolso(72, 42, 96), a, 207, 158, 42) | move(0, -16, 0) for a in _cb] | camo()
+cabas = [volta(aba(72, 42, 96), a, 207, 158, 42) | move(0, -16, 0) for a in _cb] | camo()
+ctiras = [volta(tira(72, 42, 96), a, 207, 158, 42) | move(0, -16, 0) for a in _cb] | fita()
+cbotoes = [volta(botao(72, 42, 96), a, 207, 158, 42) | move(0, -16, 0) for a in _cb] | pino()
+
+# bolso do rádio, atrás à esquerda
+rbolso = box(74, 60, 170, at=(-138, -200, 300)) | bevel(all, 8, segs=2) | camo()
+rtiras = [box(80, 66, 16, at=(-138, -200, z)) | bevel(all, 1.5) for z in [270, 340]] | fita()
+
+emblema = pata_base() | rot(4, 0, 0) | move(-74, d(74, 415) + 29, 412) | preto()
+emblema_pata = pata() | rot(4, 0, 0) | move(-74, d(74, 415) + 29, 412) | ambar()

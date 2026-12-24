@@ -1,0 +1,203 @@
+class_name Soldier
+extends CharacterBody3D
+## Base comum da equipe e dos inimigos: corpo, navegação, tiro e dano.
+
+const GRAVITY := 18.0
+
+var hp := 100.0
+var max_hp := 100.0
+var weapon := {}
+var ammo := 0
+var reserve := 0
+var cooldown := 0.0
+var reload_left := 0.0
+var crouching := false
+var aiming := false
+var aim_point := Vector3.ZERO
+var downed := false
+var dead := false
+var target_mask := 0
+var rig: Rig
+var _path := PackedVector3Array()
+var _path_i := 0
+var _path_to := Vector3.INF
+var _path_age := 0.0
+var _stuck := 0.0
+var _anim_dt := 0.0
+var _anim_skip := 0
+var _shape: CapsuleShape3D
+var _col: CollisionShape3D
+
+
+func _setup(kind: String, layer: int) -> void:
+	collision_layer = layer
+	collision_mask = Game.L_WORLD | Game.L_BARRIER
+	_shape = CapsuleShape3D.new()
+	_shape.radius = 0.32
+	_shape.height = 1.75
+	_col = CollisionShape3D.new()
+	_col.shape = _shape
+	_col.position.y = 0.875
+	add_child(_col)
+	rig = Rig.new()
+	add_child(rig)
+	rig.setup(kind)
+	rig.set_weapon(weapon.model, true)
+	rig.update(0.0, Vector3.ZERO, false, false, 0.0, false)
+
+
+func chest() -> Vector3:
+	return global_position + Vector3.UP * (0.85 if crouching else 1.35)
+
+
+func head() -> Vector3:
+	return global_position + Vector3.UP * (1.15 if crouching else 1.65)
+
+
+func active() -> bool:
+	return not downed and not dead
+
+
+func _tick(delta: float) -> void:
+	cooldown = maxf(0.0, cooldown - delta)
+	if reload_left > 0.0:
+		reload_left -= delta
+		if reload_left <= 0.0:
+			var n := mini(weapon.mag - ammo, reserve)
+			ammo += n
+			reserve -= n
+	var h := 1.25 if crouching else 1.75
+	_shape.height = lerpf(_shape.height, h, minf(1.0, delta * 10.0))
+	_col.position.y = _shape.height * 0.5
+
+
+func _move(dir: Vector3, speed: float, delta: float) -> void:
+	var want := dir * speed
+	var k := minf(1.0, delta * 10.0)
+	velocity.x = lerpf(velocity.x, want.x, k)
+	velocity.z = lerpf(velocity.z, want.z, k)
+	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
+	move_and_slide()
+
+
+func _animate(delta: float) -> void:
+	# longe ou atrás da câmera, o esqueleto é atualizado menos vezes
+	_anim_dt += delta
+	_anim_skip -= 1
+	if _anim_skip > 0:
+		return
+	delta = _anim_dt
+	_anim_dt = 0.0
+	_anim_skip = _anim_every()
+	var flat := Game.flat_dist(aim_point, global_position)
+	var pitch := clampf(atan2(aim_point.y - chest().y, maxf(flat, 0.5)), -1.0, 1.0)
+	var v := global_basis.inverse() * get_real_velocity()
+	rig.update(delta, Vector3.ZERO if not active() else v, crouching, aiming and active(), pitch, not active())
+
+
+func _anim_every() -> int:
+	if Game.camera == null or Game.player == self:
+		return 1
+	var d := global_position - Game.camera.eye()
+	if d.length() < 12.0:
+		return 1
+	if d.dot(Game.camera.look_dir()) < 0.0:
+		return 10
+	return 1 if d.length() < 30.0 else (2 if d.length() < 55.0 else 5)
+
+
+func _face(dir: Vector3, delta: float, rate := 9.0) -> void:
+	if Vector2(dir.x, dir.z).length() > 0.05:
+		rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), minf(1.0, delta * rate))
+
+
+## Direção para chegar ao destino pela malha de navegação.
+## As distâncias são medidas no plano, porque a malha fica um pouco acima do chão.
+func _nav_dir(target: Vector3) -> Vector3:
+	var dt := get_physics_process_delta_time()
+	_path_age += dt
+	_stuck = _stuck + dt if get_real_velocity().length() < 0.4 else 0.0
+	if _path_to.distance_to(target) > 0.6 or _stuck > 0.6 or _path_age > 3.0:
+		var map := get_world_3d().navigation_map
+		if NavigationServer3D.map_get_iteration_id(map) == 0:
+			return Vector3.ZERO
+		_path = NavigationServer3D.map_get_path(map, global_position, target, true)
+		_path_to = target
+		_path_i = 0
+		_path_age = 0.0
+		_stuck = 0.0
+	# folga pequena: maior que isso corta quinas e prende na entrada da ponte
+	while _path_i < _path.size() and Game.flat_dist(_path[_path_i], global_position) < 0.25:
+		_path_i += 1
+	if _path_i >= _path.size():
+		return Vector3.ZERO
+	var d := _path[_path_i] - global_position
+	d.y = 0
+	return d.normalized()
+
+
+## Afasta um pouco de companheiros próximos, para não andarem sobrepostos.
+func _separation(group: Array) -> Vector3:
+	var push := Vector3.ZERO
+	for s: Soldier in group:
+		if s != self and s.active():
+			var d := global_position - s.global_position
+			d.y = 0
+			if d.length() < 1.1:
+				push += d.normalized() * (1.1 - d.length())
+	return push
+
+
+func start_reload() -> void:
+	if reload_left <= 0.0 and ammo < weapon.mag and reserve > 0:
+		reload_left = weapon.reload
+		Sfx.play_at("recarga", global_position, 0.0, weapon.reload)
+		if weapon.has("drum"):
+			rig.drop_shells(weapon.mag - ammo)
+
+
+func can_fire() -> bool:
+	return cooldown <= 0.0 and reload_left <= 0.0 and ammo > 0 and active()
+
+
+## Dispara a arma; devolve quem foi atingido, ou null. A escopeta solta vários projéteis.
+func _shoot(point: Vector3, spread_deg: float) -> Soldier:
+	ammo -= 1
+	cooldown = weapon.rate
+	rig.recoil = 0.05
+	var from := chest()
+	var aim := (point - from).normalized()
+	var side := aim.cross(Vector3.UP).normalized()
+	var victim: Soldier = null
+	var total := {}
+	var last := point
+	for i: int in weapon.get("pellets", 1):
+		var r := deg_to_rad(spread_deg) * sqrt(randf())
+		var dir := aim.rotated(side, r).rotated(aim, randf() * TAU)
+		var q := PhysicsRayQueryParameters3D.create(from, from + dir * weapon.range, Game.L_WORLD | target_mask, [get_rid()])
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		last = hit.position if hit else q.to
+		if hit:
+			var s := hit.collider as Soldier
+			Fx.impact(last, s != null)
+			if s:
+				victim = s
+				var high := last.y > s.global_position.y + s._shape.height - 0.3
+				total[s] = total.get(s, 0.0) + weapon.damage * (2.2 if high else 1.0)
+	rig.flash()
+	Sfx.play_at(weapon.sound, from)
+	if weapon.has("pellets"): # puxa a bomba da escopeta
+		Sfx.play_at("bomba", from, 0.0, 0.0, 0.28)
+	rig.eject(Vector3(velocity.x, 0, velocity.z))
+	for s: Soldier in total:
+		s.hurt(total[s], from)
+	_on_shot(from, last)
+	return victim
+
+
+func _on_shot(_from: Vector3, _to: Vector3) -> void:
+	pass
+
+
+func hurt(_amount: float, _from: Vector3) -> void:
+	pass

@@ -1,0 +1,11 @@
+# Rádio do Líder. Origem no centro do corpo; antena para cima.
+def camo(m) = m | mat("camo_marrom", color=(0.35, 0.28, 0.17), roughness=0.9)
+caixa = box(58, 34, 128) | bevel(all, 5, segs=2) | camo()
+moldura = box(46, 5, 24, at=(0, 17, 42)) | bevel(all, 1.4) | borracha()
+visor = box(36, 3, 13, at=(0, 19.5, 42)) | mat("luz", color=(1.0, 0.72, 0.15), emissive=(1.0, 0.62, 0.10))
+grade = [box(40, 4, 4.5, at=(0, 17.5, 18 - i * 10)) | bevel(all, 1) for i in range(6)] | borracha()
+parafusos = cyl(3, 3, segs=10, axis=y, at=[(-22, 17, -56), (22, 17, -56)]) | pino()
+tecla = box(6, 16, 34, at=(-30, 0, 24)) | bevel(all, 1.5) | borracha()
+botoes = [cyl(7, 14, segs=14, at=(-16, 0, 70)), cyl(6, 11, segs=14, at=(0, 0, 69))] | borracha()
+clipe = box(20, 6, 74, at=(0, -21, 2)) | bevel(all, 1.6) | metal()
+antena = [cyl(9, 20, segs=16, at=(18, 0, 72)), cone(7, 4.5, 70, segs=14) | move(18, 0, 116), cyl(4, 160, segs=12, at=(18, 0, 226)), cyl(6, 20, segs=12, at=(18, 0, 312))] | borracha()

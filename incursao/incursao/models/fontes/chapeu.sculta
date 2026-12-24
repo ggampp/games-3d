@@ -1,0 +1,12 @@
+# Chapéu do Líder. Origem no centro da cabeça, na altura da aba.
+def camo(m) = m | mat("camo_marrom", color=(0.35, 0.28, 0.17), roughness=0.95)
+def aro(r, z, o, n=49) = [((r + o) * cos(i * pi / 24), (r + o) * 1.05 * sin(i * pi / 24), z - (r - 116) * (0.24 + 0.17 * cos(i * pi / 12 + pi)) ) for i in range(n)]
+copa = revolve([(0, 92), (60, 90), (92, 84), (103, 74), (108, 50), (116, 0), (122, -4), (119, -8), (110, -8), (102, 48), (94, 68), (0, 82), (0, 92)], segs=40) | scale(1, 1.05, 1) | camo()
+aba_c = sheet([aro(r, 0, 0, 48) for r in [114, 138, 162, 186, 206]], t=5, closed=true) | camo()
+costuras = [tube(aro(r, 4, 0), r=1.1) for r in [140, 156, 172, 188]] | mat("caqui", color=(0.40, 0.33, 0.21), roughness=0.95)
+borda = tube(aro(206, 0, 0), r=4) | mat("caqui", color=(0.40, 0.33, 0.21), roughness=0.95)
+faixa = cinta(114, 119.5, 20, 22, 4) | fita()
+presilhas = [volta(box(9, 5, 27), i * 45 + 22, 118.5, 124, 20) for i in range(8)] | fita()
+ilhoses = [volta(cyl(6, 5, segs=14, axis=y), a, 108, 113, 58) for a in [-105, -75, 75, 105]] | metal()
+cordao = tube([(104, 20, -8), (101, 40, -70), (74, 70, -140), (30, 90, -200), (0, 94, -222)], r=2.4) | mirror(x) | fivela()
+regulador = [cyl(6, 18, segs=12, at=(0, 95, -230))] | borracha()

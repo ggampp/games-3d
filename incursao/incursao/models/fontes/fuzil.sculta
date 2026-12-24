@@ -1,0 +1,58 @@
+# Fuzil do Líder: peça visual para o jogo, só o exterior.
+# Cano em +Y (vira -Z, a frente do Godot), Z para cima, origem no punho.
+units("mm")
+def side(p, w) = extrude2d(p, -w / 2, w / 2) | rot(90, 0, 0) | rot(0, 0, 90)
+def ycyl(r, y0, y1, z, n=24) = cyl(r, y1 - y0, segs=n, axis=y, at=(0, (y0 + y1) / 2, z))
+def metal(m) = m | mat("aco", color=(0.31, 0.31, 0.33), metallic=0.55, roughness=0.42)
+def poly(m) = m | mat("polimero", color=(0.215, 0.215, 0.22), metallic=0.0, roughness=0.62)
+
+# corpo
+upper = box(35, 190, 34, at=(0, 35, 46)) | bevel(all, 4, segs=2) | metal()
+lower = side([(-62, 32), (128, 32), (128, -26), (62, -20), (56, 2), (-34, 2), (-62, 14)], 30) | bevel(all, 1.8) | metal()
+port = box(4, 58, 17, at=(17.5, 62, 47)) | bevel(all, 1.5) | mat("janela", color=(0.46, 0.44, 0.41), metallic=0.8, roughness=0.32)
+assist = cyl(6, 16, segs=12, axis=y, at=(19, -28, 48)) | metal()
+pins = cyl(3.2, 33, segs=10, axis=x, at=[(0, 48, 14), (0, -22, 14), (0, 116, 22)]) | mat("pino", color=(0.55, 0.53, 0.49), metallic=0.8, roughness=0.35)
+
+# coronha vazada
+tubo = ycyl(14, -190, -58, 42) | metal()
+_oco = side([(-246, 10), (-172, 10), (-246, -44)], 60)
+stock = side([(-262, 50), (-122, 50), (-112, 44), (-112, 22), (-146, 6), (-168, -8), (-242, -66), (-262, -70)], 22) | bevel(all, 3) | cut(_oco) | poly()
+apoio = ycyl(20, -262, -114, 43, 28) | poly()
+soleira = box(32, 9, 138, at=(0, -264, -4)) | bevel(all, 3, segs=2) | mat("borracha", color=(0.13, 0.13, 0.13), roughness=0.9)
+
+# punho, gatilho e guarda-mato
+grip = side([(-30, 6), (10, 6), (4, -22), (-10, -58), (-20, -88), (-60, -80), (-50, -46), (-38, -16)], 27) | bevel(all, 5, segs=2) | poly()
+guarda = tube([(0, 4, 2), (0, 8, -22), (0, 16, -28), (0, 48, -28), (0, 60, -14)], r=2.6) | metal()
+gatilho = tube([(0, 30, 4), (0, 26, -8), (0, 30, -20)], r=2.4) | metal()
+
+# carregador curvo com nervuras
+_frente = [(120, -14), (121, -60), (126, -105), (136, -152), (138, -160)]
+_tras = [(88, -168), (84, -158), (74, -110), (68, -62), (67, -14)]
+mag = side(_frente + _tras, 23) | bevel(all, 1.6) | mat("carregador", color=(0.42, 0.36, 0.30), metallic=0.25, roughness=0.6)
+_n1 = [(80, -30), (82, -64), (88, -108), (99, -156)]
+_n2 = [(106, -30), (108, -62), (113, -105), (123, -153)]
+nerv1 = tube([(11.5, p, q) for (p, q) in _n1], r=2.2) | mirror(x) | mat("carregador", color=(0.42, 0.36, 0.30), metallic=0.25, roughness=0.6)
+nerv2 = tube([(11.5, p, q) for (p, q) in _n2], r=2.2) | mirror(x) | mat("carregador", color=(0.42, 0.36, 0.30), metallic=0.25, roughness=0.6)
+
+# guarda-mão com anéis e trilhos
+anel = cone(25, 20, 16) | rot(-90, 0, 0) | move(0, 138, 45) | metal()
+mao = union([ycyl(22, 140, 346, 45)] + [ycyl(26, 150 + i * 15, 158 + i * 15, 45) for i in range(13)]) | poly()
+trilho = union([box(17, 176, 7, at=(0, 36, 65))] + [box(21, 5.5, 6, at=(0, -46 + i * 11, 70)) for i in range(16)]) | metal()
+trilho2 = union([box(16, 204, 10, at=(0, 243, 71))] + [box(20, 6, 6, at=(0, 146 + i * 13, 77)) for i in range(15)]) | metal()
+
+# cano, bloco de gás, mira frontal e quebra-chamas
+cano = ycyl(8, 340, 640, 45) | metal()
+reforco = ycyl(13, 344, 420, 45, 16) | metal()
+tubogas = ycyl(5, 340, 440, 64, 12) | metal()
+bloco = side([(414, 32), (456, 32), (456, 58), (446, 74), (424, 74), (414, 60)], 24) | bevel(all, 2) | metal()
+massa = side([(430, 70), (450, 70), (444, 100), (436, 100)], 5) | metal()
+abas = side([(426, 70), (452, 70), (452, 102), (442, 102)], 3) | move(9, 0, 0) | mirror(x) | metal()
+_rasgos = [box(4, 26, 40, at=(0, 664, 45)), box(40, 26, 4, at=(0, 664, 45))]
+quebra = ycyl(12.5, 632, 688, 45, 20) | cut(ycyl(7, 645, 700, 45, 20)) | cut(_rasgos) | metal()
+
+# luneta
+_p = [(0, -52), (17, -52), (18.5, -48), (18.5, -30), (14.5, -22), (14.5, 14), (20, 24), (20, 52), (17, 52), (17, 44), (0, 44)]
+luneta = revolve(_p, segs=28) | rot(-90, 0, 0) | move(0, 40, 101) | poly()
+torre = union([cyl(8, 14, segs=16, at=(0, 36, 121)), cyl(8, 14, segs=16, axis=x, at=(20, 36, 101))]) | poly()
+base = side([(4, 70), (68, 70), (62, 90), (10, 90)], 18) | bevel(all, 1.5) | metal()
+lente = ycyl(16.8, 82, 85.5, 101, 28) | mat("lente", color=(0.10, 0.16, 0.24), metallic=0.9, roughness=0.08)

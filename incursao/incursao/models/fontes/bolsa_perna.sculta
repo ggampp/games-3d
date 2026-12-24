@@ -1,0 +1,11 @@
+# Bolsa de coxa da Batedora. Origem no meio da coxa direita, Z para cima.
+def camo(m) = m | mat("camo_caqui", color=(0.34, 0.31, 0.19), roughness=0.95)
+corpo_b = volta(bolso(96, 44, 148), 90, 92, 92, 0) | camo()
+aba_b = volta(aba(96, 44, 148), 90, 92, 92, 0) | camo()
+velcro = volta(box(30, 4, 62, at=(0, 46, -28)) | bevel(all, 1.2), 90, 92, 92, 0) | fita()
+_bt = [volta(cyl(6, 5, segs=14, axis=y, at=(k, 50, 34)), 90, 92, 92, 0) for k in [-30, 30]]
+botoes = _bt | pino()
+correias = [cinta(91, 91, z, 28, 5) for z in [30, -44]] | fita()
+fechos = [volta(engate(46, 30), -20, 100, 100, z) for z in [30, -44]] | fivela()
+subida = sheet([[(x, k * 17, z) for (x, z) in [(104, 60), (106, 100), (100, 150), (94, 205)]] for k in [-1, 0, 1]], t=5) | fita()
+pas = passador(38, 26) | rot(0, 0, -90) | move(110, 0, 118) | fivela()

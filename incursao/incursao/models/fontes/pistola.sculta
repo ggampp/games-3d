@@ -1,0 +1,13 @@
+# Pistola do Líder. Origem no punho, cano em +Y.
+ferrolho = box(25, 182, 27, at=(0, 56, 50)) | bevel(all, 3, segs=2) | metal()
+ranhuras = box(26.5, 2.4, 19, at=[(0, -30 + i * 6, 50) for i in range(6)]) | borracha()
+janela = box(4, 34, 12, at=(12, 62, 55)) | bevel(all, 1) | fivela()
+armacao = side([(-34, 37), (142, 37), (142, 26), (62, 22), (56, 14), (-28, 14), (-38, 28)], 23) | bevel(all, 1.8) | borracha()
+grip = side([(-32, 20), (14, 20), (8, -20), (0, -78), (-46, -74), (-42, -30), (-36, 0)], 27) | bevel(all, 5, segs=2) | borracha()
+textura = [box(29, 26, 2, at=(0, -17 - i * 1.0, -12 - i * 8)) for i in range(7)] | fivela()
+base_c = box(26, 52, 8, at=(0, -23, -80)) | bevel(all, 2) | metal()
+guarda = tube([(0, 10, 10), (0, 13, -14), (0, 24, -20), (0, 50, -18), (0, 58, 4), (0, 60, 18)], r=2.6) | metal()
+gatilho = tube([(0, 36, 14), (0, 32, 2), (0, 36, -8)], r=2.3) | metal()
+miras = [box(4, 6, 6, at=(0, 138, 66)), box(16, 7, 7, at=(0, -26, 66)) | cut(box(5, 20, 8, at=(0, -26, 69)))] | metal()
+trilho = box(17, 46, 5, at=(0, 114, 23)) | bevel(all, 1) | metal()
+boca = ycyl(7.5, 144, 152, 52, 20) | cut(ycyl(4.5, 140, 160, 52, 16)) | metal()

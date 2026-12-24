@@ -1,0 +1,10 @@
+# Fone com microfone do Líder. Origem no centro da cabeça.
+def concha() = [cyl(35, 22, segs=24, axis=x, at=(112, 0, -8)) | bevel(all, 5, segs=2)]
+conchas = concha() | mirror(x) | mat("camo_marrom", color=(0.35, 0.28, 0.17), roughness=0.9)
+almofadas = torus(27, 10, segs=24, rings=10) | rot(0, 90, 0) | move(98, 0, -8) | mirror(x) | borracha()
+tampas = [cyl(20, 8, segs=20, axis=x, at=(124, 0, -8)), box(8, 34, 9, at=(126, 0, -8))] | mirror(x) | borracha()
+hastes = tube([(112, 0, 22), (116, 0, 60), (108, 0, 96)], r=5) | mirror(x) | metal()
+_arco = [(112 * cos(i * pi / 14), 0, 74 + 66 * sin(i * pi / 14)) for i in range(15)]
+arco = sheet([[(x, k * 15, z) for (x, y, z) in _arco] for k in [-1, 0, 1]], t=9) | mat("caqui", color=(0.40, 0.33, 0.21), roughness=0.95)
+haste_mic = tube([(-122, 6, -20), (-118, 50, -48), (-92, 98, -68), (-52, 126, -74)], r=3) | fivela()
+mic = sphere(11, segs=16) | scale(1.5, 1, 1) | move(-44, 129, -74) | borracha()

@@ -1,0 +1,41 @@
+# Peças comuns às armas e ao equipamento. É lido antes de cada arquivo.
+# Medidas em mm. +Y é a frente, +X é a direita do personagem, Z para cima.
+units("mm")
+def side(p, w) = extrude2d(p, -w / 2, w / 2) | rot(90, 0, 0) | rot(0, 0, 90)
+def ycyl(r, y0, y1, z, n=24) = cyl(r, y1 - y0, segs=n, axis=y, at=(0, (y0 + y1) / 2, z))
+def frente(p, t) = extrude2d(p, -t / 2, t / 2) | rot(90, 0, 0)
+
+# materiais: o jogo troca cada nome por uma textura das fichas
+def metal(m) = m | mat("metal", color=(0.27, 0.27, 0.29), metallic=0.5, roughness=0.5)
+def borracha(m) = m | mat("borracha", color=(0.15, 0.15, 0.15), roughness=0.8)
+def fita(m) = m | mat("fita", color=(0.44, 0.40, 0.25), roughness=0.95)
+def lona(m) = m | mat("lona", color=(0.36, 0.36, 0.20), roughness=0.95)
+def fivela(m) = m | mat("fivela", color=(0.13, 0.13, 0.135), metallic=0.1, roughness=0.5)
+def pino(m) = m | mat("pino", color=(0.62, 0.53, 0.33), metallic=0.8, roughness=0.35)
+def ambar(m) = m | mat("ambar", color=(0.93, 0.64, 0.10), roughness=0.8)
+def preto(m) = m | mat("preto", color=(0.10, 0.10, 0.10), roughness=0.9)
+
+# relevo medido no corpo: tabela de profundidade a cada 40 mm, de z=40 a z=600, na coluna x=xr
+def tab(t, z) = t[(z - 40) // 40] + (t[(z - 40) // 40 + 1] - t[(z - 40) // 40]) * ((z - 40) / 40 - (z - 40) // 40)
+def lim(z) = 41 if z < 41 else (599 if z > 599 else z)
+def borda(x, xr, rx) = sqrt(1 - (x / rx) ** 2) / sqrt(1 - (xr / rx) ** 2) if abs(x) < rx * 0.96 else 0.28 / sqrt(1 - (xr / rx) ** 2)
+def relevo(t, x, z, xr, rx) = tab(t, lim(z)) * (borda(x, xr, rx) if tab(t, lim(z)) > 0 else 1)
+
+# anel elíptico em volta do corpo
+def cinta(rx, ry, z, h, t) = extrude2d(ellipse2d(rx + t, ry + t, segs=48), z - h / 2, z + h / 2, holes=[ellipse2d(rx, ry, segs=48)])
+# põe uma peça, feita de frente para +Y na origem, sobre a elipse no ângulo a (0 = frente, 90 = direita)
+def volta(m, a, rx, ry, z) = m | rot(0, 0, 0 - atan2(sin(a * pi / 180) / rx, cos(a * pi / 180) / ry) * 180 / pi) | move(rx * sin(a * pi / 180), ry * cos(a * pi / 180), z)
+
+# bolso com aba e botão: costas em y=0
+def bolso(w, d, h) = box(w, d, h, at=(0, d / 2, 0)) | bevel(all, 6, segs=2)
+def aba(w, d, h) = box(w + 5, d + 5, h * 0.36, at=(0, d / 2 + 1, h * 0.34)) | bevel(all, 6, segs=2)
+def tira(w, d, h) = box(w * 0.26, 4, h * 0.34, at=(0, d + 4, h * 0.12)) | bevel(all, 1.4)
+def botao(w, d, h) = cyl(5, 4, segs=12, axis=y, at=(0, d + 7, h * 0.04))
+# fivela de correr e fecho de engate
+def passador(w, h) = box(w + 11, 5, h) | bevel(all, 1.4) | cut(box(w, 20, h * 0.27, at=[(0, 0, h * 0.2), (0, 0, 0 - h * 0.2)]))
+def engate(w, h) = union([box(w * 0.55, 9, h, at=(0 - w * 0.2, 0, 0)), box(w * 0.38, 9, h * 0.62, at=(w * 0.2, 0, 0)), box(w * 0.16, 9, h, at=(w * 0.42, 0, 0))])
+
+# emblema da pata, 62 x 66, de frente para +Y
+def dedo(x, z, r, a) = extrude2d(ellipse2d(5.6 * r, 8.4 * r, segs=14), -1.5, 1.5) | rot(90, 0, 0) | rot(0, a, 0) | move(x, 4.5, z)
+def pata_base() = box(62, 5, 66) | bevel(all, 1.6)
+def pata() = union([frente([(-6, 0), (-12, -5), (-16, -12), (-14, -18), (-7, -19), (0, -16), (7, -19), (14, -18), (16, -12), (12, -5), (6, 0), (0, 2)], 3) | move(0, 4.5, 0), dedo(-18, 4, 0.92, -22), dedo(-7, 14, 1.05, -7), dedo(7, 14, 1.05, 7), dedo(18, 4, 0.92, 22)])

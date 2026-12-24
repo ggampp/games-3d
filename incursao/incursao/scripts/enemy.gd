@@ -1,0 +1,354 @@
+class_name Enemy
+extends Soldier
+## Mercenário: patrulha, investiga ruídos, combate com cobertura e procura.
+
+enum State { PATROL, INVESTIGATE, COMBAT, SEARCH }
+
+const WEAPON := {"name": "Fuzil", "model": "fuzil_inimigo", "damage": 8.0, "rate": 0.13, "mag": 24, "reserve": 9999, "spread": 2.0, "range": 80.0, "reload": 2.6, "sound": "inimigo"}
+const SIGHT := 36.0
+
+var state := State.PATROL
+var route: Array[Vector3] = []
+var hunter := false
+var marked := 0.0
+var detect := 0.0
+var suppressed := 0.0
+var last_known := Vector3.ZERO
+var found_body := false
+var target: Operative
+var _leg := 0
+var _wait := 0.0
+var _sense := 0.0
+var _combat_t := 0.0
+var _lost_t := 0.0
+var _search_t := 0.0
+var _burst := 0
+var _cover := Vector3.INF
+var _cover_t := 0.0
+var _goal := Vector3.INF
+var _base_yaw := 0.0
+var _icon: Label3D
+var _marker: MeshInstance3D
+
+
+func _init() -> void:
+	weapon = WEAPON
+	hp = 75.0
+	max_hp = 75.0
+	ammo = WEAPON.mag
+	reserve = WEAPON.reserve
+	target_mask = Game.L_SQUAD
+
+
+func _ready() -> void:
+	_setup("inimigo", Game.L_ENEMY)
+	_sense = randf() * 0.15
+	_base_yaw = PI + randf_range(-0.4, 0.4)
+	rotation.y = _base_yaw
+	_icon = Label3D.new()
+	_icon.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_icon.no_depth_test = true
+	_icon.fixed_size = true
+	_icon.pixel_size = 0.0011
+	_icon.font_size = 40
+	_icon.outline_size = 10
+	_icon.position.y = 2.6
+	add_child(_icon)
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.17
+	cone.bottom_radius = 0.0
+	cone.height = 0.28
+	cone.radial_segments = 4
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(1.0, 0.66, 0.1)
+	m.no_depth_test = true
+	m.disable_fog = true
+	m.render_priority = 10
+	_marker = MeshInstance3D.new()
+	_marker.mesh = cone
+	_marker.material_override = m
+	_marker.position.y = 2.15
+	_marker.visible = false
+	_marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_marker)
+
+
+func guards_camp() -> bool:
+	return Game.flat_dist(global_position, World.CAMP) < 26.0
+
+
+func _physics_process(delta: float) -> void:
+	if dead:
+		_animate(delta)
+		return
+	_tick(delta)
+	marked = maxf(0.0, marked - delta)
+	suppressed = maxf(0.0, suppressed - delta * 0.35)
+	_sense -= delta
+	if _sense <= 0.0:
+		_sense = 0.15
+		_look(0.15)
+	if Game.phase == Game.Phase.ENDED:
+		aiming = false
+		_move(Vector3.ZERO, 0, delta)
+	else:
+		match state:
+			State.PATROL: _patrol(delta)
+			State.INVESTIGATE: _investigate(delta)
+			State.COMBAT: _combat(delta)
+			State.SEARCH: _search(delta)
+	_animate(delta)
+	_marker.visible = marked > 0.0
+	_marker.position.y = 2.15 + sin(Time.get_ticks_msec() * 0.005) * 0.05
+	_icon.text = "!" if state == State.COMBAT else ("?" if state != State.PATROL or detect > 0.12 else "")
+	_icon.modulate = Color(1, 0.25, 0.15) if state == State.COMBAT else Color(1, 0.8, 0.25)
+	_icon.visible = Game.player != null and global_position.distance_to(Game.player.global_position) < 50.0
+
+
+# --- sentidos ------------------------------------------------------------------------
+
+func _look(dt: float) -> void:
+	var best: Operative = null
+	var best_rate := 0.0
+	var fov := 0.05 if state == State.COMBAT else 0.45 # cosseno do meio-ângulo
+	for o in Game.squad:
+		if not o.active():
+			continue
+		var d := o.global_position - global_position
+		var dist := d.length()
+		var reach := SIGHT * (1.25 if state == State.COMBAT else 1.0)
+		if dist > reach or (dist > 0.8 and (-global_basis.z).dot(d.normalized()) < fov):
+			continue
+		if state != State.COMBAT and o.crouching and o.hidden_in_bush and dist > 6.0:
+			continue
+		if not Game.can_see(head(), o.chest()) and not Game.can_see(head(), o.head()):
+			continue
+		var vis := o.visibility
+		if state == State.COMBAT:
+			vis = maxf(vis, 0.5)
+		var rate := (0.12 + 2.4 * pow(1.0 - dist / reach, 1.5)) * vis
+		if rate > best_rate:
+			best_rate = rate
+			best = o
+	if best:
+		detect = minf(1.0, detect + best_rate * dt)
+		if state == State.COMBAT:
+			target = best
+			last_known = best.global_position
+			_lost_t = 0.0
+		elif detect >= 1.0:
+			alert(best.global_position)
+			target = best
+		elif detect > 0.4 and state == State.PATROL:
+			_start_investigate(best.global_position)
+		elif detect > 0.4:
+			_goal = best.global_position
+	else:
+		detect = maxf(0.0, detect - 0.2 * dt)
+		if state == State.COMBAT:
+			target = null
+	if state == State.PATROL:
+		_check_bodies()
+
+
+func _check_bodies() -> void:
+	for e in Game.enemies:
+		if e.dead and not e.found_body:
+			var d := e.global_position - global_position
+			if d.length() < 16.0 and (-global_basis.z).dot(d.normalized()) > 0.45 and Game.can_see(head(), e.global_position + Vector3.UP * 0.4):
+				e.found_body = true
+				_start_investigate(e.global_position)
+				for ally in Game.enemies:
+					if ally != self and not ally.dead and ally.global_position.distance_to(global_position) < 18.0:
+						ally.hear(e.global_position)
+				return
+
+
+func hear(pos: Vector3) -> void:
+	match state:
+		State.PATROL: _start_investigate(pos)
+		State.INVESTIGATE, State.SEARCH:
+			_goal = pos
+			_search_t = 0.0
+		State.COMBAT:
+			if target == null:
+				last_known = pos
+
+
+func alert(pos: Vector3) -> void:
+	last_known = pos
+	if state != State.COMBAT:
+		state = State.COMBAT
+		_combat_t = 0.0
+		_lost_t = 0.0
+		_cover = Vector3.INF
+		_cover_t = 0.0
+		cooldown = randf_range(0.5, 0.9)
+
+
+func suppress(amount: float) -> void:
+	suppressed = minf(1.0, suppressed + amount)
+	if state != State.COMBAT and Game.player:
+		alert(Game.player.global_position)
+
+
+# --- estados ---------------------------------------------------------------------------
+
+func _patrol(delta: float) -> void:
+	aiming = false
+	crouching = false
+	if route.is_empty():
+		_move(Vector3.ZERO, 0, delta)
+		return
+	var goal := route[_leg % route.size()]
+	if Game.flat_dist(goal, global_position) > 1.2:
+		var dir := _nav_dir(goal)
+		_move(dir, 1.5, delta)
+		_face(dir, delta, 4.0)
+		_wait = randf_range(2.0, 4.5)
+		return
+	_move(Vector3.ZERO, 0, delta)
+	_wait -= delta
+	if route.size() == 1:
+		rotation.y = lerp_angle(rotation.y, _base_yaw + sin(Time.get_ticks_msec() * 0.0004 + _base_yaw * 9.0) * 0.8, delta * 2.0)
+	elif _wait <= 0.0:
+		_leg += 1
+
+
+func _start_investigate(pos: Vector3) -> void:
+	state = State.INVESTIGATE
+	_goal = pos
+	_wait = 0.8
+
+
+func _investigate(delta: float) -> void:
+	aiming = true
+	aim_point = _goal + Vector3.UP * 1.2
+	_wait -= delta
+	if _wait > 0.0:
+		_face(_goal - global_position, delta, 5.0)
+		_move(Vector3.ZERO, 0, delta)
+		return
+	var dir := _nav_dir(_goal)
+	if dir == Vector3.ZERO or Game.flat_dist(_goal, global_position) < 1.8:
+		state = State.SEARCH
+		_search_t = 0.0
+		_cover = global_position
+		return
+	_move(dir, 2.3, delta)
+	_face(dir, delta, 5.0)
+
+
+func _search(delta: float) -> void:
+	aiming = true
+	crouching = false
+	_search_t += delta
+	if _search_t > 14.0 and not hunter:
+		state = State.PATROL
+		detect = 0.0
+		return
+	if hunter and _search_t > 6.0:
+		_search_t = 0.0
+		_start_investigate(Game.player.global_position)
+		return
+	if Game.flat_dist(_goal, global_position) < 1.5 or _wait <= 0.0:
+		_wait = 4.0
+		var a := randf() * TAU
+		_goal = Game.on_nav(_cover + Vector3(cos(a), 0, sin(a)) * randf_range(3, 8))
+	_wait -= delta
+	var dir := _nav_dir(_goal)
+	_move(dir, 1.9, delta)
+	_face(dir, delta, 4.0)
+	aim_point = global_position - global_basis.z * 8.0 + Vector3.UP * 1.2
+
+
+func _combat(delta: float) -> void:
+	aiming = true
+	# só quem está vendo a equipe avisa os outros e dispara o alarme
+	if target:
+		_combat_t += delta
+	if target and _combat_t > 1.2 and _combat_t - delta <= 1.2:
+		for e in Game.enemies:
+			if e != self and not e.dead and e.global_position.distance_to(global_position) < 24.0:
+				e.alert(last_known)
+	if target and _combat_t > 7.0 and not Game.alarm and Game.flat_dist(global_position, World.CAMP) < 38.0:
+		Game.raise_alarm()
+	aim_point = (target.chest() if target else last_known + Vector3.UP * 1.2)
+	_cover_t -= delta
+	if _cover_t <= 0.0:
+		_cover_t = randf_range(4.0, 7.0)
+		_cover = _find_cover()
+	var goal := _cover
+	if target == null:
+		_lost_t += delta
+		if _lost_t > 3.0:
+			goal = last_known
+			if Game.flat_dist(goal, global_position) < 2.0 or _lost_t > 14.0:
+				state = State.SEARCH
+				_search_t = 0.0
+				_cover = global_position
+				_goal = global_position
+				detect = 0.3
+				return
+	var dir := Vector3.ZERO
+	if goal != Vector3.INF and Game.flat_dist(goal, global_position) > 0.9:
+		dir = _nav_dir(goal)
+	crouching = dir == Vector3.ZERO and (suppressed > 0.3 or reload_left > 0.0)
+	_move((dir + _separation(Game.enemies)).limit_length(1.0), 4.2 * (1.0 - 0.6 * suppressed), delta)
+	_face(aim_point - global_position, delta, 8.0)
+	if ammo == 0:
+		start_reload()
+	if target and target.active() and can_fire() and suppressed < 0.85:
+		_shoot(aim_point, weapon.spread + suppressed * 7.0 + (1.2 if dir != Vector3.ZERO else 0.0))
+		_burst += 1
+		if _burst >= 4:
+			_burst = 0
+			cooldown = randf_range(0.8, 1.6) + suppressed
+
+
+func _find_cover() -> Vector3:
+	var best := Vector3.INF
+	var best_s := 11.0
+	for c in Game.covers:
+		var p := Vector3(c.x, 0, c.z)
+		var d := Game.flat_dist(p, global_position)
+		if d > 12.0 or Game.flat_dist(p, last_known) < 8.0:
+			continue
+		var away := p - last_known
+		away.y = 0
+		# ao lado da cobertura, para ainda conseguir atirar
+		var spot := p + away.normalized() * (c.y + 0.55) + away.normalized().cross(Vector3.UP) * (c.y + 0.25)
+		var s := Game.flat_dist(spot, global_position)
+		if s < best_s:
+			best_s = s
+			best = spot
+	return best
+
+
+# --- dano --------------------------------------------------------------------------------
+
+func hurt(amount: float, from: Vector3) -> void:
+	if dead:
+		return
+	hp -= amount * (1.6 if state == State.PATROL else 1.0)
+	if hp <= 0.0:
+		_die()
+	else:
+		alert(from)
+
+
+func takedown() -> void:
+	if not dead:
+		_die()
+
+
+func _die() -> void:
+	dead = true
+	hp = 0.0
+	Game.kills += 1
+	Game.world.drop_ammo(global_position)
+	collision_layer = 0
+	_icon.visible = false
+	_marker.visible = false
+	_col.set_deferred("disabled", true)

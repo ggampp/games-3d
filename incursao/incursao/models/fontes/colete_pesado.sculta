@@ -1,0 +1,39 @@
+# Colete do Pesado, no espaço do tronco.
+def camo(m) = m | mat("camo_escuro", color=(0.26, 0.23, 0.15), roughness=0.95)
+_tf = [150, 158, 150, 130, 136, 144, 156, 160, 179, 181, 168, 149, 114, 60, 1]
+_tc = [150, 135, 125, 123, 133, 134, 140, 158, 184, 193, 193, 182, 165, 140, 99]
+def d(x, z) = relevo(_tf, x, z, 128, 252)
+def c(x, z) = relevo(_tc, x, z, 128, 252)
+def placa(s, w, zs, o, t) = sheet([[(k * w, d(k * w, z) + o if s > 0 else 0 - c(k * w, z) - o, z) for z in zs] for k in [-1, -0.66, -0.33, 0, 0.33, 0.66, 1]], t=t)
+casca = cinta(230, 187, 228, 300, 15) | move(0, 4, 0) | camo()
+_zs = [350, 385, 420, 450, 478]
+peito = placa(1, 138, _zs, 12, 16) | camo()
+dorso = placa(-1, 146, _zs, 12, 16) | camo()
+_f = [(122, 420), (125, 460), (127, 500), (128, 540), (128, 582)]
+_b = [(128, 594), (127, 555), (125, 505), (122, 440)]
+def ombro(s, w, o, t) = sheet([[(s * x + k * w / 2, d(s * x + k * w / 2, z) + o, z) for (x, z) in _f] + [(s * 128 + k * w / 2, -30, 612 + o)] + [(s * x + k * w / 2, 0 - c(s * x + k * w / 2, z) - o, z) for (x, z) in _b] for k in [-1, -0.33, 0.33, 1]], t=t)
+ombro_d = ombro(1, 78, 16, 14) | camo()
+ombro_e = ombro(-1, 78, 16, 14) | camo()
+fita_d = ombro(1, 40, 27, 5) | fita()
+fita_e = ombro(-1, 40, 27, 5) | fita()
+regul = [passador(44, 32) | rot(-36, 0, 0) | move(s * 125, d(125, 462) + 36, 464) for s in [-1, 1]] | fivela()
+
+# placa frontal com o emblema e tirantes diagonais
+placa_f = placa(1, 84, [330, 360, 390, 420, 448], 26, 9) | mat("caqui", color=(0.34, 0.28, 0.18), roughness=0.95)
+faixas = [placa(1, 86, [z, z + 9, z + 18], 34, 4) for z in [326, 430]] | fita()
+def diag(s) = sheet([[(s * x + k * 15, d(s * x + k * 15, z) + 27, z) for (x, z) in [(126, 440), (134, 400), (145, 350), (158, 300), (166, 262)]] for k in [-1, 0, 1]], t=5)
+diag_d = diag(1) | fita()
+diag_e = diag(-1) | fita()
+aneis = [cinta(244, 201, z, 22, 4) | move(0, 4, 0) for z in [300, 338]] | fita()
+engates = [volta(engate(54, 36), a, 251, 208, z) | move(0, 4, 0) for a in [-90, 90] for z in [300, 338]] | fivela()
+
+_ang = [-48, -29, -9.6, 9.6, 29, 48]
+bolsos = [volta(bolso(72, 46, 138), a, 245, 202, 190) | move(0, 4, 0) for a in _ang] | camo()
+abas = [volta(aba(72, 46, 138), a, 245, 202, 190) | move(0, 4, 0) for a in _ang] | camo()
+tiras = [volta(tira(72, 46, 138), a, 245, 202, 190) | move(0, 4, 0) for a in _ang] | fita()
+botoes = [volta(botao(72, 46, 138), a, 245, 202, 190) | move(0, 4, 0) for a in _ang] | pino()
+lat = [volta(bolso(86, 48, 150), a, 245, 202, 190) | move(0, 4, 0) for a in [-82, 82]] | camo()
+lat_a = [volta(aba(86, 48, 150), a, 245, 202, 190) | move(0, 4, 0) for a in [-82, 82]] | camo()
+
+emblema = pata_base() | scale(1.12, 1, 1.12) | rot(5, 0, 0) | move(0, d(0, 392) + 40, 388) | preto()
+emblema_pata = pata() | scale(1.12, 1, 1.12) | rot(5, 0, 0) | move(0, d(0, 392) + 40, 388) | ambar()

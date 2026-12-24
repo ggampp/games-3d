@@ -1,0 +1,21 @@
+shader_type spatial;
+render_mode cull_disabled, diffuse_lambert_wrap, specular_disabled;
+// Folhagem com vento. UV.y = quanto a parte balança; COLOR = tom da folha.
+uniform vec3 tint : source_color = vec3(0.2, 0.32, 0.08);
+uniform vec3 glow : source_color = vec3(0.45, 0.5, 0.1);
+uniform float sway = 0.12;
+
+void vertex() {
+	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float s = sin(TIME * 1.3 + w.x * 0.35 + w.z * 0.27) + 0.4 * sin(TIME * 3.1 + w.x * 1.7);
+	VERTEX.xz += vec2(0.8, 0.5) * s * sway * UV.y;
+	float shade = 0.75 + 0.5 * fract(sin(dot(MODEL_MATRIX[3].xz, vec2(12.9, 78.2))) * 43758.5);
+	COLOR.rgb *= shade;
+}
+
+void fragment() {
+	ALBEDO = tint * COLOR.rgb;
+	BACKLIGHT = glow * COLOR.rgb * 0.7;
+	ROUGHNESS = 0.55;
+	if (!FRONT_FACING) { NORMAL = -NORMAL; }
+}

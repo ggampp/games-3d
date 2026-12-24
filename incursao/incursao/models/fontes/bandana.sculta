@@ -1,0 +1,9 @@
+# Bandana da Batedora. Origem no centro da faixa; nó atrás.
+def pano(m) = m | mat("bandana", color=(0.62, 0.25, 0.14), roughness=0.95)
+f1 = cinta(108, 114, 14, 17, 7) | bevel(all, 2.5) | pano()
+f2 = cinta(108, 114, 0, 18, 10) | bevel(all, 3) | pano()
+f3 = cinta(108, 114, -14, 17, 7) | bevel(all, 2.5) | pano()
+no = sphere(17, segs=16) | scale(1.15, 0.8, 1.2) | move(8, -126, 0) | pano()
+def ponta(s, l, a) = sheet([[(8 + s * (t * a + k * (6 + 20 * sin(pi * (0.15 + 0.62 * t)))), -126 - 30 * sin(pi * t * 0.7) + 5 * sin(t * 9 + k * 2), 0 - l * t + k * s * 10 * t) for t in [j / 9 for j in range(10)]] for k in [-1, -0.33, 0.33, 1]], t=3)
+p1 = ponta(1, 150, 34) | pano()
+p2 = ponta(-1, 124, 26) | pano()

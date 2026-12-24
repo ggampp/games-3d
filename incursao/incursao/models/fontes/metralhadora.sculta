@@ -1,0 +1,49 @@
+# Metralhadora do Pesado (ficha_pesado). Origem no punho, cano em +Y. Cinta no lado esquerdo.
+receptor = side([(-72, 82), (196, 82), (196, 4), (-60, 4), (-72, 16)], 48) | bevel(all, 3, segs=2) | metal()
+tampa = box(52, 130, 16, at=(0, 128, 87)) | bevel(all, 3) | metal()
+friso = box(52, 210, 7, at=(0, 50, 30)) | bevel(all, 1.2) | metal()
+rebites = cyl(3.4, 51, segs=10, axis=x, at=[(0, -56, 66), (0, -56, 26), (0, 10, 68), (0, 70, 68), (0, 10, 16), (0, 80, 16)]) | pino()
+alavanca = cyl(5, 30, segs=12, axis=x, at=(34, 40, 48)) | metal()
+
+# coronha maciça
+colar = box(42, 26, 60, at=(0, -82, 46)) | bevel(all, 3) | metal()
+stock = side([(-92, 76), (-92, 20), (-190, 6), (-318, -40), (-326, -36), (-326, 80), (-316, 84), (-200, 82)], 36) | bevel(all, 5, segs=2) | borracha()
+soleira = box(38, 10, 126, at=(0, -328, 21)) | bevel(all, 3, segs=2) | borracha()
+
+grip = side([(-32, 8), (12, 8), (6, -22), (-8, -60), (-18, -92), (-62, -84), (-52, -46), (-40, -16)], 32) | bevel(all, 6, segs=2) | borracha()
+guarda = tube([(0, 4, 5), (0, 8, -24), (0, 16, -32), (0, 50, -32), (0, 62, 6)], r=3) | metal()
+gatilho = tube([(0, 30, 6), (0, 26, -9), (0, 31, -23)], r=2.6) | metal()
+
+# caixa de munição de lona e cinta de cartuchos no lado direito
+caixa = box(104, 118, 124, at=(-12, 134, -64)) | bevel(all, 9, segs=2) | lona()
+aba = box(108, 92, 26, at=(-12, 134, -18)) | bevel(all, 5) | lona()
+fecho = box(5, 30, 40, at=(-66, 134, -40)) | bevel(all, 1.5) | borracha()
+def curva(i) = 30 + 9 * sin(pi * i / 8)
+cartuchos = [cyl(5.2, 46, segs=12, axis=y, at=(0 - curva(i), 124, 70 - i * 11.5)) for i in range(8)] | mat("latao", color=(0.86, 0.62, 0.22), metallic=0.75, roughness=0.3)
+pontas = union([cone(4.2, 0.8, 20, segs=12) | rot(-90, 0, 0) | move(0 - curva(i), 156.5, 70 - i * 11.5) for i in range(8)]) | mat("cobre", color=(0.72, 0.42, 0.24), metallic=0.75, roughness=0.35)
+elos = [box(8, 15, 9, at=(-2.5 - curva(i), 134, 70 - i * 11.5)) for i in range(8)] | mat("elo", color=(0.17, 0.17, 0.17), metallic=0.5, roughness=0.5)
+
+# camisa perfurada, cano e tubo de gás
+bloco = box(44, 34, 62, at=(0, 210, 48)) | bevel(all, 4) | metal()
+_f1 = [cyl(6.5, 80, segs=10, axis=x, at=(0, 246 + i * 24, 54)) for i in range(5)]
+_f2 = [cyl(6.5, 80, segs=10, axis=z, at=(0, 246 + i * 24, 54)) for i in range(5)]
+_f3 = [cyl(6.5, 80, segs=10, axis=x) | rot(0, 45, 0) | move(0, 258 + i * 24, 54) for i in range(4)]
+_f4 = [cyl(6.5, 80, segs=10, axis=x) | rot(0, -45, 0) | move(0, 258 + i * 24, 54) for i in range(4)]
+camisa = ycyl(29, 224, 366, 54, 32) | cut(ycyl(24, 236, 380, 54, 32)) | cut(_f1) | cut(_f2) | cut(_f3) | cut(_f4) | metal()
+boca = pipe(30.5, 23, 10) | rot(90, 0, 0) | move(0, 366, 54) | metal()
+cano = ycyl(11, 220, 560, 54) | metal()
+tubogas = ycyl(8, 214, 412, 15, 16) | metal()
+quebra = ycyl(15, 540, 598, 54, 20) | cut(ycyl(8, 556, 610, 54, 16)) | cut([box(4, 26, 50, at=(0, 574, 54)), box(50, 26, 4, at=(0, 574, 54))]) | metal()
+
+# massa de mira e empunhadura vertical com anéis
+suporte = side([(430, 26), (456, 26), (456, 76), (449, 112), (437, 112), (430, 76)], 20) | cut(box(9, 80, 24, at=(0, 443, 98))) | metal()
+trava = box(26, 40, 26, at=(0, 388, 10)) | bevel(all, 3) | metal()
+punho = union([cyl(14, 112, segs=20, at=(0, 388, -52))] + [cyl(16.5, 7, segs=20, at=(0, 388, -14 - i * 13)) for i in range(7)]) | borracha()
+pe = cyl(17, 10, segs=20, at=(0, 388, -110)) | metal()
+trilho = union([box(16, 130, 6, at=(0, 128, 97))] + [box(20, 5.5, 5, at=(0, 70 + i * 11, 101)) for i in range(11)]) | metal()
+
+# luneta
+_p = [(0, -70), (15, -70), (16, -66), (16, -30), (11, -20), (11, 46), (14, 54), (14, 74), (0, 74)]
+luneta = revolve(_p, segs=24) | rot(-90, 0, 0) | move(0, 20, 112) | borracha()
+aneis = union([ycyl(18, 2, 16, 112, 20), ycyl(14.5, 48, 60, 112, 20), box(16, 14, 32, at=(0, 9, 92)), box(16, 12, 32, at=(0, 54, 92))]) | metal()
+lente = ycyl(12.2, 93, 95.5, 112, 24) | mat("lente", color=(0.10, 0.16, 0.24), metallic=0.9, roughness=0.08)

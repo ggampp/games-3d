@@ -1,0 +1,21 @@
+# Mochila do Pesado, no espaço do tronco; encosta nas costas do colete.
+def camo(m) = m | mat("camo_escuro", color=(0.26, 0.23, 0.15), roughness=0.95)
+def atras(m, x, y, z) = m | rot(0, 0, 180) | move(x, y, z)
+corpo_m = box(330, 190, 430, at=(0, -300, 330)) | bevel(all, 34, segs=3) | camo()
+painel = box(286, 14, 380, at=(0, -204, 320)) | bevel(all, 6) | borracha()
+rolo = cyl(82, 420, segs=28, axis=x, at=(0, -290, 588)) | bevel(all, 22, segs=3) | camo()
+cintas_rolo = cyl(85, 30, segs=28, axis=x, at=[(-96, -290, 588), (96, -290, 588)]) | fita()
+fechos_rolo = [atras(engate(44, 52) | rot(0, 90, 0), x, -400, 502) for x in [-96, 96]] | fivela()
+descidas = [box(32, 6, 330, at=(x, -398, 350)) for x in [-96, 96]] | fita()
+molle = [box(168, 6, 20, at=(0, -397, 300 + i * 38)) for i in range(5)] | fita()
+
+# bolsos de baixo e laterais
+b1 = atras(bolso(210, 74, 150), 0, -390, 190) | camo()
+b1a = atras(aba(210, 74, 150), 0, -390, 190) | camo()
+b1t = [box(28, 6, 96, at=(x, -472, 200)) | bevel(all, 1.5) for x in [-66, 66]] | fita()
+b1f = [atras(passador(34, 26), x, -478, 196) for x in [-66, 66]] | fivela()
+_l = [(-152, 180, 90), (152, 180, -90)]
+lados = [bolso(140, 64, 168) | rot(0, 0, r) | move(x, -300, z) for (x, z, r) in _l] | camo()
+lados_a = [aba(140, 64, 168) | rot(0, 0, r) | move(x, -300, z) for (x, z, r) in _l] | camo()
+lados_t = [tira(140, 64, 168) | rot(0, 0, r) | move(x, -300, z) for (x, z, r) in _l] | fita()
+alto = bolso(120, 40, 150) | rot(0, 0, 90) | move(-154, -300, 400) | camo()

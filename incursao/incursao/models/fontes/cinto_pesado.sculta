@@ -1,0 +1,11 @@
+# Cinto do Pesado, no espaço do tronco.
+def camo(m) = m | mat("camo_escuro", color=(0.26, 0.23, 0.15), roughness=0.95)
+almofada = cinta(216, 182, 34, 74, 9) | bevel(all, 1.5) | camo()
+cinto = cinta(226, 192, 34, 48, 6) | fita()
+fecho = engate(88, 56) | move(4, 201, 34) | metal()
+_a = [-38, 38, -74, 74, -112, 112]
+def larg(a) = 64 if abs(a) < 50 else 92
+bolsos = [volta(bolso(larg(a), 48, 104), a, 233, 199, 22) for a in _a] | camo()
+abas = [volta(aba(larg(a), 48, 104), a, 233, 199, 22) for a in _a] | camo()
+tiras = [volta(tira(larg(a), 48, 104), a, 233, 199, 22) for a in _a] | fita()
+botoes = [volta(botao(larg(a), 48, 104), a, 233, 199, 22) for a in _a] | pino()

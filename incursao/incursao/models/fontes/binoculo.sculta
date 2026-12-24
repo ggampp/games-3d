@@ -1,0 +1,8 @@
+# Binóculo da Batedora, pendurado no peito com as oculares para cima. Origem no centro.
+_tubo = [(0, -56), (25, -56), (27, -52), (27, -34), (24.5, -30), (24, 18), (18, 34), (16, 36), (16, 40), (18, 42), (18, 58), (13, 60), (0, 60)]
+corpos = revolve(_tubo, segs=28) | move(31, 0, 0) | mirror(x) | borracha()
+aneis = union([cyl(27.8, 5, segs=28, at=(31, 0, -44)), cyl(27.8, 3, segs=28, at=(31, 0, -33)), cyl(19, 4, segs=28, at=(31, 0, 45))]) | mirror(x) | metal()
+lentes = cyl(22.5, 2, segs=28, at=(31, 0, -56.6)) | mirror(x) | mat("lente", color=(0.45, 0.30, 0.08), metallic=0.9, roughness=0.08)
+eixo = union([cyl(7, 74, segs=16, at=(0, 0, 0)), box(26, 11, 9, at=(0, 0, 28)), box(26, 11, 11, at=(0, 0, -26))]) | metal()
+foco = union([cyl(11, 26, segs=20, at=(0, 0, 8))] + [cyl(1.5, 26, segs=6, at=(11 * cos(i * pi / 9), 11 * sin(i * pi / 9), 8)) for i in range(18)]) | borracha()
+alca = tube([(36, 0, 48), (48, -28, 110), (58, -52, 160), (66, -105, 200)], r=3) | mirror(x) | fivela()

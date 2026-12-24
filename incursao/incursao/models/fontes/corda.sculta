@@ -1,0 +1,13 @@
+# Rolo de corda do Pesado com mosquetão. Origem no centro; o rolo fica no plano YZ.
+def volta_c(i) = tube([((i - 3) * 13 + 9 * sin(a * 2 + i), (78 + 6 * sin(i * 2.1)) * cos(a), (104 + 6 * cos(i * 1.7)) * sin(a)) for a in [j * pi / 16 for j in range(33)]], r=11)
+c0 = volta_c(0) | mat("corda", color=(0.70, 0.52, 0.27), roughness=1.0)
+c1 = volta_c(1) | mat("corda", color=(0.70, 0.52, 0.27), roughness=1.0)
+c2 = volta_c(2) | mat("corda", color=(0.70, 0.52, 0.27), roughness=1.0)
+c3 = volta_c(3) | mat("corda", color=(0.70, 0.52, 0.27), roughness=1.0)
+c4 = volta_c(4) | mat("corda", color=(0.70, 0.52, 0.27), roughness=1.0)
+c5 = volta_c(5) | mat("corda", color=(0.70, 0.52, 0.27), roughness=1.0)
+c6 = volta_c(6) | mat("corda", color=(0.70, 0.52, 0.27), roughness=1.0)
+laco = box(104, 34, 44, at=(0, 0, 104)) | bevel(all, 9, segs=2) | lona()
+elo = torus(20, 5, segs=20, rings=10) | rot(0, 90, 0) | move(0, 0, -118) | mat("aco_claro", color=(0.62, 0.61, 0.58), metallic=0.8, roughness=0.35)
+mosquetao = tube([(0, 15 * cos(a) , -178 + (52 if sin(a) > 0 else 40) * sin(a)) for a in [j * pi / 14 for j in range(29)]], r=5) | mat("aco_claro", color=(0.62, 0.61, 0.58), metallic=0.8, roughness=0.35)
+trava = cyl(8, 30, segs=16, at=(0, 15, -178)) | mat("aco_claro", color=(0.62, 0.61, 0.58), metallic=0.8, roughness=0.35)
