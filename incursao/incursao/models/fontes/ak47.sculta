@@ -1,0 +1,12 @@
+# usa comum_fuzis. AK-47 (ficha SAS): 880 mm, coronha fixa de madeira, sem compensador, tampa lisa.
+corpo = [ak_caixa(), ak_tampa(), ak_seletor(), ak_manejo(), ak_alca(), ak_aneis(), ak_gas(436), ak_vareta(566), ak_massa(552), ak_mecanica()] | metal()
+rebaixo = chapa([(92, 14), (150, 14), (150, 28), (92, 28)], 14, 17) | bevel(all, 1) | metal()
+ferrolho = ak_ferrolho() | claro()
+cano = [ycyl(7.6, 200, 582, 34, 20), ycyl(9.5, 354, 440, 34, 20), ycyl(9.8, 566, 580, 34, 20)] | metal()
+bloco = side([(437, 71), (448, 71), (474, 44), (474, 24), (437, 24)], 21) | bevel(all, 2) | metal()
+baixa = ak_madeira_baixa() | cut(box(60, 26, 7, at=[(0, 280, 44), (0, 325, 44)])) | madeira()
+cima = ak_madeira_cima() | madeira()
+carregador = [ak_carregador_762(), ak_nervuras_762()] | metal()
+punho = ak_punho() | madeira()
+coronha = side([(-298, 18), (-153, 36), (-133, 30), (-60, 41), (-50, 41), (-50, 0), (-150, -40), (-283, -82), (-292, -78)], 38) | bevel(all, 8, segs=3) | madeira()
+soleira = side([(-300, 17), (-296, 18), (-282, -82), (-286, -83)], 34) | bevel(all, 1) | metal()

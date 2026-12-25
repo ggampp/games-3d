@@ -1,0 +1,18 @@
+# usa comum_fuzis. AK-105, da série AK-100 (ficha SAS): 824 mm, cano curto, tudo preto, coronha maciça dobrável.
+corpo = [ak_caixa(), ak_tampa(), ak_seletor(), ak_manejo(), ak_alca(), ak_aneis(), ak_gas(446), ak_vareta(450), ak_mecanica()] | metal()
+nervuras = ak_nervuras() | metal()
+rebites = ak_rebites() | pino()
+covinha = chapa([(106, 20), (134, 20), (138, 25), (134, 30), (106, 30), (102, 25)], 14.5, 16.4) | bevel(all, 0.6) | metal()
+ferrolho = ak_ferrolho() | metal()
+cano = [ycyl(7.6, 200, 470, 34, 20), ycyl(9, 354, 430, 34, 20)] | metal()
+bloco = [side([(424, 22), (454, 22), (454, 72), (430, 72), (430, 50), (424, 46)], 21) | bevel(all, 2), orelhas(443, 70, 87)] | metal()
+_f = [(0, 0), (12, 0), (13.5, 4), (13.5, 40), (11, 46), (8, 50), (8, 55), (12.5, 73), (9, 73), (6, 56), (0, 56)]
+freio = revolve(_f, segs=24) | rot(-90, 0, 0) | move(0, 455, 34) | metal()
+baixa = ak_madeira_baixa() | cut(box(5, 54, 2.6, at=[(22, 236, 14 + i * 5.5) for i in range(6)])) | cut(box(5, 54, 2.6, at=[(-22, 236, 14 + i * 5.5) for i in range(6)])) | cut(box(5, 4, 15, at=[(22, 322 + i * 8, 36) for i in range(4)])) | cut(box(5, 4, 15, at=[(-22, 322 + i * 8, 36) for i in range(4)])) | borracha()
+cima = ak_madeira_cima() | borracha()
+carregador = [ak_carregador_545(), ak_nervuras_545()] | borracha()
+punho = ak_punho() | borracha()
+coronha = side([(-294, 40), (-151, 40), (-131, 35), (-81, 40), (-52, 40), (-52, 0), (-100, -8), (-156, -18), (-276, -55), (-292, -55)], 34) | bevel(all, 6, segs=3) | borracha()
+trava = [cyl(9, 37, segs=16, axis=x, at=(0, -70, 20)), box(36, 26, 6, at=(0, -70, 28))] | metal()
+dobra = box(33.5, 12, 9, at=(0, -44, 23)) | bevel(all, 2) | claro()
+soleira = side([(-298, 40), (-293, 40), (-291, -55), (-296, -55)], 31) | bevel(all, 1) | preto()

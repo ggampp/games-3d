@@ -1,6 +1,7 @@
 extends Node
 ## Testes automáticos das regras do jogo, mais uma partida inteira jogada por um robô.
-## godot --headless --fixed-fps 60 --path . res://tests/playtest.tscn [-- bot]
+## godot --headless --fixed-fps 60 --path . res://tests/playtest.tscn [-- bot 1 [ak47]]
+## Com o nome de um fuzil do arsenal, o robô joga com a equipe toda armada dele.
 
 var main: Node
 var fails := 0
@@ -282,6 +283,37 @@ func _rules() -> void:
 	lone.reserve = lone.weapon.reserve
 	lone.global_position = c + Vector3(0, 0.1, 5.4)
 
+	# arsenal: cada fuzil equipa, atira e guarda a proporção de munição
+	var bad := []
+	for m: String in Arsenal.options("lider").slice(1):
+		lone.ammo = roundi(lone.weapon.mag * 0.5)
+		Arsenal.chosen["lider"] = m
+		lone.equip()
+		var n := lone.ammo
+		lone.cooldown = 0.0
+		lone._shoot(lone.global_position + Vector3(0, 1, -20), 1.0)
+		if lone.weapon.model != m or lone.ammo != n - 1 or n != roundi(lone.weapon.mag * 0.5) or lone.rig.muzzle.z > -0.4:
+			bad.append([m, n, lone.ammo])
+	check("os oito fuzis equipam e atiram", bad.is_empty() and Arsenal.RIFLES.size() == 8, bad)
+	lone.swap_weapon()
+	Arsenal.chosen["lider"] = "akm"
+	lone.equip()
+	check("troca no arsenal não tira o revólver da mão", lone.weapon.model == "revolver")
+	lone.swap_weapon()
+	check("o fuzil escolhido fica guardado", lone.weapon.model == "akm", lone.weapon.model)
+	Arsenal.chosen = {}
+	lone.equip()
+	check("volta à arma de origem", lone.weapon.model == "fuzil")
+	lone.ammo = 11
+	for i in 90: # dez voltas completas
+		Arsenal.cycle("lider", 1)
+		lone.equip()
+	check("ficar trocando não cria nem perde munição", absi(lone.ammo - 11) <= 1 and lone.weapon.model == "fuzil", lone.ammo)
+	Arsenal.chosen = {}
+	lone.ammo = lone.weapon.mag
+	lone.reserve = lone.weapon.reserve
+	await wait(0.5)
+
 	# marcação
 	var sc := op("batedora")
 	sc.global_position = c + Vector3(0, 0.1, 6)
@@ -353,8 +385,12 @@ func _bot_run() -> void:
 	for run: int in [only - 1]:
 		seed(100 + run)
 		await start()
+		if args.size() > 2:
+			for o in Game.squad:
+				Arsenal.chosen[o.id] = args[2]
+				o.equip()
 		await _bot()
-		print("partida %d: %s, %s, tempo %ds, abates %d, vida %s" % [run + 1, "vitória" if Game.victory else "derrota ou tempo esgotado", Game.end_text, Game.elapsed, Game.kills, Game.squad.map(func(o: Operative) -> int: return int(o.hp))])
+		print("partida %d %s: %s, %s, tempo %ds, abates %d, vida %s" % [run + 1, args[2] if args.size() > 2 else "", "vitória" if Game.victory else "derrota ou tempo esgotado", Game.end_text, Game.elapsed, Game.kills, Game.squad.map(func(o: Operative) -> int: return int(o.hp))])
 		won += 1 if Game.victory else 0
 	check("o robô vence a partida", won > 0)
 

@@ -1,18 +1,23 @@
 extends Node3D
 ## Monta a missão e controla título, pausa e reinício.
 
-enum Screen { TITLE, PLAY, PAUSE, END }
+enum Screen { TITLE, PLAY, PAUSE, END, ARSENAL }
 
 static var skip_title := false
 
 var screen := Screen.TITLE
 var auto := false ## ligado pelos testes: não captura o mouse
 var hud: Hud
+var pick := 1 ## personagem mostrado no arsenal
+var _from := Screen.TITLE ## tela que abriu o arsenal
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Game.reset()
+	Arsenal.chosen = {}
+	if not auto: # os testes usam sempre as armas de origem
+		Arsenal.restore()
 	var sim := Node3D.new()
 	sim.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(sim)
@@ -78,10 +83,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	var go := event.is_action_pressed("confirm") or event.is_action_pressed("fire")
 	match screen:
 		Screen.TITLE:
-			if go:
+			if event.is_action_pressed("arsenal"):
+				_open_arsenal()
+			elif go:
 				play()
+		Screen.ARSENAL:
+			_arsenal_input(event)
 		Screen.PAUSE:
-			if go or event.is_action_pressed("pause"):
+			if event.is_action_pressed("arsenal"):
+				_open_arsenal()
+			elif go or event.is_action_pressed("pause"):
 				play()
 			elif event.is_action_pressed("reload"):
 				_restart()
@@ -105,6 +116,39 @@ func _unhandled_input(event: InputEvent) -> void:
 					if o.active():
 						Game.switch_to(o)
 						break
+
+
+func _open_arsenal() -> void:
+	_from = screen
+	pick = Game.squad.find(Game.player)
+	screen = Screen.ARSENAL
+
+
+func _arsenal_input(event: InputEvent) -> void:
+	for i in 3:
+		if event.is_action_pressed("char_%d" % (i + 1)):
+			pick = i
+	if event.is_action_pressed("char_next"):
+		pick = (pick + 1) % 3
+	var step := int(event.is_action_pressed("right") or event.is_action_pressed("forward")) - int(event.is_action_pressed("left") or event.is_action_pressed("back"))
+	if event is InputEventMouseButton and event.pressed:
+		step = int(event.button_index == MOUSE_BUTTON_WHEEL_DOWN) - int(event.button_index == MOUSE_BUTTON_WHEEL_UP)
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			hud.arsenal_click(event.position)
+	if step != 0:
+		choose(pick, step)
+	if event.is_action_pressed("confirm") or event.is_action_pressed("pause") or event.is_action_pressed("arsenal"):
+		screen = _from
+
+
+## Passa para a próxima arma (ou anterior) de um personagem e já a coloca nas mãos dele.
+func choose(who: int, step: int) -> void:
+	var o := Game.squad[who]
+	Arsenal.cycle(o.id, step)
+	o.equip()
+	Sfx.play("troca", 6.0)
+	if not auto:
+		Arsenal.save()
 
 
 func _restart() -> void:

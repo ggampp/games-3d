@@ -1,6 +1,6 @@
 extends Node3D
 ## Poses de cada personagem parado, andando e correndo, com a arma baixa e mirando.
-## godot --path . res://tests/poses.tscn [-- lider inimigo ...]   Salva res://shots/pose_<quem>.png:
+## godot --path . res://tests/poses.tscn [-- lider inimigo ...] [-- fuzis]   Salva res://shots/pose_<quem>.png:
 ## uma linha por ação (de lado, de frente, de costas em três quartos), pose_<quem>_perto.png (mira de perto)
 ## e pose_<quem>_ciclo.png (oito instantes de cada passada).
 
@@ -48,6 +48,26 @@ func _ready() -> void:
 	cam.fov = 26
 	vp.add_child(cam)
 	var who := OS.get_cmdline_user_args()
+	if "fuzis" in who: # os fuzis do arsenal nas mãos de cada um, mirando e em repouso
+		for k: String in ["batedora", "lider", "pesado"]:
+			var rifles := Image.create(W * 8, H * 2, false, Image.FORMAT_RGB8)
+			var n := 0
+			for up: bool in [true, false]:
+				for w: String in Arsenal.RIFLES:
+					var g := Rig.new()
+					vp.add_child(g)
+					g.setup(k)
+					g.set_weapon(w, true)
+					for i in 70:
+						g.update(1.0 / 60.0, Vector3.ZERO, false, up, 0.0, false)
+					var c := Vector3(0.05, 1.35, -0.32)
+					cam.look_at_from_position(c + Vector3(1, 0.12, -0.35).normalized() * 3.0, c)
+					await _snap(vp, rifles, n)
+					n += 1
+					g.free()
+			rifles.save_png("res://shots/fuzis_%s.png" % k)
+		get_tree().quit()
+		return
 	for k: String in GUNS:
 		if not who.is_empty() and k not in who:
 			continue

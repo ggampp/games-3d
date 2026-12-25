@@ -70,14 +70,14 @@ func play(id: String, db := 0.0) -> void:
 	p.play()
 
 
-## `secs` estica ou encurta o som para caber no tempo dado (recarga); `wait` atrasa o início.
-func play_at(id: String, pos: Vector3, db := 0.0, secs := 0.0, wait := 0.0) -> void:
+## `secs` estica ou encurta o som para caber no tempo dado (recarga); `wait` atrasa o início; `pitch` muda o tom.
+func play_at(id: String, pos: Vector3, db := 0.0, secs := 0.0, wait := 0.0, pitch := 1.0) -> void:
 	var p := AudioStreamPlayer3D.new()
 	p.stream = _pick(id)
 	p.volume_db = db + RECORDED.get(id, 0.0)
 	p.unit_size = 14.0
 	p.max_distance = 160.0
-	p.pitch_scale = randf_range(0.96, 1.04) if secs <= 0.0 else clampf(p.stream.get_length() / secs, 0.7, 1.6)
+	p.pitch_scale = randf_range(0.96, 1.04) * pitch if secs <= 0.0 else clampf(p.stream.get_length() / secs, 0.7, 1.6)
 	add_child(p)
 	p.global_position = pos
 	p.finished.connect(p.queue_free)

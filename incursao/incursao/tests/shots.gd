@@ -10,13 +10,24 @@ func _ready() -> void:
 	for x in OS.get_cmdline_user_args(): # grama=0 cheia, 1 leve, 2 desligada
 		if x.begins_with("grama="):
 			Grass.level = int(x.trim_prefix("grama="))
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0 # mede sem o limite de 60 do jogo
 	seed(3)
 	main = load("res://scenes/main.tscn").instantiate()
 	main.auto = true
 	add_child(main)
 	await frames(20)
 	await shot("0_titulo")
+	for v: Array in [["0b_arsenal_origem", 1, 0], ["0c_arsenal_ak47", 1, 1], ["0d_arsenal_sig", 0, 7], ["0e_arsenal_type81", 2, 8]]:
+		if wanted(v[0]):
+			main.screen = main.Screen.ARSENAL
+			main.pick = v[1]
+			for i: int in v[2]:
+				main.choose(v[1], 1)
+			await shot(v[0])
+	if Arsenal.chosen.size() > 0: # as outras fotos usam as armas de origem
+		Arsenal.chosen = {}
+		for o in Game.squad:
+			o.equip()
 	main.play()
 	for e in Game.enemies:
 		e.process_mode = Node.PROCESS_MODE_DISABLED

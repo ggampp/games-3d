@@ -2,12 +2,42 @@ extends Node
 ## Confere teclado e mouse de verdade, passando pelo mapa de teclas.
 
 func _ready() -> void:
+	Arsenal.file = "user://arsenal_teste.cfg" # não mexe na escolha de quem joga
+	DirAccess.remove_absolute(Arsenal.file)
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await wait(0.3)
+	var fails := 0
+	tap(KEY_B)
+	await wait(0.2)
+	fails += check("B abre o arsenal", main.screen == main.Screen.ARSENAL and main.pick == 1)
+	tap(KEY_D)
+	await wait(0.2)
+	fails += check("D passa para o AK-47", Game.player.weapon.model == "ak47")
+	tap(KEY_1)
+	tap(KEY_A)
+	await wait(0.2)
+	fails += check("1 e A dão a Type 81 à Batedora", Game.squad[0].weapon.model == "type81")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = main.hud.get_global_transform_with_canvas() * main.hud._arsenal_arrow(1).get_center()
+	Input.parse_input_event(click)
+	await wait(0.2)
+	fails += check("clique na seta troca a arma", Game.squad[0].weapon.model == "carabina_furtiva")
+	click = click.duplicate()
+	click.pressed = false
+	Input.parse_input_event(click)
+	Arsenal.chosen = {}
+	Arsenal.restore()
+	fails += check("a escolha fica guardada", Arsenal.model("lider") == "ak47")
+	tap(KEY_2)
+	tap(KEY_A)
+	tap(KEY_ENTER)
+	await wait(0.2)
+	fails += check("Enter volta ao título com a arma de origem", main.screen == main.Screen.TITLE and Game.player.weapon.model == "fuzil")
 	tap(KEY_ENTER)
 	await wait(0.4)
-	var fails := 0
 	fails += check("Enter começa e captura o mouse", main.screen == 1 and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
 	var yaw: float = Game.camera.yaw
 	var m := InputEventMouseMotion.new()
@@ -21,6 +51,7 @@ func _ready() -> void:
 	await wait(1.0)
 	key(KEY_W, false)
 	key(KEY_SHIFT, false)
+	print("      andou %.1f m a %d FPS" % [Game.player.global_position.distance_to(at), Engine.get_frames_per_second()])
 	fails += check("W e Shift correm", Game.player.global_position.distance_to(at) > 3.5)
 	tap(KEY_1)
 	await wait(0.2)
@@ -59,6 +90,7 @@ func _ready() -> void:
 	await wait(0.2)
 	fails += check("Esc volta ao jogo", main.screen == 1 and not get_tree().paused)
 	print("RESULTADO: %d falha(s)" % fails)
+	DirAccess.remove_absolute(Arsenal.file)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().quit()
 

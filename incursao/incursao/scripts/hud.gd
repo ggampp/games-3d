@@ -63,8 +63,9 @@ func _draw() -> void:
 			draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.04, 0.02, 0.8))
 			_text(bold, Vector2(120, 190), "Pausa", 84, BONE)
 			_help(Vector2(120, 270))
-			_text(font, Vector2(120, size.y - 90), "Enter: continuar      R: reiniciar a missão      F10: sair", 24, AMBER)
+			_text(font, Vector2(120, size.y - 90), "Enter: continuar      B: arsenal      R: reiniciar a missão      F10: sair", 24, AMBER)
 		3: _end()
+		4: _arsenal()
 
 
 func _cover_art() -> void:
@@ -83,6 +84,7 @@ func _title() -> void:
 	_text(bold, Vector2(72, h * 0.78), "Incursão", 150, BONE)
 	_text(font, Vector2(80, h * 0.78 + 48), "Três operadores. Um acampamento escondido na mata.", 23, DIM)
 	_text(bold, Vector2(80, h * 0.78 + 122), "Enter para começar", 36, AMBER)
+	_text(bold, Vector2(80, h * 0.78 + 160), "B para escolher as armas", 24, BONE)
 	for i in HELP.size():
 		var p := Vector2(size.x - 860 + (i / 4) * 275, h * 0.78 + 26 + (i % 4) * 44)
 		_text(bold, p, HELP[i][0], 20, AMBER)
@@ -266,6 +268,75 @@ func _gun_icon(model: String, box: Rect2, c: Color) -> void:
 	var at := Vector2(box.end.x - s.x, box.position.y + (box.size.y - s.y) * 0.5)
 	draw_texture_rect(t, Rect2(at + Vector2(2, 3), s), false, Color(0, 0, 0, 0.55 * c.a))
 	draw_texture_rect(t, Rect2(at, s), false, c)
+
+
+# --- arsenal ----------------------------------------------------------------------
+
+## Uma coluna por personagem em cima; embaixo, a arma escolhida e os dados dela.
+func _arsenal() -> void:
+	_cover_art()
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.04, 0.02, 0.9))
+	_text(bold, Vector2(100, 112), "Arsenal", 72, BONE)
+	var who: Operative = Game.squad[main.pick]
+	for i in 3:
+		var o: Operative = Game.squad[i]
+		var r := _arsenal_tab(i)
+		var on: bool = i == main.pick
+		draw_rect(r, Color(AMBER, 0.18) if on else INK)
+		if on:
+			draw_rect(Rect2(r.position + Vector2(0, r.size.y - 4), Vector2(r.size.x, 4)), AMBER)
+		draw_texture_rect_region(art, Rect2(r.position + Vector2(10, 10), Vector2(76, 76)), FACES[o.id])
+		_text(bold, r.position + Vector2(100, 42), "%d  %s" % [i + 1, o.info.name], 28, BONE if on else DIM)
+		_text(font, r.position + Vector2(100, 72), o.guns[0].name, 21, AMBER if on else DIM)
+	var w: Dictionary = who.guns[0]
+	var list := Arsenal.options(who.id)
+	var at := list.find(w.model)
+	var box := Rect2(size.x * 0.5 - 380, 285, 760, 230)
+	var key := "cor_" + String(w.model)
+	if not icons.has(key):
+		icons[key] = load("res://art/arsenal/%s.png" % w.model)
+	var t: Texture2D = icons[key]
+	draw_rect(box.grow(18), Color(0.62, 0.60, 0.50, 0.92))
+	var k := minf(box.size.x / t.get_width(), box.size.y / t.get_height())
+	draw_texture_rect(t, Rect2(box.get_center() - t.get_size() * k * 0.5, t.get_size() * k), false)
+	for sx: int in [-1, 1]:
+		var c := _arsenal_arrow(sx).get_center()
+		draw_colored_polygon(PackedVector2Array([c + Vector2(sx * 18, 0), c + Vector2(-sx * 12, -24), c + Vector2(-sx * 12, 24)]), AMBER)
+	_center(bold, 580, w.name, 46, BONE)
+	_center(font, 612, "%d de %d%s" % [at + 1, list.size(), "  (arma de origem)" if at == 0 else ""], 20, DIM)
+	var x := size.x * 0.5 - 380
+	var bars := [["Dano", w.damage / 40.0], ["Cadência", 0.075 / w.rate], ["Precisão", clampf(1.15 - w.spread * 0.6, 0.08, 1.0)], ["Alcance", w.range / 120.0], ["Discrição", clampf(1.0 - w.noise / 45.0, 0.04, 1.0)]]
+	for i in bars.size():
+		var p := Vector2(x, 660 + i * 34)
+		_text(font, p, bars[i][0], 21, DIM)
+		draw_rect(Rect2(p + Vector2(110, -14), Vector2(260, 12)), Color(BONE, 0.14))
+		draw_rect(Rect2(p + Vector2(110, -14), Vector2(260 * clampf(bars[i][1], 0.0, 1.0), 12)), AMBER)
+	var facts := [["Carregador", "%d tiros" % w.mag]]
+	if w.has("cal"):
+		facts = [["Calibre", w.cal], ["Comprimento", "%d mm" % w.len], ["Peso", ("%.2f kg" % w.kg).replace(".", ",")], ["Cadência real", "%d tiros/min" % w.rpm]] + facts
+	for i in facts.size():
+		var p := Vector2(x + 430, 660 + i * 34)
+		_text(font, p, facts[i][0], 21, DIM)
+		_text(font, p + Vector2(150, 0), facts[i][1], 21, BONE)
+	_center(font, size.y - 42, "1 2 3: personagem      A e D ou roda do mouse: trocar o fuzil      Enter: pronto", 22, AMBER)
+
+
+func _arsenal_tab(i: int) -> Rect2:
+	return Rect2(100 + i * ((size.x - 200) / 3.0), 150, (size.x - 200) / 3.0 - 16, 96)
+
+
+func _arsenal_arrow(side: int) -> Rect2:
+	return Rect2(size.x * 0.5 + side * 470 - 35, 365, 70, 70)
+
+
+func arsenal_click(at: Vector2) -> void:
+	at = get_global_transform_with_canvas().affine_inverse() * at
+	for i in 3:
+		if _arsenal_tab(i).has_point(at):
+			main.pick = i
+	for side: int in [-1, 1]:
+		if _arsenal_arrow(side).has_point(at):
+			main.choose(main.pick, side)
 
 
 func _crosshair(p: Operative) -> void:

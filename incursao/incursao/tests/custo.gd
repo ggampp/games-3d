@@ -3,7 +3,7 @@ extends Node
 ## godot --path . res://tests/custo.tscn
 
 func _ready() -> void:
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0 # mede sem o limite de 60 do jogo
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	main.auto = true
 	add_child(main)

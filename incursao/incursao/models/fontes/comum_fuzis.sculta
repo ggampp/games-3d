@@ -1,0 +1,41 @@
+# Peças que se repetem nos fuzis das fichas da Small Arms Survey. É lido depois de comum.sculta
+# pelos arquivos que têm "usa comum_fuzis" na primeira linha. Só define funções.
+def madeira(m) = m | mat("madeira", color=(0.27, 0.07, 0.02), roughness=0.6)
+def madeira_clara(m) = m | mat("madeira_clara", color=(0.38, 0.17, 0.05), roughness=0.65)
+def madeira_escura(m) = m | mat("madeira_escura", color=(0.06, 0.02, 0.012), roughness=0.55)
+def ameixa(m) = m | mat("ameixa", color=(0.088, 0.045, 0.040), roughness=0.6)
+def verde(m) = m | mat("verde_suico", color=(0.150, 0.170, 0.115), roughness=0.75)
+def claro(m) = m | mat("aco_claro", color=(0.62, 0.61, 0.58), metallic=0.75, roughness=0.35)
+
+def espelho(m) = m | mirror(x)
+def chapa(p, x0, x1) = side(p, x1 - x0) | move((x0 + x1) / 2, 0, 0)
+# guarda-mato, gatilho e retém do carregador
+def guarda_mato(y0, y1, z0, h) = tube([(0, y0, z0), (0, y0 + 3, z0 - h + 5), (0, y0 + 10, z0 - h), (0, y1 - 8, z0 - h), (0, y1, z0 - h + 7), (0, y1 + 1, z0)], r=2.2)
+def gatilho_em(y, z) = tube([(0, y, z), (0, y + 1, z - 11), (0, y + 5, z - 19), (0, y + 11, z - 24)], r=2.4)
+# quebra-chamas de gaiola
+def gaiola(r, y0, y1, z) = ycyl(r, y0, y1, z, 20) | cut(ycyl(r * 0.6, y0 + 12, y1 + 10, z, 16)) | cut([box(4, y1 - y0 - 24, r * 3, at=(0, (y0 + y1) / 2 + 2, z)), box(r * 3, y1 - y0 - 24, 4, at=(0, (y0 + y1) / 2 + 2, z))])
+# massa de mira com orelhas
+def orelhas(y, z0, z1) = union([chapa([(y - 9, z0), (y + 9, z0), (y + 8, z1 - 5), (y + 3, z1), (y - 5, z1), (y - 7, z1 - 8)], 5, 8.5) | mirror(x), cyl(2.2, z1 - z0 - 4, segs=8, at=(0, y, (z0 + z1) / 2 - 3)), box(16, 14, 8, at=(0, y, z0 + 3))])
+
+# --- família Kalashnikov: origem no punho, linha do cano em z=34 ---
+def ak_caixa() = side([(-58, 46), (202, 48), (202, 8), (90, 1), (2, 0), (-53, 0)], 31) | bevel(all, 1.6)
+def ak_tampa() = side([(-54, 44), (-49, 55), (-28, 71), (177, 69), (177, 44)], 29) | bevel(all, 6, segs=3)
+def ak_nervuras() = side([(-30, 50), (-26, 73), (-22, 73), (-24, 50)], 25) | bevel(all, 1.4) | array(8, (0, 24, 0))
+def ak_ferrolho() = chapa([(98, 45), (104, 60), (176, 60), (176, 45)], 9, 15.6) | bevel(all, 1)
+def ak_manejo() = union([cyl(4.6, 34, segs=12, axis=x, at=(27, 165, 50)), cyl(6.4, 9, segs=12, axis=x, at=(41, 165, 50))])
+def ak_seletor() = union([chapa([(-6, 22), (6, 18), (20, 24), (46, 36), (97, 42), (97, 49), (28, 48), (8, 33), (-2, 34)], 15, 18.5) | bevel(all, 0.8), cyl(8, 6, segs=16, axis=x, at=(17, 2, 27))])
+def ak_rebites() = cyl(2.6, 33.5, segs=10, axis=x, at=[(0, 190, 38), (0, 190, 18), (0, 150, 14), (0, 60, 8), (0, 44, 12), (0, -44, 12), (0, -44, 36)])
+def ak_alca() = union([side([(175, 44), (175, 72), (192, 78), (238, 78), (247, 70), (247, 44)], 27) | bevel(all, 2), box(13, 58, 3.4, at=(0, 206, 81)), box(17, 7, 9, at=(0, 180, 84)) | cut(box(4, 20, 6, at=(0, 180, 88)))])
+def ak_madeira_baixa() = side([(202, 46), (354, 46), (354, 16), (262, 11), (240, 3), (224, 1), (202, 7)], 45) | bevel(all, 7, segs=3)
+def ak_madeira_cima() = ycyl(18, 252, 356, 59, 20)
+def ak_aneis() = union([box(40, 9, 36, at=(0, 357, 34)) | bevel(all, 5, segs=2), ycyl(18.5, 247, 254, 59, 20), ycyl(18.5, 354, 361, 59, 20)])
+def ak_gas(y1) = union([ycyl(9.5, 356, y1, 61, 16), ycyl(11.5, y1 - 30, y1, 61, 16)])
+def ak_vareta(y1) = ycyl(2.6, 354, y1, 17, 8)
+def ak_massa(y) = union([side([(y - 19, 23), (y + 16, 23), (y + 16, 46), (y - 6, 46), (y - 19, 43)], 19) | bevel(all, 2), side([(y - 14, 44), (y + 11, 44), (y + 9, 62), (y - 5, 62)], 15) | cut(box(40, 13, 9, at=(0, y + 1, 53))), orelhas(y + 3, 60, 85)])
+def ak_carregador_762() = side([(151, 8), (153, -8), (159, -28), (174, -59), (197, -89), (230, -117), (202, -167), (163, -135), (127, -94), (104, -54), (91, -16), (87, 8)], 24) | bevel(all, 2)
+def ak_nervuras_762() = union([tube([(12, 101, -8), (12, 113, -48), (12, 136, -88), (12, 170, -124), (12, 200, -149)], r=2), tube([(12, 116, -8), (12, 128, -45), (12, 149, -81), (12, 181, -113), (12, 208, -137)], r=2), tube([(12, 131, -8), (12, 142, -41), (12, 162, -73), (12, 192, -102), (12, 217, -126)], r=2)]) | mirror(x)
+def ak_carregador_545() = side([(149, 8), (152, -14), (157, -38), (174, -81), (207, -128), (149, -168), (129, -121), (104, -56), (87, -8), (86, 8)], 24) | bevel(all, 2.4, segs=2)
+def ak_nervuras_545() = union([tube([(12, 136, -6), (12, 142, -38), (12, 158, -84), (12, 188, -134)], r=1.8), tube([(12, 100, -8), (12, 116, -56), (12, 140, -118), (12, 158, -156)], r=1.8)]) | mirror(x)
+def ak_punho() = side([(-41, 2), (14, 2), (14, -17), (0, -29), (-10, -58), (-23, -89), (-18, -98), (-27, -102), (-54, -90), (-58, -80), (-47, -52), (-36, -22)], 28) | bevel(all, 5, segs=2)
+def ak_reten() = union([box(16, 14, 22, at=(0, 76, -8)) | bevel(all, 1.6), box(8, 4, 18, at=(0, 79, -26))])
+def ak_mecanica() = union([ak_reten(), guarda_mato(14, 70, -2, 30), gatilho_em(28, 0)])

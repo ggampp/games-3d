@@ -62,8 +62,8 @@ var _look_t := 0.0
 func init(kind: String) -> void:
 	id = kind
 	info = DATA[kind]
-	guns = [info.weapon, info.second]
-	bags = [[info.weapon.mag, info.weapon.reserve], [info.second.mag, info.second.reserve]]
+	guns = [Arsenal.weapon(kind), info.second]
+	bags = [[guns[0].mag, guns[0].reserve], [guns[1].mag, guns[1].reserve]]
 	weapon = guns[0]
 	hp = info.hp
 	max_hp = info.hp
@@ -185,11 +185,11 @@ func _fire_player() -> void:
 		ammo = was
 		cooldown *= 0.7
 	bloom = minf(bloom + 0.35, 2.5)
-	Game.camera.kick(0.35 if id != "pesado" else 0.22)
+	Game.camera.kick(weapon.get("kick", 0.35 if id != "pesado" else 0.22) * (0.7 if id == "pesado" and weapon.has("kick") else 1.0))
 
 
 func _on_shot(from: Vector3, to: Vector3) -> void:
-	_exposed = 1.2 if id != "batedora" else 0.5
+	_exposed = 1.2 if weapon.noise > 15.0 else 0.5 # com silenciador, expõe menos
 	Game.squad_shot(self, from, to)
 
 
@@ -207,6 +207,25 @@ func swap_weapon(to := -1) -> void:
 	cooldown = 0.4
 	rig.set_weapon(weapon.model)
 	Sfx.play_at("troca", global_position)
+
+
+## Troca a arma principal pela escolhida no arsenal, guardando a proporção de munição.
+func equip() -> void:
+	var new := Arsenal.weapon(id)
+	var old := guns[0]
+	if new.model == old.model:
+		return
+	if slot == 0:
+		bags[0] = [ammo, reserve]
+	bags[0] = [roundi(float(bags[0][0]) / old.mag * new.mag), roundi(float(bags[0][1]) / old.reserve * new.reserve)]
+	guns[0] = new
+	if slot == 0:
+		weapon = new
+		ammo = bags[0][0]
+		reserve = bags[0][1]
+		reload_left = 0.0
+		cooldown = 0.4
+		rig.set_weapon(weapon.model)
 
 
 ## Enche a reserva das duas armas.

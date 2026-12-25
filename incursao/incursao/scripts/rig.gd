@@ -169,6 +169,10 @@ const TEXTURES := {
 	"areia": [1.00, 0.00, 8.0, Color(0.72, 0.70, 0.67)],
 	"bandana": [0.95, 0.00, 8.0, Color(1.00, 1.00, 1.00)],
 	"corda": [1.00, 0.00, 9.0, Color(1.00, 1.00, 1.00)],
+	# madeiras dos fuzis: a mesma textura em três tons
+	"madeira": [0.55, 0.00, 4.0, Color(0.66, 0.33, 0.17), "madeira"],
+	"madeira_clara": [0.62, 0.00, 4.0, Color(0.74, 0.52, 0.31), "madeira"],
+	"madeira_escura": [0.50, 0.00, 4.0, Color(0.36, 0.21, 0.16), "madeira"],
 }
 
 
@@ -184,6 +188,14 @@ const WEAPONS := {
 	"revolver": {"muzzle": Vector3(0, 0.036, -0.24), "foregrip": Vector3(-0.012, -0.05, -0.015), "port": Vector3(0.0, 0.03, -0.06), "shell": "", "reach": 0.42, "flash": 0.32, "sight": 0.06},
 	"pistola": {"muzzle": Vector3(0, 0.052, -0.155), "foregrip": Vector3(-0.012, -0.05, -0.02), "port": Vector3(0.014, 0.056, -0.06), "shell": "pistola", "reach": 0.42, "flash": 0.18, "sight": 0.075},
 	"pistola_silenciada": {"muzzle": Vector3(0, 0.052, -0.295), "foregrip": Vector3(-0.012, -0.05, -0.02), "port": Vector3(0.014, 0.056, -0.06), "shell": "pistola", "reach": 0.42, "flash": 0.05, "sight": 0.075},
+	"ak47": {"muzzle": Vector3(0, 0.034, -0.582), "foregrip": Vector3(0, 0.004, -0.27), "port": Vector3(0.022, 0.052, -0.13), "shell": "rifle", "reach": 0.29, "flash": 0.33, "sight": 0.092},
+	"akm": {"muzzle": Vector3(0, 0.034, -0.6), "foregrip": Vector3(0, 0.004, -0.27), "port": Vector3(0.022, 0.052, -0.13), "shell": "rifle", "reach": 0.29, "flash": 0.32, "sight": 0.092},
+	"ak74": {"muzzle": Vector3(0, 0.034, -0.644), "foregrip": Vector3(0, 0.004, -0.27), "port": Vector3(0.022, 0.052, -0.13), "shell": "rifle", "reach": 0.29, "flash": 0.24, "sight": 0.092},
+	"ak105": {"muzzle": Vector3(0, 0.034, -0.528), "foregrip": Vector3(0, 0.004, -0.27), "port": Vector3(0.022, 0.052, -0.13), "shell": "rifle", "reach": 0.29, "flash": 0.36, "sight": 0.092},
+	"galil": {"muzzle": Vector3(0, 0.028, -0.657), "foregrip": Vector3(0, -0.008, -0.265), "port": Vector3(0.022, 0.052, -0.13), "shell": "rifle", "reach": 0.31, "flash": 0.27, "sight": 0.098},
+	"hk33": {"muzzle": Vector3(0, 0.035, -0.612), "foregrip": Vector3(0, 0.006, -0.25), "port": Vector3(0.022, 0.058, -0.13), "shell": "rifle", "reach": 0.29, "flash": 0.28, "sight": 0.095},
+	"sig550": {"muzzle": Vector3(0, 0.028, -0.698), "foregrip": Vector3(0, -0.004, -0.255), "port": Vector3(0.022, 0.056, -0.12), "shell": "rifle", "reach": 0.29, "flash": 0.25, "sight": 0.095},
+	"type81": {"muzzle": Vector3(0, 0.048, -0.645), "foregrip": Vector3(0, 0.006, -0.285), "port": Vector3(0.022, 0.05, -0.143), "shell": "rifle", "reach": 0.29, "flash": 0.29, "sight": 0.098},
 	"escopeta": {"muzzle": Vector3(0, 0.05, -0.565), "foregrip": Vector3(0, 0.0, -0.24), "port": Vector3(0.022, 0.046, -0.07), "shell": "cartucho", "reach": 0.29, "flash": 0.5, "sight": 0.085},
 }
 
@@ -258,7 +270,7 @@ static func _textured(id: String) -> StandardMaterial3D:
 	if not _mat_cache.has(key):
 		var t: Array = TEXTURES[id]
 		var m := StandardMaterial3D.new()
-		m.albedo_texture = load("res://art/texturas/%s.png" % id)
+		m.albedo_texture = load("res://art/texturas/%s.png" % (t[4] if t.size() > 4 else id))
 		m.albedo_color = t[3]
 		m.roughness = t[0]
 		m.metallic = t[1]

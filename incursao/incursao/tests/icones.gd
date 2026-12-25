@@ -1,9 +1,13 @@
 extends Node
-## Gera os desenhos das armas para a tela, a partir dos modelos 3D. Salva em art/armas/.
-## Rode de novo sempre que mudar uma arma: godot --path . res://tests/icones.tscn
+## Gera os desenhos das armas para a tela, a partir dos modelos 3D. Salva em art/armas/
+## e, coloridas, em art/arsenal/.
+## Rode de novo sempre que mudar uma arma: godot --path . res://tests/icones.tscn [-- ak47 galil ...]
 
 func _ready() -> void:
+	var only := OS.get_cmdline_user_args()
 	for id: String in Rig.WEAPONS:
+		if not only.is_empty() and id not in only:
+			continue
 		var vp := SubViewport.new()
 		vp.size = Vector2i(1024, 384)
 		vp.transparent_bg = true
@@ -37,6 +41,9 @@ func _ready() -> void:
 		await RenderingServer.frame_post_draw
 		var img := vp.get_texture().get_image()
 		img.convert(Image.FORMAT_RGBA8)
+		if Arsenal.RIFLES.has(id) or id in ["fuzil", "carabina_furtiva", "metralhadora"]: # colorida, para a tela do arsenal
+			DirAccess.make_dir_recursive_absolute("res://art/arsenal")
+			img.get_region(img.get_used_rect()).save_png("res://art/arsenal/%s.png" % id)
 		_ink(img)
 		img = img.get_region(img.get_used_rect())
 		img.save_png("res://art/armas/%s.png" % id)

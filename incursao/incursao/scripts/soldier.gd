@@ -185,7 +185,7 @@ func _shoot(point: Vector3, spread_deg: float) -> Soldier:
 				var high := last.y > s.global_position.y + s._shape.height - 0.3
 				total[s] = total.get(s, 0.0) + weapon.damage * (2.2 if high else 1.0)
 	rig.flash()
-	Sfx.play_at(weapon.sound, from)
+	Sfx.play_at(weapon.sound, from, 0.0, 0.0, 0.0, weapon.get("pitch", 1.0))
 	if weapon.has("pellets"): # puxa a bomba da escopeta
 		Sfx.play_at("bomba", from, 0.0, 0.0, 0.28)
 	rig.eject(Vector3(velocity.x, 0, velocity.z))

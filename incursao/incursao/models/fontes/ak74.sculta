@@ -1,0 +1,19 @@
+# usa comum_fuzis. AK-74 (ficha SAS): 945 mm, freio de boca cilíndrico, sulco largo na coronha, polímero cor de ameixa.
+corpo = [ak_caixa(), ak_tampa(), ak_seletor(), ak_manejo(), ak_alca(), ak_aneis(), ak_gas(446), ak_vareta(540), ak_massa(545), ak_mecanica()] | metal()
+nervuras = ak_nervuras() | metal()
+rebites = ak_rebites() | pino()
+covinha = chapa([(106, 20), (134, 20), (138, 25), (134, 30), (106, 30), (102, 25)], 14.5, 16.4) | bevel(all, 0.6) | metal()
+ferrolho = ak_ferrolho() | metal()
+cano = [ycyl(7.4, 200, 570, 34, 20), ycyl(9, 354, 440, 34, 20)] | metal()
+bloco = side([(437, 71), (450, 71), (450, 50), (474, 47), (474, 24), (437, 24)], 21) | bevel(all, 2) | metal()
+freio = ycyl(12, 558, 632, 34, 24) | cut(box(60, 15, 13, at=(0, 616, 34))) | metal()
+bocal = [ycyl(9.5, 628, 644, 34, 20), ycyl(13, 562, 568, 34, 24)] | metal()
+_riscos = [box(60, 54, 2.6, at=(0, 236, 14 + i * 5.5)) for i in range(6)]
+_grades = [box(60, 4, 15, at=(0, 322 + i * 8, 36)) for i in range(4)]
+baixa = ak_madeira_baixa() | cut(box(5, 54, 2.6, at=[(22, 236, 14 + i * 5.5) for i in range(6)])) | cut(box(5, 54, 2.6, at=[(-22, 236, 14 + i * 5.5) for i in range(6)])) | cut(box(5, 4, 15, at=[(22, 322 + i * 8, 36) for i in range(4)])) | cut(box(5, 4, 15, at=[(-22, 322 + i * 8, 36) for i in range(4)])) | ameixa()
+cima = ak_madeira_cima() | ameixa()
+carregador = [ak_carregador_545(), ak_nervuras_545()] | ameixa()
+punho = ak_punho() | ameixa()
+_sulco = side([(-276, -4), (-262, 2), (-162, 14), (-150, 8), (-160, -6), (-262, -19), (-274, -14)], 9) | bevel(all, 3, segs=2)
+coronha = side([(-301, 29), (-151, 34), (-126, 28), (-61, 41), (-50, 41), (-50, 0), (-150, -34), (-281, -66), (-299, -66)], 38) | bevel(all, 8, segs=3) | cut(_sulco | move(20, 0, 0)) | cut(_sulco | move(-20, 0, 0)) | ameixa()
+soleira = side([(-304, 28), (-298, 28), (-296, -66), (-302, -66)], 33) | bevel(all, 1) | borracha()
