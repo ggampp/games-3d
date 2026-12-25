@@ -32,6 +32,7 @@ Protótipo em terceira pessoa para um jogador, feito no Godot 4.7. Para jogar, a
 - `sons/`: gravações feitas no ElevenLabs, com variações numeradas (`fuzil_1.ogg`, `fuzil_2.ogg`); acrescente outro número e o jogo passa a sortear também. Volumes em `RECORDED`, no `scripts/sfx.gd`
 - Árvores: a tabela `TREES` em `scripts/world.gd` define as espécies e a porcentagem de cada uma. Gramado: `scripts/grass.gd`
 - `art/armas/`: desenhos das armas na tela; rode `res://tests/icones.tscn` depois de mudar um modelo
+- Cenário que quebra: `scripts/breakables.gd`. A tabela `KINDS` diz quanto cada coisa aguenta (um tiro de fuzil tira uns 30) e `PIECES`, em quantos pedaços se parte. Árvore tomba e deixa o toco; a ponte não quebra, para a missão nunca ficar sem caminho
 - `scripts/hud.gd`: interface; `scripts/controls.gd`: teclas
 
 ## Testes
@@ -42,9 +43,12 @@ Com o executável de console do Godot, nesta pasta:
 - Robô joga a missão: o mesmo comando com `-- bot 1` no fim (o número muda a partida)
 - Teclado e mouse: `--path . res://tests/input.tscn`
 - Quedas e movimentação, quadro a quadro: `--path . res://tests/quedas.tscn` e `--path . res://tests/andar.tscn` (a queda está em `scripts/ragdoll.gd`)
+- Braços e mãos nas armas, de quatro lados: `--path . res://tests/maos.tscn` (com `-- lider perto`, só as mãos do Líder; em `scripts/rig.gd`, `FRONT` afasta o pulso do colete e `ELBOWS` abre os cotovelos)
+- Recarga de cada arma, quadro a quadro: `--path . res://tests/recarga.tscn` (com `-- fuzil glock`, só essas; o gesto está em `scripts/reload.gd`)
+- Cenário quebrando, quadro a quadro: `--path . res://tests/quebra.tscn` (com `-- arvore caixa`, só essas coisas)
 - Poses de tiro e passada, quadro a quadro: `--path . res://tests/poses.tscn`
 - Personagens de perto: `--path . res://tests/armas.tscn`
 - Objetos do cenário de perto: `--path . res://tests/cenario.tscn`
 - Custo de cada parte do cenário, na mesma cena: `--path . res://tests/custo.tscn`
-- FPS com inimigos em pé, caindo, deitados e em tiroteio: `--path . res://tests/fps.tscn` (com `-- limite`, a 60 quadros como no jogo)
+- FPS com inimigos em pé, caindo, deitados, em tiroteio e com o cenário quebrando: `--path . res://tests/fps.tscn` (com `-- limite`, a 60 quadros como no jogo)
 - Fotos e desempenho: `--path . res://tests/shots.tscn` (com `-- 3_ponte 6c_mesa`, só essas vistas)

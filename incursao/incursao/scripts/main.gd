@@ -13,6 +13,9 @@ var pick_slot := 0 ## 0 arma principal, 1 secundária
 var _from := Screen.TITLE ## tela que abriu o arsenal
 
 
+var _to_split: Array = Rig.WEAPONS.keys()
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	Game.reset()
@@ -50,6 +53,11 @@ func _ready() -> void:
 		play()
 	else:
 		get_tree().paused = true
+
+
+func _process(_delta: float) -> void:
+	if not _to_split.is_empty(): # separa carregador e ferrolho aos poucos, para a primeira recarga não engasgar
+		Reload.split(_to_split.pop_back())
 
 
 func _exit_tree() -> void:

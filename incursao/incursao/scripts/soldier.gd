@@ -17,6 +17,7 @@ var aim_point := Vector3.ZERO
 var downed := false
 var dead := false
 var target_mask := 0
+var wreck := 1.0 ## quanto o tiro vale contra o cenário, sobre o dano da arma
 var rig: Rig
 var _path := PackedVector3Array()
 var _path_i := 0
@@ -93,6 +94,7 @@ func _animate(delta: float) -> void:
 	_anim_dt = 0.0
 	_anim_skip = _anim_every()
 	rig.on_guard = active() and _hands_on()
+	rig.reload_u = 1.0 - reload_left / float(weapon.reload) if active() and reload_left > 0.0 else -1.0
 	rig.gaze = _gaze() if active() else Vector2.ZERO
 	var flat := Game.flat_dist(aim_point, global_position)
 	var pitch := clampf(atan2(aim_point.y - chest().y, maxf(flat, 0.5)), -1.0, 1.0)
@@ -181,8 +183,8 @@ func start_reload() -> void:
 	if reload_left <= 0.0 and ammo < weapon.mag and reserve > 0:
 		reload_left = weapon.reload
 		Sfx.play_at("recarga", global_position, 0.0, weapon.reload)
-		if weapon.has("drum"):
-			rig.drop_shells(weapon.mag - ammo)
+		rig.reload_dry = ammo == 0
+		rig.reload_missing = weapon.mag - ammo
 
 
 func can_fire() -> bool:
@@ -204,18 +206,21 @@ func _shoot(point: Vector3, spread_deg: float) -> Soldier:
 	for i: int in weapon.get("pellets", 1):
 		var r := deg_to_rad(spread_deg) * sqrt(randf())
 		var dir := aim.rotated(side, r).rotated(aim, randf() * TAU)
-		var q := PhysicsRayQueryParameters3D.create(from, from + dir * weapon.range, Game.L_WORLD | target_mask, [get_rid()])
+		var q := PhysicsRayQueryParameters3D.create(from, from + dir * weapon.range, Game.L_WORLD | Game.L_PROP | target_mask, [get_rid()])
 		var hit := get_world_3d().direct_space_state.intersect_ray(q)
 		last = hit.position if hit else q.to
 		if hit:
 			var s := hit.collider as Soldier
-			Fx.impact(last, s != null)
-			if s:
+			if s == null:
+				Game.world.breaks.hit(hit.collider, last, hit.normal, dir, weapon.damage * wreck)
+			else:
+				Fx.puff(last, Color(0.42, 0.36, 0.28, 0.6))
 				victim = s
 				var high := last.y > s.global_position.y + s._shape.height - 0.3
 				total[s] = total.get(s, 0.0) + weapon.damage * (2.2 if high else 1.0)
 				if high:
 					heads[s] = true
+		Game.world.breaks.mow(from, last)
 	rig.flash()
 	Sfx.play_at(weapon.sound, from, 0.0, 0.0, 0.0, weapon.get("pitch", 1.0))
 	if weapon.has("pellets"): # puxa a bomba da escopeta

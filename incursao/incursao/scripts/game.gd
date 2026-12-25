@@ -11,6 +11,7 @@ const L_SQUAD := 2
 const L_ENEMY := 4
 const L_NAV := 16 ## só a navegação da IA enxerga
 const L_BARRIER := 8 ## bloqueia corpos, mas não balas nem visão
+const L_PROP := 32 ## bloqueia balas, mas não corpos nem visão: toras caídas, caixa de munição
 
 const EXTRACT_TIME := 25.0
 
@@ -226,6 +227,7 @@ func explode(pos: Vector3, radius: float, damage: float) -> void:
 		_blast(e, pos, radius, damage)
 	for o in squad:
 		_blast(o, pos, radius, damage * 0.4)
+	world.breaks.blast(pos, radius, damage)
 
 
 func _blast(s: Soldier, pos: Vector3, radius: float, damage: float) -> void:

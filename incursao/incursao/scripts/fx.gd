@@ -124,9 +124,9 @@ func _make_flash() -> ArrayMesh:
 	return st.commit()
 
 
-func impact(pos: Vector3, soldier: bool) -> void:
-	var c := Color(0.42, 0.36, 0.28, 0.6) if soldier else Color(0.36, 0.30, 0.21, 0.6)
-	_spawn(_puff, _dust(c), Transform3D(Basis.from_scale(Vector3.ONE * 0.1), pos), 0.35, 4.0)
+## Nuvenzinha de poeira na cor do que foi atingido.
+func puff(pos: Vector3, c: Color, grow := 4.0, life := 0.35) -> void:
+	_spawn(_puff, _dust(c), Transform3D(Basis.from_scale(Vector3.ONE * (0.1 if grow <= 4.0 else 0.22)), pos), life, grow)
 
 
 func explosion(pos: Vector3, radius: float) -> void:

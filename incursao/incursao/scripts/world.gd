@@ -36,6 +36,9 @@ var tree_nodes: Array[Node] = [] ## para medir o custo em tests/custo.gd
 var rope_posts: Array[Node] = []
 var _mats := {}
 var _last_prop: Node3D
+var breaks: Breakables
+var _mask_img: Image
+var _mask_tex: ImageTexture
 
 
 func build() -> void:
@@ -51,6 +54,8 @@ func build() -> void:
 	noise_tex.noise = noise
 	nav = NavigationRegion3D.new()
 	add_child(nav)
+	breaks = Breakables.new()
+	add_child(breaks)
 	_light()
 	_ground()
 	_river()
@@ -205,6 +210,8 @@ func _ground() -> void:
 	var gm := ShaderMaterial.new()
 	gm.shader = load("res://shaders/ground.gdshader")
 	var mask := ImageTexture.create_from_image(img)
+	_mask_img = img
+	_mask_tex = mask
 	gm.set_shader_parameter("path_mask", mask)
 	gm.set_shader_parameter("noise_tex", noise_tex)
 	gm.set_shader_parameter("map_size", MASK_SIZE)
@@ -222,6 +229,18 @@ func _ground() -> void:
 	for sx: float in [-1.0, 1.0]:
 		_barrier(Vector3(2, 12, 260), Vector3(sx * (HALF_X - 1), 5, 0))
 		_barrier(Vector3(180, 12, 2), Vector3(0, 5, sx * (HALF_Z - 1)))
+
+
+## Terra revirada pela explosão: o mapa da trilha ganha uma mancha, e a grama dali some.
+func crater(pos: Vector3, r: float) -> void:
+	var c := Vector2(pos.x, pos.z)
+	for y in range(floori(c.y - r) - 1, ceili(c.y + r) + 1):
+		for x in range(floori(c.x - r) - 1, ceili(c.x + r) + 1):
+			var at := Vector2i(x + 90, y + 130)
+			if Rect2i(0, 0, 180, 260).has_point(at):
+				var v := 1.0 - smoothstep(r * 0.6, r * 1.3, Vector2(x + 0.5, y + 0.5).distance_to(c))
+				_mask_img.set_pixelv(at, Color(maxf(v, _mask_img.get_pixelv(at).r), 0, 0))
+	_mask_tex.update(_mask_img)
 
 
 func _river() -> void:
@@ -242,7 +261,7 @@ func _river() -> void:
 	_prop("ponte", Vector3(BRIDGE_X, 0, 10))
 	var deck := BoxShape3D.new()
 	deck.size = Vector3(3.6, 0.3, 11.6)
-	_collider(deck, Vector3(BRIDGE_X, -0.13, 10))
+	breaks.add("ponte", _collider(deck, Vector3(BRIDGE_X, -0.13, 10)), Vector3(BRIDGE_X, 0, 10), 5.0)
 	# a barreira fica 0,2 m além do corrimão: mais justa que isso, quem entra pela quina fica preso
 	for sx: float in [-2.1, 2.1]:
 		_barrier(Vector3(0.2, 4, 10.4), Vector3(BRIDGE_X + sx, 2, 10))
@@ -302,19 +321,20 @@ func _prop(id: String, pos: Vector3, yaw := 0.0) -> Node3D:
 	return n
 
 
-## Modelo com colisão de caixa, usado como cobertura.
+## Modelo com colisão de caixa, usado como cobertura até alguém o quebrar.
 func _block(id: String, size: Vector3, pos: Vector3, yaw: float, cover := true) -> void:
-	_prop(id, pos, yaw)
+	var extra := {"node": _prop(id, pos, yaw), "model": id}
 	var s := BoxShape3D.new()
 	s.size = size
-	_collider(s, pos + Vector3.UP * size.y * 0.5, yaw)
 	if cover:
-		Game.covers.append(Vector3(pos.x, maxf(size.x, size.z) * 0.5, pos.z))
+		extra.cover = Vector3(pos.x, maxf(size.x, size.z) * 0.5, pos.z)
+		Game.covers.append(extra.cover)
+	breaks.add(id, _collider(s, pos + Vector3.UP * size.y * 0.5, yaw), pos, maxf(size.x, size.z) * 0.5, extra)
 
 
 ## Barraca ou tenda: a colisão segue a lona, com portas e janelas de verdade.
 ## `walls` são caixas [tamanho, posição] que só a navegação da IA enxerga.
-func _shelter(id: String, pos: Vector3, yaw: float, walls: Array) -> void:
+func _shelter(id: String, pos: Vector3, yaw: float, walls: Array, extra := {}) -> void:
 	var n := _prop(id, pos, yaw)
 	var mesh: MeshInstance3D = n.find_children("*", "MeshInstance3D", true, false)[0]
 	var half: Vector3 = walls[0][0] * 0.5 + Vector3(0.35, 9, 0.35)
@@ -337,6 +357,8 @@ func _shelter(id: String, pos: Vector3, yaw: float, walls: Array) -> void:
 	body.position = pos
 	body.rotation.y = yaw
 	add_child(body)
+	extra.node = n
+	breaks.add("lona", body, pos, half.x - 0.5, extra)
 	for w: Array in walls:
 		var s := BoxShape3D.new()
 		s.size = w[0]
@@ -346,25 +368,30 @@ func _shelter(id: String, pos: Vector3, yaw: float, walls: Array) -> void:
 func _camp() -> void:
 	var metal := mat(Color(0.16, 0.17, 0.16), 0.5, 0.5)
 	# tenda de comando, com a porta para o sul
+	var lamp := _lamp(Vector3(-3, 2.2, -54.5), 7.0)
 	_shelter("tenda", Vector3(-3, 0, -54.5), 0.0, [
 		[Vector3(6.8, 2, 0.3), Vector3(0, 1, -3.3)], [Vector3(0.3, 2, 6.8), Vector3(-3.35, 1, 0)], [Vector3(0.3, 2, 6.8), Vector3(3.35, 1, 0)],
-		[Vector3(2.6, 2, 0.3), Vector3(-2.1, 1, 3.3)], [Vector3(2.6, 2, 0.3), Vector3(2.1, 1, 3.3)]])
-	_prop("mesa_radio", Vector3(-3, 0, -56))
+		[Vector3(2.6, 2, 0.3), Vector3(-2.1, 1, 3.3)], [Vector3(2.6, 2, 0.3), Vector3(2.1, 1, 3.3)]], {"extras": [lamp]})
+	var radio := _prop("mesa_radio", Vector3(-3, 0, -56))
 	var table := BoxShape3D.new()
 	table.size = Vector3(1.5, 1.2, 0.95)
-	_collider(table, Vector3(-3, 0.6, -56.3))
-	_lamp(Vector3(-3, 2.2, -54.5), 7.0)
+	breaks.add("mesa", _collider(table, Vector3(-3, 0.6, -56.3)), Vector3(-3, 0, -56), 0.7, {"node": radio, "model": "mesa_radio"})
 	Game.interactables.append({
 		"pos": DATA_POS, "radius": 2.2, "time": 3.0, "only": "", "label": "Copiar dados inimigos",
 		"action": Game.take_data,
 	})
 	# antena de rádio
-	_solid(Vector3(0.5, 9, 0.5), Vector3(3.5, 4.5, -58), metal)
+	var mast := BoxShape3D.new()
+	mast.size = Vector3(0.5, 9, 0.5)
+	var parts := [_mesh(_box_mesh(mast.size), metal, Vector3(3.5, 4.5, -58))]
 	for i in 3:
-		_mesh(_box_mesh(Vector3(2.4 - i * 0.6, 0.06, 0.06)), metal, Vector3(3.5, 6.5 + i, -58))
+		parts.append(_mesh(_box_mesh(Vector3(2.4 - i * 0.6, 0.06, 0.06)), metal, Vector3(3.5, 6.5 + i, -58)))
+	var mast_cover := Vector3(3.5, 0.25, -58)
+	Game.covers.append(mast_cover)
+	breaks.add("mastro", _collider(mast, Vector3(3.5, 4.5, -58)), Vector3(3.5, 0, -58), 0.25, {"nodes": parts, "cover": mast_cover})
 	# barracas
 	for t: Array in [[-14, -50, 0.5], [-15, -40, 1.2], [13, -54, -0.6], [15, -44, -1.4]]:
-		_shelter("barraca", Vector3(t[0], 0, t[1]), t[2], [[Vector3(4.1, 2, 4.7), Vector3(0, 1, 0)]])
+		_shelter("barraca", Vector3(t[0], 0, t[1]), t[2], [[Vector3(4.1, 2, 4.7), Vector3(0, 1, 0)]], {"cover": Vector3(t[0], 2.6, t[1])})
 		Game.covers.append(Vector3(t[0], 2.6, t[1]))
 	# caixas e sacos de areia
 	for c: Array in [[6, -40, 0.2], [7.2, -41, 0.5], [-8, -43, 0.9], [9, -50, 0.1], [-10, -34, 0.3], [4, -34, 0.7], [-5, -48, 0.4]]:
@@ -373,23 +400,93 @@ func _camp() -> void:
 	for b: Array in [[-6, -27, 0.1], [6, -27, -0.1], [-19, -34, 0.9], [19, -36, -0.9], [18, -54, 0.5], [BRIDGE_X - 4.4, -1, 0.0], [BRIDGE_X + 4.4, -1, 0.0]]:
 		_block("sacos", Vector3(3.9, 1.0, 0.8), Vector3(b[0], 0, b[1]), b[2])
 	# fogueira
-	_prop("fogueira", Vector3(0, 0, -42))
+	var pit_prop := _prop("fogueira", Vector3(0, 0, -42))
 	var pit := CylinderShape3D.new()
 	pit.radius = 0.8
 	pit.height = 0.8
-	_collider(pit, Vector3(0, 0.4, -42))
-	var fire := StandardMaterial3D.new()
-	fire.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fire.albedo_color = Color(1.0, 0.55, 0.15)
-	_mesh(_cyl(0.0, 0.28, 0.9, 7), fire, Vector3(0, 0.5, -42))
-	_lamp(Vector3(0, 1.2, -42), 11.0)
+	var pit_body := _collider(pit, Vector3(0, 0.4, -42))
+	breaks.add("fogueira", pit_body, Vector3(0, 0, -42), 0.8, {"node": pit_prop, "model": "fogueira", "extras": [_campfire(Vector3(0, 0.1, -42))]})
 	# munição
 	for a: Vector3 in [Vector3(9.5, 0, -47), Vector3(-10.5, 0, -46), Vector3(3.5, 0, 88)]:
-		_prop("caixa_municao", a, a.x * 0.4)
-		Game.interactables.append({
+		var offer := {
 			"pos": a, "radius": 1.8, "time": 0.8, "only": "", "label": "Pegar munição",
 			"action": _resupply,
-		})
+		}
+		Game.interactables.append(offer)
+		var ammo_box := BoxShape3D.new()
+		ammo_box.size = Vector3(0.74, 0.55, 0.66)
+		var ammo_body := _collider(ammo_box, a + Vector3.UP * 0.275, a.x * 0.4, Game.L_PROP) # só os tiros a enxergam
+		breaks.add("municao", ammo_body, a, 0.4, {"node": _prop("caixa_municao", a, a.x * 0.4), "model": "caixa_municao",
+			"on_break": func() -> void: # ainda dá para salvar um pouco da munição
+				Game.interactables.erase(offer)
+				drop_ammo(a)})
+
+
+var _fire_light: OmniLight3D
+
+
+## Chamas, brasas, fumaça e a luz que treme; some tudo junto se a fogueira for destruída.
+func _campfire(pos: Vector3) -> Node3D:
+	var root := Node3D.new()
+	root.position = pos
+	add_child(root)
+	for f: Array in [[Vector3(0, 0, 0), 1.25, 1.75, 0.0], [Vector3(0.22, 0, 0.12), 0.8, 1.15, 0.37], [Vector3(-0.2, 0, -0.14), 0.85, 1.3, 0.71]]:
+		var q := QuadMesh.new()
+		q.size = Vector2(f[1], f[2])
+		q.center_offset = Vector3(0, f[2] * 0.5, 0)
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/fire.gdshader")
+		m.set_shader_parameter("noise_tex", noise_tex)
+		m.set_shader_parameter("offset", f[3])
+		_mesh(q, m, f[0], Vector3.ZERO, root).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(_rising(18, 1.7, 0.028, Color(1.0, 0.55, 0.15), 1.3, 0.0))
+	root.add_child(_rising(6, 3.0, 0.65, Color(0.32, 0.31, 0.28, 0.24), 0.9, 0.8))
+	_fire_light = _lamp(Vector3(0, 1.1, 0), 11.0)
+	_fire_light.reparent(root, false)
+	return root
+
+
+## Partículas que sobem: brasa (pequena e acesa) ou fumaça (`soft`, grande e macia).
+func _rising(n: int, life: float, size: float, c: Color, speed: float, soft: float) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = n
+	p.lifetime = life
+	p.preprocess = life
+	p.position.y = 0.4 + soft
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.25
+	p.direction = Vector3.UP
+	p.spread = 16.0
+	p.gravity = Vector3(0.25, 0.35, 0.1)
+	p.initial_velocity_min = speed * 0.6
+	p.initial_velocity_max = speed * 1.3
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * size
+	var m: StandardMaterial3D = Fx._dust(Color.WHITE)
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	if soft == 0.0:
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	q.material = m
+	p.mesh = q
+	p.color = c
+	var fade := Gradient.new()
+	fade.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+	fade.offsets = PackedFloat32Array([0.0, 0.2, 1.0])
+	p.color_ramp = fade
+	var grow := Curve.new()
+	grow.add_point(Vector2(0, 0.45 if soft > 0.0 else 1.0))
+	grow.add_point(Vector2(1, 1.0 if soft > 0.0 else 0.3))
+	p.scale_amount_curve = grow
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.visibility_range_end = 60.0
+	return p
+
+
+func _process(_delta: float) -> void:
+	if is_instance_valid(_fire_light):
+		var t := Time.get_ticks_msec() * 0.001
+		_fire_light.light_energy = 2.3 + 0.45 * sin(t * 11.0) * sin(t * 7.3) + 0.3 * sin(t * 23.0)
 
 
 func _resupply() -> void:
@@ -399,13 +496,14 @@ func _resupply() -> void:
 	Game.say("Munição reposta para toda a equipe.", 2.5)
 
 
-func _lamp(pos: Vector3, r: float) -> void:
+func _lamp(pos: Vector3, r: float) -> OmniLight3D:
 	var l := OmniLight3D.new()
 	l.position = pos
 	l.light_color = Color(1.0, 0.68, 0.33)
 	l.light_energy = 2.2
 	l.omni_range = r
 	add_child(l)
+	return l
 
 
 # --- vegetação ------------------------------------------------------------------
@@ -627,13 +725,17 @@ func _trunk(prof: Array, sides: int, flute: Array) -> ArrayMesh:
 
 
 ## Desenha muitas cópias divididas em blocos, para descartar o que está fora da tela.
-func _scatter(mesh: Mesh, material: Material, xforms: Array[Transform3D], far: float, shadows: bool) -> void:
+## Devolve onde ficou cada uma, [MultiMesh, índice], para poder tirá-la depois.
+func _scatter(mesh: Mesh, material: Material, xforms: Array[Transform3D], far: float, shadows: bool) -> Array:
 	var chunks := {}
-	for x in xforms:
+	var refs := []
+	refs.resize(xforms.size())
+	for n in xforms.size():
+		var x := xforms[n]
 		var key := Vector2i(floori(x.origin.x / 30.0), floori(x.origin.z / 30.0))
 		if not chunks.has(key):
 			chunks[key] = []
-		chunks[key].append(x)
+		chunks[key].append(n)
 	for key: Vector2i in chunks:
 		var list: Array = chunks[key]
 		var origin := Vector3(key.x * 30.0 + 15.0, 0, key.y * 30.0 + 15.0)
@@ -642,9 +744,10 @@ func _scatter(mesh: Mesh, material: Material, xforms: Array[Transform3D], far: f
 		mm.mesh = mesh
 		mm.instance_count = list.size()
 		for i in list.size():
-			var t: Transform3D = list[i]
+			var t := xforms[list[i]]
 			t.origin -= origin
 			mm.set_instance_transform(i, t)
+			refs[list[i]] = [mm, i]
 		var n := MultiMeshInstance3D.new()
 		n.multimesh = mm
 		n.material_override = material
@@ -652,6 +755,7 @@ func _scatter(mesh: Mesh, material: Material, xforms: Array[Transform3D], far: f
 		n.visibility_range_end = far
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(n)
+	return refs
 
 
 func _yaw_xf(pos: Vector3, scale3: Vector3) -> Transform3D:
@@ -678,6 +782,7 @@ const TREES := {
 func _trees() -> void:
 	var trunks := {}
 	var crowns := {}
+	var solid := [] # [espécie, número, corpo, cobertura] das que ficam na área de jogo
 	for kind: String in TREES:
 		trunks[kind] = [] as Array[Transform3D]
 		crowns[kind] = [] as Array[Transform3D]
@@ -730,8 +835,9 @@ func _trees() -> void:
 			var shape := CylinderShape3D.new()
 			shape.radius = wide
 			shape.height = 6.0
-			_collider(shape, Vector3(p.x, 3.0, p.y))
-			Game.covers.append(Vector3(p.x, wide, p.y))
+			var spot := Vector3(p.x, wide, p.y)
+			solid.append([kind, trunks[kind].size() - 1, _collider(shape, Vector3(p.x, 3.0, p.y)), spot])
+			Game.covers.append(spot)
 	var first := get_child_count()
 	for kind: String in TREES:
 		var t: Dictionary = TREES[kind]
@@ -742,6 +848,8 @@ func _trees() -> void:
 			"bambu": crown = _bamboo()
 			"gigante": crown = _canopy(620, true)
 			_: crown = _canopy(430)
+		var species := {"crown": crown}
+		var trunk_refs := []
 		if kind != "bambu":
 			var bark := StandardMaterial3D.new()
 			bark.albedo_color = t.bark
@@ -749,8 +857,14 @@ func _trees() -> void:
 			bark.roughness = 0.95
 			bark.albedo_texture = noise_tex
 			bark.uv1_scale = Vector3(1, 0.5, 1)
-			_scatter(_trunk(t.profile, t.sides, t.flute), bark, trunks[kind], 130.0, true)
-		_scatter(crown, _leaf_mat(t.leaf, Color(0.5, 0.5, 0.1), t.sway), crowns[kind], 130.0, true)
+			species.merge({"profile": t.profile, "sides": t.sides, "flute": t.flute, "bark": bark})
+			trunk_refs = _scatter(_trunk(t.profile, t.sides, t.flute), bark, trunks[kind], 130.0, true)
+		species.leaf = _leaf_mat(t.leaf, Color(0.5, 0.5, 0.1), t.sway)
+		breaks.species[kind] = species
+		var crown_refs := _scatter(crown, species.leaf, crowns[kind], 130.0, true)
+		for s: Array in solid:
+			if s[0] == kind:
+				breaks.add_tree(kind, s[2], trunks[kind][s[1]], crowns[kind][s[1]], trunk_refs[s[1]] if trunk_refs else [], crown_refs[s[1]], s[3])
 	tree_nodes = get_children().slice(first)
 
 
@@ -796,6 +910,7 @@ func _landmarks() -> void:
 						m.material_override = leaves
 						m.visibility_range_end = 70.0
 						m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					breaks.add_plant(null, 0, p, 1.1 * size, 0.9 * size, {}, _last_prop)
 
 
 func _undergrowth() -> void:
@@ -813,7 +928,10 @@ func _undergrowth() -> void:
 			if _is_clear(x, z, s[2], -1.0):
 				var k := rng.randf_range(s[5], s[6])
 				list.append(_yaw_xf(Vector3(x, 0, z), Vector3(k, k, k)))
-		_scatter(s[0], _leaf_mat(s[3], Color(0.45, 0.5, 0.12), 0.08), list, s[4], false)
+		var refs := _scatter(s[0], _leaf_mat(s[3], Color(0.45, 0.5, 0.12), 0.08), list, s[4], false)
+		for i in list.size():
+			var k := list[i].basis.y.length()
+			breaks.add_plant(refs[i][0], refs[i][1], list[i].origin, k * (0.65 if s[0] == fern else 1.3), k * (0.45 if s[0] == fern else 0.7))
 
 
 ## Parede de mata além dos limites, para esconder o fim do mapa.
@@ -849,15 +967,20 @@ func _hiding_spots() -> void:
 		if _is_clear(p.x, p.y, 2.6, 1.0):
 			spots.append(p)
 	var list: Array[Transform3D] = []
+	var owner_of := []
 	for p in spots:
 		var r := rng.randf_range(2.0, 2.9)
 		Game.bushes.append(Vector3(p.x, r, p.y))
+		var bush := {"spot": Vector3(p.x, r, p.y), "left": int(r * 9.0), "total": int(r * 9.0)}
 		for i in int(r * 9.0):
+			owner_of.append(bush)
 			var a := rng.randf() * TAU
 			var d := sqrt(rng.randf()) * r
 			var k := rng.randf_range(0.8, 1.15)
 			list.append(_yaw_xf(Vector3(p.x + cos(a) * d, 0, p.y + sin(a) * d), Vector3(k, k, k)))
-	_scatter(tall, _leaf_mat(Color(0.30, 0.36, 0.09), Color(0.55, 0.55, 0.12), 0.1), list, 90.0, false)
+	var refs := _scatter(tall, _leaf_mat(Color(0.30, 0.36, 0.09), Color(0.55, 0.55, 0.12), 0.1), list, 90.0, false)
+	for i in list.size():
+		breaks.add_plant(refs[i][0], refs[i][1], list[i].origin, 1.6 * list[i].basis.y.length(), 0.4, owner_of[i])
 
 
 func _sun_shafts() -> void:

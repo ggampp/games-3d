@@ -83,6 +83,41 @@ func dummy(pos: Vector3, yaw: float) -> Enemy:
 	return e
 
 
+## Contorno do tronco vestido: para cada altura e direção, até onde vai a superfície.
+func _trunk_shape(r: Rig) -> Dictionary:
+	var out := {}
+	var put := func(p: Vector3) -> void:
+		var key := Vector2i(floori(p.y / 0.05), floori(atan2(p.x, -p.z) / 0.2618))
+		out[key] = maxf(out.get(key, 0.0), Vector2(p.x, p.z).length())
+	for g: MeshInstance3D in r.torso.find_children("*", "MeshInstance3D", true, false):
+		for v in g.mesh.get_faces():
+			put.call(v)
+	var body: MeshInstance3D = r.body.find_children("*", "MeshInstance3D", true, false)[0]
+	var a := body.mesh.surface_get_arrays(0)
+	var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var bones: PackedInt32Array = a[Mesh.ARRAY_BONES]
+	var weights: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+	var n := bones.size() / vs.size()
+	for i in vs.size():
+		var w := 0.0
+		for j in n:
+			var bone := bones[i * n + j]
+			var id := String(body.skin.get_bind_name(bone)) if body.skin else r.sk.get_bone_name(bone)
+			if id == "" and body.skin:
+				id = r.sk.get_bone_name(body.skin.get_bind_bone(bone))
+			if id.trim_prefix(Rig.BONE) in ["Hips", "Spine", "Spine1", "Spine2"]:
+				w += weights[i * n + j]
+		if w > 0.8:
+			put.call(r.body.transform * vs[i] - Vector3(0, r.pivot, 0))
+	return out
+
+
+## Distância de um ponto até a superfície do tronco; negativa = por dentro.
+func _outside(shape: Dictionary, p: Vector3) -> float:
+	var key := Vector2i(floori(p.y / 0.05), floori(atan2(p.x, -p.z) / 0.2618))
+	return Vector2(p.x, p.z).length() - float(shape.get(key, 0.0))
+
+
 func _rules() -> void:
 	await start()
 	check("cena montada", Game.squad.size() == 3 and Game.enemies.size() == 13, Game.enemies.size())
@@ -146,6 +181,91 @@ func _rules() -> void:
 					wrong.append([who, m, mode, left])
 				r.free()
 	check("arma em uma mão no repouso e em duas ao mirar", wrong.is_empty(), wrong)
+
+	# recarga: a mão esquerda vai ao carregador e ao cinto, sem saltos, e a arma volta inteira
+	var clumsy := []
+	var slowest := 0
+	var total := 0
+	for m: String in Rig.WEAPONS:
+		for dry: bool in [true, false]:
+			var r := Rig.new()
+			add_child(r)
+			r.setup("lider")
+			r.set_weapon(m, true)
+			for i in 40:
+				r.update(1.0 / 60.0, Vector3.ZERO, false, true, 0.0, false)
+			var whole := r.gun_mesh.mesh
+			var t0 := Time.get_ticks_usec()
+			Reload.split(m)
+			slowest = maxi(slowest, Time.get_ticks_usec() - t0)
+			total += Time.get_ticks_usec() - t0
+			r.reload_dry = dry
+			r.reload_missing = 5
+			var last := Vector3.INF
+			var jump := 0.0
+			var lowest := 9.0
+			var near := 9.0
+			var shown := false
+			for i in 132:
+				r.reload_u = i / 132.0
+				r.on_guard = true
+				r.update(1.0 / 60.0, Vector3.ZERO, false, true, 0.0, false)
+				var at := r.body.transform * r.sk.get_bone_global_pose(r.sk.find_bone("mixamorig_LeftHand")).origin
+				if last != Vector3.INF:
+					jump = maxf(jump, at.distance_to(last))
+				last = at
+				lowest = minf(lowest, at.y)
+				if i > 60:
+					near = minf(near, at.distance_to(r.gun.position))
+				shown = shown or r.reload._mag.visible
+			var changed := r.gun_mesh.mesh != whole
+			r.reload_u = -1.0
+			r.update(1.0 / 60.0, Vector3.ZERO, false, true, 0.0, false)
+			if jump > 0.09 or lowest > 1.12 or near > 0.26 or not shown or not changed or r.gun_mesh.mesh != whole or r.reload._mag.visible:
+				clumsy.append([m, dry, "salto %.3f mais baixa %.2f perto %.2f" % [jump, lowest, near], shown, changed])
+			r.reload_u = 0.3 # interrompida no meio: troca de arma e queda
+			r.update(1.0 / 60.0, Vector3.ZERO, false, false, 0.0, false)
+			r.reload_u = -1.0
+			r.set_weapon("glock", true)
+			if r.reload.on or r.reload._mag.visible or r.gun_mesh.mesh != Rig._mesh_cache["glock"]:
+				clumsy.append([m, "sobrou peça ao trocar de arma"])
+			r.free()
+	check("as %d armas recarregam com gesto completo" % Rig.WEAPONS.size(), clumsy.is_empty(), clumsy)
+	print("       separar as peças de uma arma: até %.1f ms, todas %.0f ms" % [slowest / 1000.0, total / 1000.0])
+
+	# braços fora do corpo: o eixo do braço nunca entra no colete, com qualquer arma
+	var inside := []
+	for who: String in ["batedora", "lider", "pesado", "inimigo"]:
+		var r := Rig.new()
+		add_child(r)
+		r.setup(who)
+		var shape := _trunk_shape(r)
+		for m: String in Rig.WEAPONS:
+			for mode: String in ["mirando", "guarda", "recarregando"]:
+				r.set_weapon(m, true)
+				r.on_guard = mode != "mirando"
+				r.reload_dry = true
+				r.reload_missing = 5
+				var worst := 1.0
+				var elbow_in := 1.0
+				var from := 40 if mode != "recarregando" else 20
+				for i in 40 + from * (6 if mode == "recarregando" else 1):
+					r.reload_u = clampf((i - 20) / 120.0, 0.0, 0.99) if mode == "recarregando" and i >= 20 else -1.0
+					r.update(1.0 / 60.0, Vector3.ZERO, false, mode == "mirando", 0.0, false)
+					if i < 40 or i % 4:
+						continue
+					var inv := r.torso.transform.affine_inverse()
+					var elbow := inv * r._joints[6]
+					var wrist := inv * r._joints[8]
+					elbow_in = minf(elbow_in, elbow.x - r.shoulders[1].x)
+					for k in 6:
+						worst = minf(worst, _outside(shape, elbow.lerp(wrist, k / 5.0)))
+				r.reload_u = -1.0
+				r.update(1.0 / 60.0, Vector3.ZERO, false, false, 0.0, false)
+				if worst < -0.006 or (mode != "recarregando" and elbow_in < -0.03):
+					inside.append("%s %s %s: braço %.3f, cotovelo %.3f" % [who, m, mode, worst, elbow_in])
+		r.free()
+	check("nenhum braço direito entra no corpo ou no colete", inside.is_empty(), inside)
 
 	# quedas: o corpo para deitado, sem afundar, sem esticar e com a arma no chão
 	var odd := []
@@ -317,9 +437,10 @@ func _rules() -> void:
 		Input.action_release("fire")
 	Input.action_release("aim")
 	check("revólver dá um tiro por clique e abate", e5.dead and lone.ammo <= 4 and lone.ammo >= 1, [e5.hp, lone.ammo])
-	var on_floor := Fx._shells.size()
 	lone.start_reload()
-	check("tambor solta as cápsulas ao recarregar", Fx._shells.size() > on_floor or on_floor >= Fx.MAX_SHELLS, [on_floor, Fx._shells.size()])
+	await wait(0.8)
+	var fresh := Fx._shells.filter(func(s: Dictionary) -> bool: return s.left > 7.0).size()
+	check("tambor solta as cápsulas ao recarregar", fresh == lone.weapon.mag - lone.ammo, [fresh, lone.ammo])
 	lone.swap_weapon()
 	check("volta com a munição que tinha", lone.weapon.model == "fuzil" and lone.ammo == main_ammo, [lone.ammo, main_ammo])
 	var big := op("pesado")
@@ -445,11 +566,117 @@ func _rules() -> void:
 	await wait(Game.EXTRACT_TIME + 1.0)
 	check("vitória", Game.phase == Game.Phase.ENDED and Game.victory, Game.end_text)
 
+	await _breaking()
+
 	await start()
-	check("reinício limpo", Game.phase == Game.Phase.LOCATE and not Game.alarm and Game.enemies.size() == 13 and Game.squad.size() == 3)
+	check("reinício limpo", Game.phase == Game.Phase.LOCATE and not Game.alarm and Game.enemies.size() == 13 and Game.squad.size() == 3 and Game.world.breaks.felled == 0 and Game.world.breaks.chunks.is_empty())
 	for o in Game.squad:
 		o.hurt(9999, Vector3.ZERO)
 	check("derrota", Game.phase == Game.Phase.ENDED and not Game.victory, Game.end_text)
+
+
+## O registro quebrável de um tipo mais perto de um ponto.
+func thing(kind: String, near: Vector3) -> Dictionary:
+	var best := {}
+	for r in Game.world.breaks.recs:
+		if r.kind == kind and (best.is_empty() or Game.flat_dist(r.pos, near) < Game.flat_dist(best.pos, near)):
+			best = r
+	return best
+
+
+func _breaking() -> void:
+	await start()
+	remove_enemies()
+	var b := Game.world.breaks
+	var lone := op("lider")
+	Game.switch_to(lone)
+	Game.following = false
+	for o in Game.squad:
+		o.hold_pos = o.global_position
+	var trees := b.recs.filter(func(r: Dictionary) -> bool: return r.kind == "arvore").size()
+
+	# tiros de verdade derrubam a árvore, e quem está atrás dela se machuca
+	var tree := {}
+	for r in b.recs:
+		if r.kind == "arvore" and r.r < 0.35 and Game.flat_dist(r.pos, World.START) < 60.0:
+			for k in 8: # um lado com a linha livre
+				var way := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 8)
+				var from: Vector3 = Game.on_nav(r.pos - way * 6.0)
+				if Game.flat_dist(from, r.pos - way * 6.0) < 0.3 and Game.can_see(from + Vector3.UP * 1.35, r.pos + Vector3.UP * 1.2 - way * (r.r + 0.1)) and tree.is_empty():
+					tree = r
+					tree.way = way
+					lone.global_position = from + Vector3.UP * 0.05
+	await wait(0.3)
+	var way: Vector3 = tree.way
+	var victim := dummy(tree.pos + way * 4.0, 0.0)
+	victim.process_mode = Node.PROCESS_MODE_DISABLED
+	var covers := Game.covers.size()
+	var tall: float = (tree.xf_trunk as Transform3D).basis.y.length()
+	var shots := 0
+	while not tree.broken and shots < 80:
+		lone.ammo = 30
+		lone._shoot(tree.pos + Vector3.UP * 1.2, 0.3)
+		shots += 1
+		await wait(0.05)
+	check("tiros derrubam a árvore", tree.broken and shots > 6 and shots < 45, shots)
+	check("ela deixa de ser cobertura", Game.covers.size() == covers - 1)
+	await wait(6.0)
+	check("cai deitada para o lado oposto ao tiro", b.falling.is_empty() and b.fallen.size() == 1 and (b.fallen[0].pivot.global_basis.y as Vector3).dot(way) > 0.9, b.fallen.size())
+	var tip: Vector3 = b.fallen[0].pivot.global_transform * Vector3(0, tall - tree.cut, 0) if b.fallen else Vector3.INF
+	check("a ponta fica no chão", absf(tip.y) < 0.6, tip.y)
+	check("fere quem estava embaixo", victim.hp < victim.max_hp, victim.hp)
+	var stump := thing("toco", tree.pos)
+	check("sobra o toco, que ainda segura quem passa", not stump.is_empty() and stump.pos.is_equal_approx(tree.pos))
+	check("a vista abre por cima do toco", Game.can_see(tree.pos - way * 1.0 + Vector3.UP * 2.2, tree.pos + way * 1.0 + Vector3.UP * 2.2))
+	b.hurt(stump, 9999.0, way, tree.pos)
+	b.hurt(b.fallen[0].rec, 9999.0, way, tree.pos)
+	check("toco e tora também se quebram", b.fallen.is_empty() and thing("toco", tree.pos).get("pos", Vector3.INF) != tree.pos)
+
+	# cada tipo de coisa some, perde a colisão e vira pedaços menores que ela
+	var bad := []
+	for k: Array in [["caixa", "caixa"], ["sacos", "sacos"], ["pedra", "pedra"], ["tronco", "tronco"], ["fogueira", "fogueira"], ["mesa", "mesa_radio"], ["municao", "caixa_municao"], ["lona", ""], ["mastro", ""], ["bambu", ""]]:
+		var r := thing(k[0], World.CAMP)
+		var box: Vector3 = b._mesh_of(r.node).mesh.get_aabb().size if k[1] else Vector3.ZERO
+		b.chunks.clear()
+		b.hurt(r, 99999.0, Vector3.FORWARD, r.pos + Vector3.UP)
+		if not r.broken or b.by_body.has(r.body):
+			bad.append([k[0], "não quebrou"])
+		if k[1]:
+			if b.chunks.size() < 5:
+				bad.append([k[0], "poucos pedaços", b.chunks.size()])
+			for c in b.chunks:
+				var s: Vector3 = (c.box as AABB).size
+				if s.x > box.x * 0.8 and s.z > box.z * 0.8 and s.y > box.y * 0.8:
+					bad.append([k[0], "pedaço grande demais", s, box])
+		await wait(0.1)
+	await wait(5.0)
+	for c in b.chunks:
+		if not c.has("done") or c.pos.y > 1.0 or c.pos.y < -0.3:
+			bad.append(["pedaço não assentou", c.pos])
+	check("tudo quebra em pedaços menores que assentam no chão", bad.is_empty(), bad)
+	check("caixa de munição destruída deixa um pouco no chão", Game.ammo_drops.size() >= 1 and Game.interactables.filter(func(i: Dictionary) -> bool: return i.label == "Pegar munição").size() == 2)
+
+	# a ponte aguenta: sem ela a missão poderia ficar sem saída
+	for i in 30:
+		Game.explode(Vector3(World.BRIDGE_X, 0, 10), 6.0, 130.0)
+	await wait(0.2)
+	check("a ponte não quebra e o caminho continua", path_len(World.START, World.DATA_POS) < 260.0 and path_len(World.DATA_POS, World.EXTRACTION) < 120.0)
+
+	# morteiro: derruba o que estiver perto e poupa o que está longe
+	var target := thing("caixa", Vector3(6, 0, -40))
+	var far_n := b.recs.filter(func(r: Dictionary) -> bool: return Game.flat_dist(r.pos, target.pos) > 12.0).size()
+	Game.explode(target.pos + Vector3(2, 0, 0), 6.0, 130.0)
+	check("morteiro quebra o que está perto e só isso", target.broken and b.recs.filter(func(r: Dictionary) -> bool: return Game.flat_dist(r.pos, target.pos) > 12.0).size() == far_n)
+
+	# moita ceifada deixa de esconder
+	var bush: Vector3 = Game.bushes[4]
+	var spot := Vector3(bush.x, 0, bush.z)
+	for i in 60:
+		var side := Vector3.RIGHT.rotated(Vector3.UP, i * 0.7) * 5.0
+		var off := side.cross(Vector3.UP).normalized() * randf_range(-bush.y, bush.y)
+		b.mow(spot + side + off + Vector3.UP, spot - side + off + Vector3.UP * 0.8)
+	check("moita ceifada a tiros deixa de esconder", not Game.bushes.has(bush))
+	check("outras árvores continuam em pé", b.recs.filter(func(r: Dictionary) -> bool: return r.kind == "arvore").size() > trees - 8, trees)
 
 
 # --- robô que joga a missão inteira ---------------------------------------------------

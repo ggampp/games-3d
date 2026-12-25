@@ -5,6 +5,10 @@ extends Node3D
 ## Altura em metros de cada corpo.
 const HEIGHTS := {"batedora": 1.72, "lider": 1.80, "pesado": 1.88, "inimigo": 1.84}
 const BONE := "mixamorig_"
+## Do eixo do corpo até a frente do colete, mais a grossura do braço: o pulso não passa daí.
+const FRONT := {"batedora": 0.27, "lider": 0.235, "pesado": 0.345, "inimigo": 0.275}
+## Quanto os cotovelos abrem para os lados quando as mãos estão na arma.
+const ELBOWS := {"batedora": 0.85, "lider": 0.95, "pesado": 1.25, "inimigo": 1.05}
 
 static var _mat_cache := {}
 static var _mesh_cache := {}
@@ -56,6 +60,12 @@ var _step_yaw := 0.0
 var recoil := 0.0
 var on_guard := false ## recarregando ou em alerta: duas mãos na arma, cano baixo
 var ready_t := 0.0
+var model := ""
+var reload_u := -1.0 ## andamento da recarga, de 0 a 1; -1 = não está recarregando
+var reload_dry := false ## acabou a última bala: precisa puxar o ferrolho
+var reload_missing := 0
+var reload: Reload
+var _trigger := -1.0
 var _parts := {}
 # medidas tiradas do esqueleto, em metros
 var pivot := 0.93
@@ -83,6 +93,7 @@ func setup(k: String) -> void:
 	add_child(gun)
 	gun_mesh = MeshInstance3D.new()
 	gun.add_child(gun_mesh)
+	reload = Reload.new(self)
 	_build_body(k)
 
 
@@ -139,25 +150,52 @@ func _build_body(k: String) -> void:
 		hold.add_child(item)
 		var mid := (_at("RightUpLeg") + _at("RightLeg")) * 0.5
 		item.transform = (body.transform * _rest["RightUpLeg"][1]).affine_inverse() * Transform3D(Basis.IDENTITY, mid)
+	_close_hands(false)
+
+
+## Fecha os dedos em volta da arma. Na pistola a mão esquerda abraça a direita, e os dois
+## polegares apontam para o alvo.
+func _close_hands(sidearm: bool) -> void:
 	for side: String in ["Left", "Right"]:
 		var out: Vector3 = _rest[side + "HandMiddle1"][1].origin - _rest[side + "Hand"][1].origin
 		var axis := out.cross(Vector3.DOWN).normalized()
 		for f: String in ["Index", "Middle", "Ring", "Pinky", "Thumb"]:
 			var bend := [55.0, 60.0, 35.0] if side == "Left" else [70.0, 75.0, 40.0]
-			if k == "inimigo": # luva de quatro dedos juntos, já meio fechada
+			if sidearm and side == "Left":
+				bend = [48.0, 58.0, 30.0]
+			if kind == "inimigo": # luva de quatro dedos juntos, já meio fechada
 				bend = [35.0, 40.0, 25.0]
+			if f == "Thumb":
+				bend = [6.0, 10.0, 8.0] if sidearm else [10.0, 25.0, 25.0]
 			if f == "Index" and side == "Right":
-				bend = [25.0, 45.0, 25.0] # no gatilho
-			elif f == "Thumb":
-				bend = [10.0, 25.0, 25.0]
+				continue # esse muda o tempo todo: _trigger_finger
+			var ahead := Basis.IDENTITY
+			if f == "Thumb" and sidearm and _rest.has(side + "HandThumb3"): # estica o polegar para a frente
+				var now: Vector3 = _rest[side + "HandThumb3"][1].origin - _rest[side + "HandThumb1"][1].origin
+				ahead = Basis(Quaternion.IDENTITY.slerp(Quaternion(now.normalized(), out.normalized()), 0.6))
 			for j in 3:
-				var bone := side + "Hand" + f + str(j + 1)
-				if not _rest.has(bone):
-					continue
-				var b: Array = _rest[bone]
-				var parent: Transform3D = sk.get_bone_global_rest(sk.get_bone_parent(b[0]))
-				var q := Basis(axis, deg_to_rad(bend[j]))
-				sk.set_bone_pose_rotation(b[0], (parent.basis.inverse() * q * b[1].basis).get_rotation_quaternion())
+				_curl(side + "Hand" + f + str(j + 1), (ahead if j == 0 else Basis.IDENTITY) * Basis(axis, deg_to_rad(bend[j])))
+	_trigger = -1.0
+	_trigger_finger(aim_t)
+
+
+func _curl(bone: String, turn: Basis) -> void:
+	if not _rest.has(bone):
+		return
+	var b: Array = _rest[bone]
+	var parent: Transform3D = sk.get_bone_global_rest(sk.get_bone_parent(b[0]))
+	sk.set_bone_pose_rotation(b[0], (parent.basis.inverse() * turn * b[1].basis).get_rotation_quaternion())
+
+
+## Indicador direito: esticado ao longo da armação, e só entra no gatilho ao mirar.
+func _trigger_finger(k: float) -> void:
+	if absf(k - _trigger) < 0.02:
+		return
+	_trigger = k
+	var out: Vector3 = _rest["RightHandMiddle1"][1].origin - _rest["RightHand"][1].origin
+	var axis := out.cross(Vector3.DOWN).normalized()
+	for j in 3:
+		_curl("RightHandIndex" + str(j + 1), Basis(axis, deg_to_rad(lerpf([14.0, 18.0, 10.0][j], [25.0, 45.0, 25.0][j], k))))
 
 
 ## Posição de um osso em repouso, no espaço do personagem.
@@ -236,6 +274,8 @@ const WEAPONS := {
 
 ## Põe uma arma nas mãos; `quick` pula o movimento de baixar e levantar.
 func set_weapon(model: String, quick := false) -> void:
+	reload.stop()
+	self.model = model
 	var w: Dictionary = WEAPONS[model]
 	gun_mesh.mesh = _merged(model, [[model, Vector3.ZERO, Vector3.ZERO]])
 	muzzle = w.muzzle
@@ -246,6 +286,7 @@ func set_weapon(model: String, quick := false) -> void:
 	fire_size = w.flash
 	sight = w.sight
 	lift = w.get("lift", 0.0)
+	_close_hands(reach > 0.4)
 	swap_t = 0.0 if quick else 1.0
 
 
@@ -269,7 +310,8 @@ func eject(carry: Vector3) -> void:
 
 
 ## Junta as peças de um ou mais .glb em uma malha só, uma superfície por material.
-static func _merged(id: String, models: Array) -> ArrayMesh:
+## `keep` escolhe as peças pelo nome; `inside`, os triângulos pelo centro.
+static func _merged(id: String, models: Array, keep := Callable(), inside := Callable()) -> ArrayMesh:
 	if _mesh_cache.has(id):
 		return _mesh_cache[id]
 	var tools := {}
@@ -278,6 +320,8 @@ static func _merged(id: String, models: Array) -> ArrayMesh:
 		var place := Transform3D(Basis.from_euler(item[2]), item[1])
 		var root: Node = (load("res://models/%s.glb" % item[0]) as PackedScene).instantiate()
 		for n: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+			if keep.is_valid() and not keep.call(String(n.name)):
+				continue
 			var xf := n.transform
 			var up := n.get_parent()
 			while up is Node3D:
@@ -290,14 +334,38 @@ static func _merged(id: String, models: Array) -> ArrayMesh:
 					tools[key] = SurfaceTool.new()
 					tools[key].begin(Mesh.PRIMITIVE_TRIANGLES)
 					mats[key] = _textured(key) if TEXTURES.has(key) else m
-				tools[key].append_from(n.mesh, i, place * xf)
+				tools[key].append_from(_only(n.mesh, i, inside) if inside.is_valid() else n.mesh, 0 if inside.is_valid() else i, place * xf)
 		root.free()
+	if tools.is_empty():
+		_mesh_cache[id] = null
+		return null
 	var im := ImporterMesh.new()
 	for key: String in tools:
 		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, tools[key].commit_to_arrays(), [], {}, mats[key])
-	im.generate_lods(25.0, 60.0, []) # versões mais leves para longe
+	if not keep.is_valid(): # versões mais leves para longe; peças soltas só aparecem na recarga
+		im.generate_lods(25.0, 60.0, [])
 	_mesh_cache[id] = im.get_mesh()
 	return _mesh_cache[id]
+
+
+## Parte de uma arma: só as peças que `keep` aceita; nulo se não sobrar nenhuma.
+static func merged_part(id: String, part: String, keep: Callable, inside := Callable()) -> ArrayMesh:
+	return _merged(id + "/" + part, [[id, Vector3.ZERO, Vector3.ZERO]], keep, inside)
+
+
+## Os triângulos de uma superfície cujo centro `inside` aceita.
+static func _only(mesh: Mesh, surface: int, inside: Callable) -> ArrayMesh:
+	var a := mesh.surface_get_arrays(surface)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var out := PackedInt32Array()
+	for t in range(0, ix.size(), 3):
+		if inside.call((v[ix[t]] + v[ix[t + 1]] + v[ix[t + 2]]) / 3.0):
+			out.append_array([ix[t], ix[t + 1], ix[t + 2]])
+	a[Mesh.ARRAY_INDEX] = out
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return m
 
 
 static func _textured(id: String) -> StandardMaterial3D:
@@ -319,9 +387,24 @@ func muzzle_pos() -> Vector3:
 	return gun.global_transform * muzzle
 
 
+## Direção dos dedos e da palma direita no punho da arma.
+const GRIP_F := Vector3(-0.12, -0.25, -0.96)
+const GRIP_P := Vector3(-1, 0, 0.1)
+
+
+## Pulso direito no espaço da arma. Na pistola a mão vai o mais alto possível no cabo.
+func _wrist_in_gun(sidearm: bool) -> Vector3:
+	return Vector3(0.018, -0.034 if sidearm else -0.06, 0.03) - GRIP_F.normalized() * 0.085 - GRIP_P.normalized() * 0.028
+
+
+func _vel_local() -> Vector3:
+	return global_basis.inverse() * _vel
+
+
 ## vel_local: velocidade no espaço do personagem; pitch: inclinação da mira.
 func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch: float, fallen: bool) -> void:
 	if fallen:
+		reload.stop()
 		_fall(delta)
 		return
 	if rag: # reanimado: passa pelo joelho no chão antes de ficar em pé
@@ -336,6 +419,15 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 		crouch = true
 		aiming = false
 		vel_local = Vector3.ZERO
+	if reload_u >= 0.0:
+		if not reload.on:
+			reload.start(model, reload_dry, reload_missing)
+			ready_t = maxf(ready_t, aim_t) # quem estava mirando não larga a arma
+		reload.advance(reload_u)
+		aiming = false
+	elif reload.on:
+		reload.stop()
+	reload.weight = move_toward(reload.weight, 1.0 if reload.on and reload_u < 0.93 else 0.0, delta * 5.0)
 	var speed := Vector2(vel_local.x, vel_local.z).length()
 	crouch_t = move_toward(lerpf(crouch_t, 1.0 if crouch else 0.0, 1.0 - exp(-delta * 6.5)), 1.0 if crouch else 0.0, delta * 0.4)
 	aim_t = move_toward(aim_t, 1.0 if aiming else 0.0, delta * 6.0)
@@ -410,6 +502,8 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 		torso.position += hit_dir * 0.05 * jolt
 	var tt := torso.transform
 	var pelvis := Transform3D(Basis(Vector3.UP, hip_yaw) * Basis(Vector3.RIGHT, -lean * 0.4) * Basis(Vector3.BACK, tilt * 0.5 - over * 0.05), torso.position)
+	if reload.on and reload_u < 0.9: # olha para o que as mãos fazem
+		gaze = Vector2(0.12, -0.42)
 	_gaze = _gaze.lerp(gaze, 1.0 - exp(-delta * 5.5))
 	_pose_trunk(pelvis, pitch * a, a, sidearm)
 	var legs := PackedVector3Array()
@@ -427,6 +521,13 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 	# arma ao mirar: coronha no ombro e luneta na altura do olho
 	var sway := Vector3(step * 0.004, sin(phase * TAU * 2.0) * 0.003 * moving, 0)
 	var high := Vector3(eye.x, eye.y - sight, torso.position.z - 0.045 - reach + recoil) + sway
+	var wrist_at := _wrist_in_gun(sidearm)
+	if sidearm: # braços quase esticados, em triângulo
+		var arm_len: float = (len_arm[0] + len_arm[1]) * 0.93
+		for i in 2:
+			var d := high + wrist_at - tt * shoulders[i]
+			var z := (tt * shoulders[i]).z - sqrt(maxf(0.01, arm_len * arm_len - d.x * d.x - d.y * d.y)) - wrist_at.z + recoil
+			high.z = z if i == 0 else maxf(high.z, z)
 	if not sidearm: # coronha na cavidade do ombro; a mira pode ficar um dedo abaixo do olho
 		var pocket := tt * shoulders[1]
 		high = Vector3(eye.x + 0.028, minf(high.y, pocket.y + 0.055 + lift), pocket.z - 0.075 - reach + recoil) + sway
@@ -448,7 +549,20 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 
 	# recarregando ou em alerta: coronha no ombro e cano baixo, com as duas mãos
 	var chest := Transform3D(Basis(Vector3.RIGHT, -0.42), high + Vector3(0, -0.24 if sidearm else -0.12, 0.05))
+	if not sidearm: # em guarda, a coronha continua no ombro e só o cano desce, cruzando o corpo
+		var low_ready := Basis.from_euler(Vector3(-0.40, 0.16, 0))
+		chest = Transform3D(low_ready, tt * (shoulders[1] + Vector3(-0.045, 0.0, -0.075)) - low_ready * Vector3(0, -0.02, reach))
 	gun.transform = carried.interpolate_with(chest, b).interpolate_with(aimed, a)
+	if reload.weight > 0.0:
+		gun.transform = gun.transform.interpolate_with(reload.gun_pose(high), smoothstep(0.0, 1.0, reload.weight))
+	# o pulso direito fica à frente do colete; mirando, a arma já passa por cima dele
+	var over_vest := maxf(a, b)
+	if over_vest > 0.0:
+		var w := tt.affine_inverse() * (gun.transform * wrist_at)
+		var round_ := sqrt(1.0 - pow(clampf(w.x / (shoulders[1].x + 0.08), -0.85, 0.85), 2.0)) # o colete é redondo
+		var deep := (w.z + float(FRONT[kind]) * round_) * (1.0 - smoothstep(0.47, 0.54, w.y) * a)
+		if deep > 0.0:
+			gun.position += tt.basis * Vector3(0, 0, -deep * over_vest)
 	if swap_t > 0.0: # troca de arma: sobe da altura do cinto
 		var dip := swap_t * swap_t
 		gun.transform = gun.transform * Transform3D(Basis(Vector3.RIGHT, -0.9 * dip * maxf(a, b)), Vector3.ZERO)
@@ -457,12 +571,28 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 	# mão direita sempre no punho; a esquerda só segura a arma quando é preciso
 	var hold := maxf(a, b)
 	var g := gun.transform
-	var fingers := g.basis * Vector3(-0.12, -0.25, -0.96).normalized()
-	var palm := g.basis * Vector3(-1, 0, 0.1).normalized()
-	var right := _pose_arm(1, tt * shoulders[1], g * Vector3(0.018, -0.07, 0.03) - fingers * 0.085 - palm * 0.028, fingers, palm, Vector3(0.25, -0.15, 1.0).lerp(Vector3(0.42, -1.0, 0.3), hold))
+	var fingers := g.basis * GRIP_F.normalized()
+	var palm := g.basis * GRIP_P.normalized()
+	var open: float = ELBOWS[kind] * (1.0 - 0.5 * a if sidearm else 1.0) # com a pistola estendida, cotovelos quase embaixo
+	_trigger_finger(aim_t)
+	var right := _pose_arm(1, tt * shoulders[1], g * wrist_at, fingers, palm, Vector3(0.25, -0.15, 1.0).lerp(Vector3(open, -0.85, 0.2), hold))
 	fingers = g.basis * Vector3(0.75, 0.15, -0.65).normalized()
 	palm = g.basis * Vector3(0.1, 1, 0).normalized()
-	var held := g * foregrip - fingers * 0.085 - palm * 0.028
+	var grip := [g * foregrip, fingers, palm]
+	if sidearm: # palma no lado livre do cabo, punho torcido para baixo, dedos por cima dos da direita
+		fingers = g.basis * Vector3(0.42, -0.24, -0.87).normalized()
+		palm = g.basis * Vector3(0.90, 0.10, 0.42).normalized()
+		grip = [g * Vector3(-0.022, -0.036, -0.022), fingers, palm]
+	if reload.on:
+		reload.grip_now()
+		grip = reload.hand(grip)
+		fingers = grip[1]
+		palm = (grip[2] - fingers * fingers.dot(grip[2])).normalized()
+		reload.place(Reload.frame(grip))
+	var elbow := Vector3(-0.75 * open, -0.95, 0.1)
+	if reload.on: # cotovelo aberto, para o braço não entrar no peito
+		elbow = Vector3(-0.9, -0.8, 0.0)
+	var held: Vector3 = grip[0] - fingers * 0.085 - palm * 0.028
 	var arm: float = len_arm[0] + len_arm[1]
 	var loose := shoulders[0] + Vector3(-0.075, -arm * lerpf(0.965, 0.70, run), lerpf(-0.05, -0.17, run) + swing * lerpf(0.13, 0.20, run))
 	loose.y += absf(swing) * 0.03 * (1.0 - run) + maxf(0.0, -swing) * 0.10 * run
@@ -474,7 +604,7 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 		loose = loose.lerp(knee, low)
 		loose_f = loose_f.lerp(Vector3(0.25, -0.45, -0.9), low).normalized()
 		loose_p = loose_p.lerp(Vector3(0.25, -0.95, 0.3), low).normalized()
-	var left := _pose_arm(0, tt * shoulders[0], loose.lerp(held, hold), loose_f.slerp(fingers, hold), loose_p.lerp(palm, hold), Vector3(-0.25, -0.15, 1.0).lerp(Vector3(-0.35, -1.0, 0.1), hold))
+	var left := _pose_arm(0, tt * shoulders[0], loose.lerp(held, hold), loose_f.slerp(fingers, hold), loose_p.lerp(palm, hold), Vector3(-0.25, -0.15, 1.0).lerp(elbow, hold))
 	_joints = PackedVector3Array([tt * shoulders[0], tt * shoulders[1], legs[0], legs[3], head_gear.transform * _crown(), left[0], right[0], left[1], right[1], legs[1], legs[4], legs[2], legs[5]])
 	if _snap_t > 0.0:
 		_snap_t = maxf(0.0, _snap_t - delta / 0.9)

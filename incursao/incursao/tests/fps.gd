@@ -15,11 +15,15 @@ func _ready() -> void:
 	add_child(main)
 	await get_tree().process_frame
 	main.play()
-	for v: Array in [["trilha", Vector3(0, 0, 90), 0.0], ["acampamento", Vector3(1, 0, -27), 0.0]]:
+	for v: Array in [["trilha", Vector3(0, 0, 90), 0.0], ["acampamento", Vector3(1, 0, -27), 0.0], ["destruicao", Vector3(1, 0, -27), 0.0]]:
 		var only := Array(OS.get_cmdline_user_args()).filter(func(x: String) -> bool: return x != "limite")
 		if not only.is_empty() and v[0] not in only:
 			continue
 		var got := {}
+		if v[0] == "destruicao":
+			await _wreck(got, v[1])
+			report(v[0], got)
+			continue
 		for round in 3:
 			for e in Game.enemies: # só o grupo desta rodada na cena
 				e.queue_free()
@@ -44,16 +48,44 @@ func _ready() -> void:
 			Input.action_press("fire")
 			await sample(got, "4 tiroteio", 3.0)
 			Input.action_release("fire")
-		for k: String in got:
-			var a: Array = got[k]
-			a.sort()
-			var sum := 0.0
-			for x: float in a:
-				sum += x
-			var slow := a.filter(func(x: float) -> bool: return x > 17.5).size()
-			print("%s, %s: média %.1f ms (%d FPS), 1%% pior %.1f ms (%d FPS), máximo %.1f ms, %d de %d acima de 17,5 ms" % [v[0], k,
-				sum / a.size(), 1000.0 * a.size() / sum, a[int(a.size() * 0.99)], 1000.0 / a[int(a.size() * 0.99)], a[-1], slow, a.size()])
+		report(v[0], got)
 	get_tree().quit()
+
+
+## Seis árvores tombando e quatro morteiros nas caixas, tudo quase junto.
+func _wreck(got: Dictionary, at: Vector3) -> void:
+	for e in Game.enemies:
+		e.queue_free()
+	Game.enemies.clear()
+	place(at, 0.0)
+	await get_tree().create_timer(1.2).timeout
+	await sample(got, "1 antes", 2.0)
+	var b := Game.world.breaks
+	var trees := b.recs.filter(func(r: Dictionary) -> bool: return r.kind == "arvore" and r.pos.z < at.z - 4.0)
+	trees.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return Game.flat_dist(x.pos, at) < Game.flat_dist(y.pos, at))
+	for i in 6:
+		b.hurt(trees[i], 99999.0, World.CAMP - trees[i].pos, trees[i].pos + Vector3.UP)
+	for i in 4:
+		Game.explode([Vector3(6, 0, -40), Vector3(-6, 0, -29), Vector3(4, 0, -34), Vector3(-9, 0, -42)][i], 6.0, 130.0)
+		await sample(got, "2 quebrando", 0.6)
+	await sample(got, "2 quebrando", 2.0)
+	await get_tree().create_timer(3.0).timeout
+	await sample(got, "3 destroços no chão", 2.0)
+	Input.action_press("fire")
+	await sample(got, "4 atirando nos destroços", 2.0)
+	Input.action_release("fire")
+
+
+func report(where: String, got: Dictionary) -> void:
+	for k: String in got:
+		var a: Array = got[k]
+		a.sort()
+		var sum := 0.0
+		for x: float in a:
+			sum += x
+		var slow := a.filter(func(x: float) -> bool: return x > 17.5).size()
+		print("%s, %s: média %.1f ms (%d FPS), 1%% pior %.1f ms (%d FPS), máximo %.1f ms, %d de %d acima de 17,5 ms" % [where, k,
+			sum / a.size(), 1000.0 * a.size() / sum, a[int(a.size() * 0.99)], 1000.0 / a[int(a.size() * 0.99)], a[-1], slow, a.size()])
 
 
 func place(p: Vector3, yaw: float) -> void:

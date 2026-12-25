@@ -43,6 +43,7 @@ func _init() -> void:
 func _ready() -> void:
 	weapon = WEAPON if gun == "" else Arsenal.enemy(gun)
 	ammo = weapon.mag
+	wreck = 2.5 # o tiro deles machuca menos a equipe, mas quebra o cenário como os outros
 	reserve = weapon.reserve
 	_setup("inimigo", Game.L_ENEMY)
 	_sense = randf() * 0.15
