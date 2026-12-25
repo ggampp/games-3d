@@ -125,6 +125,28 @@ func _rules() -> void:
 		check("pé firme no chão a %s" % v, slip < 0.03, slip)
 		r.free()
 
+	# sem atirar, uma mão na arma e o braço esquerdo livre, fora do corpo; mirando ou recarregando, as duas
+	var wrong := []
+	for who: String in ["batedora", "lider", "pesado", "inimigo"]:
+		for m: String in ["fuzil", "m14", "uzi", "glock"]:
+			for mode: String in ["parado", "andando", "correndo", "mirando", "recarregando"]:
+				var r := Rig.new()
+				add_child(r)
+				r.setup(who)
+				r.set_weapon(m, true)
+				r.on_guard = mode == "recarregando"
+				var v := Vector3(0, 0, {"andando": -3.4, "correndo": -6.0}.get(mode, 0.0))
+				for i in 80:
+					r.update(1.0 / 60.0, v, false, mode == "mirando", 0.0, false)
+				var hand := func(side: String) -> Vector3: return r.body.transform * r.sk.get_bone_global_pose(r.sk.find_bone("mixamorig_%sHand" % side)).origin
+				var left: Vector3 = hand.call("Left")
+				var two: bool = left.distance_to(r.gun.transform * r.foregrip) < 0.16
+				var right_ok: bool = (hand.call("Right") as Vector3).distance_to(r.gun.transform * Vector3(0.018, -0.07, 0.03)) < 0.14
+				if two != (mode in ["mirando", "recarregando"]) or not right_ok or (not two and left.x > -0.2):
+					wrong.append([who, m, mode, left])
+				r.free()
+	check("arma em uma mão no repouso e em duas ao mirar", wrong.is_empty(), wrong)
+
 	# equipe acompanha
 	var lead := Game.player
 	Game.camera.yaw = 0.0
@@ -444,13 +466,19 @@ func _bot() -> void:
 			look_at(foe.chest() + Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3)))
 			Input.action_release("forward")
 			Input.action_press("aim")
+			# algo na frente da mira (poste, árvore): dá passos para o lado até limpar
+			var blocked := Game.camera.aim_point().distance_to(foe.chest()) > 4.0
+			Input.action_release("left")
+			Input.action_release("right")
+			if blocked:
+				Input.action_press("right" if int(Game.elapsed / 2.5) % 2 == 0 else "left")
 			if not p.weapon.auto and Input.is_action_pressed("fire"): # um tiro por clique
 				Input.action_release("fire")
 			elif p.global_position.distance_to(foe.global_position) < 45.0 and (p.weapon.auto or p.cooldown <= 0.0):
 				Input.action_press("fire")
 			continue
-		Input.action_release("fire")
-		Input.action_release("aim")
+		for x: String in ["fire", "aim", "left", "right"]:
+			Input.action_release(x)
 		var fallen: Operative = null
 		for o in Game.squad:
 			if o.downed and not o.dead:
@@ -481,5 +509,5 @@ func _bot() -> void:
 			Game.camera.yaw = atan2(-dir.x, -dir.z)
 			Game.camera.pitch = -0.08
 			Input.action_press("forward")
-	for a in ["forward", "fire", "aim", "interact"]:
+	for a in ["forward", "left", "right", "fire", "aim", "interact"]:
 		Input.action_release(a)

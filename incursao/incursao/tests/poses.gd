@@ -11,7 +11,7 @@ const ACTIONS := [
 	["andando", Vector3(0, 0, -3.4), false, false, 1.13], ["andando_mirando", Vector3(0, 0, -2.2), false, true, 1.13],
 	["lado_mirando", Vector3(2.2, 0, 0), false, true, 1.2], ["recuando_mirando", Vector3(0, 0, 2.2), false, true, 1.13],
 	["correndo", Vector3(0, 0, -6.1), false, false, 1.05], ["agachado_mirando", Vector3(0, 0, 0), true, true, 1.0],
-	["agachado_andando", Vector3(0, 0, -1.9), true, false, 1.2],
+	["agachado", Vector3.ZERO, true, false, 1.0], ["recarregando", Vector3.ZERO, false, false, 1.0],
 ]
 const SECOND := {"batedora": "pistola_silenciada", "lider": "revolver", "pesado": "escopeta", "inimigo": "fuzil_inimigo"}
 const CYCLES := [[Vector3(0, 0, -2.2), false, true, Vector3(1, 0.1, 0)], [Vector3(0, 0, -3.4), false, false, Vector3(1, 0.1, 0)],
@@ -61,8 +61,8 @@ func _ready() -> void:
 					g.set_weapon(w, true)
 					for i in 70:
 						g.update(1.0 / 60.0, Vector3.ZERO, false, up, 0.0, false)
-					var c := Vector3(0.05, 1.35, -0.32)
-					cam.look_at_from_position(c + Vector3(1, 0.12, -0.35).normalized() * 3.0, c)
+					var c := Vector3(0.05, 1.35, -0.32) if up else Vector3(0.1, 0.92, -0.1)
+					cam.look_at_from_position(c + Vector3(1, 0.12, -0.35 if up else -0.9).normalized() * (3.0 if up else 4.4), c)
 					await _snap(vp, rifles, n)
 					n += 1
 					g.free()
@@ -72,13 +72,14 @@ func _ready() -> void:
 	for k: String in GUNS:
 		if not who.is_empty() and k not in who:
 			continue
-		var sheet := Image.create(W * VIEWS.size() * 3, H * 3, false, Image.FORMAT_RGB8)
+		var sheet := Image.create(W * VIEWS.size() * 3, H * 4, false, Image.FORMAT_RGB8)
 		var at := 0
 		for a: Array in ACTIONS:
 			var g := Rig.new()
 			vp.add_child(g)
 			g.setup(k)
 			g.set_weapon(GUNS[k], true)
+			g.on_guard = a[0] == "recarregando"
 			for i in int(a[4] * 60):
 				g.update(1.0 / 60.0, a[1], a[2], a[3], 0.0, false)
 			for v in VIEWS.size():

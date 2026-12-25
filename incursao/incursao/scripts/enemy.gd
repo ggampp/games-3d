@@ -108,6 +108,11 @@ func _physics_process(delta: float) -> void:
 	_icon.visible = Game.player != null and global_position.distance_to(Game.player.global_position) < 50.0
 
 
+## Desconfiado ou procurando, já leva a arma nas duas mãos.
+func _hands_on() -> bool:
+	return reload_left > 0.0 or state != State.PATROL
+
+
 # --- sentidos ------------------------------------------------------------------------
 
 func _look(dt: float) -> void:

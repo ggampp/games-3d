@@ -89,10 +89,16 @@ func _animate(delta: float) -> void:
 	delta = _anim_dt
 	_anim_dt = 0.0
 	_anim_skip = _anim_every()
+	rig.on_guard = active() and _hands_on()
 	var flat := Game.flat_dist(aim_point, global_position)
 	var pitch := clampf(atan2(aim_point.y - chest().y, maxf(flat, 0.5)), -1.0, 1.0)
 	var v := global_basis.inverse() * get_real_velocity()
 	rig.update(delta, Vector3.ZERO if not active() else v, crouching, aiming and active(), pitch, not active())
+
+
+## Precisa das duas mãos na arma mesmo sem mirar?
+func _hands_on() -> bool:
+	return reload_left > 0.0
 
 
 func _anim_every() -> int:
