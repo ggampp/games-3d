@@ -78,7 +78,7 @@ func hold(action: String, secs: float) -> void:
 
 func dummy(pos: Vector3, yaw: float) -> Enemy:
 	var e := Game.world.spawn_enemy(pos, [pos] as Array[Vector3])
-	e.set_deferred("rotation", Vector3(0, yaw, 0))
+	e.rotation.y = yaw # já nasce virado: um quadro de atraso bastava para ele ver alguém
 	e._base_yaw = yaw
 	return e
 
@@ -146,6 +146,41 @@ func _rules() -> void:
 					wrong.append([who, m, mode, left])
 				r.free()
 	check("arma em uma mão no repouso e em duas ao mirar", wrong.is_empty(), wrong)
+
+	# quedas: o corpo para deitado, sem afundar, sem esticar e com a arma no chão
+	var odd := []
+	for who: String in ["batedora", "lider", "pesado", "inimigo"]:
+		for n in 6:
+			var r := Rig.new()
+			add_child(r)
+			r.position = Vector3(300, 0, 300) # longe do mapa: só o chão plano
+			r.setup(who)
+			r.set_weapon(["ak47", "glock", "m14"][n % 3], true)
+			var going := Vector3(0, 0, -4.0) if n % 2 else Vector3.ZERO
+			for i in 30:
+				r.update(1.0 / 60.0, going, n == 4, n == 2, 0.0, false)
+			r.push = Vector3.FORWARD.rotated(Vector3.UP, n * 1.1) * 1.4 + (Vector3.UP * 2.5 if n == 5 else Vector3.ZERO)
+			r.carry = going
+			r.limp = n / 5.0
+			for i in 480:
+				r.update(1.0 / 60.0, Vector3.ZERO, false, false, 0.0, true)
+			var b := r.rag.p
+			var top := 0.0
+			var bottom := 9.0
+			for i in b.size():
+				top = maxf(top, b[i].y)
+				bottom = minf(bottom, b[i].y)
+			var leg := b[Ragdoll.HIP_L].distance_to(b[Ragdoll.KN_L]) - float(r.len_leg[0])
+			var away := Vector2(b[Ragdoll.HIP_L].x - 300.0, b[Ragdoll.HIP_L].z - 300.0).length()
+			if not r.rag.asleep or b[Ragdoll.HEAD].y > 0.55 or top > 0.75 or bottom < 0.0 or absf(leg) > 0.04 or b[Ragdoll.MUZZLE].y > 0.35 or away > 5.0:
+				odd.append([who, n, "dorme %s cabeça %.2f topo %.2f baixo %.2f perna %.3f cano %.2f longe %.1f" % [r.rag.asleep, b[Ragdoll.HEAD].y, top, bottom, leg, b[Ragdoll.MUZZLE].y, away]])
+			for i in 150: # reanimado: volta a ficar em pé com a arma na mão
+				r.update(1.0 / 60.0, Vector3.ZERO, false, false, 0.0, false)
+			var hand := r.body.transform * r.sk.get_bone_global_pose(r.sk.find_bone("mixamorig_RightHand")).origin
+			if r.head_gear.transform.origin.y < 0.5 or hand.distance_to(r.gun.transform * Vector3(0.018, -0.07, 0.03)) > 0.14:
+				odd.append([who, n, "não levantou direito", r.head_gear.transform.origin, hand])
+			r.free()
+	check("corpos caem e param deitados, e quem é reanimado levanta", odd.is_empty(), odd)
 
 	# equipe acompanha
 	var lead := Game.player

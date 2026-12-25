@@ -72,8 +72,11 @@ func _tick(delta: float) -> void:
 
 
 func _move(dir: Vector3, speed: float, delta: float) -> void:
+	if rig.rise_t > 0.35: # ainda se levantando
+		dir = Vector3.ZERO
 	var want := dir * speed
-	var k := minf(1.0, delta * 10.0)
+	# arranca e freia com peso, sem perder a resposta
+	var k := 1.0 - exp(-delta * (7.5 if dir != Vector3.ZERO else 9.0))
 	velocity.x = lerpf(velocity.x, want.x, k)
 	velocity.z = lerpf(velocity.z, want.z, k)
 	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
@@ -90,10 +93,30 @@ func _animate(delta: float) -> void:
 	_anim_dt = 0.0
 	_anim_skip = _anim_every()
 	rig.on_guard = active() and _hands_on()
+	rig.gaze = _gaze() if active() else Vector2.ZERO
 	var flat := Game.flat_dist(aim_point, global_position)
 	var pitch := clampf(atan2(aim_point.y - chest().y, maxf(flat, 0.5)), -1.0, 1.0)
 	var v := global_basis.inverse() * get_real_velocity()
 	rig.update(delta, Vector3.ZERO if not active() else v, crouching, aiming and active(), pitch, not active())
+
+
+## Para onde a cabeça olha sem mirar: giro e inclinação em relação ao corpo.
+func _gaze() -> Vector2:
+	return Vector2.ZERO
+
+
+## Guarda a força do golpe para o corpo reagir ou cair na direção certa.
+func _jolt(amount: float, from: Vector3, blast := false) -> void:
+	var d := global_position - from
+	d.y = 0.0
+	d = d.normalized()
+	rig.push = d * clampf(0.5 + amount * 0.018, 0.6, 2.2)
+	if blast:
+		rig.push = d * randf_range(2.6, 4.0) + Vector3.UP * randf_range(1.8, 3.0)
+	rig.carry = Vector3(velocity.x, 0, velocity.z)
+	rig.limp = randf_range(0.0, 0.45)
+	rig.hit_dir = rig.global_basis.inverse() * d
+	rig.hit_t = 1.0
 
 
 ## Precisa das duas mãos na arma mesmo sem mirar?
@@ -176,6 +199,7 @@ func _shoot(point: Vector3, spread_deg: float) -> Soldier:
 	var side := aim.cross(Vector3.UP).normalized()
 	var victim: Soldier = null
 	var total := {}
+	var heads := {}
 	var last := point
 	for i: int in weapon.get("pellets", 1):
 		var r := deg_to_rad(spread_deg) * sqrt(randf())
@@ -190,12 +214,17 @@ func _shoot(point: Vector3, spread_deg: float) -> Soldier:
 				victim = s
 				var high := last.y > s.global_position.y + s._shape.height - 0.3
 				total[s] = total.get(s, 0.0) + weapon.damage * (2.2 if high else 1.0)
+				if high:
+					heads[s] = true
 	rig.flash()
 	Sfx.play_at(weapon.sound, from, 0.0, 0.0, 0.0, weapon.get("pitch", 1.0))
 	if weapon.has("pellets"): # puxa a bomba da escopeta
 		Sfx.play_at("bomba", from, 0.0, 0.0, 0.28)
 	rig.eject(Vector3(velocity.x, 0, velocity.z))
 	for s: Soldier in total:
+		s._jolt(total[s], from)
+		if heads.has(s): # na cabeça, apaga na hora
+			s.rig.limp = 1.0
 		s.hurt(total[s], from)
 	_on_shot(from, last)
 	return victim

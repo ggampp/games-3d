@@ -231,6 +231,7 @@ func explode(pos: Vector3, radius: float, damage: float) -> void:
 func _blast(s: Soldier, pos: Vector3, radius: float, damage: float) -> void:
 	var d := s.global_position.distance_to(pos)
 	if d < radius and not s.dead:
+		s._jolt(damage, pos, true)
 		s.hurt(damage * (1.0 - 0.6 * d / radius), pos)
 
 

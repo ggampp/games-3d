@@ -29,6 +29,7 @@ var _cover := Vector3.INF
 var _cover_t := 0.0
 var _goal := Vector3.INF
 var _base_yaw := 0.0
+var _sway := randf() * 50.0
 var _icon: Label3D
 var _marker: MeshInstance3D
 
@@ -106,6 +107,13 @@ func _physics_process(delta: float) -> void:
 	_icon.text = "!" if state == State.COMBAT else ("?" if state != State.PATROL or detect > 0.12 else "")
 	_icon.modulate = Color(1, 0.25, 0.15) if state == State.COMBAT else Color(1, 0.8, 0.25)
 	_icon.visible = Game.player != null and global_position.distance_to(Game.player.global_position) < 50.0
+
+
+## Vigia: varre os lados, mais devagar quando anda.
+func _gaze() -> Vector2:
+	var t := Time.get_ticks_msec() * 0.001 + _sway
+	var wide := 0.75 if velocity.length() < 0.3 else 0.32
+	return Vector2((sin(t * 0.55) + 0.5 * sin(t * 1.27)) * wide * 0.7, sin(t * 0.4) * 0.08)
 
 
 ## Desconfiado ou procurando, já leva a arma nas duas mãos.
@@ -347,6 +355,9 @@ func hurt(amount: float, from: Vector3) -> void:
 
 func takedown() -> void:
 	if not dead:
+		rig.push = global_basis.z * 0.5 # puxado para trás, amolece devagar
+		rig.carry = Vector3.ZERO
+		rig.limp = 0.1
 		_die()
 
 

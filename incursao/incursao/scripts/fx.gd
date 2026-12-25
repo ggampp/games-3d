@@ -131,7 +131,11 @@ func impact(pos: Vector3, soldier: bool) -> void:
 
 func explosion(pos: Vector3, radius: float) -> void:
 	var up := pos + Vector3.UP * 0.5
-	_spawn(_ball, _glow(Color(1.0, 0.72, 0.3, 0.95)), Transform3D(Basis.IDENTITY, up), 0.35, radius * 0.9)
+	for i in 5: # bola de fogo: manchas macias que se somam
+		var hot := _dust(Color(1.0, 0.55 + 0.08 * i, 0.18 + 0.05 * i, 0.9))
+		hot.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		var off := Vector3(randf_range(-1, 1), randf_range(-0.2, 0.9), randf_range(-1, 1)) * radius * 0.11
+		_spawn(_puff, hot, Transform3D(Basis.from_scale(Vector3.ONE * 1.7), up + off * 1.8), 0.38 + i * 0.05, radius * 0.5)
 	for i in 6:
 		var o := Vector3(randf_range(-1, 1), randf_range(0.2, 1.4), randf_range(-1, 1)) * radius * 0.35
 		_spawn(_puff, _dust(Color(0.24, 0.2, 0.15, 0.85)), Transform3D(Basis.IDENTITY, up + o), 1.6, radius * 0.7)

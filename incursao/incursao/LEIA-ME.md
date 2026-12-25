@@ -41,8 +41,10 @@ Com o executável de console do Godot, nesta pasta:
 - Regras: `--headless --fixed-fps 60 --path . res://tests/playtest.tscn`
 - Robô joga a missão: o mesmo comando com `-- bot 1` no fim (o número muda a partida)
 - Teclado e mouse: `--path . res://tests/input.tscn`
+- Quedas e movimentação, quadro a quadro: `--path . res://tests/quedas.tscn` e `--path . res://tests/andar.tscn` (a queda está em `scripts/ragdoll.gd`)
 - Poses de tiro e passada, quadro a quadro: `--path . res://tests/poses.tscn`
 - Personagens de perto: `--path . res://tests/armas.tscn`
 - Objetos do cenário de perto: `--path . res://tests/cenario.tscn`
 - Custo de cada parte do cenário, na mesma cena: `--path . res://tests/custo.tscn`
+- FPS com inimigos em pé, caindo, deitados e em tiroteio: `--path . res://tests/fps.tscn` (com `-- limite`, a 60 quadros como no jogo)
 - Fotos e desempenho: `--path . res://tests/shots.tscn` (com `-- 3_ponte 6c_mesa`, só essas vistas)

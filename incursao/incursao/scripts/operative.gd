@@ -112,6 +112,20 @@ func _physics_process(delta: float) -> void:
 	_animate(delta)
 
 
+## Quem é controlado olha para onde a câmera aponta; os companheiros, para o lado que vigiam.
+func _gaze() -> Vector2:
+	if Game.player == self:
+		var yaw := wrapf(Game.camera.yaw - rotation.y, -PI, PI)
+		if absf(yaw) > 2.2: # câmera de frente para o rosto: olha para a frente
+			return Vector2.ZERO
+		return Vector2(clampf(yaw, -1.1, 1.1), clampf(Game.camera.pitch, -0.5, 0.5))
+	var t := Time.get_ticks_msec() * 0.001 + get_index() * 7.0
+	var look := Vector2((sin(t * 0.6) + 0.6 * sin(t * 1.4)) * 0.38, sin(t * 0.45) * 0.07)
+	if _look_dir != Vector3.ZERO and velocity.length() < 0.4:
+		look.x += clampf(wrapf(atan2(-_look_dir.x, -_look_dir.z) - rotation.y, -PI, PI), -0.9, 0.9)
+	return look
+
+
 func _stealth(delta: float) -> void:
 	hidden_in_bush = Game.in_bush(global_position)
 	var speed := Vector2(velocity.x, velocity.z).length()

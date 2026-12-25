@@ -31,7 +31,28 @@ var sight := 0.1 ## altura da mira acima do punho
 var lift := 0.0 ## coronha mais baixa que o normal: a arma sobe até o rosto
 var _clock := 0.0
 var aim_t := 0.0
-var fall_t := 0.0
+var rag: Ragdoll ## corpo caído; nulo de pé
+var push := Vector3.ZERO ## empurrão do último tiro, no mundo
+var limp := 0.0 ## 1 apaga na hora, 0 ainda resiste um instante
+var carry := Vector3.ZERO ## velocidade que tinha ao cair
+var hit_t := 0.0 ## reação ao tiro que não derruba
+var hit_dir := Vector3.ZERO
+var rise_t := 0.0 ## levantando depois de reanimado
+var gaze := Vector2.ZERO ## para onde olha sem mirar: giro e inclinação da cabeça
+var _gaze := Vector2.ZERO
+var _joints := PackedVector3Array() ## articulações da última pose, no espaço do personagem
+var _snap := {} ## pose guardada para passar de uma postura a outra
+var _snap_t := 0.0
+var _turns := {} ## giro de cada osso na última pose
+var _limb := {} ## giro de cada parte em relação à anterior no instante da queda
+var _vel := Vector3.ZERO
+var _acc := Vector3.ZERO
+var _plant: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO] ## pés parados, no mundo
+var _plant_yaw: Array[float] = [0.0, 0.0]
+var _stepping := -1
+var _step_t := 0.0
+var _step_from := Vector3.ZERO
+var _step_yaw := 0.0
 var recoil := 0.0
 var on_guard := false ## recarregando ou em alerta: duas mãos na arma, cano baixo
 var ready_t := 0.0
@@ -300,10 +321,25 @@ func muzzle_pos() -> Vector3:
 
 ## vel_local: velocidade no espaço do personagem; pitch: inclinação da mira.
 func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch: float, fallen: bool) -> void:
+	if fallen:
+		_fall(delta)
+		return
+	if rag: # reanimado: passa pelo joelho no chão antes de ficar em pé
+		_save_pose()
+		_snap_t = 1.0
+		rise_t = 1.0
+		rag = null
+		crouch_t = 1.0
+		kneel_t = 1.0
+	rise_t = move_toward(rise_t, 0.0, delta / 1.3)
+	if rise_t > 0.35:
+		crouch = true
+		aiming = false
+		vel_local = Vector3.ZERO
 	var speed := Vector2(vel_local.x, vel_local.z).length()
-	crouch_t = move_toward(crouch_t, 1.0 if crouch else 0.0, delta * 5.0)
+	crouch_t = move_toward(lerpf(crouch_t, 1.0 if crouch else 0.0, 1.0 - exp(-delta * 6.5)), 1.0 if crouch else 0.0, delta * 0.4)
 	aim_t = move_toward(aim_t, 1.0 if aiming else 0.0, delta * 6.0)
-	fall_t = move_toward(fall_t, 1.0 if fallen else 0.0, delta * 3.5)
+	hit_t = move_toward(hit_t, 0.0, delta * 3.2)
 	recoil = move_toward(recoil, 0.0, delta * 0.6)
 	swap_t = move_toward(swap_t, 0.0, delta * 2.6)
 	_clock += delta
@@ -314,8 +350,13 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 	var b := smoothstep(0.0, 1.0, ready_t)
 	kneel_t = move_toward(kneel_t, 1.0 if crouch and speed < 0.3 else 0.0, delta * 3.5)
 	var kneel := smoothstep(0.0, 1.0, kneel_t)
-	rotation.x = fall_t * PI * 0.5
-	position.y = fall_t * 0.17
+
+	# o corpo se inclina para arrancar, pende para trás ao frear e para dentro da curva
+	var vel := global_basis * vel_local
+	if delta > 0.0:
+		_acc = _acc.lerp(((vel - _vel) / delta).limit_length(26.0), 1.0 - exp(-delta * 9.0))
+	_vel = vel
+	var acc := global_basis.inverse() * _acc
 
 	# pernas viradas para onde se anda, tronco para onde se mira; para trás, anda de ré
 	var dir := Vector3(vel_local.x, 0, vel_local.z) / maxf(speed, 0.001)
@@ -330,7 +371,11 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 	phase = fposmod(phase + speed * delta / cycle, 1.0)
 	var feet: Array[Dictionary] = []
 	for i in 2:
-		feet.append(_foot(i, fposmod(phase + i * 0.5, 1.0), dir, cycle, duty, moving, run, a, kneel))
+		feet.append(_foot(i, fposmod(phase + i * 0.5, 1.0), dir, cycle, duty, moving, run, a, kneel, delta))
+	if _step_t > 0.0:
+		_step_t = maxf(0.0, _step_t - delta / 0.27)
+		if _step_t == 0.0:
+			_stepping = -1
 
 	# quadril: base flexionada ao mirar; nunca mais alto do que a perna de apoio alcança
 	var bend := 0.02 + 0.065 * a + 0.03 * moving + 0.03 * run
@@ -349,12 +394,25 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 	lean -= 0.05 * moving * a * maxf(0.0, dir.z) # recuando, não se joga para a frente
 	var sidearm := reach > 0.4
 	var blade := 0.06 if sidearm else 0.32 # quase de frente para o alvo
-	var hip_yaw := leg_yaw * 0.45 + step * 0.10 * (1.0 - 0.6 * a)
-	torso.position = Vector3(step * 0.018 * (1.0 - 0.7 * a), hip_drop, 0.05 * crouch_t - 0.03 * a)
-	torso.rotation = Vector3(-lean, -step * 0.07 * (1.0 - a) - blade * maxf(a, b), 0)
+	# peso: o quadril vai para cima do pé de apoio e cai um pouco do lado da perna que avança
+	var over := -cos((phase - duty * 0.5) * TAU) * moving
+	var shift := over * lerpf(0.026, 0.012, run) * (1.0 - 0.5 * a) + sin(_clock * 0.55) * 0.012 * (1.0 - moving) * (1.0 - a)
+	var ease_a := 1.0 - 0.65 * a
+	lean += clampf(-acc.z * 0.011, -0.13, 0.17) * ease_a
+	var tilt := clampf(-acc.x * 0.010, -0.12, 0.12) * ease_a
+	var feet_yaw: float = (feet[0].yaw + feet[1].yaw + 0.22) * 0.5 * (1.0 - moving) * (1.0 - kneel)
+	var hip_yaw := leg_yaw * 0.45 * moving + clampf(feet_yaw, -0.6, 0.6) * 0.55 - cos(phase * TAU) * moving * lerpf(0.09, 0.15, run) * (1.0 - 0.6 * a)
+	torso.position = Vector3(shift, hip_drop, 0.05 * crouch_t - 0.03 * a)
+	torso.rotation = Vector3(-lean, cos(phase * TAU) * moving * lerpf(0.07, 0.16, run) * (1.0 - a) - blade * maxf(a, b), tilt + over * 0.018)
+	if hit_t > 0.0: # tranco do tiro
+		var jolt := hit_t * hit_t * sin(minf(1.0, (1.0 - hit_t) * 5.0 + 0.25) * PI * 0.5)
+		torso.rotation += Vector3(hit_dir.z * 0.30, hit_dir.x * 0.28, -hit_dir.x * 0.20) * jolt
+		torso.position += hit_dir * 0.05 * jolt
 	var tt := torso.transform
-	var pelvis := Transform3D(Basis(Vector3.UP, hip_yaw) * Basis(Vector3.RIGHT, -lean * 0.4), torso.position)
+	var pelvis := Transform3D(Basis(Vector3.UP, hip_yaw) * Basis(Vector3.RIGHT, -lean * 0.4) * Basis(Vector3.BACK, tilt * 0.5 - over * 0.05), torso.position)
+	_gaze = _gaze.lerp(gaze, 1.0 - exp(-delta * 5.5))
 	_pose_trunk(pelvis, pitch * a, a, sidearm)
+	var legs := PackedVector3Array()
 	for i in 2:
 		var f: Dictionary = feet[i]
 		var hip := pelvis * hips[i]
@@ -362,7 +420,9 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 		if i == 1: # joelho direito no chão
 			pole = pole.lerp(Vector3(0.12, -1, -0.25), kneel)
 		var k := _joint(hip, f.ankle, len_leg[0], len_leg[1], pole)
-		_pose_leg(i, hip, k, k + (f.ankle - k).limit_length(len_leg[1]), pole, f.tilt, f.yaw)
+		var ankle: Vector3 = k + (f.ankle - k).limit_length(len_leg[1])
+		_pose_leg(i, hip, k, ankle, pole, Basis(Vector3.UP, f.yaw) * Basis(Vector3.RIGHT, f.tilt))
+		legs.append_array([hip, k, ankle])
 
 	# arma ao mirar: coronha no ombro e luneta na altura do olho
 	var sway := Vector3(step * 0.004, sin(phase * TAU * 2.0) * 0.003 * moving, 0)
@@ -379,6 +439,7 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 	var low := crouch_t * (1.0 - 0.25 * kneel)
 	var out: float = shoulders[1].x + (0.085 if sidearm else 0.115)
 	var side := Vector3(out, lerpf(lerpf(0.03, 0.13, run), 0.17, low), lerpf(lerpf(-0.03, -0.12, run), -0.17, low))
+	side += Vector3(clampf(-acc.x * 0.003, -0.02, 0.04), 0, clampf(-acc.z * 0.004, -0.05, 0.05)) # a arma demora a acompanhar
 	side += Vector3(0, absf(swing) * 0.012, -swing * lerpf(0.05, 0.12, run) * (1.0 - 0.6 * low))
 	var drop := lerpf(lerpf(-1.0, -0.42, run), -0.42, low) # inclinação do cano
 	if sidearm:
@@ -398,7 +459,7 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 	var g := gun.transform
 	var fingers := g.basis * Vector3(-0.12, -0.25, -0.96).normalized()
 	var palm := g.basis * Vector3(-1, 0, 0.1).normalized()
-	_pose_arm(1, tt * shoulders[1], g * Vector3(0.018, -0.07, 0.03) - fingers * 0.085 - palm * 0.028, fingers, palm, Vector3(0.25, -0.15, 1.0).lerp(Vector3(0.42, -1.0, 0.3), hold))
+	var right := _pose_arm(1, tt * shoulders[1], g * Vector3(0.018, -0.07, 0.03) - fingers * 0.085 - palm * 0.028, fingers, palm, Vector3(0.25, -0.15, 1.0).lerp(Vector3(0.42, -1.0, 0.3), hold))
 	fingers = g.basis * Vector3(0.75, 0.15, -0.65).normalized()
 	palm = g.basis * Vector3(0.1, 1, 0).normalized()
 	var held := g * foregrip - fingers * 0.085 - palm * 0.028
@@ -413,12 +474,164 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 		loose = loose.lerp(knee, low)
 		loose_f = loose_f.lerp(Vector3(0.25, -0.45, -0.9), low).normalized()
 		loose_p = loose_p.lerp(Vector3(0.25, -0.95, 0.3), low).normalized()
-	_pose_arm(0, tt * shoulders[0], loose.lerp(held, hold), loose_f.slerp(fingers, hold), loose_p.lerp(palm, hold), Vector3(-0.25, -0.15, 1.0).lerp(Vector3(-0.35, -1.0, 0.1), hold))
+	var left := _pose_arm(0, tt * shoulders[0], loose.lerp(held, hold), loose_f.slerp(fingers, hold), loose_p.lerp(palm, hold), Vector3(-0.25, -0.15, 1.0).lerp(Vector3(-0.35, -1.0, 0.1), hold))
+	_joints = PackedVector3Array([tt * shoulders[0], tt * shoulders[1], legs[0], legs[3], head_gear.transform * _crown(), left[0], right[0], left[1], right[1], legs[1], legs[4], legs[2], legs[5]])
+	if _snap_t > 0.0:
+		_snap_t = maxf(0.0, _snap_t - delta / 0.9)
+		_mix_pose(smoothstep(0.0, 1.0, 1.0 - _snap_t))
+
+
+# --- queda e reanimação --------------------------------------------------------------
+
+const MAIN_BONES := ["Hips", "Spine", "Neck", "Head", "LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg", "LeftFoot", "RightFoot", "LeftArm", "RightArm", "LeftForeArm", "RightForeArm", "LeftHand", "RightHand"]
+const PACK := {"pesado": 0.20, "lider": 0.06, "inimigo": 0.05} ## volume nas costas
+
+
+## Centro da cabeça em relação à base do pescoço do equipamento.
+func _crown() -> Vector3:
+	return _at("Head") - Vector3(0, pivot, 0) + Vector3(0, 0.10, -0.02)
+
+
+func _gun_points() -> PackedVector3Array:
+	var small := reach > 0.4
+	return PackedVector3Array([muzzle, Vector3(0, 0.0 if small else -0.02, 0.03 if small else 0.22), Vector3(0, -0.09 if small else -0.13, 0.0 if small else -0.06)])
+
+
+func _fall(delta: float) -> void:
+	if rag == null:
+		_save_pose()
+		_snap_t = 1.0
+		var world := global_transform
+		var now := PackedVector3Array()
+		for j in _joints:
+			now.append(world * j)
+		var rest := PackedVector3Array([shoulders[0], shoulders[1], hips[0], hips[1], _crown()])
+		for i in 2:
+			rest.append(shoulders[i] + Vector3.DOWN * len_arm[0])
+		for i in 2:
+			rest.append(shoulders[i] + Vector3.DOWN * (len_arm[0] + len_arm[1]))
+		for i in 2:
+			rest.append(hips[i] + Vector3.DOWN * len_leg[0])
+		for i in 2:
+			rest.append(hips[i] + Vector3.DOWN * (len_leg[0] + len_leg[1]))
+		for g in _gun_points():
+			now.append(gun.global_transform * g)
+			rest.append(g)
+		for n: String in ["Left", "Right"]:
+			for pair: Array in [["Hips", "UpLeg"], ["UpLeg", "Leg"], ["Leg", "Foot"], ["Spine", "Arm"], ["Arm", "ForeArm"], ["ForeArm", "Hand"]]:
+				var from: String = pair[0] if pair[0] in ["Hips", "Spine"] else n + pair[0]
+				_limb[n + pair[1]] = (_turns[from] as Basis).orthonormalized().transposed() * (_turns[n + pair[1]] as Basis).orthonormalized()
+		rag = Ragdoll.new()
+		rag.start(now, rest, carry, push, limp, PACK.get(kind, 0.0), get_world_3d().direct_space_state)
+		push = Vector3.ZERO
+	elif rag.asleep and _snap_t <= 0.0:
+		return
+	rag.advance(delta)
+	var inv := global_transform.affine_inverse()
+	var q := PackedVector3Array()
+	for v in rag.p:
+		q.append(inv * v)
+	_pose_fallen(q)
+	if _snap_t > 0.0: # sai da pose de pé sem pulo
+		_snap_t = maxf(0.0, _snap_t - delta / 0.16)
+		_mix_pose(1.0 - _snap_t, false)
+
+
+## Monta o esqueleto a partir dos pontos do corpo caído.
+func _pose_fallen(q: PackedVector3Array) -> void:
+	var base := Vector3(0, pivot, 0)
+	var chest := (q[0] + q[1]) * 0.5
+	var belly := (q[2] + q[3]) * 0.5
+	var up := (chest - belly).normalized()
+	var bt := _upright(q[1] - q[0], up)
+	var bp := _upright(q[3] - q[2], up)
+	torso.transform = Transform3D(bt, chest - bt * (shoulders[0] + shoulders[1]) * 0.5)
+	var pelvis := Transform3D(bp, belly - bp * (hips[0] + hips[1]) * 0.5)
+	_set_bone("Hips", bp, pelvis * (_at("Hips") - base))
+	_set_bone("Spine", bt, torso.transform * (_at("Spine") - base))
+	# daqui em diante cada osso gira o mínimo a partir do anterior: nada se torce
+	var root := torso.transform * (_at("Neck") - base)
+	var nod := _arc(bt, _crown() + base - _at("Neck"), q[4] - root)
+	var bend := Basis(Quaternion(bt.orthonormalized()).slerp(Quaternion(nod.orthonormalized()), 0.6))
+	_set_bone("Neck", bend, root)
+	var neck := root + bend * (_at("Head") - _at("Neck"))
+	_set_bone("Head", nod, neck)
+	head_gear.transform = Transform3D(nod, neck) * Transform3D(Basis.IDENTITY, _at("Head") - base).affine_inverse()
+	for i in 2:
+		var n: String = ["Left", "Right"][i]
+		var thigh := _arc(bp * _limb[n + "UpLeg"], _at(n + "Leg") - _at(n + "UpLeg"), q[9 + i] - q[2 + i])
+		var shin := _arc(thigh * _limb[n + "Leg"], _at(n + "Foot") - _at(n + "Leg"), q[11 + i] - q[9 + i])
+		_set_bone(n + "UpLeg", thigh, q[2 + i])
+		_set_bone(n + "Leg", shin, q[9 + i])
+		# pé mole: ponta estendida e caída para fora
+		var lax := Basis(Vector3.UP, 0.4 if i == 0 else -0.4) * Basis(Vector3.RIGHT, -0.5)
+		_set_bone(n + "Foot", shin * _soften(n + "Foot", lax), q[11 + i])
+		var arm := _arc(bt * _limb[n + "Arm"], _at(n + "ForeArm") - _at(n + "Arm"), q[5 + i] - q[i])
+		var fore := _arc(arm * _limb[n + "ForeArm"], _at(n + "Hand") - _at(n + "ForeArm"), q[7 + i] - q[5 + i])
+		_set_bone(n + "Arm", arm, q[i])
+		_set_bone(n + "ForeArm", fore, q[5 + i])
+		_set_bone(n + "Hand", fore * _soften(n + "Hand", Basis(Vector3.BACK, 0.25 if i == 0 else -0.25)), q[7 + i])
+	# arma solta: pontos do cano, da coronha e de baixo
+	var g := _gun_points()
+	var back := (q[14] - q[13]).normalized()
+	var top := (q[14] + q[13]) * 0.5 - q[15]
+	var gb := _aligned(back, top)
+	var g0 := _aligned((g[1] - g[0]).normalized(), (g[1] + g[0]) * 0.5 - g[2])
+	gb = gb * g0.transposed()
+	gun.transform = Transform3D(gb, q[13] - gb * g[0])
+
+
+## Mãos e pés saem do ângulo que tinham e amolecem em meio segundo.
+func _soften(bone: String, lax: Basis) -> Basis:
+	var k := smoothstep(0.0, 0.5, rag.age)
+	return Basis(Quaternion((_limb[bone] as Basis).orthonormalized()).slerp(Quaternion(lax.orthonormalized()), k))
+
+
+## Gira `base` o mínimo para que a direção `from` (em repouso) aponte para `to`.
+static func _arc(base: Basis, from: Vector3, to: Vector3) -> Basis:
+	var a := (base * from).normalized()
+	var b := to.normalized()
+	if a.dot(b) < -0.9999:
+		return Basis(base.x.normalized(), PI) * base
+	return Basis(Quaternion(a, b)) * base
+
+
+## Base com X perto de `right` e Y em `up`.
+static func _upright(right: Vector3, up: Vector3) -> Basis:
+	var x := (right - up * right.dot(up)).normalized()
+	return Basis(x, up, x.cross(up))
+
+
+## Base com Z em `back` e Y perto de `top`.
+static func _aligned(back: Vector3, top: Vector3) -> Basis:
+	var x := top.cross(back).normalized()
+	return Basis(x, back.cross(x), back)
+
+
+func _save_pose() -> void:
+	_snap = {"torso": torso.transform, "cabeca": head_gear.transform, "arma": gun.transform}
+	for b: String in MAIN_BONES:
+		_snap[b] = sk.get_bone_global_pose(_rest[b][0])
+
+
+## Passa da pose guardada para a atual; k vai de 0 a 1.
+func _mix_pose(k: float, with_gun := true) -> void:
+	var now := {}
+	for b: String in MAIN_BONES:
+		now[b] = sk.get_bone_global_pose(_rest[b][0])
+	for b: String in MAIN_BONES:
+		sk.set_bone_global_pose(_rest[b][0], (_snap[b] as Transform3D).interpolate_with(now[b], k))
+	torso.transform = (_snap.torso as Transform3D).interpolate_with(torso.transform, k)
+	# o equipamento da cabeça gira em torno do pescoço, não da própria origem
+	var at := Transform3D(Basis.IDENTITY, _at("Head") - Vector3(0, pivot, 0))
+	head_gear.transform = ((_snap.cabeca as Transform3D) * at).interpolate_with(head_gear.transform * at, k) * at.affine_inverse()
+	if with_gun:
+		gun.transform = (_snap.arma as Transform3D).interpolate_with(gun.transform, k)
 
 
 ## Um pé em um instante da passada. No apoio ele fica parado no chão enquanto o corpo passa:
 ## bate o calcanhar, assenta e rola até a ponta. `t` vai de 0 a 1 no ciclo.
-func _foot(i: int, t: float, dir: Vector3, cycle: float, duty: float, moving: float, run: float, a: float, kneel: float) -> Dictionary:
+func _foot(i: int, t: float, dir: Vector3, cycle: float, duty: float, moving: float, run: float, a: float, kneel: float, delta: float) -> Dictionary:
 	var side := -1.0 if i == 0 else 1.0
 	var facing := leg_yaw * moving
 	# parado: base na largura dos ombros; mirando, pé esquerdo à frente e direito atrás
@@ -428,6 +641,9 @@ func _foot(i: int, t: float, dir: Vector3, cycle: float, duty: float, moving: fl
 	var still := Vector3(side * width, ankle_h, ahead)
 	var still_yaw := (0.10 if i == 0 else -0.32) * lerpf(0.6, 1.0, a)
 	still = still.lerp(Vector3(side * 0.15 * wide, ankle_h + (0.0 if i == 0 else 0.03), -0.34 if i == 0 else 0.44), kneel)
+	var place := _planted(i, still, still_yaw, kneel, moving, delta)
+	still = place[0]
+	still_yaw = place[1]
 	var down := t < duty
 	var half := duty * cycle * 0.5
 	var along := 0.0
@@ -456,7 +672,40 @@ func _foot(i: int, t: float, dir: Vector3, cycle: float, duty: float, moving: fl
 		lane = Vector3.RIGHT.rotated(Vector3.UP, facing)
 	var walk := lane * side * lerpf(0.085, 0.05, run) * wide + dir * along + fwd * roll.x + Vector3.UP * (ankle_h + lift + roll.y)
 	walk.z += 0.02
-	return {"side": side, "ankle": still.lerp(walk, moving), "tilt": lerpf(-0.95 * kneel if i == 1 else 0.0, tilt, moving), "yaw": lerpf(still_yaw * (1.0 - kneel), facing + side * -0.08, moving), "down": down or moving < 0.5}
+	var yaw := facing + side * -0.08
+	if moving > 0.35: # ao parar, o pé fica onde pisou e depois se ajeita
+		var spot := global_transform * walk
+		_plant[i] = Vector3(spot.x, 0, spot.z)
+		_plant_yaw[i] = global_rotation.y + yaw
+	return {"side": side, "ankle": still.lerp(walk, moving), "tilt": lerpf(-0.95 * kneel if i == 1 else place[2], tilt, moving), "yaw": lerpf(still_yaw * (1.0 - kneel), yaw, moving), "down": down or moving < 0.5}
+
+
+## Pé de quem está parado: fica preso no chão enquanto o corpo gira ou muda de base e,
+## quando a diferença incomoda, dá um passo curto. Devolve posição, giro e inclinação.
+func _planted(i: int, home: Vector3, yaw: float, kneel: float, moving: float, delta: float) -> Array:
+	var turn := global_rotation.y
+	var spot := global_transform * home
+	var far := Vector2(_plant[i].x - spot.x, _plant[i].z - spot.z).length()
+	if kneel > 0.05 or far > 0.9 or _clock <= delta or delta <= 0.0:
+		_plant[i] = Vector3(spot.x, 0, spot.z)
+		_plant_yaw[i] = turn + yaw
+		return [home, yaw, 0.0]
+	var off := absf(wrapf(_plant_yaw[i] - turn - yaw, -PI, PI))
+	if _stepping < 0 and moving < 0.35 and (far > 0.10 or off > 0.42):
+		_stepping = i
+		_step_t = 1.0
+		_step_from = _plant[i]
+		_step_yaw = _plant_yaw[i]
+	var lift := 0.0
+	var tilt := 0.0
+	if _stepping == i:
+		var k := smoothstep(0.0, 1.0, 1.0 - _step_t)
+		_plant[i] = _step_from.lerp(Vector3(spot.x, 0, spot.z), k)
+		_plant_yaw[i] = lerp_angle(_step_yaw, turn + yaw, k)
+		lift = sin(k * PI) * 0.055
+		tilt = -sin(k * PI) * 0.25
+	var here := global_transform.affine_inverse() * Vector3(_plant[i].x, global_position.y, _plant[i].z)
+	return [Vector3(here.x, home.y + lift, here.z), clampf(wrapf(_plant_yaw[i] - turn, -PI, PI), -1.3, 1.3), tilt]
 
 
 # --- pose do esqueleto -------------------------------------------------------------
@@ -476,6 +725,7 @@ static func _frame(a: Vector3, b: Vector3) -> Basis:
 func _set_bone(bone: String, turn: Basis, at: Vector3) -> void:
 	var rest: Array = _rest[bone]
 	sk.set_bone_global_pose(rest[0], Transform3D(_spin.transposed() * turn * _spin * rest[1].basis, _to_sk * at))
+	_turns[bone] = turn
 
 
 func _pose_trunk(pelvis: Transform3D, look_pitch: float, a: float, sidearm: bool) -> void:
@@ -486,16 +736,17 @@ func _pose_trunk(pelvis: Transform3D, look_pitch: float, a: float, sidearm: bool
 	# pescoço: ao mirar, a cabeça desce e avança até a coronha, em vez de a arma vir até ela
 	var flex := (0.16 if sidearm else 0.62) * a
 	var root := tt * (_at("Neck") - base) + Vector3(0.012, -0.018, -0.01) * (0.0 if sidearm else a)
-	var bend := tt.basis * Basis(Vector3.RIGHT, -flex) * Basis(Vector3.BACK, (0.0 if sidearm else -0.16) * a)
+	var turn := _gaze * (1.0 - a)
+	var bend := tt.basis * Basis(Vector3.UP, turn.x * 0.35) * Basis(Vector3.RIGHT, -flex) * Basis(Vector3.BACK, (0.0 if sidearm else -0.16) * a)
 	_set_bone("Neck", bend, root)
 	var neck := root + bend * (_at("Head") - _at("Neck"))
-	var look := Basis.from_euler(Vector3(look_pitch * 0.9 - 0.05, 0, (0.0 if sidearm else -0.17) * a))
+	var look := Basis.from_euler(Vector3(look_pitch * 0.9 - 0.05 + turn.y * 0.7, turn.x, (0.0 if sidearm else -0.17) * a))
 	_set_bone("Head", look, neck)
 	head_gear.transform = Transform3D(look, neck) * Transform3D(Basis.IDENTITY, _at("Head") - base).affine_inverse()
 	eye = neck + look * Vector3(0.032, HEIGHTS[kind] * 0.932 - _at("Head").y, -0.10)
 
 
-func _pose_leg(i: int, hip: Vector3, knee: Vector3, ankle: Vector3, pole: Vector3, tilt: float, yaw: float) -> void:
+func _pose_leg(i: int, hip: Vector3, knee: Vector3, ankle: Vector3, pole: Vector3, foot: Basis) -> void:
 	var n: String = ["Left", "Right"][i]
 	var u := (knee - hip).normalized()
 	var v := (ankle - knee).normalized()
@@ -506,15 +757,20 @@ func _pose_leg(i: int, hip: Vector3, knee: Vector3, ankle: Vector3, pole: Vector
 	var v0 := _at(n + "Foot") - _at(n + "Leg")
 	_set_bone(n + "UpLeg", _turn(u0, u0.cross(Vector3.BACK), u, axis), hip)
 	_set_bone(n + "Leg", _turn(v0, v0.cross(Vector3.BACK), v, axis), knee)
-	_set_bone(n + "Foot", Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, tilt), ankle)
+	_set_bone(n + "Foot", foot, ankle)
 
 
 ## Braço com a mão em `target`: `fingers` é para onde os dedos apontam, `palm` a face da palma.
-func _pose_arm(i: int, sh: Vector3, target: Vector3, fingers: Vector3, palm: Vector3, pole: Vector3) -> void:
-	var n: String = ["Left", "Right"][i]
-	palm = (palm - fingers * palm.dot(fingers)).normalized()
+## Devolve cotovelo e pulso.
+func _pose_arm(i: int, sh: Vector3, target: Vector3, fingers: Vector3, palm: Vector3, pole: Vector3) -> PackedVector3Array:
 	var e := _joint(sh, target, len_arm[0], len_arm[1], pole)
 	var wrist := e + (target - e).limit_length(len_arm[1])
+	_bend_arm(i, sh, e, wrist, fingers, (palm - fingers * palm.dot(fingers)).normalized(), pole)
+	return PackedVector3Array([e, wrist])
+
+
+func _bend_arm(i: int, sh: Vector3, e: Vector3, wrist: Vector3, fingers: Vector3, palm: Vector3, pole: Vector3) -> void:
+	var n: String = ["Left", "Right"][i]
 	var u := (e - sh).normalized()
 	var v := (wrist - e).normalized()
 	var axis := u.cross(-pole).normalized()
