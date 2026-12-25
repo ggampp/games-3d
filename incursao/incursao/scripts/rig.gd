@@ -23,6 +23,12 @@ var fire_size := 0.3
 var swap_t := 0.0
 var phase := 0.0
 var crouch_t := 0.0
+var kneel_t := 0.0
+var leg_yaw := 0.0
+var hip_drop := 0.0
+var eye := Vector3.ZERO ## olho direito, no espaço do personagem
+var sight := 0.1 ## altura da mira acima do punho
+var _clock := 0.0
 var aim_t := 0.0
 var fall_t := 0.0
 var recoil := 0.0
@@ -167,17 +173,18 @@ const TEXTURES := {
 
 
 ## Cada arma: ponta do cano, apoio da mão esquerda, saída da cápsula, tipo de
-## cápsula, distância do corpo ao mirar e tamanho do clarão (mínimo com silenciador).
+## cápsula, distância do corpo ao mirar, tamanho do clarão (mínimo com silenciador)
+## e altura da mira acima do punho.
 const WEAPONS := {
-	"carabina": {"muzzle": Vector3(0, 0.044, -0.545), "foregrip": Vector3(0, 0.008, -0.19), "port": Vector3(0.022, 0.046, -0.06), "shell": "rifle", "reach": 0.29, "flash": 0.26},
-	"fuzil": {"muzzle": Vector3(0, 0.045, -0.69), "foregrip": Vector3(0, 0.012, -0.19), "port": Vector3(0.022, 0.047, -0.06), "shell": "rifle", "reach": 0.29, "flash": 0.3},
-	"metralhadora": {"muzzle": Vector3(0, 0.054, -0.6), "foregrip": Vector3(0, 0.008, -0.235), "port": Vector3(0.03, 0.04, -0.12), "shell": "rifle", "reach": 0.29, "flash": 0.36},
-	"carabina_furtiva": {"muzzle": Vector3(0, 0.05, -0.615), "foregrip": Vector3(0, 0.0, -0.17), "port": Vector3(0.026, 0.046, -0.105), "shell": "rifle", "reach": 0.29, "flash": 0.07},
-	"fuzil_inimigo": {"muzzle": Vector3(0, 0.05, -0.62), "foregrip": Vector3(0, 0.018, -0.18), "port": Vector3(0.024, 0.05, -0.054), "shell": "rifle", "reach": 0.29, "flash": 0.3},
-	"revolver": {"muzzle": Vector3(0, 0.036, -0.24), "foregrip": Vector3(-0.012, -0.05, -0.015), "port": Vector3(0.0, 0.03, -0.06), "shell": "", "reach": 0.42, "flash": 0.32},
-	"pistola": {"muzzle": Vector3(0, 0.052, -0.155), "foregrip": Vector3(-0.012, -0.05, -0.02), "port": Vector3(0.014, 0.056, -0.06), "shell": "pistola", "reach": 0.42, "flash": 0.18},
-	"pistola_silenciada": {"muzzle": Vector3(0, 0.052, -0.295), "foregrip": Vector3(-0.012, -0.05, -0.02), "port": Vector3(0.014, 0.056, -0.06), "shell": "pistola", "reach": 0.42, "flash": 0.05},
-	"escopeta": {"muzzle": Vector3(0, 0.05, -0.565), "foregrip": Vector3(0, 0.0, -0.24), "port": Vector3(0.022, 0.046, -0.07), "shell": "cartucho", "reach": 0.29, "flash": 0.5},
+	"carabina": {"muzzle": Vector3(0, 0.044, -0.545), "foregrip": Vector3(0, 0.008, -0.19), "port": Vector3(0.022, 0.046, -0.06), "shell": "rifle", "reach": 0.29, "flash": 0.26, "sight": 0.105},
+	"fuzil": {"muzzle": Vector3(0, 0.045, -0.69), "foregrip": Vector3(0, 0.012, -0.19), "port": Vector3(0.022, 0.047, -0.06), "shell": "rifle", "reach": 0.29, "flash": 0.3, "sight": 0.115},
+	"metralhadora": {"muzzle": Vector3(0, 0.054, -0.6), "foregrip": Vector3(0, 0.008, -0.235), "port": Vector3(0.03, 0.04, -0.12), "shell": "rifle", "reach": 0.29, "flash": 0.36, "sight": 0.115},
+	"carabina_furtiva": {"muzzle": Vector3(0, 0.05, -0.615), "foregrip": Vector3(0, 0.0, -0.17), "port": Vector3(0.026, 0.046, -0.105), "shell": "rifle", "reach": 0.29, "flash": 0.07, "sight": 0.155},
+	"fuzil_inimigo": {"muzzle": Vector3(0, 0.05, -0.62), "foregrip": Vector3(0, 0.018, -0.18), "port": Vector3(0.024, 0.05, -0.054), "shell": "rifle", "reach": 0.29, "flash": 0.3, "sight": 0.115},
+	"revolver": {"muzzle": Vector3(0, 0.036, -0.24), "foregrip": Vector3(-0.012, -0.05, -0.015), "port": Vector3(0.0, 0.03, -0.06), "shell": "", "reach": 0.42, "flash": 0.32, "sight": 0.06},
+	"pistola": {"muzzle": Vector3(0, 0.052, -0.155), "foregrip": Vector3(-0.012, -0.05, -0.02), "port": Vector3(0.014, 0.056, -0.06), "shell": "pistola", "reach": 0.42, "flash": 0.18, "sight": 0.075},
+	"pistola_silenciada": {"muzzle": Vector3(0, 0.052, -0.295), "foregrip": Vector3(-0.012, -0.05, -0.02), "port": Vector3(0.014, 0.056, -0.06), "shell": "pistola", "reach": 0.42, "flash": 0.05, "sight": 0.075},
+	"escopeta": {"muzzle": Vector3(0, 0.05, -0.565), "foregrip": Vector3(0, 0.0, -0.24), "port": Vector3(0.022, 0.046, -0.07), "shell": "cartucho", "reach": 0.29, "flash": 0.5, "sight": 0.085},
 }
 
 
@@ -191,6 +198,7 @@ func set_weapon(model: String, quick := false) -> void:
 	shell = w.shell
 	reach = w.reach
 	fire_size = w.flash
+	sight = w.sight
 	swap_t = 0.0 if quick else 1.0
 
 
@@ -272,47 +280,127 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 	fall_t = move_toward(fall_t, 1.0 if fallen else 0.0, delta * 3.5)
 	recoil = move_toward(recoil, 0.0, delta * 0.6)
 	swap_t = move_toward(swap_t, 0.0, delta * 2.6)
-	var stride := lerpf(0.75, 1.45, clampf((speed - 2.0) / 4.5, 0.0, 1.0))
-	phase = fmod(phase + speed * delta * PI / stride, TAU)
-	var moving := clampf(speed / 1.2, 0.0, 1.0)
-	var run := clampf((speed - 3.8) / 2.5, 0.0, 1.0)
+	_clock += delta
+	var moving := clampf(speed / 0.9, 0.0, 1.0)
+	var run := clampf((speed - 3.9) / 1.8, 0.0, 1.0)
+	var a := smoothstep(0.0, 1.0, aim_t)
+	kneel_t = move_toward(kneel_t, 1.0 if crouch and speed < 0.3 else 0.0, delta * 3.5)
+	var kneel := smoothstep(0.0, 1.0, kneel_t)
 	rotation.x = fall_t * PI * 0.5
 	position.y = fall_t * 0.17
-	var hip_y := lerpf(pivot - 0.012, pivot * 0.62, crouch_t) + absf(sin(phase)) * 0.035 * moving - 0.05 * run - 0.02 * moving
-	var lean := 0.03 + 0.22 * run + 0.28 * crouch_t - 0.12 * aim_t * crouch_t
-	var blade := 0.42 # mirando, o tronco gira de lado
-	torso.position = Vector3(0, hip_y, 0.05 * crouch_t)
-	torso.rotation = Vector3(-lean, sin(phase) * 0.09 * moving * (1.0 - aim_t) - blade * aim_t, 0)
-	var tt := torso.transform
+
+	# pernas viradas para onde se anda, tronco para onde se mira; para trás, anda de ré
 	var dir := Vector3(vel_local.x, 0, vel_local.z) / maxf(speed, 0.001)
-	var amp := minf(speed * 0.13, 0.46) * moving
+	var heading := atan2(-dir.x, -dir.z) if speed > 0.3 else 0.0
+	if absf(heading) > 1.9:
+		heading = wrapf(heading + PI, -PI, PI)
+	leg_yaw = lerpf(leg_yaw, clampf(heading, -1.15, 1.15), 1.0 - exp(-delta * 9.0))
+
+	# passada: distância de um ciclo (dois passos) e parte dele com o pé no chão
+	var cycle := (0.55 + 0.385 * speed) * lerpf(1.0, 0.86, a) * lerpf(1.0, 0.8, crouch_t)
+	var duty := lerpf(0.6, 0.36, clampf((speed - 2.0) / 3.5, 0.0, 1.0))
+	phase = fposmod(phase + speed * delta / cycle, 1.0)
+	var feet: Array[Dictionary] = []
 	for i in 2:
-		var sx := -1.0 if i == 0 else 1.0
-		var ph := phase + i * PI
-		var hip := tt * hips[i]
-		var rest := Vector3(sx * lerpf(0.12, 0.16, crouch_t) * wide, ankle_h, (-0.2 if i == 0 else 0.24) * crouch_t * (1.0 - moving))
-		var ankle := rest + dir * sin(ph) * amp + Vector3.UP * maxf(0.0, cos(ph)) * lerpf(0.10, 0.30, run) * moving
-		var pole := Vector3(sx * 0.2, 0.1, -1)
-		var k := _joint(hip, ankle, len_leg[0], len_leg[1], pole)
-		ankle = k + (ankle - k).limit_length(len_leg[1])
-		var tilt := -maxf(0.0, -sin(ph)) * 0.6 * moving
-		_pose_leg(i, hip, k, ankle, pole, tilt)
-	# arma: no ombro ao mirar, cruzada no peito em repouso
-	var straight := Transform3D(Basis(Vector3.RIGHT, -lean), torso.position)
-	var high := straight * Vector3(0.10 + 0.05 * wide, 0.485, -reach + recoil)
-	var low := tt * Vector3(0.14, 0.24, -0.27)
+		feet.append(_foot(i, fposmod(phase + i * 0.5, 1.0), dir, cycle, duty, moving, run, a, kneel))
+
+	# quadril: base flexionada ao mirar; nunca mais alto do que a perna de apoio alcança
+	var bend := 0.02 + 0.065 * a + 0.03 * moving + 0.03 * run
+	var hip_y := lerpf(pivot - bend, pivot * 0.64, crouch_t)
+	hip_y = lerpf(hip_y, pivot * 0.545, kneel)
+	var reach_leg: float = (len_leg[0] + len_leg[1]) * 0.985
+	for f in feet:
+		if f.down:
+			var flat := Vector2(f.ankle.x - f.side * absf(hips[0].x), f.ankle.z).length()
+			hip_y = minf(hip_y, f.ankle.y + sqrt(maxf(0.05, reach_leg * reach_leg - flat * flat)) - hips[0].y)
+	hip_y += run * 0.035 * absf(sin(phase * TAU))
+	hip_drop = hip_y if _clock < 0.1 else lerpf(hip_drop, hip_y, 1.0 - exp(-delta * 22.0))
+	var step := sin(phase * TAU) * moving
+	var breath := sin(_clock * 1.7) * 0.006 * (1.0 - moving)
+	var lean := 0.03 + 0.14 * a * (1.0 - 0.4 * kneel) + 0.23 * run + 0.22 * crouch_t * (1.0 - moving * 0.2) * (1.0 - 0.75 * kneel) + breath
+	lean -= 0.05 * moving * a * maxf(0.0, dir.z) # recuando, não se joga para a frente
+	var sidearm := reach > 0.35
+	var blade := 0.06 if sidearm else 0.32 # quase de frente para o alvo
+	var hip_yaw := leg_yaw * 0.45 + step * 0.10 * (1.0 - 0.6 * a)
+	torso.position = Vector3(step * 0.018 * (1.0 - 0.7 * a), hip_drop, 0.05 * crouch_t - 0.03 * a)
+	torso.rotation = Vector3(-lean, -step * 0.07 * (1.0 - a) - blade * a, 0)
+	var tt := torso.transform
+	var pelvis := Transform3D(Basis(Vector3.UP, hip_yaw) * Basis(Vector3.RIGHT, -lean * 0.4), torso.position)
+	_pose_trunk(pelvis, pitch * a, a, sidearm)
+	for i in 2:
+		var f: Dictionary = feet[i]
+		var hip := pelvis * hips[i]
+		var pole := Vector3(f.side * 0.16, 0.1, -1).rotated(Vector3.UP, f.yaw)
+		if i == 1: # joelho direito no chão
+			pole = pole.lerp(Vector3(0.12, -1, -0.25), kneel)
+		var k := _joint(hip, f.ankle, len_leg[0], len_leg[1], pole)
+		_pose_leg(i, hip, k, k + (f.ankle - k).limit_length(len_leg[1]), pole, f.tilt, f.yaw)
+
+	# arma: coronha no ombro e luneta na altura do olho ao mirar; baixa e pronta ao andar;
+	# atravessada no peito, cano para cima, ao correr
+	var sway := Vector3(step * 0.004, sin(phase * TAU * 2.0) * 0.003 * moving, 0)
+	var high := Vector3(eye.x, eye.y - sight, torso.position.z - 0.045 - reach + recoil) + sway
+	if not sidearm: # coronha na cavidade do ombro; a mira pode ficar um dedo abaixo do olho
+		var pocket := tt * shoulders[1]
+		high = Vector3(eye.x + 0.028, minf(high.y, pocket.y + 0.055), pocket.z - 0.075 - reach + recoil) + sway
+	high += Vector3(0, sin(pitch) * 0.12, (1.0 - cos(pitch)) * 0.2) * a
+	var low := tt * Vector3(0.135, 0.33, -0.235 if not sidearm else -0.30)
+	var port_arms := tt * Vector3(0.15, 0.25, -0.27)
 	var qa := Quaternion(Basis.from_euler(Vector3(pitch, 0, 0)))
-	var ql := Quaternion(Basis.from_euler(Vector3(-0.45, 0.75, 0)))
-	var a := smoothstep(0.0, 1.0, aim_t)
-	gun.transform = Transform3D(Basis(ql.slerp(qa, a)), low.lerp(high, a))
+	var ql := Quaternion(Basis.from_euler(Vector3(-0.72 + breath * 2.0, 0.36 - step * 0.05, 0)))
+	var qr := Quaternion(Basis.from_euler(Vector3(0.62, 0.95 - step * 0.12, 0)))
+	var carry := smoothstep(0.0, 1.0, run) if not sidearm else 0.0
+	gun.transform = Transform3D(Basis(ql.slerp(qr, carry).slerp(qa, a)), low.lerp(port_arms, carry).lerp(high, a))
 	if swap_t > 0.0: # troca de arma: sobe da altura do cinto
 		var dip := swap_t * swap_t
 		gun.transform = gun.transform * Transform3D(Basis(Vector3.RIGHT, -0.9 * dip), Vector3.ZERO)
 		gun.position += Vector3(0.02, -0.30 * dip, 0.08 * dip)
-	_pose_trunk(pitch * a)
-	for i in 2:
-		var sx := -1.0 if i == 0 else 1.0
-		_pose_arm(i, tt * shoulders[i], Vector3(sx * 0.6, -1.0, 0.25))
+	# cotovelos para baixo, junto ao corpo
+	_pose_arm(0, tt * shoulders[0], Vector3(-0.35, -1.0, 0.1))
+	_pose_arm(1, tt * shoulders[1], Vector3(0.42, -1.0, 0.3))
+
+
+## Um pé em um instante da passada. No apoio ele fica parado no chão enquanto o corpo passa:
+## bate o calcanhar, assenta e rola até a ponta. `t` vai de 0 a 1 no ciclo.
+func _foot(i: int, t: float, dir: Vector3, cycle: float, duty: float, moving: float, run: float, a: float, kneel: float) -> Dictionary:
+	var side := -1.0 if i == 0 else 1.0
+	var facing := leg_yaw * moving
+	# parado: base na largura dos ombros; mirando, pé esquerdo à frente e direito atrás
+	var width := lerpf(lerpf(0.115, 0.15, a), 0.15, crouch_t) * wide
+	var ahead := lerpf(-0.04 if i == 0 else 0.05, -0.19 if i == 0 else 0.17, a)
+	ahead = lerpf(ahead, -0.2 if i == 0 else 0.22, crouch_t)
+	var still := Vector3(side * width, ankle_h, ahead)
+	var still_yaw := (0.10 if i == 0 else -0.32) * lerpf(0.6, 1.0, a)
+	still = still.lerp(Vector3(side * 0.15 * wide, ankle_h + (0.0 if i == 0 else 0.03), -0.34 if i == 0 else 0.44), kneel)
+	var down := t < duty
+	var half := duty * cycle * 0.5
+	var along := 0.0
+	var lift := 0.0
+	var tilt := 0.0
+	var back := dir.z > 0.35
+	if down:
+		var k := t / duty
+		along = lerpf(half, -half, k)
+		if back: # de ré, apoia a ponta e rola até o calcanhar
+			tilt = -0.35 * (1.0 - smoothstep(0.0, 0.35, k)) + 0.22 * smoothstep(0.75, 1.0, k)
+		else:
+			tilt = 0.30 * (1.0 - smoothstep(0.0, 0.22, k)) * (1.0 - 0.6 * run) - 0.62 * smoothstep(0.55, 1.0, k)
+	else:
+		var k := (t - duty) / (1.0 - duty)
+		var e := k * k * (3.0 - 2.0 * k)
+		along = lerpf(-half, half, e)
+		lift = sin(PI * minf(1.0, k * 1.08)) * lerpf(lerpf(0.10, 0.07, a), 0.26, run)
+		tilt = lerpf(0.22, -0.35, k) if back else lerpf(-0.62 - 0.4 * run, 0.30 * (1.0 - 0.6 * run), smoothstep(0.0, 0.85, k))
+	# ao rolar na ponta ou no calcanhar, o tornozelo sobe e avança
+	var ball := 0.13 if tilt < 0.0 else -0.05
+	var roll := Vector2(ball * (1.0 - cos(tilt)) , absf(sin(tilt) * ball))
+	var fwd := Vector3.FORWARD.rotated(Vector3.UP, facing)
+	var lane := Vector3(-dir.z, 0, dir.x) if not back else Vector3(dir.z, 0, -dir.x) # à direita do movimento
+	if absf(dir.x) > 0.8: # de lado, cada pé guarda parte do seu lado
+		lane = Vector3.RIGHT.rotated(Vector3.UP, facing)
+	var walk := lane * side * lerpf(0.085, 0.05, run) * wide + dir * along + fwd * roll.x + Vector3.UP * (ankle_h + lift + roll.y)
+	walk.z += 0.02
+	return {"side": side, "ankle": still.lerp(walk, moving), "tilt": lerpf(-0.95 * kneel if i == 1 else 0.0, tilt, moving), "yaw": lerpf(still_yaw * (1.0 - kneel), facing + side * -0.08, moving), "down": down or moving < 0.5}
 
 
 # --- pose do esqueleto -------------------------------------------------------------
@@ -334,26 +422,35 @@ func _set_bone(bone: String, turn: Basis, at: Vector3) -> void:
 	sk.set_bone_global_pose(rest[0], Transform3D(_spin.transposed() * turn * _spin * rest[1].basis, _to_sk * at))
 
 
-func _pose_trunk(look_pitch: float) -> void:
+func _pose_trunk(pelvis: Transform3D, look_pitch: float, a: float, sidearm: bool) -> void:
 	var base := Vector3(0, pivot, 0)
-	_set_bone("Hips", torso.transform.basis, torso.transform * (_at("Hips") - base))
-	# a cabeça compensa a inclinação do tronco e olha para onde se mira
-	var neck: Vector3 = torso.transform * (_at("Head") - base)
-	var look := Basis.from_euler(Vector3(look_pitch * 0.8 - 0.04, 0, -0.10 * aim_t))
+	var tt := torso.transform
+	_set_bone("Hips", pelvis.basis, pelvis * (_at("Hips") - base))
+	_set_bone("Spine", tt.basis, tt * (_at("Spine") - base))
+	# pescoço: ao mirar, a cabeça desce e avança até a coronha, em vez de a arma vir até ela
+	var flex := (0.16 if sidearm else 0.62) * a
+	var root := tt * (_at("Neck") - base) + Vector3(0.012, -0.018, -0.01) * (0.0 if sidearm else a)
+	var bend := tt.basis * Basis(Vector3.RIGHT, -flex) * Basis(Vector3.BACK, (0.0 if sidearm else -0.16) * a)
+	_set_bone("Neck", bend, root)
+	var neck := root + bend * (_at("Head") - _at("Neck"))
+	var look := Basis.from_euler(Vector3(look_pitch * 0.9 - 0.05, 0, (0.0 if sidearm else -0.17) * a))
 	_set_bone("Head", look, neck)
 	head_gear.transform = Transform3D(look, neck) * Transform3D(Basis.IDENTITY, _at("Head") - base).affine_inverse()
+	eye = neck + look * Vector3(0.032, HEIGHTS[kind] * 0.932 - _at("Head").y, -0.10)
 
 
-func _pose_leg(i: int, hip: Vector3, knee: Vector3, ankle: Vector3, pole: Vector3, tilt: float) -> void:
+func _pose_leg(i: int, hip: Vector3, knee: Vector3, ankle: Vector3, pole: Vector3, tilt: float, yaw: float) -> void:
 	var n: String = ["Left", "Right"][i]
 	var u := (knee - hip).normalized()
 	var v := (ankle - knee).normalized()
 	var axis := u.cross(-pole).normalized()
+	if u.cross(v).length() > 0.08: # joelho dobrado: o próprio plano da perna, que não inverte
+		axis = u.cross(v).normalized()
 	var u0 := _at(n + "Leg") - _at(n + "UpLeg")
 	var v0 := _at(n + "Foot") - _at(n + "Leg")
 	_set_bone(n + "UpLeg", _turn(u0, u0.cross(Vector3.BACK), u, axis), hip)
 	_set_bone(n + "Leg", _turn(v0, v0.cross(Vector3.BACK), v, axis), knee)
-	_set_bone(n + "Foot", Basis(Vector3.RIGHT, tilt), ankle)
+	_set_bone(n + "Foot", Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, tilt), ankle)
 
 
 func _pose_arm(i: int, sh: Vector3, pole: Vector3) -> void:

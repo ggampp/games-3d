@@ -85,6 +85,35 @@ func _ready() -> void:
 		await shot("7b_clarao")
 		Game.player.process_mode = Node.PROCESS_MODE_INHERIT
 		Input.action_release("aim")
+	# andando e atirando, de verdade: para a frente, de lado e de ré
+	for m: Array in [["7c_avanca", "forward"], ["7d_lado", "right"], ["7e_recua", "back"]]:
+		if not wanted(m[0]):
+			continue
+		for e in Game.enemies:
+			e.process_mode = Node.PROCESS_MODE_DISABLED
+		Game.switch_to(Game.squad[1])
+		place(0, Vector3(20, 0, 90), 0.0)
+		place(2, Vector3(20, 0, 92), 0.0)
+		place(1, Vector3(3.5, 0, -30.5), 0.0)
+		Game.player.crouching = false
+		Game.camera.yaw = 0.0
+		Input.action_press("aim")
+		Input.action_press("fire")
+		Input.action_press(m[1])
+		await secs(1.0)
+		var spy := Camera3D.new() # câmera de lado, só para a foto
+		spy.fov = 40
+		add_child(spy)
+		var at := Game.player.global_position + Vector3(0, 0.95, 0)
+		spy.look_at_from_position(at + Vector3(4.2, 0.4, -1.6), at)
+		spy.make_current()
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://shots/%s.png" % m[0])
+		for x: String in ["aim", "fire", m[1]]:
+			Input.action_release(x)
+		spy.queue_free()
+		Game.camera.cam.make_current()
 	# armas secundárias em ação, vistas de lado
 	var n := 0
 	for i: int in [0, 1, 2]:

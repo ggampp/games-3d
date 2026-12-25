@@ -95,6 +95,29 @@ func _rules() -> void:
 	check("rotas de patrulha caminháveis", stuck.is_empty(), stuck.size())
 	remove_enemies()
 
+	# o pé de apoio fica parado no chão enquanto o corpo anda
+	for v: Vector3 in [Vector3(0, 0, -2.2), Vector3(0, 0, -3.4), Vector3(2.2, 0, 0), Vector3(0, 0, 2.2)]:
+		var r := Rig.new()
+		add_child(r)
+		r.setup("lider")
+		r.set_weapon("fuzil", true)
+		var walked := Vector3.ZERO
+		var planted := Vector3.INF
+		var slip := 0.0
+		for i in 240:
+			r.update(1.0 / 60.0, v, false, true, 0.0, false)
+			walked += v / 60.0
+			var duty := 0.6 if v.length() < 3.0 else 0.504
+			if i < 90 or r.phase < duty * 0.3 or r.phase > duty * 0.5: # pé esquerdo assentado
+				planted = Vector3.INF
+				continue
+			var foot := walked + r.body.transform * r.sk.get_bone_global_pose(r.sk.find_bone("mixamorig_LeftFoot")).origin
+			if planted == Vector3.INF:
+				planted = foot
+			slip = maxf(slip, foot.distance_to(planted))
+		check("pé firme no chão a %s" % v, slip < 0.03, slip)
+		r.free()
+
 	# equipe acompanha
 	var lead := Game.player
 	Game.camera.yaw = 0.0

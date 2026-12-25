@@ -39,6 +39,7 @@ Com o executável de console do Godot, nesta pasta:
 - Regras: `--headless --fixed-fps 60 --path . res://tests/playtest.tscn`
 - Robô joga a missão: o mesmo comando com `-- bot 1` no fim (o número muda a partida)
 - Teclado e mouse: `--path . res://tests/input.tscn`
+- Poses de tiro e passada, quadro a quadro: `--path . res://tests/poses.tscn`
 - Personagens de perto: `--path . res://tests/armas.tscn`
 - Objetos do cenário de perto: `--path . res://tests/cenario.tscn`
 - Custo de cada parte do cenário, na mesma cena: `--path . res://tests/custo.tscn`
