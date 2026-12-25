@@ -3,8 +3,9 @@ extends Node
 
 signal message(text: String, secs: float)
 signal ended(victory: bool, reason: String)
+signal fired(from: Vector3, to: Vector3) ## tiro de quem o jogador controla
 
-enum Phase { LOCATE, DATA, EXTRACT, ENDED }
+enum Phase { LOCATE, DATA, EXTRACT, ENDED, RANGE }
 
 const L_WORLD := 1
 const L_SQUAD := 2
@@ -119,6 +120,7 @@ func objective_text() -> String:
 		Phase.LOCATE: return "Localize o acampamento inimigo"
 		Phase.DATA: return "Recupere os dados na tenda de comando"
 		Phase.EXTRACT: return "Chegue à clareira de extração"
+		Phase.RANGE: return "Campo de tiro"
 	return ""
 
 
@@ -165,6 +167,7 @@ func noise(pos: Vector3, radius: float) -> void:
 func squad_shot(shooter: Operative, from: Vector3, to: Vector3) -> void:
 	if shooter == player:
 		player_shot_ago = 0.0
+		fired.emit(from, to)
 	noise(from, shooter.weapon.noise)
 	var radius := shooter.suppress_radius()
 	for e in enemies:

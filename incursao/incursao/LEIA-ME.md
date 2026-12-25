@@ -35,6 +35,17 @@ Protótipo em terceira pessoa para um jogador, feito no Godot 4.7. Para jogar, a
 - Cenário que quebra: `scripts/breakables.gd`. A tabela `KINDS` diz quanto cada coisa aguenta (um tiro de fuzil tira uns 30) e `PIECES`, em quantos pedaços se parte. Árvore tomba e deixa o toco; a ponte não quebra, para a missão nunca ficar sem caminho
 - `scripts/hud.gd`: interface; `scripts/controls.gd`: teclas
 
+## Campo de tiro
+
+No título ou na pausa, a tecla T abre o campo de tiro, com munição à vontade.
+
+- F troca o objeto da mesa de testes (18 opções, de garrafa a jipe) e G a distância: 10, 25, 50, 75 ou 90 m
+- T passa para a próxima arma (Shift + T volta), B abre o arsenal e 1, 2, 3 trocam o personagem. O que você escolhe aqui não muda as armas da missão
+- Enter repõe tudo e zera o placar
+- O placar mostra dano, distância, resistência que falta, precisão da arma, pontos e agrupamento no papel, e quantos tiros cada arma levou para quebrar cada coisa
+- Código em `scripts/shooting_range.gd`; a lista `OBJECTS` define os objetos
+- Os 12 objetos novos são modelados por `models/fontes/campo/modelos.py`, com texturas geradas no Muse (`models/fontes/campo/tex/`)
+
 ## Testes
 
 Com o executável de console do Godot, nesta pasta:
@@ -45,6 +56,7 @@ Com o executável de console do Godot, nesta pasta:
 - Quedas e movimentação, quadro a quadro: `--path . res://tests/quedas.tscn` e `--path . res://tests/andar.tscn` (a queda está em `scripts/ragdoll.gd`)
 - Braços e mãos nas armas, de quatro lados: `--path . res://tests/maos.tscn` (com `-- lider perto`, só as mãos do Líder; em `scripts/rig.gd`, `FRONT` afasta o pulso do colete e `ELBOWS` abre os cotovelos)
 - Recarga de cada arma, quadro a quadro: `--path . res://tests/recarga.tscn` (com `-- fuzil glock`, só essas; o gesto está em `scripts/reload.gd`)
+- Campo de tiro: fotos com `--path . res://tests/campo.tscn`; troca de fase com teclas reais e FPS com `--path . res://tests/troca.tscn`
 - Cenário quebrando, quadro a quadro: `--path . res://tests/quebra.tscn` (com `-- arvore caixa`, só essas coisas)
 - Poses de tiro e passada, quadro a quadro: `--path . res://tests/poses.tscn`
 - Personagens de perto: `--path . res://tests/armas.tscn`

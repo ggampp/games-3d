@@ -178,6 +178,9 @@ func _player(delta: float) -> void:
 		start_reload()
 	if Input.is_action_just_pressed("ability"):
 		use_ability()
+	if Game.phase == Game.Phase.RANGE: # F e G escolhem o objeto e a distância
+		_update_interaction(delta)
+		return
 	if Input.is_action_just_pressed("order"):
 		give_order()
 	if Input.is_action_just_pressed("hold"):

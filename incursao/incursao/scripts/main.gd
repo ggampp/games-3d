@@ -4,6 +4,7 @@ extends Node3D
 enum Screen { TITLE, PLAY, PAUSE, END, ARSENAL }
 
 static var skip_title := false
+static var mode := "missao" ## ou "campo", o campo de tiro
 
 var screen := Screen.TITLE
 var auto := false ## ligado pelos testes: não captura o mouse
@@ -25,7 +26,7 @@ func _ready() -> void:
 	var sim := Node3D.new()
 	sim.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(sim)
-	var world := World.new()
+	var world: World = ShootingRange.new() if mode == "campo" else World.new()
 	Game.world = world
 	sim.add_child(world)
 	world.build()
@@ -33,11 +34,13 @@ func _ready() -> void:
 	for kind: String in ["batedora", "lider", "pesado"]:
 		var o := Operative.new()
 		o.init(kind)
-		o.position = World.START + Vector3((i - 1) * 1.8, 0.05, 0.0 if i == 1 else 1.5)
+		o.position = world.start + Vector3((i - 1) * 1.8, 0.05, 0.0 if i == 1 else 1.5)
 		sim.add_child(o)
 		Game.squad.append(o)
 		i += 1
 	Game.player = Game.squad[1]
+	if mode == "campo":
+		Game.phase = Game.Phase.RANGE
 	world.spawn_garrison()
 	var cam := CameraRig.new()
 	sim.add_child(cam)
@@ -94,6 +97,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		Screen.TITLE:
 			if event.is_action_pressed("arsenal"):
 				_open_arsenal()
+			elif event.is_action_pressed("range"):
+				_go("campo")
 			elif go:
 				play()
 		Screen.ARSENAL:
@@ -105,6 +110,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				play()
 			elif event.is_action_pressed("reload"):
 				_restart()
+			elif event.is_action_pressed("range"):
+				_go("campo" if mode == "missao" else "missao")
 			elif event is InputEventKey and event.pressed and event.physical_keycode == KEY_F10:
 				get_tree().quit()
 		Screen.END:
@@ -113,6 +120,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		Screen.PLAY:
 			if event.is_action_pressed("pause"):
 				_pause()
+			if mode == "campo":
+				_range_input(event)
 			if event.is_action_pressed("swap") and Game.player.active():
 				Game.player.swap_weapon()
 			for i in 3:
@@ -125,6 +134,32 @@ func _unhandled_input(event: InputEvent) -> void:
 					if o.active():
 						Game.switch_to(o)
 						break
+
+
+## Teclas que só existem no campo de tiro.
+func _range_input(event: InputEvent) -> void:
+	var field := Game.world as ShootingRange
+	if event.is_action_pressed("arsenal"):
+		get_tree().paused = true
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_open_arsenal()
+	elif event.is_action_pressed("order"):
+		field.set_pad(1)
+	elif event.is_action_pressed("hold"):
+		field.set_pad(0, 1)
+	elif event.is_action_pressed("confirm"):
+		field.reset_all()
+	elif event.is_action_pressed("range"):
+		pick_slot = Game.player.slot
+		choose(Game.squad.find(Game.player), -1 if Input.is_action_pressed("run") else 1)
+
+
+## Troca de fase. Para a missão, volta pelo título.
+func _go(where: String) -> void:
+	mode = where
+	skip_title = where == "campo"
+	get_tree().paused = false
+	get_tree().reload_current_scene()
 
 
 func _open_arsenal() -> void:
@@ -151,6 +186,8 @@ func _arsenal_input(event: InputEvent) -> void:
 		choose(pick, step)
 	if event.is_action_pressed("confirm") or event.is_action_pressed("pause") or event.is_action_pressed("arsenal"):
 		screen = _from
+		if _from == Screen.PLAY:
+			play()
 
 
 ## Passa para a próxima arma (ou anterior) de um personagem e já a coloca nas mãos dele.
@@ -159,7 +196,7 @@ func choose(who: int, step: int) -> void:
 	Arsenal.cycle(o.id, step, pick_slot)
 	o.equip()
 	Sfx.play("troca", 6.0)
-	if not auto:
+	if not auto and mode == "missao": # no campo é só teste: não muda o que se leva para a missão
 		Arsenal.save()
 
 

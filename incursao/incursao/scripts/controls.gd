@@ -8,7 +8,7 @@ const KEYS := {
 	"swap": [KEY_X], "reload": [KEY_R], "ability": [KEY_Q], "interact": [KEY_E],
 	"order": [KEY_F], "hold": [KEY_G],
 	"char_1": [KEY_1], "char_2": [KEY_2], "char_3": [KEY_3], "char_next": [KEY_TAB],
-	"arsenal": [KEY_B],
+	"arsenal": [KEY_B], "range": [KEY_T],
 	"pause": [KEY_ESCAPE], "confirm": [KEY_ENTER, KEY_SPACE],
 }
 const BUTTONS := {"fire": [MOUSE_BUTTON_LEFT], "aim": [MOUSE_BUTTON_RIGHT], "swap": [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]}

@@ -24,6 +24,7 @@ const PATHS := [
 	[Vector2(12, -50), Vector2(28, -62), Vector2(40, -78), Vector2(48, -92)],
 ]
 
+var start := START ## onde a equipe começa
 var rng := RandomNumberGenerator.new()
 var noise_tex: NoiseTexture2D
 var nav: NavigationRegion3D
@@ -37,11 +38,13 @@ var rope_posts: Array[Node] = []
 var _mats := {}
 var _last_prop: Node3D
 var breaks: Breakables
+var env: Environment
 var _mask_img: Image
 var _mask_tex: ImageTexture
 
 
-func build() -> void:
+## Ruído, navegação e o sistema de quebra, comuns a todas as fases.
+func _begin() -> void:
 	rng.seed = 20
 	var noise := FastNoiseLite.new()
 	noise.frequency = 0.02
@@ -56,6 +59,10 @@ func build() -> void:
 	add_child(nav)
 	breaks = Breakables.new()
 	add_child(breaks)
+
+
+func build() -> void:
+	_begin()
 	_light()
 	_ground()
 	_river()
@@ -177,7 +184,7 @@ func _light() -> void:
 	sky_mat.ground_bottom_color = Color(0.5, 0.48, 0.3)
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
-	var env := Environment.new()
+	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -197,16 +204,24 @@ func _light() -> void:
 	add_child(we)
 
 
+## Quanto o chão é de terra batida em um ponto: 0 mata, 1 trilha.
+func _mask_at(p: Vector2) -> float:
+	var v := 1.0 - smoothstep(1.2, 4.0, path_dist(p))
+	v = maxf(v, 0.8 * (1.0 - smoothstep(12.0, CAMP_R, p.distance_to(Vector2(CAMP.x, CAMP.z)))))
+	v = maxf(v, 0.7 * (1.0 - smoothstep(4.0, 10.0, p.distance_to(Vector2(EXTRACTION.x, EXTRACTION.z)))))
+	return maxf(v, 1.0 - smoothstep(0.5, 3.0, absf(p.y - 10.0) - 5.0))
+
+
+## Faixas de chão, de z a z; entre elas passa o rio.
+func _slabs() -> Array:
+	return [Vector2(BANK_S, 130.0), Vector2(-130.0, BANK_N)]
+
+
 func _ground() -> void:
 	var img := Image.create(180, 260, false, Image.FORMAT_R8)
 	for y in 260:
 		for x in 180:
-			var p := Vector2(x + 0.5 - 90.0, y + 0.5 - 130.0)
-			var v := 1.0 - smoothstep(1.2, 4.0, path_dist(p))
-			v = maxf(v, 0.8 * (1.0 - smoothstep(12.0, CAMP_R, p.distance_to(Vector2(CAMP.x, CAMP.z)))))
-			v = maxf(v, 0.7 * (1.0 - smoothstep(4.0, 10.0, p.distance_to(Vector2(EXTRACTION.x, EXTRACTION.z)))))
-			v = maxf(v, 1.0 - smoothstep(0.5, 3.0, absf(p.y - 10.0) - 5.0))
-			img.set_pixel(x, y, Color(v, 0, 0))
+			img.set_pixel(x, y, Color(_mask_at(Vector2(x + 0.5 - 90.0, y + 0.5 - 130.0)), 0, 0))
 	var gm := ShaderMaterial.new()
 	gm.shader = load("res://shaders/ground.gdshader")
 	var mask := ImageTexture.create_from_image(img)
@@ -215,7 +230,7 @@ func _ground() -> void:
 	gm.set_shader_parameter("path_mask", mask)
 	gm.set_shader_parameter("noise_tex", noise_tex)
 	gm.set_shader_parameter("map_size", MASK_SIZE)
-	for r: Vector2 in [Vector2(BANK_S, 130.0), Vector2(-130.0, BANK_N)]:
+	for r: Vector2 in _slabs():
 		var size := Vector3(180, 4, r.y - r.x)
 		var pos := Vector3(0, -2, (r.x + r.y) * 0.5)
 		_mesh(_box_mesh(size), gm, pos)
@@ -484,7 +499,7 @@ func _rising(n: int, life: float, size: float, c: Color, speed: float, soft: flo
 
 
 func _process(_delta: float) -> void:
-	if is_instance_valid(_fire_light):
+	if _fire_light and is_instance_valid(_fire_light):
 		var t := Time.get_ticks_msec() * 0.001
 		_fire_light.light_energy = 2.3 + 0.45 * sin(t * 11.0) * sin(t * 7.3) + 0.3 * sin(t * 23.0)
 

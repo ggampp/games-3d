@@ -14,6 +14,8 @@ func _ready() -> void:
 	main.auto = true
 	add_child(main)
 	await get_tree().process_frame
+	while not main._to_split.is_empty(): # no jogo, isto acontece na tela de título
+		await get_tree().process_frame
 	main.play()
 	for v: Array in [["trilha", Vector3(0, 0, 90), 0.0], ["acampamento", Vector3(1, 0, -27), 0.0], ["destruicao", Vector3(1, 0, -27), 0.0]]:
 		var only := Array(OS.get_cmdline_user_args()).filter(func(x: String) -> bool: return x != "limite")

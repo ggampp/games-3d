@@ -1,5 +1,8 @@
 class_name Breakables
 extends Node3D
+
+signal struck(rec: Dictionary, at: Vector3, damage: float) ## bala que acertou algo; vazio = chão
+
 ## Cenário que quebra com tiros e explosões. Cada coisa registrada tem uma resistência:
 ## árvore tomba e deixa o toco, caixa e pedra viram pedaços, lona desaba, planta é ceifada.
 ## A malha de navegação não muda: o toco fica no lugar da árvore, e onde havia uma caixa
@@ -22,10 +25,25 @@ const KINDS := {
 	"mesa": {"hp": 420.0, "chip": Color(0.34, 0.32, 0.26), "core": Color(0.25, 0.23, 0.18), "snd": "metal", "dust": Color(0.35, 0.33, 0.30, 0.5)},
 	"municao": {"hp": 200.0, "chip": Color(0.36, 0.36, 0.22), "core": Color(0.30, 0.28, 0.18), "snd": "metal", "dust": Color(0.36, 0.33, 0.25, 0.5)},
 	"mastro": {"hp": 520.0, "chip": Color(0.9, 0.7, 0.35), "core": Color(0.3, 0.3, 0.3), "snd": "metal", "dust": Color(0.4, 0.4, 0.4, 0.4)},
+	# campo de tiro
+	"aco": {"chip": Color(1.0, 0.8, 0.4), "core": Color(0.42, 0.42, 0.42), "snd": "aco", "dust": Color(0.55, 0.55, 0.55, 0.4)},
+	"papel": {"chip": Color(0.88, 0.85, 0.76), "core": Color(0.75, 0.72, 0.62), "snd": "palha", "dust": Color(0.8, 0.78, 0.7, 0.3)},
+	"garrafa": {"hp": 12.0, "chip": Color(0.30, 0.48, 0.28), "core": Color(0.28, 0.45, 0.27), "snd": "vidro", "end": "vidro", "dust": Color(0.6, 0.7, 0.6, 0.25)},
+	"lata": {"hp": 12.0, "chip": Color(0.7, 0.7, 0.68), "core": Color(0.4, 0.4, 0.38), "snd": "lata", "end": "lata", "dust": Color(0.6, 0.6, 0.6, 0.25)},
+	"melancia": {"hp": 26.0, "chip": Color(0.78, 0.14, 0.12), "core": Color(0.80, 0.16, 0.13), "snd": "fruta", "end": "fruta", "dust": Color(0.75, 0.2, 0.18, 0.5)},
+	"vaso": {"hp": 48.0, "chip": Color(0.62, 0.33, 0.20), "core": Color(0.60, 0.33, 0.21), "snd": "barro", "end": "barro", "dust": Color(0.6, 0.42, 0.3, 0.5)},
+	"manequim": {"hp": 340.0, "chip": Color(0.78, 0.66, 0.38), "core": Color(0.72, 0.60, 0.34), "snd": "palha", "end": "queda", "dust": Color(0.7, 0.62, 0.42, 0.5)},
+	"barril": {"hp": 230.0, "chip": Color(1.0, 0.75, 0.35), "core": Color(0.22, 0.20, 0.18), "snd": "metal", "end": "metal", "dust": Color(0.45, 0.3, 0.25, 0.4)},
+	"botijao": {"hp": 150.0, "chip": Color(1.0, 0.75, 0.35), "core": Color(0.25, 0.25, 0.26), "snd": "metal", "end": "metal", "dust": Color(0.4, 0.42, 0.45, 0.4)},
+	"geladeira": {"hp": 430.0, "chip": Color(0.85, 0.84, 0.78), "core": Color(0.45, 0.45, 0.42), "snd": "metal", "end": "quebra", "dust": Color(0.65, 0.64, 0.6, 0.4)},
+	"pneus": {"hp": 1300.0, "chip": Color(0.09, 0.09, 0.09), "core": Color(0.08, 0.08, 0.08), "snd": "borracha", "end": "queda", "dust": Color(0.25, 0.24, 0.22, 0.4)},
+	"tijolos": {"hp": 760.0, "chip": Color(0.58, 0.28, 0.19), "core": Color(0.52, 0.27, 0.19), "snd": "pedra", "end": "racha", "dust": Color(0.62, 0.42, 0.34, 0.65)},
+	"jipe": {"hp": 2600.0, "chip": Color(1.0, 0.75, 0.35), "core": Color(0.2, 0.2, 0.18), "snd": "metal", "end": "metal", "dust": Color(0.4, 0.4, 0.35, 0.4)},
 	"lona": {"hp": 700.0, "chip": Color(0.30, 0.31, 0.20), "core": Color(0.07, 0.07, 0.05), "snd": "terra", "dust": Color(0.45, 0.42, 0.32, 0.4)},
 }
 ## Em quantos pedaços cada modelo se parte e a espessura da casca (0 = maciço).
-const PIECES := {"caixa": [16, 0.05], "sacos": [30, 0.0], "pedra": [26, 0.0], "tronco": [18, 0.12], "fogueira": [14, 0.07], "mesa_radio": [10, 0.03], "caixa_municao": [9, 0.03]}
+const PIECES := {"caixa": [16, 0.05], "sacos": [30, 0.0], "pedra": [26, 0.0], "tronco": [18, 0.12], "fogueira": [14, 0.07], "mesa_radio": [10, 0.03], "caixa_municao": [9, 0.03],
+	"garrafa": [16, 0.006], "melancia": [14, 0.0], "vaso": [13, 0.025], "manequim": [14, 0.0], "barril": [9, 0.012], "botijao": [8, 0.02], "geladeira": [12, 0.035], "pneus": [12, 0.07], "tijolos": [28, 0.0]}
 const BLAST := 5.0 ## explosão contra o cenário vale isto a mais
 const MAX_MARKS := 220
 const MAX_CHIPS := 240
@@ -157,10 +175,12 @@ func hit(body: Object, at: Vector3, normal: Vector3, dir: Vector3, damage: float
 	Fx.puff(at, look.dust)
 	_sound(look.snd, at)
 	if rec.is_empty() or rec.broken:
+		struck.emit(rec, at, damage)
 		return
 	if rec.has("crown") and _dice.randf() < 0.35: # a copa sente a pancada
 		_leaves((rec.xf_crown as Transform3D).origin - Vector3.UP * 0.8, rec.species, 2, 1.2)
 	hurt(rec, damage, dir, at)
+	struck.emit(rec, at, damage)
 
 
 func hurt(rec: Dictionary, damage: float, dir: Vector3, at: Vector3, power := 1.0) -> void:
@@ -180,6 +200,8 @@ func hurt(rec: Dictionary, damage: float, dir: Vector3, at: Vector3, power := 1.
 		"mastro": _topple(rec, flat)
 		"lona": _collapse(rec, flat)
 		"tora": _split_log(rec, flat, power)
+		"lata": _fling(rec, flat, power)
+		"jipe": _burn(rec)
 		_: _shatter(rec, flat, power)
 
 
@@ -704,7 +726,7 @@ func _shatter(rec: Dictionary, dir: Vector3, power: float) -> void:
 	_spray(mid, Vector3.UP, look.chip, 16, 4.5)
 	for i in 4:
 		Fx.puff(mid + Vector3(_dice.randf_range(-0.5, 0.5), _dice.randf_range(-0.3, 0.3), _dice.randf_range(-0.5, 0.5)), look.dust, 6.0, 0.9)
-	_sound({"madeira": "quebra", "terra": "queda", "metal": "quebra", "pedra": "racha"}[look.snd], rec.pos)
+	_sound(look.get("end", {"madeira": "quebra", "terra": "queda", "metal": "quebra", "pedra": "racha"}.get(look.snd, "quebra")), rec.pos)
 	if rec.kind == "fogueira": # brasas voam e sobra fumaça
 		_spray(mid, Vector3.UP, Color(1.0, 0.45, 0.1), 20, 5.0)
 		for i in 6:
@@ -725,6 +747,68 @@ func litter(mesh: Mesh, xf: Transform3D, vel: Vector3) -> void:
 	var tw := n.create_tween()
 	tw.tween_interval(30.0)
 	tw.tween_callback(_sink.bind(n, 0.4))
+
+
+## Lata: sai voando inteira.
+func _fling(rec: Dictionary, dir: Vector3, power: float) -> void:
+	var mi := _mesh_of(rec.node)
+	var mid := mi.mesh.get_aabb().get_center()
+	_chunk(mi.mesh, mid, Transform3D(mi.global_basis, mi.global_transform * mid), (dir * _dice.randf_range(4.0, 6.5) + Vector3.UP * _dice.randf_range(2.5, 4.0)) * power, 14.0)
+	(chunks[-1].node as MeshInstance3D).material_override = mi.get_active_material(0)
+	rec.node.queue_free()
+
+
+## Veículo: fica no lugar, queimado.
+func _burn(rec: Dictionary) -> void:
+	var m: StandardMaterial3D = _mesh_of(rec.node).get_active_material(0).duplicate()
+	m.albedo_color = Color(0.13, 0.12, 0.11)
+	_mesh_of(rec.node).material_override = m
+	for i in 10:
+		get_tree().create_timer(0.3 + i * 0.45).timeout.connect(Fx.puff.bind(rec.pos + Vector3(_dice.randf_range(-0.7, 0.7), 1.3, _dice.randf_range(-0.7, 0.7)), Color(0.10, 0.10, 0.09, 0.75), 9.0, 2.4))
+
+
+## Vidro de verdade: translúcido e brilhante.
+func glassy(node: Node3D) -> void:
+	var mi := _mesh_of(node)
+	var m: StandardMaterial3D = mi.get_active_material(0).duplicate()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(1, 1, 1, 0.72)
+	m.roughness = 0.08
+	m.metallic_specular = 0.9
+	mi.material_override = m
+
+
+## Tira uma coisa inteira do mundo, sem quebrar (campo de tiro).
+func discard(rec: Dictionary) -> void:
+	if not rec.broken:
+		rec.broken = true
+		rec.erase("on_break")
+		_remove(rec)
+	if is_instance_valid(rec.get("node")):
+		rec.node.queue_free()
+
+
+## Recolhe pedaços, tocos e toras perto de um ponto.
+func tidy(pos: Vector3, r: float) -> void:
+	for c in chunks.filter(func(c: Dictionary) -> bool: return is_instance_valid(c.node) and Game.flat_dist(c.pos, pos) < r):
+		_sink(c.node, 0.6)
+		chunks.erase(c)
+	for rec: Dictionary in recs.duplicate():
+		var base: Vector3 = rec.node.global_position if rec.kind == "tora" else rec.pos
+		if rec.kind in ["toco", "tora"] and Game.flat_dist(base, pos) < 0.6:
+			discard(rec)
+	for f: Dictionary in (falling + fallen).filter(func(f: Dictionary) -> bool: return is_instance_valid(f.pivot) and Game.flat_dist(f.pivot.global_position, pos) < 0.6):
+		f.pivot.queue_free()
+		falling.erase(f)
+		fallen.erase(f)
+
+
+func wipe_marks() -> void:
+	for i in MAX_MARKS:
+		_marks.set_instance_transform(i, _none())
+		if not _mark_owner[i].is_empty():
+			_mark_owner[i].marks.clear()
+		_mark_owner[i] = {}
 
 
 ## Solta um pedaço no ar. `off` é o ponto da malha que fica em `xf.origin`.
@@ -881,7 +965,7 @@ func _mark(rec: Dictionary, at: Vector3, normal: Vector3, dir: Vector3, look: Di
 		var xf: Transform3D = rec.xf_trunk
 		var out := Vector3(normal.x, 0, normal.z).normalized()
 		at = Vector3(rec.pos.x, at.y, rec.pos.z) + out * xf.basis.x.length() * _radius(rec.species, clampf(at.y / xf.basis.y.length(), 0.0, 1.0))
-	elif rec.get("kind", "") == "bambu":
+	elif rec.get("kind", "") == "bambu" or rec.has("nomark"):
 		return
 	var i := _mark_i
 	_mark_i = (_mark_i + 1) % MAX_MARKS

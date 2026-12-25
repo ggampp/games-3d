@@ -567,12 +567,94 @@ func _rules() -> void:
 	check("vitória", Game.phase == Game.Phase.ENDED and Game.victory, Game.end_text)
 
 	await _breaking()
+	await _range()
 
 	await start()
 	check("reinício limpo", Game.phase == Game.Phase.LOCATE and not Game.alarm and Game.enemies.size() == 13 and Game.squad.size() == 3 and Game.world.breaks.felled == 0 and Game.world.breaks.chunks.is_empty())
 	for o in Game.squad:
 		o.hurt(9999, Vector3.ZERO)
 	check("derrota", Game.phase == Game.Phase.ENDED and not Game.victory, Game.end_text)
+
+
+## Campo de tiro: alvos, mesa de testes, placar e volta à missão.
+func _range() -> void:
+	(load("res://scripts/main.gd") as Script).set("mode", "campo")
+	await start()
+	var f := Game.world as ShootingRange
+	check("campo de tiro abre", f != null and Game.phase == Game.Phase.RANGE and Game.enemies.is_empty() and f.steels.size() == 6 and f.sheets.size() == 2)
+	await wait(0.5)
+	var me := Game.player
+	var shoot := func(at: Vector3) -> void:
+		me.ammo = me.weapon.mag
+		me.cooldown = 0.0
+		me.reload_left = 0.0
+		me._shoot(at, 0.0)
+	var bad := []
+	# aço: soa, conta dano e não quebra; cabeça vale mais
+	for i in 5:
+		for part: Array in [[Vector3(0, -0.70, 0), "corpo"], [Vector3(0, -0.17, 0), "cabeça"]]:
+			var st: Dictionary = f.steels[i]
+			st.ang = 0.0
+			st.vel = 0.0
+			st.pivot.rotation.x = 0.0
+			await wait(0.05)
+			f.last = {}
+			shoot.call(st.pivot.to_global(part[0]))
+			if not String(f.last.get("title", "")).ends_with(part[1]):
+				bad.append([i, part[1], f.last.get("title", "")])
+			await wait(0.1)
+	check("alvos de aço de 10 a 90 m respondem, corpo e cabeça", bad.is_empty() and absf(f.steels[4].ang) + absf(f.steels[4].vel) > 0.01, bad)
+	check("placar conta tiros e acertos", f.shots == 10 and f.hits == 10, [f.shots, f.hits])
+	shoot.call(f.sheets[0].at)
+	check("centro do papel vale 10", f.last.get("points", 0) == 10 and f.sheets[0].holes.size() == 1, f.last)
+	shoot.call(f.sheets[0].at + Vector3(0.30, 0, 0))
+	check("longe do centro vale menos, e o agrupamento é medido", f.last.points < 5 and absf(ShootingRange.spread_of(f.sheets[0].holes) - 0.30) < 0.03, f.last.points)
+	shoot.call(Vector3(0, 60, -40))
+	await wait(3.2)
+	shoot.call(Vector3(0, 60, -40))
+	check("tiro para o céu conta como erro", f.last.has("miss") and f.shots == 14 and f.hits == 12, [f.last.get("title", ""), f.shots, f.hits])
+
+	# cada objeto da mesa, nas cinco distâncias: aparece, quebra e volta
+	bad = []
+	for i in ShootingRange.OBJECTS.size():
+		f.set_pad(1, 1 if i % 3 == 0 else 0)
+		await wait(0.1)
+		var rec: Dictionary = f.pad.rec
+		var where := Vector3(ShootingRange.PAD_X, 0, ShootingRange.LINE - ShootingRange.DISTANCES[f.far])
+		if rec.is_empty() or rec.broken or Game.flat_dist(rec.pos, where) > 0.1:
+			bad.append([f.pad.what.title, "não apareceu"])
+			continue
+		f.breaks.hurt(rec, rec.hp - 1.0, Vector3.FORWARD, rec.pos + Vector3.UP) # o último tiro é de verdade
+		var aim: Vector3 = rec.pos + Vector3.UP * (f.pad.what.size.y * 0.5 if f.pad.what.has("size") else 1.3)
+		me.global_position = Vector3(where.x, 0.05, where.z + 8.0)
+		await wait(0.05)
+		shoot.call(aim)
+		if not rec.broken or f.log_.is_empty() or f.log_[0].title != f.pad.what.title:
+			bad.append([f.pad.what.title, "não quebrou ou não entrou no placar", f.last.get("title", "")])
+		await wait(ShootingRange.BACK_IN + 0.6)
+		if f.pad.rec.is_empty() or f.pad.rec.broken:
+			bad.append([f.pad.what.title, "não voltou"])
+	check("os %d objetos da mesa aparecem, quebram e voltam" % ShootingRange.OBJECTS.size(), bad.is_empty(), bad)
+	me.global_position = f.start + Vector3.UP * 0.05
+	f.reset_all()
+	check("repor tudo zera o placar", f.shots == 0 and f.log_.is_empty() and f.slots.all(func(s: Dictionary) -> bool: return not s.rec.is_empty() and not s.rec.broken))
+
+	# trocar de personagem põe o novo na linha e tira os outros da frente
+	Game.switch_to(op("pesado"))
+	await wait(0.3)
+	check("quem assume vai para a linha", Game.flat_dist(Game.player.global_position, f.start) < 0.6 and Game.squad.all(func(o: Operative) -> bool: return o == Game.player or o.global_position.z > ShootingRange.LINE + 3.0))
+	var kept := Arsenal.chosen.duplicate()
+	main._range_input(_key(KEY_T))
+	check("T troca a arma na hora", Game.player.weapon.model != "metralhadora", Game.player.weapon.model)
+	Arsenal.chosen = kept
+	(load("res://scripts/main.gd") as Script).set("mode", "missao")
+
+
+func _key(code: Key) -> InputEventKey:
+	var ev := InputEventKey.new()
+	ev.physical_keycode = code
+	ev.pressed = true
+	return ev
 
 
 ## O registro quebrável de um tipo mais perto de um ponto.

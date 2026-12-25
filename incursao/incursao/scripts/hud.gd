@@ -63,7 +63,10 @@ func _draw() -> void:
 			draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.04, 0.02, 0.8))
 			_text(bold, Vector2(120, 190), "Pausa", 84, BONE)
 			_help(Vector2(120, 270))
-			_text(font, Vector2(120, size.y - 90), "Enter: continuar      B: arsenal      R: reiniciar a missão      F10: sair", 24, AMBER)
+			if Game.phase == Game.Phase.RANGE:
+				_text(font, Vector2(120, size.y - 90), "Enter: continuar      B: arsenal      R: recomeçar o campo      T: voltar ao título      F10: sair", 24, AMBER)
+			else:
+				_text(font, Vector2(120, size.y - 90), "Enter: continuar      B: arsenal      R: reiniciar a missão      T: campo de tiro      F10: sair", 24, AMBER)
 		3: _end()
 		4: _arsenal()
 
@@ -84,7 +87,7 @@ func _title() -> void:
 	_text(bold, Vector2(72, h * 0.78), "Incursão", 150, BONE)
 	_text(font, Vector2(80, h * 0.78 + 48), "Três operadores. Um acampamento escondido na mata.", 23, DIM)
 	_text(bold, Vector2(80, h * 0.78 + 122), "Enter para começar", 36, AMBER)
-	_text(bold, Vector2(80, h * 0.78 + 160), "B para escolher as armas", 24, BONE)
+	_text(bold, Vector2(80, h * 0.78 + 160), "B para escolher as armas      T para o campo de tiro", 24, BONE)
 	for i in HELP.size():
 		var p := Vector2(size.x - 860 + (i / 4) * 275, h * 0.78 + 26 + (i % 4) * 44)
 		_text(bold, p, HELP[i][0], 20, AMBER)
@@ -117,7 +120,10 @@ func _play() -> void:
 	draw_polygon([Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x, 150), Vector2(0, 150)], [shade, shade, none, none])
 	draw_polygon([Vector2(0, size.y - 190), Vector2(size.x, size.y - 190), size, Vector2(0, size.y)], [none, none, shade, shade])
 	_damage(p)
-	_objective()
+	if Game.phase == Game.Phase.RANGE:
+		_range(Game.world as ShootingRange)
+	else:
+		_objective()
 	_squad()
 	_weapon(p)
 	_crosshair(p)
@@ -170,6 +176,77 @@ func _objective() -> void:
 		s = s.clamp(Vector2(50, 150), size - Vector2(50, 200))
 		draw_colored_polygon([s + Vector2(0, -11), s + Vector2(9, 0), s + Vector2(0, 11), s + Vector2(-9, 0)], AMBER)
 		_text(font, s + Vector2(-40, 32), sub if not Game.in_extraction(Game.player) else "", 18, BONE, HORIZONTAL_ALIGNMENT_CENTER, 80)
+
+
+const RANGE_HELP := [["F", "Próximo objeto da mesa de testes"], ["G", "Distância da mesa de testes"], ["T", "Próxima arma (Shift volta)"], ["B", "Arsenal"], ["Enter", "Repor tudo e zerar"], ["Esc", "Pausa e sair"]]
+
+
+## Campo de tiro: precisão da arma, último tiro, o que cada arma quebrou e as teclas.
+func _range(f: ShootingRange) -> void:
+	var w: Dictionary = Game.player.weapon
+	_text(bold, Vector2(40, 58), "Campo de tiro", 32, BONE)
+	var acc := "Atire para medir a precisão" if f.shots == 0 else "%s: %d de %d tiros no alvo (%d%%)" % [w.name, f.hits, f.shots, roundi(100.0 * f.hits / f.shots)]
+	_text(font, Vector2(40, 90), acc, 21, DIM)
+	var chosen: Dictionary = ShootingRange.OBJECTS[f.pick]
+	_text(font, Vector2(40, 118), "Mesa de testes: %s a %d m" % [chosen.title, ShootingRange.DISTANCES[f.far]], 21, AMBER)
+	var x := size.x - 440.0
+	draw_rect(Rect2(x - 8, 24, 424, 184), INK)
+	for i in RANGE_HELP.size():
+		_text(bold, Vector2(x, 54 + i * 28), RANGE_HELP[i][0], 20, AMBER, HORIZONTAL_ALIGNMENT_RIGHT, 60)
+		_text(font, Vector2(x + 76, 54 + i * 28), RANGE_HELP[i][1], 20, BONE)
+	if not f.last.is_empty():
+		_last_shot(f.last)
+	if not f.log_.is_empty():
+		var y := 392.0
+		draw_rect(Rect2(40, y - 34, 470, 46 + f.log_.size() * 30), INK)
+		_text(bold, Vector2(56, y - 6), "Tiros para quebrar", 22, AMBER)
+		for i in f.log_.size():
+			var e: Dictionary = f.log_[i]
+			var at := Vector2(56, y + 24 + i * 30)
+			_text(font, at, e.gun, 19, BONE, HORIZONTAL_ALIGNMENT_LEFT, 164)
+			_text(font, at + Vector2(172, 0), e.title, 19, DIM, HORIZONTAL_ALIGNMENT_LEFT, 176)
+			_text(bold, at + Vector2(350, 0), "%d em %s s" % [e.n, ("%.1f" % e.secs).replace(".", ",")], 19, BONE, HORIZONTAL_ALIGNMENT_RIGHT, 88)
+
+
+func _last_shot(s: Dictionary) -> void:
+	var box := Rect2(40, 146, 470, 194)
+	draw_rect(box, INK)
+	var missed: bool = s.get("miss", false)
+	_text(bold, box.position + Vector2(16, 34), s.title, 26, DIM if missed else BONE)
+	_text(font, box.position + Vector2(16, 64), "Distância: %d m" % roundi(s.dist), 20, DIM)
+	if not missed:
+		var big := "%d pontos" % s.points if s.has("points") else "Dano %d" % roundi(s.damage)
+		_text(bold, box.position + Vector2(16, 104), big, 34, AMBER)
+	if s.has("full"):
+		var bar := Rect2(box.position + Vector2(16, 120), Vector2(438, 10))
+		draw_rect(bar, Color(BONE, 0.14))
+		var k: float = s.left / s.full
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * k, 10)), RED if k < 0.3 else Color(0.62, 0.70, 0.36))
+		_text(font, box.position + Vector2(270, 102), "Resistência %d de %d" % [ceili(s.left), roundi(s.full)], 19, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 184)
+	_text(font, box.position + Vector2(16, 164), s.get("note", ""), 20, BONE, HORIZONTAL_ALIGNMENT_LEFT, 440)
+	if s.has("sheet"):
+		_sheet(s.sheet)
+	# o número sobe de onde a bala bateu
+	var cam := Game.camera.cam
+	if s.age < 0.9 and not missed and not cam.is_position_behind(s.at):
+		var p := cam.unproject_position(s.at) + Vector2(14, -16 - s.age * 46.0)
+		_text(bold, p, str(s.points) if s.has("points") else str(roundi(s.damage)), 30, Color(AMBER, 1.0 - s.age / 0.9))
+
+
+## A folha de papel vista de perto, como pela luneta do instrutor.
+func _sheet(sheet: Dictionary) -> void:
+	var c := Vector2(size.x - 190, 390)
+	var k := 230.0 / 1.0 # pixels por metro
+	draw_rect(Rect2(c - Vector2(0.475, 0.63) * k, Vector2(0.95, 1.26) * k), Color(0.90, 0.87, 0.78))
+	for r in range(10, 0, -1):
+		draw_circle(c, r * ShootingRange.RING * k, Color(0.70, 0.17, 0.11) if r == 1 else (Color(0.13, 0.13, 0.12) if r <= 5 else Color(0.90, 0.87, 0.78)))
+		draw_arc(c, r * ShootingRange.RING * k, 0, TAU, 48, Color(0.78, 0.75, 0.66) if r <= 5 else Color(0.32, 0.30, 0.26), 1.0, true)
+	for i in sheet.holes.size():
+		var p: Vector2 = c + Vector2(sheet.holes[i].x, -sheet.holes[i].y) * k
+		var newest: bool = i == sheet.holes.size() - 1
+		draw_circle(p, 4.5, AMBER if newest else Color(0.95, 0.95, 0.9))
+		draw_circle(p, 2.8, Color(0.05, 0.05, 0.04))
+	_text(font, c + Vector2(-150, 172), "Agrupamento: %s cm" % ("%.1f" % (ShootingRange.spread_of(sheet.holes) * 100.0)).replace(".", ","), 20, BONE, HORIZONTAL_ALIGNMENT_CENTER, 300)
 
 
 func _compass() -> void:

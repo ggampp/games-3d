@@ -6,8 +6,10 @@ extends Node
 const RECORDED := {
 	"fuzil": 0.0, "carabina": -9.0, "metralhadora": 1.0, "pistola": -1.0, "revolver": 1.0, "pistola_silenciada": -11.0,
 	"escopeta": 3.0, "inimigo": 0.0, "explosao": 8.0, "bomba": -8.0, "recarga": -9.0, "troca": -11.0, "capsula": -18.0,
-	"madeira": -9.0, "pedra": -11.0, "terra": -14.0, "metal": -13.0, "lasca": -17.0,
-	"estalo": 1.0, "quebra": 0.0, "queda": 4.0, "racha": 1.0, "pano": -3.0,
+	# impactos e quebras, por material
+	"madeira": -7.0, "pedra": -8.0, "terra": -12.0, "metal": -9.0, "aco": -4.0, "vidro": -3.0, "lata": -6.0,
+	"borracha": -8.0, "palha": -8.0, "barro": -3.0, "fruta": -3.0, "lasca": -17.0,
+	"estalo": 1.0, "quebra": 0.0, "queda": 5.0, "racha": 1.0, "pano": -3.0,
 }
 const RATE := 22050
 var bank := {}
@@ -15,10 +17,7 @@ var bank := {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_make_breaks()
 	for id: String in RECORDED:
-		if bank.has(id) and not ResourceLoader.exists("res://sons/%s_1.ogg" % id):
-			continue # sintetizado
 		bank[id] = []
 		var i := 1
 		while ResourceLoader.exists("res://sons/%s_%d.ogg" % [id, i]):
@@ -36,46 +35,6 @@ func _ready() -> void:
 	p.volume_db = -14.0
 	add_child(p)
 	p.play()
-
-
-## Sons do cenário quebrando, feitos de ruído e estalos. Uma gravação em res://sons/
-## com o mesmo nome (madeira_1.ogg...) toma o lugar.
-func _make_breaks() -> void:
-	bank.madeira = _variants(3, 0.16, func(t: float) -> float: return _soft(0.5) * exp(-t * 60.0) * 1.3 + _snap(t, 0.02, 0.8))
-	bank.pedra = _variants(3, 0.14, func(t: float) -> float: return _n() * exp(-t * 130.0) * 0.7 + _soft(0.35) * exp(-t * 45.0) * 0.5)
-	bank.terra = _variants(3, 0.18, func(t: float) -> float: return _soft(0.16) * exp(-t * 32.0) * 1.8)
-	bank.metal = _variants(3, 0.3, func(t: float) -> float: return _n() * exp(-t * 150.0) * 0.5 + (sin(TAU * 2310.0 * t) + sin(TAU * 3470.0 * t) * 0.6) * exp(-t * 22.0) * 0.16)
-	bank.lasca = _variants(3, 0.1, func(t: float) -> float: return _soft(0.45) * exp(-t * 70.0) * 1.2)
-	bank.estalo = _variants(2, 1.1, func(t: float) -> float: return _snap(t, 0.012 + t * 0.012, 1.0) * exp(-t * 1.6) + _soft(0.3) * exp(-t * 14.0) * 0.9)
-	bank.quebra = _variants(3, 0.6, func(t: float) -> float: return _soft(0.5) * exp(-t * 20.0) * 1.2 + _snap(t, 0.02, 0.9) * exp(-t * 5.0))
-	bank.racha = _variants(2, 0.8, func(t: float) -> float: return _soft(0.28) * exp(-t * 12.0) * 1.7 + _snap(t, 0.012, 0.6) * exp(-t * 4.5))
-	bank.queda = _variants(2, 1.7, func(t: float) -> float: return _soft(0.1) * exp(-t * 6.0) * 2.4 + _n() * 0.22 * minf(1.0, t * 12.0) * exp(-t * 2.6) + _snap(t, 0.01, 0.55) * exp(-t * 3.0))
-	bank.pano = _variants(1, 0.9, func(t: float) -> float: return _soft(0.22) * sin(minf(t / 0.7, 1.0) * PI) * 1.3)
-
-
-func _variants(n: int, secs: float, f: Callable) -> Array:
-	var out := []
-	for i in n:
-		_s = 0.0
-		_crack = 0.0
-		out.append(_make(secs, f))
-	return out
-
-
-var _s := 0.0
-## Ruído abafado: quanto menor `k`, mais surdo.
-func _soft(k: float) -> float:
-	_s = lerpf(_s, _n(), k)
-	return _s
-
-
-var _crack := 0.0
-## Estalos secos sorteados ao longo do som.
-func _snap(_t: float, chance: float, force: float) -> float:
-	if randf() < chance * 0.15:
-		_crack = randf_range(0.4, 1.0)
-	_crack *= 0.965
-	return _n() * _crack * force
 
 
 var _w := 0.0

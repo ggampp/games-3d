@@ -1,5 +1,6 @@
 extends Node3D
 ## Mostra os objetos do cenário por dois ângulos e de cima. Salva res://shots/cenario_*.png.
+## godot --path . res://tests/cenario.tscn [-- barril jipe ...]   (sem nomes: todos)
 
 func _ready() -> void:
 	var env := WorldEnvironment.new()
@@ -16,7 +17,10 @@ func _ready() -> void:
 	var cam := Camera3D.new()
 	cam.fov = 35
 	add_child(cam)
-	for id: String in ["barraca", "tenda", "caixa", "caixa_municao", "sacos", "helicoptero", "fogueira", "mesa_radio", "ponte", "ponte_corda", "pedra", "tronco", "samambaia"]:
+	for id: String in ["barraca", "tenda", "caixa", "caixa_municao", "sacos", "helicoptero", "fogueira", "mesa_radio", "ponte", "ponte_corda", "pedra", "tronco", "samambaia",
+			"garrafa", "lata", "melancia", "vaso", "manequim", "barril", "botijao", "geladeira", "pneus", "tijolos", "bancada", "jipe"]:
+		if OS.get_cmdline_user_args().size() > 0 and id not in OS.get_cmdline_user_args():
+			continue
 		var n: Node3D = (load("res://models/%s.glb" % id) as PackedScene).instantiate()
 		add_child(n)
 		var box := AABB()
