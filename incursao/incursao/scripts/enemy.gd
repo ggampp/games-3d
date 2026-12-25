@@ -7,6 +7,8 @@ enum State { PATROL, INVESTIGATE, COMBAT, SEARCH }
 const WEAPON := {"name": "Fuzil", "model": "fuzil_inimigo", "damage": 8.0, "rate": 0.13, "mag": 24, "reserve": 9999, "spread": 2.0, "range": 80.0, "reload": 2.6, "sound": "inimigo"}
 const SIGHT := 36.0
 
+var gun := "" ## modelo do arsenal; vazio usa a arma padrão acima
+
 var state := State.PATROL
 var route: Array[Vector3] = []
 var hunter := false
@@ -32,15 +34,15 @@ var _marker: MeshInstance3D
 
 
 func _init() -> void:
-	weapon = WEAPON
 	hp = 75.0
 	max_hp = 75.0
-	ammo = WEAPON.mag
-	reserve = WEAPON.reserve
 	target_mask = Game.L_SQUAD
 
 
 func _ready() -> void:
+	weapon = WEAPON if gun == "" else Arsenal.enemy(gun)
+	ammo = weapon.mag
+	reserve = weapon.reserve
 	_setup("inimigo", Game.L_ENEMY)
 	_sense = randf() * 0.15
 	_base_yaw = PI + randf_range(-0.4, 0.4)
@@ -302,7 +304,7 @@ func _combat(delta: float) -> void:
 	if target and target.active() and can_fire() and suppressed < 0.85:
 		_shoot(aim_point, weapon.spread + suppressed * 7.0 + (1.2 if dir != Vector3.ZERO else 0.0))
 		_burst += 1
-		if _burst >= 4:
+		if _burst >= weapon.get("burst", 4):
 			_burst = 0
 			cooldown = randf_range(0.8, 1.6) + suppressed
 

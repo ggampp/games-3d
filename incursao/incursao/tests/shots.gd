@@ -17,10 +17,11 @@ func _ready() -> void:
 	add_child(main)
 	await frames(20)
 	await shot("0_titulo")
-	for v: Array in [["0b_arsenal_origem", 1, 0], ["0c_arsenal_ak47", 1, 1], ["0d_arsenal_sig", 0, 7], ["0e_arsenal_type81", 2, 8]]:
+	for v: Array in [["0b_arsenal_origem", 1, 0, 0], ["0c_arsenal_fal", 1, 9, 0], ["0d_arsenal_mp5", 0, 13, 0], ["0e_arsenal_m1911", 1, 2, 1]]:
 		if wanted(v[0]):
 			main.screen = main.Screen.ARSENAL
 			main.pick = v[1]
+			main.pick_slot = v[3]
 			for i: int in v[2]:
 				main.choose(v[1], 1)
 			await shot(v[0])

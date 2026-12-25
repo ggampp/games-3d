@@ -94,6 +94,12 @@ func _rules() -> void:
 				return true
 		return false)
 	check("rotas de patrulha caminháveis", stuck.is_empty(), stuck.size())
+	var held := Game.enemies.map(func(e: Enemy) -> String: return e.weapon.model)
+	var pistols := held.filter(func(m: String) -> bool: return m in Arsenal.PISTOLS)
+	var unique := {}
+	for m: String in held:
+		unique[m] = true
+	check("cada inimigo com uma arma diferente", unique.size() == 13 and pistols.size() == 4, held)
 	remove_enemies()
 
 	# o pé de apoio fica parado no chão enquanto o corpo anda
@@ -285,18 +291,32 @@ func _rules() -> void:
 
 	# arsenal: cada fuzil equipa, atira e guarda a proporção de munição
 	var bad := []
-	for m: String in Arsenal.options("lider").slice(1):
+	for m: String in Arsenal.long_guns():
 		lone.ammo = roundi(lone.weapon.mag * 0.5)
-		Arsenal.chosen["lider"] = m
+		Arsenal.chosen[["lider", 0]] = m
 		lone.equip()
 		var n := lone.ammo
 		lone.cooldown = 0.0
 		lone._shoot(lone.global_position + Vector3(0, 1, -20), 1.0)
-		if lone.weapon.model != m or lone.ammo != n - 1 or n != roundi(lone.weapon.mag * 0.5) or lone.rig.muzzle.z > -0.4:
+		if lone.weapon.model != m or lone.ammo != n - 1 or n != roundi(lone.weapon.mag * 0.5) or lone.rig.muzzle.z > -0.25:
 			bad.append([m, n, lone.ammo])
-	check("os oito fuzis equipam e atiram", bad.is_empty() and Arsenal.RIFLES.size() == 8, bad)
+	check("as 14 armas longas equipam e atiram", bad.is_empty() and Arsenal.long_guns().size() == 14, bad)
 	lone.swap_weapon()
-	Arsenal.chosen["lider"] = "akm"
+	bad = []
+	for m: String in Arsenal.PISTOLS:
+		Arsenal.chosen[["lider", 1]] = m
+		lone.equip()
+		lone.ammo = lone.weapon.mag
+		lone.cooldown = 0.0
+		lone._shoot(lone.global_position + Vector3(0, 1, -20), 1.0)
+		if lone.weapon.model != m or lone.ammo != lone.weapon.mag - 1 or lone.weapon.auto:
+			bad.append(m)
+	check("as quatro pistolas equipam e atiram", bad.is_empty(), bad)
+	Arsenal.chosen.erase(["lider", 1])
+	lone.equip()
+	lone.swap_weapon()
+	lone.swap_weapon()
+	Arsenal.chosen[["lider", 0]] = "akm"
 	lone.equip()
 	check("troca no arsenal não tira o revólver da mão", lone.weapon.model == "revolver")
 	lone.swap_weapon()
@@ -305,7 +325,7 @@ func _rules() -> void:
 	lone.equip()
 	check("volta à arma de origem", lone.weapon.model == "fuzil")
 	lone.ammo = 11
-	for i in 90: # dez voltas completas
+	for i in Arsenal.options("lider").size() * 10: # dez voltas completas
 		Arsenal.cycle("lider", 1)
 		lone.equip()
 	check("ficar trocando não cria nem perde munição", absi(lone.ammo - 11) <= 1 and lone.weapon.model == "fuzil", lone.ammo)
@@ -387,7 +407,7 @@ func _bot_run() -> void:
 		await start()
 		if args.size() > 2:
 			for o in Game.squad:
-				Arsenal.chosen[o.id] = args[2]
+				Arsenal.chosen[[o.id, 1 if args[2] in Arsenal.PISTOLS else 0]] = args[2]
 				o.equip()
 		await _bot()
 		print("partida %d %s: %s, %s, tempo %ds, abates %d, vida %s" % [run + 1, args[2] if args.size() > 2 else "", "vitória" if Game.victory else "derrota ou tempo esgotado", Game.end_text, Game.elapsed, Game.kills, Game.squad.map(func(o: Operative) -> int: return int(o.hp))])
@@ -424,7 +444,9 @@ func _bot() -> void:
 			look_at(foe.chest() + Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3)))
 			Input.action_release("forward")
 			Input.action_press("aim")
-			if p.global_position.distance_to(foe.global_position) < 45.0:
+			if not p.weapon.auto and Input.is_action_pressed("fire"): # um tiro por clique
+				Input.action_release("fire")
+			elif p.global_position.distance_to(foe.global_position) < 45.0 and (p.weapon.auto or p.cooldown <= 0.0):
 				Input.action_press("fire")
 			continue
 		Input.action_release("fire")

@@ -30,6 +30,7 @@ var nav: NavigationRegion3D
 var rope_barriers: Array[Node] = []
 var rope_link: NavigationLink3D
 var rope_deployed := false
+var _guns: Array = [] ## monte de armas dos inimigos
 var grass: Grass
 var tree_nodes: Array[Node] = [] ## para medir o custo em tests/custo.gd
 var rope_posts: Array[Node] = []
@@ -943,8 +944,9 @@ func _bake_navigation() -> void:
 	nav.bake_navigation_mesh(false)
 
 
-func spawn_enemy(pos: Vector3, route: Array[Vector3]) -> Enemy:
+func spawn_enemy(pos: Vector3, route: Array[Vector3], gun := "") -> Enemy:
 	var e := Enemy.new()
+	e.gun = gun
 	e.route = route
 	e.position = pos
 	add_child(e)
@@ -972,6 +974,14 @@ func drop_ammo(pos: Vector3) -> void:
 	Game.ammo_drops.append(d)
 
 
+## Próxima arma longa do monte embaralhado; a padrão dos inimigos ("") vai no meio.
+func _draw_gun() -> String:
+	if _guns.is_empty():
+		_guns = Arsenal.long_guns() + [""]
+		_guns.shuffle()
+	return _guns.pop_back()
+
+
 func spawn_garrison() -> void:
 	var routes: Array[Array] = [
 		[Vector3(5, 0, 68), Vector3(-4, 0, 52)],
@@ -988,10 +998,14 @@ func spawn_garrison() -> void:
 		[Vector3(-11, 0, -46), Vector3(-18, 0, -38), Vector3(-10, 0, -58)],
 		[Vector3(5, 0, -61), Vector3(-7, 0, -61)],
 	]
-	for r in routes:
+	# cada partida sorteia quem usa o quê, sem repetir arma longa; parte da guarda
+	# do acampamento leva só pistola
+	var sidearms := Arsenal.PISTOLS.duplicate()
+	sidearms.shuffle()
+	for i in routes.size():
 		var list: Array[Vector3] = []
-		list.assign(r)
-		spawn_enemy(list[0], list)
+		list.assign(routes[i])
+		spawn_enemy(list[0], list, sidearms.pop_back() if i in [7, 8, 9, 12] else _draw_gun())
 
 
 func spawn_reinforcements() -> void:
@@ -1001,6 +1015,6 @@ func spawn_reinforcements() -> void:
 	for i in 5:
 		var p := far[i % 2] + Vector3(rng.randf_range(-3, 3), 0, rng.randf_range(-3, 3))
 		p = Game.on_nav(p)
-		var e := spawn_enemy(p, [World.CAMP] as Array[Vector3])
+		var e := spawn_enemy(p, [World.CAMP] as Array[Vector3], _draw_gun())
 		e.hunter = true
 		e.alert(Game.player.global_position)

@@ -28,6 +28,7 @@ var leg_yaw := 0.0
 var hip_drop := 0.0
 var eye := Vector3.ZERO ## olho direito, no espaço do personagem
 var sight := 0.1 ## altura da mira acima do punho
+var lift := 0.0 ## coronha mais baixa que o normal: a arma sobe até o rosto
 var _clock := 0.0
 var aim_t := 0.0
 var fall_t := 0.0
@@ -196,6 +197,16 @@ const WEAPONS := {
 	"hk33": {"muzzle": Vector3(0, 0.035, -0.612), "foregrip": Vector3(0, 0.006, -0.25), "port": Vector3(0.022, 0.058, -0.13), "shell": "rifle", "reach": 0.29, "flash": 0.28, "sight": 0.095},
 	"sig550": {"muzzle": Vector3(0, 0.028, -0.698), "foregrip": Vector3(0, -0.004, -0.255), "port": Vector3(0.022, 0.056, -0.12), "shell": "rifle", "reach": 0.29, "flash": 0.25, "sight": 0.095},
 	"type81": {"muzzle": Vector3(0, 0.048, -0.645), "foregrip": Vector3(0, 0.006, -0.285), "port": Vector3(0.022, 0.05, -0.143), "shell": "rifle", "reach": 0.29, "flash": 0.29, "sight": 0.098},
+	"fal": {"muzzle": Vector3(0, 0.04, -0.747), "foregrip": Vector3(0, 0.012, -0.275), "port": Vector3(0.022, 0.054, -0.108), "shell": "rifle", "reach": 0.325, "flash": 0.36, "sight": 0.096},
+	"g3": {"muzzle": Vector3(0, 0.04, -0.684), "foregrip": Vector3(0, 0.014, -0.275), "port": Vector3(0.022, 0.062, -0.134), "shell": "rifle", "reach": 0.32, "flash": 0.36, "sight": 0.098},
+	"m14": {"muzzle": Vector3(0, 0.017, -0.835), "foregrip": Vector3(0, -0.032, -0.26), "port": Vector3(0.022, 0.03, -0.13), "shell": "rifle", "reach": 0.29, "flash": 0.36, "sight": 0.054, "lift": 0.042},
+	"sks": {"muzzle": Vector3(0, 0.02, -0.743), "foregrip": Vector3(0, -0.03, -0.275), "port": Vector3(0.022, 0.032, -0.17), "shell": "rifle", "reach": 0.29, "flash": 0.33, "sight": 0.055, "lift": 0.042},
+	"mp5": {"muzzle": Vector3(0, 0.05, -0.36), "foregrip": Vector3(0, 0.018, -0.23), "port": Vector3(0.022, 0.062, -0.09), "shell": "pistola", "reach": 0.31, "flash": 0.18, "sight": 0.1},
+	"uzi": {"muzzle": Vector3(0, 0.032, -0.275), "foregrip": Vector3(0, -0.006, -0.12), "port": Vector3(0.024, 0.048, -0.028), "shell": "pistola", "reach": 0.355, "flash": 0.19, "sight": 0.08},
+	"beretta92": {"muzzle": Vector3(0, 0.042, -0.162), "foregrip": Vector3(-0.012, -0.05, -0.012), "port": Vector3(0.012, 0.05, -0.05), "shell": "pistola", "reach": 0.42, "flash": 0.18, "sight": 0.055},
+	"m1911": {"muzzle": Vector3(0, 0.046, -0.16), "foregrip": Vector3(-0.012, -0.05, -0.014), "port": Vector3(0.013, 0.05, -0.066), "shell": "pistola", "reach": 0.42, "flash": 0.24, "sight": 0.062},
+	"glock": {"muzzle": Vector3(0, 0.037, -0.13), "foregrip": Vector3(-0.012, -0.05, -0.012), "port": Vector3(0.014, 0.042, -0.042), "shell": "pistola", "reach": 0.42, "flash": 0.18, "sight": 0.052},
+	"tt33": {"muzzle": Vector3(0, 0.038, -0.139), "foregrip": Vector3(-0.012, -0.05, -0.008), "port": Vector3(0.013, 0.041, -0.044), "shell": "pistola", "reach": 0.42, "flash": 0.22, "sight": 0.052},
 	"escopeta": {"muzzle": Vector3(0, 0.05, -0.565), "foregrip": Vector3(0, 0.0, -0.24), "port": Vector3(0.022, 0.046, -0.07), "shell": "cartucho", "reach": 0.29, "flash": 0.5, "sight": 0.085},
 }
 
@@ -211,6 +222,7 @@ func set_weapon(model: String, quick := false) -> void:
 	reach = w.reach
 	fire_size = w.flash
 	sight = w.sight
+	lift = w.get("lift", 0.0)
 	swap_t = 0.0 if quick else 1.0
 
 
@@ -331,7 +343,7 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 	var breath := sin(_clock * 1.7) * 0.006 * (1.0 - moving)
 	var lean := 0.03 + 0.14 * a * (1.0 - 0.4 * kneel) + 0.23 * run + 0.22 * crouch_t * (1.0 - moving * 0.2) * (1.0 - 0.75 * kneel) + breath
 	lean -= 0.05 * moving * a * maxf(0.0, dir.z) # recuando, não se joga para a frente
-	var sidearm := reach > 0.35
+	var sidearm := reach > 0.4
 	var blade := 0.06 if sidearm else 0.32 # quase de frente para o alvo
 	var hip_yaw := leg_yaw * 0.45 + step * 0.10 * (1.0 - 0.6 * a)
 	torso.position = Vector3(step * 0.018 * (1.0 - 0.7 * a), hip_drop, 0.05 * crouch_t - 0.03 * a)
@@ -354,7 +366,7 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 	var high := Vector3(eye.x, eye.y - sight, torso.position.z - 0.045 - reach + recoil) + sway
 	if not sidearm: # coronha na cavidade do ombro; a mira pode ficar um dedo abaixo do olho
 		var pocket := tt * shoulders[1]
-		high = Vector3(eye.x + 0.028, minf(high.y, pocket.y + 0.055), pocket.z - 0.075 - reach + recoil) + sway
+		high = Vector3(eye.x + 0.028, minf(high.y, pocket.y + 0.055 + lift), pocket.z - 0.075 - reach + recoil) + sway
 	high += Vector3(0, sin(pitch) * 0.12, (1.0 - cos(pitch)) * 0.2) * a
 	var low := tt * Vector3(0.135, 0.33, -0.235 if not sidearm else -0.30)
 	var port_arms := tt * Vector3(0.15, 0.25, -0.27)

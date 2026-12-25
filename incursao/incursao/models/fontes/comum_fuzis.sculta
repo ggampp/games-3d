@@ -39,3 +39,10 @@ def ak_nervuras_545() = union([tube([(12, 136, -6), (12, 142, -38), (12, 158, -8
 def ak_punho() = side([(-41, 2), (14, 2), (14, -17), (0, -29), (-10, -58), (-23, -89), (-18, -98), (-27, -102), (-54, -90), (-58, -80), (-47, -52), (-36, -22)], 28) | bevel(all, 5, segs=2)
 def ak_reten() = union([box(16, 14, 22, at=(0, 76, -8)) | bevel(all, 1.6), box(8, 4, 18, at=(0, 79, -26))])
 def ak_mecanica() = union([ak_reten(), guarda_mato(14, 70, -2, 30), gatilho_em(28, 0)])
+
+def oliva(m) = m | mat("verde_oliva", color=(0.115, 0.108, 0.055), roughness=0.75)
+# --- pistolas: origem no punho, cano em +Y ---
+# serrilhas verticais dos dois lados do ferrolho
+def serrilha(y0, n, passo, z, h, w) = box(w, 1.8, h, at=[(0, y0 + i * passo, z) for i in range(n)])
+def alca_pistola(y, z) = box(15, 6, 5, at=(0, y, z)) | cut(box(4, 20, 6, at=(0, y, z + 2)))
+def massa_pistola(y, z) = side([(y - 5, z - 3), (y + 4, z - 3), (y + 3, z + 3), (y, z + 3)], 3.2)

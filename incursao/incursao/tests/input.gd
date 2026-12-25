@@ -17,7 +17,7 @@ func _ready() -> void:
 	tap(KEY_1)
 	tap(KEY_A)
 	await wait(0.2)
-	fails += check("1 e A dão a Type 81 à Batedora", Game.squad[0].weapon.model == "type81")
+	fails += check("1 e A dão a Uzi à Batedora", Game.squad[0].weapon.model == "uzi")
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true
@@ -28,10 +28,16 @@ func _ready() -> void:
 	click = click.duplicate()
 	click.pressed = false
 	Input.parse_input_event(click)
+	tap(KEY_2)
+	tap(KEY_S)
+	tap(KEY_D)
+	await wait(0.2)
+	fails += check("S passa para a secundária e D escolhe a Beretta", main.pick_slot == 1 and Game.player.guns[1].model == "beretta92" and Game.player.weapon.model == "ak47")
 	Arsenal.chosen = {}
 	Arsenal.restore()
-	fails += check("a escolha fica guardada", Arsenal.model("lider") == "ak47")
-	tap(KEY_2)
+	fails += check("a escolha fica guardada", Arsenal.model("lider") == "ak47" and Arsenal.model("lider", 1) == "beretta92")
+	tap(KEY_A)
+	tap(KEY_W)
 	tap(KEY_A)
 	tap(KEY_ENTER)
 	await wait(0.2)

@@ -1,0 +1,13 @@
+# usa comum_fuzis. Glock 17 (ficha SAS): ferrolho anguloso, armação de polímero, sem cão nem trava externa, 17 tiros.
+ferrolho = side([(-41, 26), (-41, 44), (-39, 46), (125, 46), (127, 43), (127, 26)], 26) | bevel(all, 2) | metal()
+serrilhas = serrilha(-34, 7, 5, 36, 17, 26.8) | metal()
+janela = [chapa([(28, 33), (56, 33), (56, 46.8), (28, 46.8)], 3, 13.6), box(20, 28, 2, at=(3, 42, 46))] | claro()
+cano = ycyl(6.6, 120, 130, 37, 20) | cut(ycyl(4.5, 124, 140, 37, 16)) | metal()
+armacao = side([(-43, 26), (127, 26), (127, 14), (70, 12), (26, 11), (-24, 6), (-34, 14), (-44, 19)], 26) | bevel(all, 2, segs=2) | borracha()
+punho = side([(-30, 16), (26, 14), (20, -9), (12, -28), (3, -46), (-3, -63), (-3, -70), (-51, -68), (-56, -58), (-46, -40), (-34, -18), (-28, 0)], 30) | bevel(all, 5, segs=2) | borracha()
+dedos = side([(16, -12), (12, -26), (5, -40), (-1, -56), (-8, -56), (-2, -40), (5, -24), (10, -10)], 24) | borracha()
+base = side([(-49, -66), (-4, -68), (-4, -75), (-46, -75)], 27) | bevel(all, 1.6) | preto()
+mecanica = [tube([(0, 21, -4), (0, 27, -12), (0, 34, -14), (0, 60, -14), (0, 64, -10), (0, 62, 14)], r=3.4), side([(24, 12), (33, 12), (31, -2), (32, -10), (26, -10), (23, 2)], 8) | bevel(all, 1)] | borracha()
+trilho = box(20, 40, 3, at=(0, 100, 12.5)) | cut(box(30, 4, 6, at=(0, 100, 11))) | borracha()
+pinos = cyl(2.2, 27, segs=10, axis=x, at=[(0, 34, 16), (0, 48, 19)]) | metal()
+miras = [alca_pistola(-31, 48), massa_pistola(118, 49)] | metal()

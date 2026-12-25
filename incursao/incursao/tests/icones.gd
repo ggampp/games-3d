@@ -41,7 +41,7 @@ func _ready() -> void:
 		await RenderingServer.frame_post_draw
 		var img := vp.get_texture().get_image()
 		img.convert(Image.FORMAT_RGBA8)
-		if Arsenal.RIFLES.has(id) or id in ["fuzil", "carabina_furtiva", "metralhadora"]: # colorida, para a tela do arsenal
+		if Arsenal.GUNS.has(id) or id in ["fuzil", "carabina_furtiva", "metralhadora", "revolver", "pistola_silenciada", "escopeta"]: # colorida, para a tela do arsenal
 			DirAccess.make_dir_recursive_absolute("res://art/arsenal")
 			img.get_region(img.get_used_rect()).save_png("res://art/arsenal/%s.png" % id)
 		_ink(img)

@@ -1,6 +1,6 @@
 extends Node3D
 ## Poses de cada personagem parado, andando e correndo, com a arma baixa e mirando.
-## godot --path . res://tests/poses.tscn [-- lider inimigo ...] [-- fuzis]   Salva res://shots/pose_<quem>.png:
+## godot --path . res://tests/poses.tscn [-- lider inimigo ...] [-- armas [fal uzi ...]]   Salva res://shots/pose_<quem>.png:
 ## uma linha por ação (de lado, de frente, de costas em três quartos), pose_<quem>_perto.png (mira de perto)
 ## e pose_<quem>_ciclo.png (oito instantes de cada passada).
 
@@ -48,12 +48,13 @@ func _ready() -> void:
 	cam.fov = 26
 	vp.add_child(cam)
 	var who := OS.get_cmdline_user_args()
-	if "fuzis" in who: # os fuzis do arsenal nas mãos de cada um, mirando e em repouso
-		for k: String in ["batedora", "lider", "pesado"]:
-			var rifles := Image.create(W * 8, H * 2, false, Image.FORMAT_RGB8)
+	if "armas" in who: # as armas do arsenal nas mãos de cada um, mirando e em repouso; aceita nomes
+		var list := Arsenal.GUNS.keys().filter(func(w: String) -> bool: return w in who or Array(who).all(func(x: String) -> bool: return not Arsenal.GUNS.has(x)))
+		for k: String in ["batedora", "lider", "pesado", "inimigo"]:
+			var rifles := Image.create(W * list.size(), H * 2, false, Image.FORMAT_RGB8)
 			var n := 0
 			for up: bool in [true, false]:
-				for w: String in Arsenal.RIFLES:
+				for w: String in list:
 					var g := Rig.new()
 					vp.add_child(g)
 					g.setup(k)
@@ -65,7 +66,7 @@ func _ready() -> void:
 					await _snap(vp, rifles, n)
 					n += 1
 					g.free()
-			rifles.save_png("res://shots/fuzis_%s.png" % k)
+			rifles.save_png("res://shots/armas_nas_maos_%s.png" % k)
 		get_tree().quit()
 		return
 	for k: String in GUNS:

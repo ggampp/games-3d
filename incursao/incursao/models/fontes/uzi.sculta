@@ -1,0 +1,18 @@
+# usa comum_fuzis. Uzi (ficha SAS): 650 mm com a coronha aberta, caixa quadrada com frisos, carregador dentro do punho.
+caixa = side([(-167, 3), (-165, 60), (-160, 64), (180, 65), (190, 50), (190, 14), (183, 3)], 42) | bevel(all, 3, segs=2) | metal()
+frisos = [side([(-128, 26 + i * 11), (-68, 26 + i * 11), (-68, 31 + i * 11), (-128, 31 + i * 11)], 46.5) for i in range(3)] + [side([(-58, 26 + i * 11), (54, 26 + i * 11), (54, 31 + i * 11), (-58, 31 + i * 11)], 46.5) for i in range(3)] | bevel(all, 1.4) | metal()
+janela = chapa([(4, 40), (52, 40), (52, 56), (4, 56)], 20, 24) | bevel(all, 1) | claro()
+telha = side([(60, 3), (60, 42), (182, 42), (182, 8), (176, 3)], 50) | bevel(all, 5, segs=2) | cut(box(5, 3, 30, at=[(25, 92 + i * 9, 22) for i in range(9)])) | cut(box(5, 3, 30, at=[(-25, 92 + i * 9, 22) for i in range(9)])) | borracha()
+manejo = [cyl(4, 12, segs=12, at=(0, 93, 70)), cyl(9, 12, segs=20, at=(0, 93, 80)) | bevel(all, 2)] | metal()
+_orelha = [(-163, 60), (-163, 82), (-155, 93), (-143, 96), (-131, 93), (-123, 82), (-123, 60)]
+alca = [chapa(_orelha, 11, 15) | mirror(x) | bevel(all, 1), box(12, 5, 24, at=(0, -143, 74)) | cut(cyl(2.4, 20, segs=10, axis=y, at=(0, -143, 80)))] | metal()
+massa = [chapa([(156, 60), (156, 74), (162, 82), (171, 85), (180, 82), (187, 74), (187, 50)], 11, 15) | mirror(x) | bevel(all, 1), cyl(1.8, 24, segs=8, at=(0, 171, 72))] | metal()
+porca = [ycyl(13, 188, 206, 32, 24), ycyl(10.5, 204, 216, 32, 24)] | metal()
+cano = ycyl(6.6, 200, 275, 32, 20) | metal()
+punho = side([(-57, 4), (5, 4), (5, -92), (0, -96), (-46, -92), (-53, -84), (-50, -45), (-56, -30)], 32) | bevel(all, 4, segs=2) | cut(box(4, 44, 2.2, at=[(16, -22, -16 - i * 7) for i in range(9)])) | cut(box(4, 44, 2.2, at=[(-16, -22, -16 - i * 7) for i in range(9)])) | borracha()
+trava = box(14, 8, 34, at=(0, -56, -18)) | bevel(all, 2) | metal()
+carregador = [side([(-34, -60), (0, -60), (0, -136), (-34, -136)], 21) | bevel(all, 1.6), box(24, 40, 5, at=(0, -17, -137)) | bevel(all, 1.4)] | metal()
+mecanica = [guarda_mato(7, 60, 2, 36), gatilho_em(22, 3)] | metal()
+dobra = [cyl(8, 40, segs=16, axis=x, at=(0, -166, 18)), box(30, 22, 26, at=(0, -172, 18)) | bevel(all, 3)] | metal()
+hastes = [tube([(11, -170, 18), (11, -300, -8), (11, -338, -16)], r=5) | mirror(x), box(24, 14, 12, at=(0, -300, -8)) | bevel(all, 2)] | metal()
+coronha = side([(-375, 34), (-364, 38), (-356, 30), (-352, -10), (-332, -6), (-330, -22), (-350, -34), (-354, -50), (-366, -52), (-374, -30)], 28) | bevel(all, 3, segs=2) | metal()

@@ -263,7 +263,7 @@ func _gun_icon(model: String, box: Rect2, c: Color) -> void:
 		icons[model] = load("res://art/armas/%s.png" % model)
 	var t: Texture2D = icons[model]
 	# pistolas ficam menores que as armas longas
-	var k := minf(box.size.x / t.get_width(), box.size.y / t.get_height()) * (0.8 if (model.begins_with("pistola") or model == "revolver") else 1.0)
+	var k := minf(box.size.x / t.get_width(), box.size.y / t.get_height()) * (0.8 if (model.begins_with("pistola") or model == "revolver" or model in Arsenal.PISTOLS) else 1.0)
 	var s := t.get_size() * k
 	var at := Vector2(box.end.x - s.x, box.position.y + (box.size.y - s.y) * 0.5)
 	draw_texture_rect(t, Rect2(at + Vector2(2, 3), s), false, Color(0, 0, 0, 0.55 * c.a))
@@ -287,46 +287,56 @@ func _arsenal() -> void:
 			draw_rect(Rect2(r.position + Vector2(0, r.size.y - 4), Vector2(r.size.x, 4)), AMBER)
 		draw_texture_rect_region(art, Rect2(r.position + Vector2(10, 10), Vector2(76, 76)), FACES[o.id])
 		_text(bold, r.position + Vector2(100, 42), "%d  %s" % [i + 1, o.info.name], 28, BONE if on else DIM)
-		_text(font, r.position + Vector2(100, 72), o.guns[0].name, 21, AMBER if on else DIM)
-	var w: Dictionary = who.guns[0]
-	var list := Arsenal.options(who.id)
+		_text(font, r.position + Vector2(100, 72), "%s  /  %s" % [o.guns[0].name, o.guns[1].name], 19, AMBER if on else DIM)
+	var slot: int = main.pick_slot
+	var w: Dictionary = who.guns[slot]
+	var list := Arsenal.options(who.id, slot)
+	for i in 2:
+		var r := _arsenal_slot(i)
+		draw_rect(r, Color(AMBER, 0.85) if i == slot else INK)
+		draw_string(bold, r.position + Vector2(0, 30), ["Principal", "Secundária"][i], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 24, Color(0.08, 0.08, 0.05) if i == slot else DIM)
 	var at := list.find(w.model)
-	var box := Rect2(size.x * 0.5 - 380, 285, 760, 230)
+	var box := Rect2(size.x * 0.5 - 380, 330, 760, 200)
 	var key := "cor_" + String(w.model)
 	if not icons.has(key):
 		icons[key] = load("res://art/arsenal/%s.png" % w.model)
 	var t: Texture2D = icons[key]
 	draw_rect(box.grow(18), Color(0.62, 0.60, 0.50, 0.92))
-	var k := minf(box.size.x / t.get_width(), box.size.y / t.get_height())
+	# mesma escala para todas, pelo comprimento real; pistolas são ampliadas para caber
+	var k := minf(box.size.x / t.get_width(), box.size.y / t.get_height()) * (0.92 if slot == 1 else clampf(w.get("len", 950) / 1090.0, 0.6, 1.0))
 	draw_texture_rect(t, Rect2(box.get_center() - t.get_size() * k * 0.5, t.get_size() * k), false)
 	for sx: int in [-1, 1]:
 		var c := _arsenal_arrow(sx).get_center()
 		draw_colored_polygon(PackedVector2Array([c + Vector2(sx * 18, 0), c + Vector2(-sx * 12, -24), c + Vector2(-sx * 12, 24)]), AMBER)
-	_center(bold, 580, w.name, 46, BONE)
-	_center(font, 612, "%d de %d%s" % [at + 1, list.size(), "  (arma de origem)" if at == 0 else ""], 20, DIM)
+	_center(bold, 592, w.name, 42, BONE)
+	_center(font, 620, "%d de %d%s" % [at + 1, list.size(), "  (arma de origem)" if at == 0 else ""], 20, DIM)
 	var x := size.x * 0.5 - 380
-	var bars := [["Dano", w.damage / 40.0], ["Cadência", 0.075 / w.rate], ["Precisão", clampf(1.15 - w.spread * 0.6, 0.08, 1.0)], ["Alcance", w.range / 120.0], ["Discrição", clampf(1.0 - w.noise / 45.0, 0.04, 1.0)]]
+	var bars := [["Dano", w.damage * w.get("pellets", 1) / 60.0], ["Cadência", 0.075 / w.rate], ["Precisão", clampf(1.15 - w.spread * 0.6, 0.08, 1.0)], ["Alcance", w.range / 120.0], ["Discrição", clampf(1.0 - w.noise / 45.0, 0.04, 1.0)]]
 	for i in bars.size():
-		var p := Vector2(x, 660 + i * 34)
+		var p := Vector2(x, 668 + i * 32)
 		_text(font, p, bars[i][0], 21, DIM)
 		draw_rect(Rect2(p + Vector2(110, -14), Vector2(260, 12)), Color(BONE, 0.14))
 		draw_rect(Rect2(p + Vector2(110, -14), Vector2(260 * clampf(bars[i][1], 0.0, 1.0), 12)), AMBER)
 	var facts := [["Carregador", "%d tiros" % w.mag]]
 	if w.has("cal"):
-		facts = [["Calibre", w.cal], ["Comprimento", "%d mm" % w.len], ["Peso", ("%.2f kg" % w.kg).replace(".", ",")], ["Cadência real", "%d tiros/min" % w.rpm]] + facts
+		facts = [["Calibre", w.cal], ["Comprimento", "%d mm" % w.len], ["Peso", ("%.2f kg" % w.kg).replace(".", ",")], ["Disparo", "%d tiros/min" % w.rpm if w.has("rpm") else "um por clique"]] + facts
 	for i in facts.size():
-		var p := Vector2(x + 430, 660 + i * 34)
+		var p := Vector2(x + 430, 668 + i * 32)
 		_text(font, p, facts[i][0], 21, DIM)
 		_text(font, p + Vector2(150, 0), facts[i][1], 21, BONE)
-	_center(font, size.y - 42, "1 2 3: personagem      A e D ou roda do mouse: trocar o fuzil      Enter: pronto", 22, AMBER)
+	_center(font, size.y - 42, "1 2 3: personagem      W e S: principal ou secundária      A e D ou roda do mouse: trocar a arma      Enter: pronto", 22, AMBER)
 
 
 func _arsenal_tab(i: int) -> Rect2:
 	return Rect2(100 + i * ((size.x - 200) / 3.0), 150, (size.x - 200) / 3.0 - 16, 96)
 
 
+func _arsenal_slot(i: int) -> Rect2:
+	return Rect2(size.x * 0.5 - 182 + i * 184, 262, 180, 42)
+
+
 func _arsenal_arrow(side: int) -> Rect2:
-	return Rect2(size.x * 0.5 + side * 470 - 35, 365, 70, 70)
+	return Rect2(size.x * 0.5 + side * 470 - 35, 395, 70, 70)
 
 
 func arsenal_click(at: Vector2) -> void:
@@ -334,6 +344,9 @@ func arsenal_click(at: Vector2) -> void:
 	for i in 3:
 		if _arsenal_tab(i).has_point(at):
 			main.pick = i
+	for i in 2:
+		if _arsenal_slot(i).has_point(at):
+			main.pick_slot = i
 	for side: int in [-1, 1]:
 		if _arsenal_arrow(side).has_point(at):
 			main.choose(main.pick, side)

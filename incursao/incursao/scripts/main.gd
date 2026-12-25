@@ -9,6 +9,7 @@ var screen := Screen.TITLE
 var auto := false ## ligado pelos testes: não captura o mouse
 var hud: Hud
 var pick := 1 ## personagem mostrado no arsenal
+var pick_slot := 0 ## 0 arma principal, 1 secundária
 var _from := Screen.TITLE ## tela que abriu o arsenal
 
 
@@ -121,6 +122,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _open_arsenal() -> void:
 	_from = screen
 	pick = Game.squad.find(Game.player)
+	pick_slot = 0
 	screen = Screen.ARSENAL
 
 
@@ -130,7 +132,9 @@ func _arsenal_input(event: InputEvent) -> void:
 			pick = i
 	if event.is_action_pressed("char_next"):
 		pick = (pick + 1) % 3
-	var step := int(event.is_action_pressed("right") or event.is_action_pressed("forward")) - int(event.is_action_pressed("left") or event.is_action_pressed("back"))
+	if event.is_action_pressed("forward") or event.is_action_pressed("back") or event is InputEventKey and event.is_action_pressed("swap"):
+		pick_slot = 1 - pick_slot
+	var step := int(event.is_action_pressed("right")) - int(event.is_action_pressed("left"))
 	if event is InputEventMouseButton and event.pressed:
 		step = int(event.button_index == MOUSE_BUTTON_WHEEL_DOWN) - int(event.button_index == MOUSE_BUTTON_WHEEL_UP)
 		if event.button_index == MOUSE_BUTTON_LEFT:
@@ -144,7 +148,7 @@ func _arsenal_input(event: InputEvent) -> void:
 ## Passa para a próxima arma (ou anterior) de um personagem e já a coloca nas mãos dele.
 func choose(who: int, step: int) -> void:
 	var o := Game.squad[who]
-	Arsenal.cycle(o.id, step)
+	Arsenal.cycle(o.id, step, pick_slot)
 	o.equip()
 	Sfx.play("troca", 6.0)
 	if not auto:

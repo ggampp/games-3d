@@ -6,7 +6,7 @@ Protótipo em terceira pessoa para um jogador, feito no Godot 4.7. Para jogar, a
 |---|---|
 | W A S D / Shift / C | Mover / correr / agachar |
 | F2 | Gramado cheio, leve ou desligado |
-| B (na tela inicial ou na pausa) | Arsenal: escolher o fuzil de cada personagem |
+| B (na tela inicial ou na pausa) | Arsenal: escolher a arma principal e a secundária de cada personagem |
 | Mouse esquerdo / direito | Atirar / mirar |
 | 1 2 3 ou Tab | Trocar de personagem |
 | Q | Habilidade: marcar (Batedora), morteiro (Líder), supressão (Pesado) |
@@ -26,7 +26,7 @@ Protótipo em terceira pessoa para um jogador, feito no Godot 4.7. Para jogar, a
 - `models/corpo_*.glb`: corpos da equipe com esqueleto Mixamo, gerados no Meshy a partir de `art/corpo_*.webp`. As roupas em `models/fontes/` usam o relevo medido em cada corpo (tabelas `_tf` e `_tc`)
 - `models/corpo_inimigo.glb`: a partir de "Tactical Operator", de bitstyler (comunidade do Meshy, CC0). Os scripts em `models/fontes/inimigo/` reduzem as faces, criam o esqueleto e pintam a roupa; o GLB original não é usado pelo jogo
 - `models/` do cenário, da comunidade do Meshy (CC0): `barraca` (army_tent, de dividebytube), `tenda` (Weathered Canvas Shelter, de oatsananjinda.065), `caixa` (Weathered wooden crate, de meishancui), `caixa_municao` (Army Crate, de Artisan), `sacos` (Barricade Sandbag 1, de inepsa), `helicoptero` (Helicopter in Flight, de Andfx), `fogueira` (Campfire Circle, de kevg411), `ponte` (Old Wooden Bridge, de admin), `ponte_corda` (Rope Bridge at Dusk, de jumpylion87), `mesa_radio` (Field Radio Set, de theanh75), `samambaia` (Big tropical jungle fern plant, de Kava), `tronco` (Mossy Hollow Log, de RaBBiT_Studios) e `pedra` (detailed wide rock, de rezasotodeh2025). Em `models/fontes/cenario/`, `objeto.py` reduz e prepara cada um, `pontes.py` acerta o tamanho das pontes e `folhagem.py` cuida da samambaia
-- Fuzis do arsenal (AK-47, AKM, AK-74, AK-105, Galil AR, HK33, SIG SG 550 e Type 81): modelados no Sculta a partir das fichas de identificação da Small Arms Survey (smallarmssurvey.org), em `models/fontes/`. Dados em `scripts/arsenal.gd`
+- Armas do arsenal: fuzis AK-47, AKM, AK-74, AK-105, Galil AR, HK33, SIG SG 550, Type 81, FN FAL, G3, M14 e SKS; submetralhadoras MP5 e Uzi; pistolas Beretta 92FS, Colt M1911, Glock 17 e Tokarev TT-33. Os inimigos usam as mesmas armas, sorteadas a cada partida. Modeladas no Sculta a partir das fichas de identificação da Small Arms Survey (smallarmssurvey.org), em `models/fontes/`. Dados em `scripts/arsenal.gd`
 - Armas da comunidade do Meshy: `carabina_furtiva` (Stealth Combat Rifle with Suppressor, de -X-ScornGames, CC0), `revolver` (Revolver Aesthetic, de Black_Ops_Research, CC0) e `fuzil_inimigo` (AR Style Rifle with Red Dot Sight; licença ainda não conferida na página do modelo). Em `scripts/rig.gd`, a tabela `WEAPONS` diz onde ficam cano, mãos e saída da cápsula
 - `scripts/rig.gd`: em `GEAR`, o que cada personagem veste e onde; em `TEXTURES`, tecidos e metais recortados das fichas (`art/texturas/`)
 - `sons/`: gravações feitas no ElevenLabs, com variações numeradas (`fuzil_1.ogg`, `fuzil_2.ogg`); acrescente outro número e o jogo passa a sortear também. Volumes em `RECORDED`, no `scripts/sfx.gd`
