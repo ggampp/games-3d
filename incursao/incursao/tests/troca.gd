@@ -15,11 +15,13 @@ func _ready() -> void:
 		return
 	Arsenal.file = "user://arsenal_teste.cfg" # não mexe na escolha de quem joga
 	DirAccess.remove_absolute(Arsenal.file)
+	Missions.file = "user://progresso_teste.cfg"
+	DirAccess.remove_absolute(Missions.file)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	await wait(0.2)
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 	await wait(2.0)
-	check("abre no título da missão", main().screen == 0 and not Game.world is ShootingRange)
+	check("abre no título, com a base atrás", main().screen == 0 and Game.world is Base)
 	get_viewport().get_texture().get_image().save_png("res://shots/campo_0_titulo.png")
 	await tap(KEY_T)
 	await wait(2.5)
@@ -52,10 +54,41 @@ func _ready() -> void:
 	check("Esc pausa", main().screen == 2)
 	await tap(KEY_T)
 	await wait(2.5)
-	check("T na pausa volta ao título da missão", main().screen == 0 and not Game.world is ShootingRange)
+	check("T na pausa volta para a base", main().screen == 1 and Game.world is Base and Game.phase == Game.Phase.BASE)
+	# na base: anda até a mesa, abre o mapa com E, escolhe e parte
+	var p := Game.player
+	Input.action_press("fire")
+	await wait(0.4)
+	Input.action_release("fire")
+	check("na base ninguém atira", p.ammo == p.weapon.mag and not p.aiming)
+	p.global_position = Base.ARMORY + Vector3(2.0, 0.05, 0)
+	await wait(0.3)
+	await tap(KEY_E, 0.4)
+	check("E na bancada abre o arsenal", main().screen == 4 and get_tree().paused)
 	await tap(KEY_ENTER)
-	await wait(0.5)
-	check("a missão começa normal, com as armas de origem", main().screen == 1 and Game.phase == Game.Phase.LOCATE and Game.enemies.size() == 13 and Game.player.weapon.model == "fuzil")
+	check("sair do arsenal volta à base", main().screen == 1 and not get_tree().paused)
+	p.global_position = Base.TABLE + Vector3(0, 0.05, 2.0)
+	await wait(0.3)
+	await tap(KEY_E, 0.4)
+	check("E na mesa abre o mapa", main().screen == 5 and get_tree().paused and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, main().screen)
+	await tap(KEY_ESCAPE)
+	check("Esc fecha o mapa", main().screen == 1 and not get_tree().paused)
+	await tap(KEY_E, 0.4)
+	check("a mesa continua lá para abrir de novo", main().screen == 5)
+	main().mission = 0
+	await tap(KEY_D)
+	check("D passa para a próxima missão", main().mission == 1)
+	var pin: Vector2 = main().hud._map_pin(Missions.LIST[3].at)
+	check("clique no alfinete escolhe", not main().hud.map_click(main().hud.get_global_transform_with_canvas() * pin) and main().mission == 3)
+	await tap(KEY_ENTER)
+	await wait(4.0)
+	check("Enter parte para a missão escolhida", main().screen == 1 and Game.goal() == "chefe" and Game.phase == Game.Phase.LOCATE and Game.enemies.size() == 13 and Game.boss != null)
+	Game.finish(true, "teste")
+	await wait(2.0)
+	check("a tela final aparece", main().screen == 3)
+	await tap(KEY_ENTER)
+	await wait(3.0)
+	check("Enter volta à base, com a missão marcada como cumprida", Game.world is Base and Missions.best.has("madeira") and Game.player.weapon.model == "fuzil")
 	print("RESULTADO: %d falha(s)" % fails)
 	get_tree().quit(1 if fails else 0)
 
@@ -69,14 +102,14 @@ func check(what: String, ok: bool, extra: Variant = "") -> void:
 	fails += 0 if ok else 1
 
 
-func tap(code: Key) -> void:
+func tap(code: Key, hold := 0.12) -> void:
 	for down: bool in [true, false]:
 		var ev := InputEventKey.new()
 		ev.physical_keycode = code
 		ev.keycode = code
 		ev.pressed = down
 		Input.parse_input_event(ev)
-		await wait(0.12)
+		await wait(hold if down else 0.12)
 
 
 func wait(s: float) -> void:

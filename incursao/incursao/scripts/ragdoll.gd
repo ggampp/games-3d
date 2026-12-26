@@ -177,15 +177,17 @@ func _hinge(a: int, k: int, c: int, side: Vector3, least: float, firm: float) ->
 		p[c] -= side * gap * 0.25 * firm
 
 
-## Altura do chão, contando as pontes e o leito do rio.
-static func ground(at: Vector3) -> float:
+## Altura do chão, contando as pontes. No rio, o que cai boia rente à superfície; com `bed`,
+## a resposta é o leito, onde se pisa.
+static func ground(at: Vector3, bed := false) -> float:
 	if at.z < World.BANK_N or at.z > World.BANK_S:
 		return Relief.at(at.x, at.z)
 	if absf(at.x - World.BRIDGE_X) < 1.95:
 		return 0.03
-	if absf(at.x - World.ROPE_X) < 1.05:
+	if absf(at.x - World.ROPE_X) < 1.05 and is_instance_valid(Game.world) and Game.world.rope_deployed:
 		return 0.02 - 0.45 * maxf(0.0, 1.0 - ((at.z - 10.0) / 5.2) ** 2)
-	return maxf(-1.35, Relief.at(at.x, at.z)) if Relief.grid else -1.35 # afunda até quase sumir na água
+	var low := Relief.at(at.x, at.z) if Relief.grid else -1.35
+	return low if bed else maxf(-1.10, low)
 
 
 func _floor() -> void:

@@ -28,6 +28,13 @@ window/vsync/vsync_mode=0
 
 3d/physics_engine="Jolt Physics"
 
+[shader_globals]
+
+mata_tom={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
+
 [rendering]
 
 renderer/rendering_method="mobile"

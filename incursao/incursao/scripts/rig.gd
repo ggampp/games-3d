@@ -5,19 +5,21 @@ extends Node3D
 ## Altura em metros de cada corpo.
 const HEIGHTS := {"batedora": 1.72, "lider": 1.86, "pesado": 1.92, "inimigo": 1.84,
 	"aventureiro": 1.80, "barbudo": 1.84, "camuflado": 1.86, "colono": 1.78, "jaqueta": 1.84, "pistoleiro": 1.92,
-	"rua": 1.80, "russo": 1.84, "sobrevivente": 1.82, "vanguarda": 1.90, "veterano": 1.86}
+	"rua": 1.80, "russo": 1.84, "sobrevivente": 1.82, "vanguarda": 1.90, "veterano": 1.86,
+	"guarnicao": 1.78, "capitao": 1.86, "escolta": 1.88, "digital": 1.86}
 ## Aparências dos inimigos; cada um sorteia a sua (world.gd).
-const FOES := ["inimigo", "aventureiro", "barbudo", "camuflado", "colono", "jaqueta", "pistoleiro", "rua", "russo", "sobrevivente", "vanguarda", "veterano"]
+const FOES := ["inimigo", "aventureiro", "barbudo", "camuflado", "colono", "jaqueta", "pistoleiro", "rua", "russo", "sobrevivente", "vanguarda", "veterano", "escolta", "digital"]
 ## Altura dos olhos sobre a altura total, para quem usa chapéu ou é calvo; os outros, 0,932.
-const EYES := {"pesado": 0.950, "pistoleiro": 0.900, "russo": 0.917}
+const EYES := {"pesado": 0.950, "pistoleiro": 0.900, "russo": 0.917, "capitao": 0.900, "escolta": 0.912, "digital": 0.900}
 const BONE := "mixamorig_"
 ## Do eixo do corpo até a frente do colete, mais a grossura do braço: o pulso não passa daí.
 ## As medidas saem de models/fontes/personagens/preparar.py.
 const FRONT := {"batedora": 0.24, "lider": 0.29, "pesado": 0.45, "inimigo": 0.275,
 	"aventureiro": 0.18, "barbudo": 0.275, "camuflado": 0.28, "colono": 0.28, "jaqueta": 0.225, "pistoleiro": 0.20,
-	"rua": 0.18, "russo": 0.30, "sobrevivente": 0.305, "vanguarda": 0.245, "veterano": 0.27}
+	"rua": 0.18, "russo": 0.30, "sobrevivente": 0.305, "vanguarda": 0.245, "veterano": 0.27,
+	"guarnicao": 0.19, "capitao": 0.28, "escolta": 0.27, "digital": 0.32}
 ## Quanto os cotovelos abrem para os lados quando as mãos estão na arma.
-const ELBOWS := {"batedora": 0.85, "lider": 1.05, "pesado": 1.80} ## os outros, 1,05
+const ELBOWS := {"batedora": 0.85, "lider": 1.05, "pesado": 1.80, "digital": 1.75} ## os outros, 1,05
 
 static var _mat_cache := {}
 static var _mesh_cache := {}
@@ -75,6 +77,7 @@ var _kick_side := 0.0
 var _load := 0.0 ## rajada: o corpo se joga à frente para segurar a arma
 var _tuck := 0.0 ## arma colada ao peito, da corrida
 var _brake := 0.0 ## freando: o quadril afunda
+var raised := 0.0 ## arma erguida de través no peito, com as duas mãos: dentro d'água e no arsenal
 var on_guard := false ## recarregando ou em alerta: duas mãos na arma, cano baixo
 var ready_t := 0.0
 var model := ""
@@ -269,6 +272,13 @@ const WEAPONS := {
 	"m1911": {"muzzle": Vector3(0, 0.046, -0.16), "foregrip": Vector3(-0.012, -0.05, -0.014), "port": Vector3(0.013, 0.05, -0.066), "shell": "pistola", "reach": 0.42, "flash": 0.24, "sight": 0.062},
 	"glock": {"muzzle": Vector3(0, 0.037, -0.13), "foregrip": Vector3(-0.012, -0.05, -0.012), "port": Vector3(0.014, 0.042, -0.042), "shell": "pistola", "reach": 0.42, "flash": 0.18, "sight": 0.052},
 	"tt33": {"muzzle": Vector3(0, 0.038, -0.139), "foregrip": Vector3(-0.012, -0.05, -0.008), "port": Vector3(0.013, 0.041, -0.044), "shell": "pistola", "reach": 0.42, "flash": 0.22, "sight": 0.052},
+	# modelos do Meshy, postos em escala por models/fontes/cenario/objeto.py
+	"mk18": {"muzzle": Vector3(0, 0.045, -0.495), "foregrip": Vector3(0, 0.004, -0.200), "port": Vector3(0.022, 0.046, -0.07), "shell": "rifle", "reach": 0.265, "flash": 0.36, "sight": 0.092},
+	"m4": {"muzzle": Vector3(0, 0.045, -0.572), "foregrip": Vector3(0, 0.006, -0.235), "port": Vector3(0.022, 0.050, -0.08), "shell": "rifle", "reach": 0.265, "flash": 0.30, "sight": 0.100},
+	"m16": {"muzzle": Vector3(0, 0.045, -0.728), "foregrip": Vector3(0, 0.004, -0.275), "port": Vector3(0.022, 0.048, -0.07), "shell": "rifle", "reach": 0.26, "flash": 0.30, "sight": 0.115},
+	"spas12": {"muzzle": Vector3(0, 0.065, -0.728), "foregrip": Vector3(0, -0.006, -0.335), "port": Vector3(0.024, 0.070, -0.13), "shell": "cartucho", "reach": 0.23, "flash": 0.5, "sight": 0.092},
+	"mossberg": {"muzzle": Vector3(0, 0.039, -0.600), "foregrip": Vector3(0, -0.020, -0.305), "port": Vector3(0.022, 0.034, -0.12), "shell": "cartucho", "reach": 0.285, "flash": 0.5, "sight": 0.066, "lift": 0.032},
+	"remington": {"muzzle": Vector3(0, 0.043, -0.670), "foregrip": Vector3(0, -0.012, -0.325), "port": Vector3(0.022, 0.040, -0.12), "shell": "cartucho", "reach": 0.27, "flash": 0.5, "sight": 0.068, "lift": 0.032},
 	"escopeta": {"muzzle": Vector3(0, 0.05, -0.565), "foregrip": Vector3(0, 0.0, -0.24), "port": Vector3(0.022, 0.046, -0.07), "shell": "cartucho", "reach": 0.29, "flash": 0.5, "sight": 0.085},
 }
 
@@ -294,6 +304,17 @@ func set_weapon(model: String, quick := false, other := "", is_side := false) ->
 		_close_hands(reach > 0.4)
 	if quick:
 		_short = 1.0 if reach > 0.4 else 0.0
+
+
+## Civil: sem arma e sem a braçadeira vermelha dos inimigos.
+func unarm() -> void:
+	gun.visible = false
+	(body.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).set_instance_shader_parameter("civil", 1.0)
+
+
+## Molha a roupa até `high` metros acima dos pés.
+func soak(high: float) -> void:
+	(body.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).set_instance_shader_parameter("soaked", high)
 
 
 ## Um tiro saiu. `power` é a força do coice; 1 é a de um fuzil comum.
@@ -515,7 +536,7 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 	if Relief.grid: # cada pé na altura do chão debaixo dele
 		for f in feet:
 			var spot := global_transform * (f.ankle as Vector3)
-			f.ankle.y += clampf(Ragdoll.ground(spot) - global_position.y, -0.3, 0.3)
+			f.ankle.y += clampf(Ragdoll.ground(spot, true) - global_position.y, -0.3, 0.3)
 	if _step_t > 0.0:
 		_step_t = maxf(0.0, _step_t - delta / lerpf(0.27, 0.17, a)) # mirando, a base abre depressa
 		if _step_t == 0.0:
@@ -617,13 +638,18 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 	var tuck := 0.0 if sidearm else smoothstep(0.0, 1.0, _tuck) * (1.0 - low)
 	if tuck > 0.0:
 		var slung := Basis.from_euler(Vector3(-0.60 + swing * 0.05, 0.42 + swing * 0.03, 0.0))
-		carried = carried.interpolate_with(tt * Transform3D(slung, shoulders[1] + Vector3(0.03 if kind == "pesado" else 0.0, -0.075 + 0.012 * absf(swing), -0.095) - slung * Vector3(0, -0.02, reach)), tuck)
+		carried = carried.interpolate_with(tt * Transform3D(slung, shoulders[1] + Vector3(0.03 if kind == "pesado" else 0.0, -0.075 + 0.012 * absf(swing), -0.095) - slung * Vector3(0, -0.02, maxf(reach, 0.28))), tuck) # arma sem coronha também fica à frente do peito
 
 	# recarregando ou em alerta: coronha no ombro e cano baixo, com as duas mãos
 	var chest := Transform3D(Basis(Vector3.RIGHT, -0.42), high + Vector3(0, -0.24 if sidearm else -0.12, 0.05))
 	if not sidearm: # em guarda, a coronha continua no ombro e só o cano desce, cruzando o corpo
 		var low_ready := Basis.from_euler(Vector3(-0.40, 0.16, 0))
 		chest = Transform3D(low_ready, tt * (shoulders[1] + Vector3(-0.045, 0.0, -0.075)) - low_ready * Vector3(0, -0.02, reach))
+	if raised > 0.0:
+		var across := tt * Transform3D(Basis.from_euler(Vector3(0.52, 0.70, -0.12)), shoulders[1] + Vector3(-0.05, -0.17, -0.26))
+		if sidearm:
+			across = tt * Transform3D(Basis.from_euler(Vector3(0.95, 0.25, 0.0)), shoulders[1] + Vector3(-0.09, -0.06, -0.33))
+		chest = chest.interpolate_with(across, raised)
 	gun.transform = carried.interpolate_with(chest, b).interpolate_with(aimed, a)
 	if reload.weight > 0.0:
 		gun.transform = gun.transform.interpolate_with(reload.gun_pose(high), smoothstep(0.0, 1.0, reload.weight))
@@ -711,7 +737,7 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 # --- queda e reanimação --------------------------------------------------------------
 
 const MAIN_BONES := ["Hips", "Spine", "Neck", "Head", "LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg", "LeftFoot", "RightFoot", "LeftArm", "RightArm", "LeftForeArm", "RightForeArm", "LeftHand", "RightHand"]
-const PACK := {"pesado": 0.20, "lider": 0.10, "sobrevivente": 0.10} ## volume nas costas
+const PACK := {"pesado": 0.20, "lider": 0.10, "sobrevivente": 0.10, "digital": 0.06} ## volume nas costas
 
 
 ## Centro da cabeça em relação à base do pescoço do equipamento.

@@ -65,14 +65,14 @@ func setup(f: Forest) -> void:
 				var b := Bicho.new()
 				add_child(b)
 				b.setup(p[0], self, dice.randi())
-				b.home = Relief.on(Vector3(at.x, 0, at.y))
+				b.home = Relief.on(World.warp(at.x, at.y))
 				b.position = b.home
 				group.append(b)
 				all.append(b)
 			for b in group:
 				b.group = group
 			if p[0] == "galo":
-				lek = clear_spot(Vector3(at.x, 0, at.y), dice, 6.0)
+				lek = clear_spot(World.warp(at.x, at.y), dice, 6.0)
 				Game.world.crater(lek, 1.5) # terreiro limpo
 				for i in group.size():
 					group[i].home = lek + Vector3(-0.8 + i * 1.6, 0, 0.3 * i)

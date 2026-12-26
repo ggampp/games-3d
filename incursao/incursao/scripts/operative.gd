@@ -28,6 +28,7 @@ const MARK_RANGE := 75.0
 var id := ""
 var guns: Array[Dictionary] = []
 var bags: Array[Array] = [] ## munição guardada de cada arma: [no carregador, reserva]
+var _full := [[1.0, 1.0], [1.0, 1.0]] ## quanto cada carregador e cada reserva têm, de 0 a 1
 var slot := 0
 var info := {}
 var ability_wait := 0.0
@@ -44,6 +45,7 @@ var focus: Enemy
 var hurt_from := Vector3.INF
 var hurt_ago := 99.0
 var _exposed := 0.0
+static var _warned := false ## já avisou como é andar no rio
 var _step := 0.0
 var _think := 0.0
 var _burst := 0
@@ -144,6 +146,8 @@ func _stealth(delta: float) -> void:
 		visibility *= 0.5
 	if speed > 4.2:
 		visibility *= 1.4
+	elif wade > 0.6: # só o peito para fora
+		visibility *= 0.75
 	var discreet := Game.player != self and not Game.weapons_free()
 	if discreet: # companheiros não estragam a furtividade do jogador
 		visibility = minf(visibility * 0.5, info.visibility * 0.25)
@@ -153,6 +157,8 @@ func _stealth(delta: float) -> void:
 	if _step <= 0.0 and speed > 0.5:
 		_step = 1.8
 		var r := 1.0 if crouching else (14.0 if speed > 4.2 else 6.0)
+		if wade > 0.3: # andar na água não tem como ser silencioso
+			r = 11.0
 		Game.noise(global_position, r * info.noise * (0.4 if discreet else 1.0))
 
 
@@ -162,14 +168,18 @@ func _player(delta: float) -> void:
 	var cam := Game.camera
 	var iv := Input.get_vector("left", "right", "forward", "back")
 	var dir := (Basis(Vector3.UP, cam.yaw) * Vector3(iv.x, 0, iv.y)).limit_length(1.0)
+	if wade > 0.3 and not _warned:
+		_warned = true
+		Game.say("No rio todos andam devagar, sem correr nem agachar, e fazem barulho.", 5.0)
 	if Input.is_action_just_pressed("crouch"):
 		crouching = not crouching
-	var firing := Input.is_action_pressed("fire")
+	var calm: bool = Game.phase == Game.Phase.BASE # na base ninguém aponta arma
+	var firing := Input.is_action_pressed("fire") and not calm
 	var pull: bool = firing if weapon.auto else Input.is_action_just_pressed("fire")
 	var running := Input.is_action_pressed("run") and dir.length() > 0.1 and not firing and not Input.is_action_pressed("aim")
 	if running:
 		crouching = false
-	aiming = firing or Input.is_action_pressed("aim") or _exposed > 0.4
+	aiming = not calm and (firing or Input.is_action_pressed("aim") or _exposed > 0.4)
 	var speed: float = info.run if running else (info.sneak if crouching else info.walk)
 	if Input.is_action_pressed("aim"):
 		speed *= 0.65
@@ -178,6 +188,9 @@ func _player(delta: float) -> void:
 	_move(dir, speed, delta)
 	aim_point = cam.aim_point()
 	_face(aim_point - global_position if aiming else dir, delta, 16.0 if aiming else 10.0)
+	if calm:
+		_update_interaction(delta)
+		return
 	if Input.is_action_just_pressed("reload"):
 		start_reload()
 	if pull and can_fire():
@@ -243,7 +256,11 @@ func equip() -> void:
 		var old := guns[i]
 		if new.model == old.model:
 			continue
-		bags[i] = [roundi(float(bags[i][0]) / old.mag * new.mag), roundi(float(bags[i][1]) / old.reserve * new.reserve)]
+		for k in 2: # guarda a fração exata: arredondar a cada troca criaria ou perderia balas
+			var top: String = ["mag", "reserve"][k]
+			if bags[i][k] != roundi(_full[i][k] * old[top]):
+				_full[i][k] = float(bags[i][k]) / old[top]
+			bags[i][k] = roundi(_full[i][k] * new[top])
 		guns[i] = new
 		if i == slot:
 			weapon = new
@@ -389,7 +406,8 @@ func _update_interaction(delta: float) -> void:
 		interact_t = 0.0
 		var done := interact
 		interact = {}
-		Game.interactables.erase(done)
+		if not done.has("keep"): # na base, os postos continuam ali
+			Game.interactables.erase(done)
 		done.action.call()
 
 
@@ -478,6 +496,8 @@ func _goal(lead: Operative) -> Vector3:
 			slot = Vector2(2.4 if lead.id == "lider" else -1.6, 3.6)
 		var right := _heading.cross(Vector3.UP)
 		_post = Game.on_nav(lead.global_position + right * slot.x - _heading * slot.y)
+		if _post.y < Relief.WATER and lead.wade < 0.1: # ninguém espera dentro do rio
+			_post = Game.on_nav(lead.global_position - _heading * slot.y * 0.5)
 	return _post
 
 
