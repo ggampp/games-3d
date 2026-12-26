@@ -1,6 +1,7 @@
 extends Node
 ## Mede o FPS com inimigos ativos: em pé, caindo todos juntos, deitados e em tiroteio.
 ## godot --path . res://tests/fps.tscn [-- limite trilha acampamento]
+## cheia: a missão 8 com todos os inimigos (`-- cheia normal 3`: a 3, no Normal; `partes`: o que pesa)
 ## limite: com os 60 quadros do jogo. Sem nome de lugar, mede os dois.
 
 const N := 6
@@ -10,6 +11,12 @@ func _ready() -> void:
 	var limited := "limite" in OS.get_cmdline_user_args()
 	Engine.max_fps = 60 if limited else 0
 	seed(3)
+	for a in OS.get_cmdline_user_args(): # `cheia`: a última missão, no Veterano, com todos os inimigos no mapa
+		if a == "cheia":
+			Missions.file = "user://progresso_teste.cfg"
+			Missions.hard = 1 if "normal" in OS.get_cmdline_user_args() else 3
+			Missions.save()
+			(load("res://scripts/main.gd") as GDScript).set("mission", Array(OS.get_cmdline_user_args()).reduce(func(k: int, x: String) -> int: return int(x) - 1 if x.is_valid_int() else k, 7))
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	main.auto = true
 	add_child(main)
@@ -17,6 +24,41 @@ func _ready() -> void:
 	while not main._to_split.is_empty(): # no jogo, isto acontece na tela de título
 		await get_tree().process_frame
 	main.play()
+	if "cheia" in OS.get_cmdline_user_args():
+		var got := {}
+		place(World.warp(1, -27), 0.0)
+		for o in Game.squad:
+			o.global_position = Game.on_nav(o.global_position)
+		await get_tree().create_timer(1.5).timeout
+		await sample(got, "1 à espreita", 3.0)
+		if "partes" in OS.get_cmdline_user_args(): # o que pesa: a IA e o esqueleto, ou o desenho?
+			for e in Game.enemies:
+				e.process_mode = Node.PROCESS_MODE_DISABLED
+			await sample(got, "1b inimigos parados", 2.0)
+			for e in Game.enemies:
+				e.visible = false
+			await sample(got, "1c inimigos invisíveis", 2.0)
+			Game.world.fauna.process_mode = Node.PROCESS_MODE_DISABLED
+			await sample(got, "1d sem bichos", 2.0)
+			Game.world._rain.visible = false
+			await sample(got, "1e sem chuva", 2.0)
+			for v in Game.vehicles:
+				v.visible = false
+			await sample(got, "1f sem veículos", 2.0)
+			report("partes", got)
+			get_tree().quit()
+			return
+		Game.locate_camp()
+		Game.raise_alarm()
+		for e in Game.enemies:
+			if Game.flat_dist(e.global_position, World.CAMP) < 60.0:
+				e.alert(Game.player.global_position)
+		Input.action_press("fire")
+		await sample(got, "2 todos atacando", 8.0)
+		Input.action_release("fire")
+		report("%d inimigos" % Game.enemies.size(), got)
+		get_tree().quit()
+		return
 	for v: Array in [["trilha", Vector3(0, 0, 90), 0.0], ["acampamento", Vector3(1, 0, -27), 0.0], ["destruicao", Vector3(1, 0, -27), 0.0]]:
 		var only := Array(OS.get_cmdline_user_args()).filter(func(x: String) -> bool: return x != "limite")
 		if not only.is_empty() and v[0] not in only:

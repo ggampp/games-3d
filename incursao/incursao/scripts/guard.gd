@@ -7,6 +7,7 @@ var gun := "m4" ## vazio: de mãos livres
 var route: Array[Vector3] = [] ## um ponto só é posto fixo
 var facing := 0.0
 var title := ""
+var bench := 0.0 ## altura do assento; acima de zero, fica sentado
 var _leg := 0
 var _wait := 0.0
 
@@ -17,6 +18,8 @@ func _ready() -> void:
 	if gun == "":
 		rig.unarm()
 	rotation.y = facing
+	if bench > 0.0:
+		rig.sit({"hip": Vector3(0, bench + 0.09, 0), "feet": [Vector3(-0.16, 0.10, -0.42), Vector3(0.17, 0.10, -0.36)], "bend": 0.22, "style": "banco"})
 	_wait = randf_range(0.0, 3.0)
 	if title:
 		var l := Label3D.new()
@@ -33,6 +36,10 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_tick(delta)
+	if bench > 0.0:
+		velocity = Vector3.ZERO
+		_animate(delta)
+		return
 	var goal := route[_leg % route.size()]
 	var dir := Vector3.ZERO
 	if Game.flat_dist(goal, global_position) > 0.7:

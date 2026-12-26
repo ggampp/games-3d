@@ -238,7 +238,10 @@ func open_map() -> void:
 
 
 func _map_input(event: InputEvent) -> void:
-	var step := int(event.is_action_pressed("right") or event.is_action_pressed("back")) - int(event.is_action_pressed("left") or event.is_action_pressed("forward"))
+	var step := int(event.is_action_pressed("right")) - int(event.is_action_pressed("left"))
+	var tougher := int(event.is_action_pressed("forward")) - int(event.is_action_pressed("back"))
+	if tougher != 0:
+		set_level(Missions.hard + tougher)
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if hud.map_click(event.position):
@@ -252,6 +255,16 @@ func _map_input(event: InputEvent) -> void:
 		launch()
 	elif event.is_action_pressed("pause"):
 		play()
+
+
+## Dificuldade: vale para a próxima missão e fica guardada.
+func set_level(to: int) -> void:
+	to = clampi(to, 0, Missions.LEVELS.size() - 1)
+	if to == Missions.hard:
+		return
+	Missions.hard = to
+	Missions.save()
+	Sfx.play("click", -4.0)
 
 
 func launch() -> void:

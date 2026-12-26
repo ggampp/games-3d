@@ -11,6 +11,8 @@ var fails := 0
 
 func _ready() -> void:
 	seed(7)
+	Missions.file = "user://progresso_teste.cfg" # não mexe no progresso nem na dificuldade de quem joga
+	DirAccess.remove_absolute(Missions.file)
 	if "bot" in OS.get_cmdline_user_args():
 		await _bot_run()
 	else:
@@ -135,7 +137,7 @@ func _rules() -> void:
 		if a in ["corpos", "jogo", "quebra"]:
 			_part = a
 	await start()
-	check("cena montada", Game.squad.size() == 3 and Game.enemies.size() == 13, Game.enemies.size())
+	check("cena montada", Game.squad.size() == 3 and Game.enemies.size() == Missions.LIST[0].foes, Game.enemies.size())
 	check("caminho início-acampamento", path_len(World.START, World.DATA_POS) < 260.0, path_len(World.START, World.DATA_POS))
 	check("caminho acampamento-extração", path_len(World.DATA_POS, World.EXTRACTION) < 120.0)
 	var stuck := Game.enemies.filter(func(e: Enemy) -> bool:
@@ -149,7 +151,7 @@ func _rules() -> void:
 	var unique := {}
 	for m: String in held:
 		unique[m] = true
-	check("cada inimigo com uma arma diferente", unique.size() == 13 and pistols.size() == 4, held)
+	check("cada inimigo com uma arma diferente", unique.size() == Missions.LIST[0].foes and pistols.size() == 4, held)
 	remove_enemies()
 
 	if _part in ["", "corpos"]:
@@ -551,7 +553,7 @@ func _rules() -> void:
 		await _range()
 
 	await start()
-	check("reinício limpo", Game.phase == Game.Phase.LOCATE and not Game.alarm and Game.enemies.size() == 13 and Game.squad.size() == 3 and Game.world.breaks.felled == 0 and Game.world.breaks.chunks.is_empty())
+	check("reinício limpo", Game.phase == Game.Phase.LOCATE and not Game.alarm and Game.enemies.size() == Missions.LIST[0].foes and Game.squad.size() == 3 and Game.world.breaks.felled == 0 and Game.world.breaks.chunks.is_empty())
 	for o in Game.squad:
 		o.hurt(9999, Vector3.ZERO)
 	check("derrota", Game.phase == Game.Phase.ENDED and not Game.victory, Game.end_text)
@@ -747,7 +749,11 @@ func _bot_run() -> void:
 	# uma partida por processo: passe "bot 1", "bot 2"... e rode em paralelo
 	var won := 0
 	var args := Array(OS.get_cmdline_user_args())
-	for a: String in args.duplicate(): # "bot 1 missao=3"
+	for a: String in args.duplicate(): # "bot 1 missao=3 nivel=2"
+		if a.begins_with("nivel="):
+			Missions.hard = int(a.trim_prefix("nivel="))
+			Missions.save()
+			args.erase(a)
 		if a.begins_with("missao="):
 			mission = int(a.trim_prefix("missao=")) - 1
 			args.erase(a)
@@ -843,7 +849,7 @@ func _bot() -> void:
 				Input.action_release("forward")
 				Input.action_press("interact")
 				continue
-		if Game.phase == Game.Phase.DATA and at == 5 and p.interact.get("label", "") in ["Copiar dados inimigos", "Armar carga explosiva", "Soltar o pesquisador"]:
+		if Game.phase == Game.Phase.DATA and at == 5 and p.interact.get("label", "") in ["Copiar dados inimigos", "Armar carga explosiva", "Cortar as cordas do pesquisador", "Prender o rastreador na carga", "Pegar o lote de amostras"]:
 			Input.action_release("forward")
 			Input.action_press("interact")
 			continue

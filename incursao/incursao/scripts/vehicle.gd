@@ -19,6 +19,7 @@ const SPEC := {
 		"seats": [Vector3(0, 0.82, 0.20), Vector3(0, 0.90, 0.58)], "feet": [Vector3(0.30, 0.42, -0.02), Vector3(0.32, 0.44, 0.32)], "grip": Vector3(0.36, 1.02, -0.31), "lamp": Vector3(0, 0.80, -0.95)},
 }
 const REACH := 2.3 ## de que distância se sobe
+const STEP_SECS := 1.7 ## duração do gesto de subir
 const CRUMB := 0.7 ## metros entre dois pontos do rastro
 
 var kind := "moto"
@@ -27,6 +28,7 @@ var seats: Array[Soldier] = []
 var speed := 0.0
 var turn := 0.0 ## quanto o guidão está virado, de -1 (esquerda) a 1
 var trail: Array[Vector3] = [] ## por onde passou, para quem vem atrás
+var gone := 0 ## pontos do rastro já esquecidos
 var gas := 0.0
 var frame: Node3D ## o que inclina nas curvas e balança
 var bikes := false
@@ -34,6 +36,7 @@ var _wheels: Array[Dictionary] = []
 var _yaw := 0.0
 var _pitch := 0.0
 var _roll := 0.0
+var _rest := 0.0 ## tombada no descanso lateral
 var _rise := 0.0 ## velocidade vertical
 var _floor := 0.0
 var _bob := 0.0
@@ -46,6 +49,9 @@ var _path_gap := 0.0
 var _check := 0.0
 var _mud := 0.0
 var _stuck := 0.0
+var _done := -1 ## até que ponto do rastro do líder já veio: só anda para a frente, mesmo se ele fez voltas
+var _anchor := Vector3.INF
+var _rail := false ## neste quadro, o veículo foi levado pelo rastro
 var _ghost := false ## preso: volta ao rastro sem colidir com nada
 var _warned := false
 var _spot: MeshInstance3D
@@ -113,8 +119,9 @@ func setup(k: String, at: Vector3, yaw: float) -> void:
 
 # --- quem está em cima --------------------------------------------------------------
 
+## Quem está ao guidão; quem ainda vem chegando a pé não conta.
 func driver() -> Soldier:
-	return seats[0]
+	return seats[0] if seats[0] and seats[0].mount == self else null
 
 
 func free_seat() -> int:
@@ -146,16 +153,21 @@ func pose(i: int) -> Dictionary:
 
 func offer(who: Soldier) -> Dictionary:
 	if seats[0] == null:
-		return {"label": "Subir %s" % ("no quadriciclo" if not bikes else "na moto"), "time": 0.2, "action": mount.bind(who, 0)}
+		return {"label": "Subir %s" % ("no quadriciclo" if not bikes else "na moto"), "time": 0.15, "action": mount.bind(who, 0)}
 	return {}
 
 
-func mount(who: Soldier, i: int) -> void:
+## Guarda o lugar e manda a pessoa subir; `quick` já a põe sentada.
+func mount(who: Soldier, i: int, quick := false) -> void:
 	seats[i] = who
-	who.board(self, i)
+	if quick:
+		who.board(self, i, true)
+	else:
+		who.approach(self, i)
 	if i == 0:
 		collision_layer = 0
 		trail.clear()
+		gone = 0
 		if _on == 0.0:
 			_on = 0.01
 			Sfx.play_at(spec.engine + "_liga", global_position + Vector3.UP * 0.5)
@@ -167,24 +179,107 @@ func mount(who: Soldier, i: int) -> void:
 ## Desce pelo lado livre: esquerda, direita ou atrás.
 func leave(who: Soldier, tossed := false) -> void:
 	var i := seats.find(who)
-	if i < 0:
+	if i < 0 or who._off and not tossed:
 		return
-	seats[i] = null
+	if who.mount != self: # ainda vinha chegando
+		who._pending = null
+		seats[i] = null
+		return
+	if i == 0 and not tossed:
+		gas = 0.0
+		Sfx.play_at(spec.engine + "_desliga", global_position + Vector3.UP * 0.5)
+		_on = 0.0
+	if not tossed: # pela esquerda, como no vídeo; a garupa desce pelo outro lado
+		var sides := [-1, 1] if i == 0 else [1, -1]
+		for s: int in sides:
+			if _free(seat_xf(i) * Vector3(s * step_wide(), 0, 0.10)):
+				who.step_off(s)
+				return
 	var spot := global_position
 	for way: Vector3 in [Vector3(-1.05, 0, 0.1), Vector3(1.05, 0, 0.1), Vector3(-0.9, 0, 1.3), Vector3(0.9, 0, 1.3), Vector3(0, 0, 1.9)]:
-		if i == 1 and seats[0] == null and way.x < 0.0: # os dois descem juntos: um para cada lado
-			continue
 		spot = global_position + Basis(Vector3.UP, _yaw) * way
 		if _free(spot):
 			break
 	spot.y = height(spot) + 0.05
 	who.alight(spot, _yaw, Vector3(velocity.x, 0, velocity.z) if tossed else Vector3.ZERO)
+	vacate(who)
+
+
+## O lugar de quem acabou de descer.
+func vacate(who: Soldier) -> void:
+	seats[seats.find(who)] = null
 	if seats[0] == null:
 		gas = 0.0
 		_check = 0.0
-		if seats.count(null) == seats.size():
+		if _on > 0.0:
 			Sfx.play_at(spec.engine + "_desliga", global_position + Vector3.UP * 0.5)
 			_on = 0.0
+	collision_layer = Game.L_VEHICLE if seats.count(null) == seats.size() else 0
+
+
+# --- subir e descer --------------------------------------------------------------------
+# Como no vídeo de referência: mãos no guidão, o pé de dentro no pedal, o corpo se inclina para a
+# frente e a outra perna passa por trás e por cima do banco. Descer é o mesmo caminho de volta.
+
+## A que distância do meio fica quem está em pé ao lado.
+func step_wide() -> float:
+	return 0.62 if bikes else 0.86
+
+
+## Onde ficar em pé para subir no lugar `i`, do lado em que a pessoa já está.
+func step_spot(i: int, who: Soldier) -> Vector3:
+	var xf := seat_xf(i).orthonormalized()
+	var s := -1.0 if (xf.affine_inverse() * who.global_position).x < 0.0 else 1.0
+	return xf * Vector3(s * step_wide(), 0, 0.10)
+
+
+## Postura em um instante do gesto: `u` 0 em pé ao lado, 1 sentado.
+func step(i: int, u: float, side: int, rig: Rig) -> Dictionary:
+	var end := pose(i)
+	var s := float(side)
+	var near := 0 if side < 0 else 1 # a perna que pisa no pedal
+	var out := 1.0 if i == 0 else 0.9
+	var hip: Vector3 = end.hip
+	var peg: Vector3 = end.feet[near]
+	var far_peg: Vector3 = end.feet[1 - near]
+	var tall := rig.hip_height()
+	var ankle := rig.ankle_h
+	var x := s * step_wide()
+	var up := maxf(hip.y + 0.30, peg.y + 0.74) # em pé no pedal
+	var back := 0.68 if bikes else 0.52
+	# instante, quadril, pé do pedal, pé que passa, inclinação do tronco
+	var keys := [
+		[0.00, Vector3(x, tall - 0.03, 0.10), Vector3(x + s * 0.10, ankle, 0.02), Vector3(x - s * 0.09, ankle, 0.20), 0.10],
+		[0.20, Vector3(x * 0.96, tall - 0.05, 0.12), peg + Vector3(0, 0.01, 0), Vector3(x - s * 0.02, ankle, 0.24), 0.42],
+		[0.42, Vector3(x * 0.52, lerpf(tall, up, 0.65), 0.06), peg, Vector3(x * 0.95, ankle + 0.22, 0.52), 0.80],
+		[0.57, Vector3(x * 0.24, up, 0.04), peg, Vector3(x * 0.42, hip.y + 0.16, back), 0.98],
+		[0.69, Vector3(s * 0.04, up, 0.05), peg, Vector3(-s * 0.14, hip.y + 0.24, back * 0.92), 0.92],
+		[0.80, Vector3(0, lerpf(hip.y, up, 0.72), 0.04), peg, Vector3(-s * 0.36, hip.y - 0.08, 0.40), 0.74],
+		[0.90, Vector3(0, lerpf(hip.y, up, 0.32), 0.01), peg, far_peg + Vector3(-s * 0.03, 0.04, 0.03), 0.50],
+		[1.00, hip, peg, far_peg, float(end.bend)]]
+	var k := 0
+	while k < keys.size() - 2 and u > keys[k + 1][0]:
+		k += 1
+	var a: Array = keys[maxi(k - 1, 0)]
+	var b: Array = keys[k]
+	var c: Array = keys[k + 1]
+	var d: Array = keys[mini(k + 2, keys.size() - 1)]
+	var w := clampf((u - b[0]) / (c[0] - b[0]), 0.0, 1.0)
+	var feet := [Vector3.ZERO, Vector3.ZERO]
+	feet[near] = (b[2] as Vector3).lerp(c[2], smoothstep(0.0, 1.0, w)) + Vector3.UP * (0.10 * sin(PI * w) if k == 0 else 0.0)
+	feet[1 - near] = (b[3] as Vector3).cubic_interpolate(c[3], a[3], d[3], w)
+	var hold := smoothstep(0.0, 0.16, u)
+	var hands := []
+	for n in 2:
+		var to: Vector3 = end.hands[n]
+		if i == 1 and u < 0.88: # apoia-se nos ombros de quem dirige
+			var front: float = spec.seats[0].z - spec.seats[1].z
+			to = Vector3(-0.17 if n == 0 else 0.17, spec.seats[0].y + 0.50, front + 0.02).lerp(to, smoothstep(0.76, 0.88, u))
+		if hold < 1.0:
+			to = Vector3(x + (-0.24 if n == 0 else 0.24), tall + 0.02, -0.02).lerp(to, hold)
+		hands.append(to)
+	return {"hip": (b[1] as Vector3).cubic_interpolate(c[1], a[1], d[1], w), "feet": feet, "hands": hands, "style": end.style,
+		"bend": cubic_interpolate(b[4], c[4], a[4], d[4], w) * out, "swing": 1 - near if u > 0.3 and u < 0.86 else -1}
 
 
 ## Dá o guidão a quem está na garupa.
@@ -194,7 +289,7 @@ func swap() -> void:
 	seats[1] = a
 	for i in 2:
 		if seats[i]:
-			seats[i].board(self, i)
+			seats[i].board(self, i, true)
 
 
 func _free(p: Vector3) -> bool:
@@ -219,7 +314,7 @@ func forward() -> Vector3:
 
 func _physics_process(delta: float) -> void:
 	var d := driver()
-	if d == null and absf(speed) < 0.05 and _rise == 0.0 and _on == 0.0: # parado e vazio
+	if d == null and absf(speed) < 0.05 and _rise == 0.0 and _on == 0.0 and (not bikes or _rest > 0.13): # parado e vazio
 		if _loops[0].playing:
 			_engine(delta)
 		return
@@ -235,7 +330,7 @@ func _physics_process(delta: float) -> void:
 			gas = order.x
 			steer = order.y
 			brake = order.z
-	elif d == null or Game.phase == Game.Phase.ENDED:
+	else:
 		brake = 1.0
 	_drive(gas, steer, brake, delta)
 	_engine(delta)
@@ -245,9 +340,18 @@ func _physics_process(delta: float) -> void:
 			trail.append(global_position)
 			if trail.size() > 160:
 				trail.pop_front()
+				gone += 1
 
 
 func _drive(push: float, steer: float, brake: float, delta: float) -> void:
+	if _rail: # quem o moveu foi _follow
+		_rail = false
+		turn = move_toward(turn, 0.0, delta * 4.0)
+		_roll = lerpf(_roll, 0.0, 1.0 - exp(-delta * 7.0))
+		velocity = forward() * speed
+		_settle(false, delta)
+		_spin_wheels(delta)
+		return
 	_check -= delta
 	if _check <= 0.0:
 		_check = 0.2
@@ -291,6 +395,10 @@ func _drive(push: float, steer: float, brake: float, delta: float) -> void:
 	_mud -= delta
 	if push > 0.5 and absf(speed) > 1.0 and fmod(_mud, 0.16) < delta and grip > 0.0 and wet() < 1.5:
 		Fx.puff(global_position - fwd * 0.9 + Vector3.UP * 0.12, Game.world.dust(Color(0.40, 0.34, 0.24, 0.16)), 3.0, 0.5)
+	_spin_wheels(delta)
+
+
+func _spin_wheels(delta: float) -> void:
 	for w in _wheels:
 		w.spin = fmod(w.get("spin", 0.0) - speed / w.r * delta, TAU)
 		(w.node as Node3D).basis = Basis(Vector3.UP, -turn * 0.42 * (1.0 - 0.6 * minf(1.0, absf(speed) / 9.0)) if w.front else 0.0) * Basis(Vector3.RIGHT, w.spin)
@@ -338,12 +446,13 @@ func _settle(snap: bool, delta := 0.016) -> void:
 		position = at
 	rotation = Vector3(_pitch, _yaw, 0)
 	# descanso lateral: a moto parada e vazia fica tombada para a esquerda
-	var rest := 0.14 if bikes and driver() == null else 0.0
+	var d := driver()
+	_rest = lerpf(_rest, 0.14 if bikes and (d == null or d._hop > 0.0 and (d._hop if not d._off else 1.0 - d._hop) > 0.55) else 0.0, 1.0 if snap else 1.0 - exp(-delta * 5.0))
 	var side := 0.0
 	if Relief.grid and not bikes: # quadriciclo acompanha a inclinação de lado
 		var r := Basis(Vector3.UP, _yaw).x * 0.4
 		side = atan2(height(at + r) - height(at - r), 0.8)
-	frame.rotation.z = _roll + rest + side
+	frame.rotation.z = _roll + _rest + side
 	frame.position.y = _bob
 
 
@@ -400,11 +509,14 @@ func _follow(delta: float) -> Vector3:
 		return Vector3(0, 0, 1)
 	var near := 0
 	var best := INF
-	for i in lead.trail.size():
+	var first := _done - lead.gone
+	var known := first >= 0 and first < lead.trail.size() and Game.flat_dist(lead.trail[first], global_position) < 9.0
+	for i in range(first if known else 0, mini(lead.trail.size(), first + 14) if known else lead.trail.size()):
 		var g := Game.flat_dist(lead.trail[i], global_position)
 		if g <= best:
 			best = g
 			near = i
+	_done = near + lead.gone
 	if lead.trail.size() - near < 6 and gap < 7.0 and lead.speed < 2.0:
 		return Vector3(0, 0, 1)
 	var goal := lead.trail[mini(near + 2 + int(absf(speed) * 0.28), lead.trail.size() - 1)]
@@ -418,16 +530,21 @@ func _follow(delta: float) -> Vector3:
 			return Vector3.ZERO
 	var off := wrapf(atan2(-(goal.x - global_position.x), -(goal.z - global_position.z)) - _yaw, -PI, PI)
 	# preso em uma árvore: atravessa até reencontrar o rastro, por onde se sabe que dá para passar
-	_stuck = _stuck + delta if absf(speed) < 0.6 else maxf(0.0, _stuck - delta * 2.0)
-	if _stuck > 0.9:
+	_stuck += delta
+	if Game.flat_dist(_anchor, global_position) > 0.6: # está andando
+		_anchor = global_position
+		_stuck = 0.0
+	if _stuck > 1.1:
 		_ghost = true
-	if _ghost:
+	if _ghost or (Relief.grid and absf(global_position.z - 10.0) < 9.0): # nas cabeceiras da ponte não há folga: vai no trilho
+		var pace := clampf((gap - 4.0) * 1.3, 2.5, 7.0)
 		var to := lead.trail[mini(near + 2, lead.trail.size() - 1)]
-		var step := global_position.move_toward(to, 4.0 * delta)
+		var step := global_position.move_toward(to, pace * delta)
 		global_position = Vector3(step.x, global_position.y, step.z)
 		_yaw = lerp_angle(_yaw, atan2(-(to.x - step.x), -(to.z - step.z)), 1.0 - exp(-delta * 5.0))
-		speed = 2.0
-		_ghost = best > 0.45
+		speed = pace
+		_ghost = _ghost and best > 0.45
+		_rail = true
 		_stuck = 0.0
 		return Vector3.ZERO
 	var want := clampf((gap - 4.0) * 1.5, 1.6, float(spec.top) * 1.2) * lerpf(1.0, 0.35, smoothstep(0.3, 1.2, absf(off)))

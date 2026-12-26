@@ -110,6 +110,9 @@ func _physics_process(delta: float) -> void:
 		collision_mask = Game.L_WORLD | Game.L_BARRIER | (Game.L_VEHICLE if Game.player == self else 0)
 		if _carried(delta):
 			_riding()
+		elif _approaching(delta):
+			interact = {}
+			aiming = false
 		elif Game.player == self:
 			_player(delta)
 		else:
@@ -174,7 +177,7 @@ func _riding() -> void:
 	interact = {}
 	aiming = false
 	var car := mount as Vehicle
-	if car == null or _hop > 0.0:
+	if car == null or _hop > 0.0 or _off:
 		return
 	if Game.player == self:
 		var slow := absf(car.speed) < 3.5
@@ -185,7 +188,7 @@ func _riding() -> void:
 				car.leave(self)
 			else:
 				Game.say("Freie para descer.", 1.5)
-	elif Game.player.mount is not Vehicle and absf(car.speed) < 1.5:
+	elif (Game.player.mount is not Vehicle or Game.player._off) and absf(car.speed) < 1.5:
 		car.leave(self)
 
 
@@ -424,10 +427,12 @@ func _find_interaction() -> Dictionary:
 			if i.only != "" and i.only != id:
 				return {"label": i.denied, "time": 0.0, "blocked": true}
 			return i
-	for v in Game.vehicles:
-		if Game.flat_dist(v.global_position, global_position) < Vehicle.REACH and v.driver() == null:
-			return v.offer(self)
-	return {}
+	var ride: Vehicle = null
+	for v in Game.vehicles: # o mais perto, quando há dois lado a lado
+		var d := Game.flat_dist(v.global_position, global_position)
+		if d < Vehicle.REACH and v.seats[0] == null and (ride == null or d < Game.flat_dist(ride.global_position, global_position)):
+			ride = v
+	return ride.offer(self) if ride else {}
 
 
 func _update_interaction(delta: float) -> void:
@@ -622,8 +627,8 @@ func hurt(amount: float, from: Vector3) -> void:
 		reload_left = 0.0
 		suppress_left = 0.0
 		interact = {}
-		if mount is Vehicle:
-			(mount as Vehicle).leave(self, true)
+		if mount is Vehicle or _pending:
+			(mount as Vehicle if mount else _pending).leave(self, true)
 		Game.say("%s caiu! Reanime com E." % info.name, 4.0)
 		Game.operative_fell()
 

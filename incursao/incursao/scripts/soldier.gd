@@ -35,6 +35,10 @@ var _hop := 0.0 ## subindo ou descendo: 1 no começo, 0 no lugar
 var _hop_secs := 0.5
 var _hop_from := Transform3D.IDENTITY
 var _hop_to := Transform3D.IDENTITY
+var _off := false ## descendo da moto: o mesmo gesto de subir, ao contrário
+var _side := -1 ## por que lado sobe ou desce: -1 esquerda, 1 direita
+var _pending: Vehicle ## veículo a que está chegando a pé, com o lugar já guardado
+var _pending_t := 0.0
 var _anim_dt := 0.0
 var _anim_skip := 0
 var _shape: CapsuleShape3D
@@ -88,13 +92,29 @@ func active() -> bool:
 
 # --- sentado: moto, quadriciclo ou helicóptero ------------------------------------------
 
-## Sobe em `on`, no lugar `i`; quem o leva dali em diante é ele.
-func board(on: Node3D, i: int) -> void:
+## Sobe em `on`, no lugar `i`; quem o leva dali em diante é ele. `quick` pula o gesto.
+func board(on: Node3D, i: int, quick := false) -> void:
 	_hop_from = global_transform
-	_hop = 1.0
-	_hop_secs = 0.75 if on is Heli else 0.5
+	_hop = 0.0 if quick else 1.0
+	_hop_secs = 0.75
+	_off = false
+	_pending = null
 	mount = on
 	seat = i
+	if on is Vehicle:
+		var car := on as Vehicle
+		_hop_secs = Vehicle.STEP_SECS * (1.0 if car.bikes else 0.85)
+		var to := car.seat_xf(i).orthonormalized()
+		var moved := to.affine_inverse() * global_transform.orthonormalized()
+		_side = -1 if moved.origin.x < 0.0 else 1
+		rig.sit(car.pose(i) if quick else car.step(i, 0.0, _side, rig), moved, 0.30)
+		global_transform = to
+		velocity = Vector3.ZERO
+		crouching = false
+		aiming = false
+		reload_left = 0.0
+		_path = PackedVector3Array()
+		return
 	velocity = Vector3.ZERO
 	crouching = false
 	aiming = false
@@ -103,9 +123,41 @@ func board(on: Node3D, i: int) -> void:
 	rig.sit(on.pose(i))
 
 
+## Vai a pé até o lado do veículo e só então sobe.
+func approach(car: Vehicle, i: int) -> void:
+	seat = i
+	_pending = car
+	_pending_t = 0.0
+	crouching = false
+	aiming = false
+
+
+func _approaching(delta: float) -> bool:
+	if _pending == null:
+		return false
+	_pending_t += delta
+	var spot := _pending.step_spot(seat, self)
+	var d := (spot - global_position) * Vector3(1, 0, 1)
+	if d.length() < 0.16 or _pending_t > 1.4:
+		board(_pending, seat)
+		return true
+	_move(d.normalized(), clampf(d.length() * 5.0, 1.0, 3.4), delta)
+	_face(_pending.forward() if d.length() < 0.5 else d, delta, 12.0)
+	return true
+
+
+## Começa a descer pelo lado `side`, com o veículo parado.
+func step_off(side: int) -> void:
+	_off = true
+	_side = side
+	_hop = 1.0
+	_hop_secs = Vehicle.STEP_SECS * (0.92 if (mount as Vehicle).bikes else 0.8)
+
+
 ## Desce até `spot`; com `fling`, é arremessado.
 func alight(spot: Vector3, yaw: float, fling := Vector3.ZERO) -> void:
 	mount = null
+	_off = false
 	rig.stand()
 	velocity = fling
 	_hop_from = global_transform
@@ -121,13 +173,33 @@ func _carried(delta: float) -> bool:
 	if mount == null and _hop <= 0.0:
 		return false
 	_hop = maxf(0.0, _hop - delta / _hop_secs)
+	if mount is Vehicle:
+		var car := mount as Vehicle
+		global_transform = car.seat_xf(seat)
+		velocity = car.velocity
+		if _off and _hop <= 0.0: # os dois pés no chão
+			var here := global_transform.orthonormalized()
+			var spot := here * Vector3(_side * car.step_wide(), 0, 0.10)
+			spot.y = Vehicle.height(spot) + 0.03
+			var to := Transform3D(Basis(Vector3.UP, car._yaw), spot)
+			mount = null
+			_off = false
+			velocity = Vector3.ZERO
+			rig.stand(to.affine_inverse() * here, 0.25)
+			global_transform = to
+			car.vacate(self)
+		elif _hop > 0.0 or _off:
+			rig.ride = car.step(seat, _hop if _off else 1.0 - _hop, _side, rig)
+		else:
+			rig.ride = car.pose(seat)
+		return true
 	var to: Transform3D = mount.seat_xf(seat) if mount else _hop_to
 	if _hop > 0.0:
 		var k := smoothstep(0.0, 1.0, 1.0 - _hop)
 		to = _hop_from.orthonormalized().interpolate_with(to.orthonormalized(), k)
 		to.origin.y += sin(k * PI) * 0.28
 	global_transform = to
-	velocity = mount.velocity if mount is Vehicle else Vector3.ZERO
+	velocity = Vector3.ZERO
 	return true
 
 
@@ -284,7 +356,7 @@ func _anim_every() -> int:
 		return 1
 	if d.dot(Game.camera.look_dir()) < 0.0:
 		return 10
-	return 1 if d.length() < 30.0 else (2 if d.length() < 55.0 else 5)
+	return 1 if d.length() < 26.0 else (2 if d.length() < 45.0 else (5 if d.length() < 85.0 else 20))
 
 
 func _face(dir: Vector3, delta: float, rate := 9.0) -> void:
@@ -306,7 +378,7 @@ func _nav_dir(target: Vector3) -> Vector3:
 		_path = NavigationServer3D.map_get_path(map, global_position, target, true)
 		_path_to = target
 		_path_i = 0
-		_path_age = 0.0
+		_path_age = randf_range(-1.5, 0.0) # cada um refaz o caminho em um instante diferente
 		_stuck = 0.0
 	# folga pequena: maior que isso corta quinas e prende na entrada da ponte
 	while _path_i < _path.size() and Game.flat_dist(_path[_path_i], global_position) < 0.25:

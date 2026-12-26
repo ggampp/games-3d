@@ -115,7 +115,7 @@ func _end() -> void:
 	var y := size.y * 0.42
 	_text(bold, Vector2(120, y), "Missão cumprida" if Game.victory else "Missão fracassada", 110, BONE if Game.victory else RED)
 	_text(font, Vector2(126, y + 56), Game.end_text, 30, BONE)
-	_text(font, Vector2(126, y + 110), "Tempo %d:%02d      Inimigos neutralizados: %d" % [int(Game.elapsed) / 60, int(Game.elapsed) % 60, Game.kills], 24, DIM)
+	_text(font, Vector2(126, y + 110), "Tempo %d:%02d      Inimigos neutralizados: %d      Dificuldade: %s" % [int(Game.elapsed) / 60, int(Game.elapsed) % 60, Game.kills, Missions.level().name], 24, DIM)
 	_text(bold, Vector2(126, y - 118), String(World.mission.get("name", "")), 34, AMBER)
 	_text(bold, Vector2(126, y + 190), "Voltando à base em %d" % ceili(maxf(0.0, main.end_left)), 34, AMBER)
 	draw_rect(Rect2(126, y + 208, 420, 6), Color(BONE, 0.15))
@@ -438,11 +438,19 @@ func _launch_button() -> Rect2:
 	return Rect2(size.x - 474, size.y - 108, 410, 60)
 
 
+func _level_button(i: int) -> Rect2:
+	return Rect2(size.x - 474 + i * 104, size.y - 160, 98, 38)
+
+
 ## Clique no mapa: em um alfinete, escolhe; devolve se foi no botão de partir.
 func map_click(at: Vector2) -> bool:
 	at = get_global_transform_with_canvas().affine_inverse() * at
 	if _launch_button().has_point(at):
 		return true
+	for i in Missions.LEVELS.size():
+		if _level_button(i).has_point(at):
+			main.set_level(i)
+			return false
 	var best := 46.0
 	for i in Missions.LIST.size():
 		var d := _map_pin(Missions.LIST[i].at).distance_to(at)
@@ -501,25 +509,38 @@ func _map() -> void:
 	y += font.get_multiline_string_size(m.brief, HORIZONTAL_ALIGNMENT_LEFT, 434, 22).y + 26
 	var clock := "Ainda não cumprida"
 	if Missions.best.has(m.id):
-		clock = "Cumprida em %d:%02d" % [int(Missions.best[m.id]) / 60, int(Missions.best[m.id]) % 60]
+		clock = "Cumprida em %d:%02d, no %s" % [int(Missions.best[m.id]) / 60, int(Missions.best[m.id]) % 60, Missions.LEVELS[Missions.peak.get(m.id, 1)].name]
 	for f: Array in [["Objetivo", m.task], ["Condições", m.when], ["Distância", "%d km da base" % Missions.distance(main.mission)], ["Situação", clock]]:
 		_text(font, Vector2(at.x, y), f[0], 18, DIM)
 		draw_multiline_string(font, Vector2(at.x + 116, y), f[1], HORIZONTAL_ALIGNMENT_LEFT, 318, 21, -1, BONE)
 		y += maxf(38.0, font.get_multiline_string_size(f[1], HORIZONTAL_ALIGNMENT_LEFT, 318, 21).y + 12.0)
-	_text(font, Vector2(at.x, y), "Dificuldade", 18, DIM)
-	for i in 3:
-		draw_rect(Rect2(at.x + 116 + i * 40, y - 13, 34, 11), AMBER if i < m.level else Color(BONE, 0.15))
+	_text(font, Vector2(at.x, y), "Perigo", 18, DIM)
+	for i in 4:
+		draw_rect(Rect2(at.x + 116 + i * 34, y - 13, 28, 11), AMBER if i < m.level else Color(BONE, 0.15))
+	var n := Missions.foes(m)
+	if m.has("waves"):
+		for w: int in m.waves:
+			n += roundi(w * float(Missions.level().foes))
+	_text(font, Vector2(at.x + 266, y), "%d inimigos" % n, 19, BONE)
 	y += 40
 	for i in 3: # quem vai e com o quê
 		var o := Game.squad[i]
-		draw_texture_rect_region(faces, Rect2(at.x, y, 54, 54), FACES[o.id])
-		_text(bold, Vector2(at.x + 68, y + 23), o.info.name, 21, BONE)
-		_text(font, Vector2(at.x + 68, y + 46), "%s  /  %s" % [o.guns[0].name, o.guns[1].name], 18, DIM)
-		y += 62
+		draw_texture_rect_region(faces, Rect2(at.x, y - 10, 42, 42), FACES[o.id])
+		_text(bold, Vector2(at.x + 54, y + 8), o.info.name, 19, BONE)
+		_text(font, Vector2(at.x + 54, y + 28), "%s  /  %s" % [o.guns[0].name, o.guns[1].name], 17, DIM)
+		y += 49
+	# dificuldade: quatro botões
+	_text(font, Vector2(at.x, _level_button(0).position.y - 34), "Dificuldade", 18, DIM)
+	_text(font, Vector2(at.x, _level_button(0).position.y - 11), Missions.level().note, 19, BONE)
+	for i in Missions.LEVELS.size():
+		var box := _level_button(i)
+		var on: bool = i == Missions.hard
+		draw_rect(box, AMBER if on else Color(BONE, 0.10))
+		draw_string(bold, box.position + Vector2(0, 26), Missions.LEVELS[i].name, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 20, Color(0.08, 0.07, 0.03) if on else BONE)
 	var b := _launch_button()
 	draw_rect(b, AMBER)
 	draw_string(bold, b.position + Vector2(0, 41), "Partir", HORIZONTAL_ALIGNMENT_CENTER, b.size.x, 32, Color(0.08, 0.07, 0.03))
-	_text(font, Vector2(64, size.y - 30), "A D ou clique: escolher     Enter: partir     Esc: voltar à base", 20, AMBER)
+	_text(font, Vector2(64, size.y - 30), "A D: missão     W S: dificuldade     Enter: partir     Esc: voltar à base", 20, AMBER)
 
 
 func _tag(at: Vector2, text: String, px: int, c: Color) -> void:

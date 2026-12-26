@@ -36,6 +36,12 @@ var skip := false ## Enter pula a cena de voo
 var flying := false ## cena de voo: ninguém comanda nada
 var left_behind := 0.0 ## há quanto tempo o jogador espera sentado
 var depots: Array[Dictionary] = [] ## tambores de combustível do garimpo
+var tasks: Array[Dictionary] = [] ## cargas a marcar ou amostras a recolher
+var stage := 0 ## qual dos objetivos da missão, quando há mais de um
+var wave := 0 ## defesa do posto: onda em curso
+var wave_t := 0.0 ## quanto falta para a próxima ou, durante a luta, há quanto tempo dura
+var wave_on := false
+var attackers: Array[Enemy] = []
 var boss: Enemy
 var following := true
 var extract_left := EXTRACT_TIME
@@ -64,6 +70,12 @@ func reset() -> void:
 	flying = false
 	skip = false
 	left_behind = 0.0
+	tasks.clear()
+	stage = 0
+	wave = 0
+	wave_on = false
+	wave_t = 0.0
+	attackers.clear()
 	boss = null
 	Fx.clear_shells()
 	player = null
@@ -94,6 +106,8 @@ func _physics_process(delta: float) -> void:
 	_collect_ammo()
 	if phase == Phase.LOCATE and flat_dist(player.global_position, World.CAMP) < World.THICKET_R + 3.0:
 		locate_camp()
+	if phase == Phase.DATA and goal() == "defesa":
+		_defend(delta)
 	if phase == Phase.EXTRACT:
 		_update_extraction(delta)
 
@@ -166,7 +180,8 @@ func _board(delta: float) -> void:
 func extracted() -> void:
 	flying = false
 	var saved := squad.filter(func(o: Operative) -> bool: return o.aboard()).size()
-	finish(true, ("%d de 3 operadores extraídos " % saved) + {"dados": "com os dados.", "combustivel": "depois de queimar o combustível do garimpo.", "refem": "com o pesquisador vivo.", "chefe": "depois de neutralizar o chefe."}[goal()])
+	finish(true, ("%d de 3 operadores extraídos " % saved) + {"dados": "com os dados.", "combustivel": "depois de queimar o combustível.", "refem": "com o pesquisador vivo.", "chefe": "depois de neutralizar o chefe.",
+		"cargas": "com as três cargas marcadas.", "amostras": "com as amostras recuperadas.", "defesa": "depois de segurar o posto."}[goal()])
 
 
 ## Lugar em um veículo para quem está a pé, quando o jogador dirige: a garupa dele ou outro
@@ -175,7 +190,7 @@ func ride_for(who: Soldier) -> Array:
 	var lead := player.mount as Vehicle
 	if lead == null:
 		return []
-	var walkers: Array = crew().filter(func(s: Soldier) -> bool: return s != player and s.active() and s.mount == null and s._hop <= 0.0 and (s is Operative or (s as Hostage).free_))
+	var walkers: Array = crew().filter(func(s: Soldier) -> bool: return s != player and s.active() and s.mount == null and s._pending == null and s._hop <= 0.0 and (s is Operative or (s as Hostage).free_))
 	walkers.sort_custom(func(a: Soldier, b: Soldier) -> bool: # quem não dirige escolhe primeiro
 		if (a is Hostage) != (b is Hostage):
 			return a is Hostage
@@ -185,7 +200,7 @@ func ride_for(who: Soldier) -> Array:
 		spots.append([lead, lead.free_seat()])
 	for v in vehicles:
 		if v != lead and flat_dist(v.global_position, lead.global_position) < 30.0:
-			if v.driver() == null:
+			if v.seats[0] == null:
 				spots.append([v, 0])
 			elif v.free_seat() > 0:
 				spots.append([v, v.free_seat()])
@@ -217,8 +232,11 @@ func finish(won: bool, reason: String) -> void:
 
 func objective_text() -> String:
 	match phase:
-		Phase.LOCATE: return "Localize o acampamento inimigo"
-		Phase.DATA: return Missions.goal_text(goal(), depots_left())
+		Phase.LOCATE: return "Chegue ao posto de vigilância" if goal() == "defesa" else "Localize o acampamento inimigo"
+		Phase.DATA:
+			if goal() == "defesa":
+				return _wave_text()
+			return Missions.goal_text(goal(), depots_left() if goal() == "combustivel" else tasks_left())
 		Phase.EXTRACT: return "Embarque no helicóptero" if boarding else "Chegue à clareira de extração"
 		Phase.RANGE: return "Campo de tiro"
 		Phase.BASE: return "Base Harpia"
@@ -237,34 +255,119 @@ func objective_pos() -> Vector3:
 							gap = flat_dist(d.pos, player.global_position)
 							near = d.pos
 					return near
+				"cargas", "amostras":
+					var near_ := World.CAMP
+					var gap_ := INF
+					for k in tasks:
+						if not k.done and flat_dist(k.pos, player.global_position) < gap_:
+							gap_ = flat_dist(k.pos, player.global_position)
+							near_ = k.pos
+					return near_
+				"defesa": return World.CAMP
 				"chefe": return boss.global_position if boss and (boss.marked > 0.0 or boss.state == Enemy.State.COMBAT) else World.CAMP
 			return World.DATA_POS
 		Phase.EXTRACT: return heli.door() if boarding else World.EXTRACTION
 	return World.CAMP
 
 
+const HINTS := {"dados": "Os dados estão na tenda de comando.", "combustivel": "São três depósitos de tambores.", "refem": "O pesquisador está amarrado na tenda de comando.",
+	"chefe": "O chefe está no acampamento: a Batedora pode marcá-lo com Q.", "amostras": "As amostras estão em três pontos do acampamento.", "cargas": "Uma das cargas está aqui."}
+
+
 func locate_camp() -> void:
 	if phase != Phase.LOCATE:
 		return
 	phase = Phase.DATA
-	say("Acampamento localizado. " + {"dados": "Os dados estão na tenda de comando.", "combustivel": "São três depósitos de tambores.", "refem": "O pesquisador deve estar na tenda de comando.", "chefe": "O chefe está lá dentro: a Batedora pode marcá-lo com Q."}[goal()], 5.0)
-	if goal() == "chefe" and (boss == null or boss.dead) or goal() == "combustivel" and depots_left() == 0:
+	if goal() == "defesa":
+		alarm = true
+		wave_t = 14.0
+		say("Posto ocupado. Reforcem as barricadas e peguem munição: eles estão vindo!", 6.0)
+		return
+	say("Acampamento localizado. " + HINTS[goal()], 5.0)
+	if _settled():
 		leave("")
 
 
+## O objetivo desta etapa já foi cumprido antes da hora?
+func _settled() -> bool:
+	match goal():
+		"chefe": return boss == null or boss.dead
+		"combustivel": return depots_left() == 0
+		"cargas", "amostras": return tasks_left() == 0
+	return false
+
+
 func goal() -> String:
-	return World.mission.get("goal", "dados")
+	var all := Missions.goals(World.mission)
+	return all[mini(stage, all.size() - 1)]
 
 
 func depots_left() -> int:
 	return depots.filter(func(d: Dictionary) -> bool: return not d.burnt).size()
 
 
-## Tarefa cumprida: falta sair dali.
+func tasks_left() -> int:
+	return tasks.filter(func(t: Dictionary) -> bool: return not t.done).size()
+
+
+## Etapa cumprida: vem a próxima ou, se era a última, falta sair dali.
 func leave(text: String) -> void:
+	while stage + 1 < Missions.goals(World.mission).size():
+		stage += 1
+		if not _settled():
+			say(text.get_slice("!", 0) + "! " + HINTS[goal()] if text else HINTS[goal()], 6.0)
+			return
 	phase = Phase.EXTRACT
 	if text:
 		say(text, 5.0)
+
+
+## Uma carga marcada ou um lote de amostras recolhido.
+func task_done(t: Dictionary) -> void:
+	if t.done or phase == Phase.ENDED:
+		return
+	t.done = true
+	Sfx.play("radio", -6.0)
+	if phase == Phase.LOCATE:
+		phase = Phase.DATA
+	if tasks_left() == 0:
+		leave("Cargas marcadas! Sigam para a extração." if goal() == "cargas" else "Amostras recuperadas! Sigam para a extração.")
+		raise_alarm()
+	else:
+		say("%s. %s." % ["Carga marcada" if goal() == "cargas" else "Lote recolhido", "Falta 1" if tasks_left() == 1 else "Faltam %d" % tasks_left()], 3.5)
+
+
+# --- defesa do posto -------------------------------------------------------------------
+
+func _wave_text() -> String:
+	var all: Array = World.mission.waves
+	if not wave_on:
+		return "Preparem-se: onda %d de %d em %d s" % [mini(wave + 1, all.size()), all.size(), ceili(maxf(0.0, wave_t))]
+	return "Defenda o posto: onda %d de %d, %s" % [wave, all.size(), "falta 1" if attackers.size() == 1 else "faltam %d" % attackers.size()]
+
+
+func _defend(delta: float) -> void:
+	attackers.assign(attackers.filter(func(e: Enemy) -> bool: return is_instance_valid(e) and not e.dead))
+	if wave_on:
+		wave_t += delta
+		if attackers.is_empty() or wave_t > 110.0: # quem se perde na mata não segura a missão
+			wave_on = false
+			wave_t = 16.0
+			attackers.clear()
+			if wave == World.mission.waves.size():
+				leave("O posto resistiu! Sigam para a extração.")
+				return
+			world.restock()
+			say("Onda %d vencida. Há munição nova nas caixas." % wave, 4.0)
+		return
+	wave_t -= delta
+	if wave_t <= 0.0:
+		wave += 1
+		wave_on = true
+		wave_t = 0.0
+		attackers.assign(world.send_wave(roundi(World.mission.waves[wave - 1] * float(Missions.level().foes)), wave))
+		Sfx.play("alarm", -10.0)
+		say("Onda %d de %d!" % [wave, World.mission.waves.size()], 3.0)
 
 
 func take_data() -> void:
@@ -276,7 +379,9 @@ func depot_burnt() -> void:
 	if phase == Phase.ENDED:
 		return
 	var left := depots_left()
-	if left == 0:
+	if goal() != "combustivel":
+		pass # em missão de várias etapas, já fica adiantado
+	elif left == 0:
 		leave("Os três depósitos queimaram! Sigam para a extração.")
 	else:
 		say("Depósito destruído. %s." % ("Falta 1" if left == 1 else "Faltam %d" % left), 3.5)
@@ -288,7 +393,7 @@ func rescued() -> void:
 
 
 func boss_down() -> void:
-	if phase in [Phase.LOCATE, Phase.DATA]:
+	if phase in [Phase.LOCATE, Phase.DATA] and goal() == "chefe":
 		leave("Chefe neutralizado! Sigam para a extração.")
 		raise_alarm()
 
