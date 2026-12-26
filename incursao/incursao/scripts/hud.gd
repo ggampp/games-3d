@@ -9,8 +9,8 @@ const INK := Color(0.055, 0.065, 0.04, 0.78)
 const DIM := Color(0.93, 0.90, 0.80, 0.82)
 const FACES := {"batedora": Rect2(0, 0, 160, 160), "lider": Rect2(160, 0, 160, 160), "pesado": Rect2(320, 0, 160, 160)} ## em art/retratos.webp
 const HELP := [
-	["W A S D", "Mover"], ["Shift / C", "Correr / agachar"], ["Mouse", "Mirar e atirar"], ["R", "Recarregar"], ["X", "Trocar de arma"],
-	["1  2  3", "Trocar de personagem"], ["Q", "Habilidade do personagem"], ["E", "Interagir (segure)"],
+	["W A S D", "Mover e dirigir"], ["Shift / C", "Correr / agachar"], ["Mouse", "Mirar e atirar"], ["R", "Recarregar"], ["X", "Trocar de arma"],
+	["1  2  3", "Trocar de personagem"], ["Q", "Habilidade do personagem"], ["E", "Interagir, subir e descer"],
 	["F", "Líder: mandar avançar ou atacar"], ["G", "Equipe: seguir ou esperar"], ["F2", "Gramado: cheio, leve ou sem"], ["Esc", "Pausar"],
 ]
 
@@ -117,12 +117,18 @@ func _end() -> void:
 	_text(font, Vector2(126, y + 56), Game.end_text, 30, BONE)
 	_text(font, Vector2(126, y + 110), "Tempo %d:%02d      Inimigos neutralizados: %d" % [int(Game.elapsed) / 60, int(Game.elapsed) % 60, Game.kills], 24, DIM)
 	_text(bold, Vector2(126, y - 118), String(World.mission.get("name", "")), 34, AMBER)
-	_text(bold, Vector2(126, y + 190), "Enter para voltar à base      R para tentar de novo", 34, AMBER)
+	_text(bold, Vector2(126, y + 190), "Voltando à base em %d" % ceili(maxf(0.0, main.end_left)), 34, AMBER)
+	draw_rect(Rect2(126, y + 208, 420, 6), Color(BONE, 0.15))
+	draw_rect(Rect2(126, y + 208, 420 * clampf(main.end_left / main.END_SECS, 0.0, 1.0), 6), AMBER)
+	_text(font, Vector2(126, y + 250), "Enter: ir agora      R: repetir a missão", 22, DIM)
 
 
 func _play() -> void:
 	var p := Game.player
 	if p == null:
+		return
+	if Game.flying:
+		_flight()
 		return
 	var shade := Color(0.03, 0.04, 0.02, 0.72)
 	var none := Color(shade, 0.0)
@@ -136,13 +142,42 @@ func _play() -> void:
 	else:
 		_objective()
 	_squad()
-	if Game.phase != Game.Phase.BASE:
+	if p.mount is Vehicle:
+		_dash(p.mount)
+	elif Game.phase != Game.Phase.BASE:
 		_weapon(p)
-		_crosshair(p)
+		if p.mount == null:
+			_crosshair(p)
 	_interaction(p)
 	for i in messages.size():
 		var m := messages[i]
 		_center(font, size.y * 0.24 + i * 36, m.text, 27, Color(BONE, minf(1.0, m.left * 2.0)))
+
+
+## Cena de voo: faixas de cinema e o nome do lugar.
+func _flight() -> void:
+	var h := size.y * 0.085
+	draw_rect(Rect2(0, 0, size.x, h), Color.BLACK)
+	draw_rect(Rect2(0, size.y - h, size.x, h), Color.BLACK)
+	var m: Dictionary = World.mission if World.mission else Missions.LIST[main.mission]
+	if Game.phase != Game.Phase.EXTRACT:
+		_text(bold, Vector2(64, size.y - h - 58), m.name, 46, BONE)
+		_text(font, Vector2(66, size.y - h - 26), "%s.  %s" % [m.place, m.when], 22, DIM)
+	_text(font, Vector2(size.x - 364, size.y - h * 0.38), "Enter: pular", 20, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 300)
+
+
+## Painel do veículo: velocidade e quem vai junto.
+func _dash(v: Vehicle) -> void:
+	var right := size.x - 40
+	var y := size.y - 112
+	_text(bold, Vector2(right - 300, y + 48), str(roundi(absf(v.speed) * 3.6)), 72, BONE, HORIZONTAL_ALIGNMENT_RIGHT, 220)
+	_text(font, Vector2(right - 66, y + 48), "km/h", 24, DIM)
+	var bar := Rect2(right - 270, y + 66, 270, 8)
+	draw_rect(bar, INK)
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(v._rpm, 0.0, 1.0), 8)), RED if v._rpm > 0.92 else AMBER)
+	var on_foot := Game.crew().filter(func(s: Soldier) -> bool: return s.mount == null and s.active() and (s is Operative or (s as Hostage).free_)).size()
+	if on_foot and Game.phase != Game.Phase.BASE:
+		_text(font, Vector2(right - 400, y - 14), "%d a pé" % on_foot if on_foot > 1 else "1 a pé", 20, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 400)
 
 
 func _damage(p: Operative) -> void:
@@ -173,6 +208,11 @@ func _objective() -> void:
 	var sub := "%d m" % int(Game.flat_dist(Game.objective_pos(), Game.player.global_position))
 	if Game.phase == Game.Phase.LOCATE:
 		sub = "Siga o rastro no mato, para o norte. A Batedora descobre o acampamento de longe com Q."
+	elif Game.boarding:
+		var in_ := Game.crew().filter(func(s: Soldier) -> bool: return s.aboard()).size()
+		sub = "%d de %d a bordo" % [in_, Game.crew().size()]
+	elif Game.phase == Game.Phase.EXTRACT and Game.extract_left < Game.EXTRACT_TIME:
+		sub = "Helicóptero em %d s." % ceili(Game.extract_left)
 	elif Game.phase == Game.Phase.EXTRACT and Game.in_extraction(Game.player):
 		sub = "Helicóptero em %d s. Fique na clareira." % ceili(Game.extract_left)
 	_text(font, Vector2(40, 88), sub, 21, DIM)
@@ -187,7 +227,7 @@ func _objective() -> void:
 		var s := cam.unproject_position(at)
 		s = s.clamp(Vector2(50, 150), size - Vector2(50, 200))
 		draw_colored_polygon([s + Vector2(0, -11), s + Vector2(9, 0), s + Vector2(0, 11), s + Vector2(-9, 0)], AMBER)
-		_text(font, s + Vector2(-40, 32), sub if not Game.in_extraction(Game.player) else "", 18, BONE, HORIZONTAL_ALIGNMENT_CENTER, 80)
+		_text(font, s + Vector2(-110, 32), "%d m" % int(Game.flat_dist(Game.objective_pos(), Game.player.global_position)) if Game.boarding or not Game.in_extraction(Game.player) else "", 18, BONE, HORIZONTAL_ALIGNMENT_CENTER, 220)
 
 
 const RANGE_HELP := [["F", "Próximo objeto da mesa de testes"], ["G", "Distância da mesa de testes"], ["T", "Próxima arma (Shift volta)"], ["B", "Arsenal"], ["Enter", "Repor tudo e zerar"], ["Esc", "Pausa e sair"]]
@@ -310,7 +350,9 @@ func _squad() -> void:
 		else:
 			var k := o.hp / o.max_hp
 			draw_rect(Rect2(bar.position, Vector2(bar.size.x * k, 7)), RED if k < 0.35 else Color(0.62, 0.70, 0.36))
-			if o.hidden_in_bush and o.crouching:
+			if o.mount:
+				state = "A bordo" if o.aboard() else ("Dirigindo" if o.seat == 0 else "Na garupa")
+			elif o.hidden_in_bush and o.crouching:
 				state = "Escondido"
 			elif on:
 				state = "Agachado" if o.crouching else o.info.role
@@ -364,9 +406,14 @@ func _gun_icon(model: String, box: Rect2, c: Color) -> void:
 ## Na base: onde fica cada posto, com nome e distância.
 func _base() -> void:
 	_text(bold, Vector2(40, 58), "Base Harpia", 32, BONE)
-	_text(font, Vector2(40, 88), "Escolha a missão na mesa do mapa, debaixo da lona.", 21, DIM)
+	if Game.boarding:
+		_text(font, Vector2(40, 88), "%s: embarque no helicóptero. %d de 3 a bordo." % [Missions.LIST[main.mission].name, Game.crew().filter(func(s: Soldier) -> bool: return s.aboard()).size()], 21, AMBER)
+	else:
+		_text(font, Vector2(40, 88), "Escolha a missão na mesa do mapa, debaixo da lona.", 21, DIM)
 	var cam := Game.camera.cam
 	for i in Game.interactables:
+		if Game.boarding and i.title != "Helicóptero":
+			continue
 		var at: Vector3 = i.pos + Vector3.UP * 3.9
 		var far := Game.flat_dist(i.pos, Game.player.global_position)
 		if cam.is_position_behind(at) or far < i.radius:

@@ -56,6 +56,10 @@ static func plan(m: Dictionary) -> void:
 	EXTRACTION = warp(48, -92)
 	BRIDGE_X = warp(14, 10).x
 	ROPE_X = warp(-48, 10).x
+	var f: float = lay.flip
+	PARKED = [ # os do esquadrão, na clareira da chegada, e os do inimigo, na saída do acampamento
+		[m.get("rides", ["quadri"])[0], START + Vector3(-6.9, 0, -6.0), -0.30 * f], ["moto", START + Vector3(-4.7, 0, -7.6), -0.30 * f],
+		["moto_velha", warp(24.0, -55.6), -0.93 * f], ["moto_carga", warp(26.6, -57.6), -0.93 * f]]
 	PATHS = []
 	for line: Array in TRAILS:
 		var out := []
@@ -153,6 +157,7 @@ func build() -> void:
 	_hiding_spots()
 	_sun_shafts()
 	_extraction()
+	_vehicles()
 	_bake_navigation()
 	fauna = Fauna.new()
 	add_child(fauna)
@@ -239,8 +244,11 @@ func _is_clear(x: float, z: float, path_gap: float, extra := 0.0) -> bool:
 	if z > BANK_N - 2.5 - extra and z < BANK_S + 2.5 + extra:
 		return false
 	var p := Vector3(x, 0, z)
-	if Game.flat_dist(p, CAMP) < CAMP_R + extra or Game.flat_dist(p, START) < 5.0:
+	if Game.flat_dist(p, CAMP) < CAMP_R + extra or Game.flat_dist(p, START) < START_R + extra:
 		return false
+	for v: Array in PARKED:
+		if Game.flat_dist(p, v[1]) < 2.6 + extra:
+			return false
 	if Game.flat_dist(p, EXTRACTION) < EXTRACTION_R + 2.0 + extra:
 		return false
 	return path_dist(Vector2(x, z)) > path_gap
@@ -299,6 +307,7 @@ func _mask_at(p: Vector2) -> float:
 	var v := 0.62 * (1.0 - smoothstep(0.3, 1.4, path_dist(p))) * smoothstep(-0.30, 0.12, _hill.get_noise_2d(p.x * 5.0 + 90.0, p.y * 5.0))
 	v = maxf(v, 0.8 * (1.0 - smoothstep(9.0, 19.0, p.distance_to(Vector2(CAMP.x, CAMP.z)))))
 	v = maxf(v, 0.7 * (1.0 - smoothstep(4.0, 10.0, p.distance_to(Vector2(EXTRACTION.x, EXTRACTION.z)))))
+	v = maxf(v, 0.55 * (1.0 - smoothstep(4.0, 10.0, p.distance_to(Vector2(START.x, START.z)))))
 	return maxf(v, 1.0 - smoothstep(-0.9, 1.1, absf(p.y - 10.0) - 5.0 + _hill.get_noise_2d(p.x * 5.0, p.y * 5.0)))
 
 
@@ -313,7 +322,7 @@ func _rise(p: Vector2) -> float:
 			var bank := smoothstep(-0.35, 0.35, _hill.get_noise_2d(p.x + 300.0, p.y)) # 0 barranco, 1 rampa
 			var k := smoothstep(2.2, lerpf(5.0, 10.0, bank), d) * smoothstep(5.5, 13.0, off)
 			k *= smoothstep(CAMP_R - 1.0, CAMP_R + 9.0, p.distance_to(Vector2(CAMP.x, CAMP.z)))
-			k *= smoothstep(6.0, 14.0, p.distance_to(Vector2(START.x, START.z)))
+			k *= smoothstep(START_R, START_R + 9.0, p.distance_to(Vector2(START.x, START.z)))
 			k *= smoothstep(EXTRACTION_R + 1.0, EXTRACTION_R + 10.0, p.distance_to(Vector2(EXTRACTION.x, EXTRACTION.z)))
 			if k > 0.0:
 				h = 0.50 + 3.0 * maxf(0.0, _hill.get_noise_2d(p.x, p.y) + 0.10) + 0.30 * _hill.get_noise_2d(p.x * 5.0, p.y * 5.0)
@@ -1474,45 +1483,105 @@ func _extraction() -> void:
 		_mesh(_cyl(0.05, 0.05, 0.4, 6), m, EXTRACTION + Vector3(cos(a), 0, sin(a)) * EXTRACTION_R + Vector3.UP * 0.2)
 
 
-# --- helicóptero ------------------------------------------------------------------
+# --- helicóptero e veículos ----------------------------------------------------------
 
-const ROTOR := Vector3(0.014, 4.274, -1.23) ## eixo do rotor no modelo
-const HOVER := Vector3(0, 3.0, 0)
+const START_R := 11.0 ## clareira em que o helicóptero deixa a equipe
+const LANDING := [Vector3(-5.2, 0, -1.8), Vector3(-4.4, 0, 0.6), Vector3(-5.6, 0, 3.0)] ## onde cada um desce
+static var PARKED := [] ## [modelo, lugar, rumo] de cada veículo da missão
 
-var heli: Node3D
-var _rotor: Node3D
-var _heli_audio: AudioStreamPlayer3D
+var heli: Heli
 
 
-## Aproxima o helicóptero conforme o tempo que falta para a extração.
-func fly_helicopter(left: float, delta: float) -> void:
-	if heli == null:
-		heli = _prop("helicoptero", EXTRACTION + Vector3(90, 45, 60))
-		_rotor = Node3D.new()
-		_rotor.position = ROTOR
-		heli.add_child(_rotor)
-		var blades: Node3D = heli.get_node("rotor")
-		blades.reparent(_rotor, false)
-		blades.position = -ROTOR
-		_heli_audio = AudioStreamPlayer3D.new()
-		_heli_audio.stream = load("res://sons/helicoptero_1.ogg")
-		_heli_audio.stream.loop = true
-		_heli_audio.unit_size = 28.0
-		_heli_audio.max_distance = 260.0
-		_heli_audio.volume_db = -2.0
-		heli.add_child(_heli_audio)
-		_heli_audio.play()
-	_rotor.rotate_y(delta * 26.0)
-	# chega de longe, freia e paira sobre a clareira nos segundos finais
-	var t := clampf((Game.EXTRACT_TIME - left) / (Game.EXTRACT_TIME - 4.0), 0.0, 1.0)
-	var k := 1.0 - pow(1.0 - t, 2.2)
-	var from := EXTRACTION + Vector3(90, 45, 60)
-	var goal := from.lerp(EXTRACTION + HOVER, k)
-	goal.y = lerpf(from.y, HOVER.y, smoothstep(0.25, 1.0, t))
-	goal.y += sin(Time.get_ticks_msec() * 0.0011) * 0.12
-	heli.position = heli.position.lerp(goal, minf(1.0, delta * 3.0))
-	var brake := smoothstep(0.35, 0.8, t) * (1.0 - smoothstep(0.85, 1.0, t))
-	heli.rotation = Vector3(brake * 0.16 - 0.07 * (1.0 - t), atan2(from.x - EXTRACTION.x, from.z - EXTRACTION.z), sin(Time.get_ticks_msec() * 0.0008) * 0.02)
+## Traz o helicóptero até a clareira de extração, com a porta virada para o rastro.
+func call_heli(secs: float) -> void:
+	var to := (warp(40, -78) - EXTRACTION).normalized()
+	_heli().arrive(Vector3(EXTRACTION.x, Vehicle.height(EXTRACTION), EXTRACTION.z), atan2(to.z, -to.x), Vector3(70.0 * float(lay.flip), 42, 72), secs)
+
+
+func _heli() -> Heli:
+	heli = Heli.new()
+	Game.heli = heli
+	add_child(heli)
+	return heli
+
+
+## Chegada: a equipe vem sentada, o helicóptero pousa, todos descem e ele vai embora.
+func insertion() -> void:
+	Game.flying = true
+	var h := _heli()
+	h.arrive(START, 0.0, Vector3(-24.0 * float(lay.flip), 38, 84), 11.0)
+	for o in Game.squad:
+		h.take(o)
+		o._hop = 0.0
+		o.rig._snap_t = 0.0
+	h.roll(1)
+	while h.mode == Heli.Mode.ARRIVE:
+		await get_tree().physics_frame
+		if Game.skip:
+			h.t = maxf(h.t, 0.999)
+		if h.t > 0.55 and h.shot == 1:
+			h.roll(0, START + Vector3(-9.6, 1.7, 3.4))
+	for i in 3:
+		var o := Game.squad[i]
+		h.unload(o, START + LANDING[i], 0.5 - i * 0.25)
+		await _pause(0.45)
+	await _pause(0.7)
+	for o in Game.squad:
+		o.hold_pos = Vector3.INF
+	h.cut()
+	Game.camera.yaw = 0.0
+	Game.camera.pitch = -0.08
+	Game.camera.cam.make_current()
+	Game.camera.snap()
+	Game.flying = false
+	Game.skip = false
+	await _pause(2.5)
+	if is_instance_valid(h):
+		h.depart(Vector3(40.0 * float(lay.flip), 44, 90), 10.0)
+
+
+func _pause(secs: float) -> void:
+	var left := secs
+	while left > 0.0 and not Game.skip:
+		await get_tree().physics_frame
+		if not get_tree().paused:
+			left -= 1.0 / 60.0
+
+
+## Decolagem com todos a bordo: vista do chão, depois da porta; no fim, `landed`.
+func take_off() -> void:
+	_leave(Vector3(-55.0 * float(lay.flip), 36, 70), heli.global_transform * Vector3(-10.5, 1.7, 3.2), Game.extracted)
+
+
+func _leave(to: Vector3, eye: Vector3, done: Callable) -> void:
+	var h := heli
+	h.depart(to, 9.5)
+	h.roll(0, eye)
+	await _pause(4.0)
+	if not Game.skip:
+		h.roll(1)
+	await _pause(3.4)
+	Game.skip = false
+	done.call()
+
+
+## Poeira na claridade do lugar: ela não recebe luz, e de noite brilharia.
+func dust(c: Color) -> Color:
+	var tom: Vector3 = CLIMAS[clima].tom
+	return Color(c.r * tom.x, c.g * tom.y, c.b * tom.z, c.a)
+
+
+func _vehicles() -> void:
+	for p: Array in PARKED:
+		park(p[0], p[1], p[2])
+
+
+func park(kind: String, at: Vector3, yaw: float) -> Vehicle:
+	var v := Vehicle.new()
+	v.setup(kind, Vector3(at.x, Vehicle.height(at), at.z), yaw)
+	add_child(v)
+	Game.vehicles.append(v)
+	return v
 
 
 # --- navegação e reforços --------------------------------------------------------

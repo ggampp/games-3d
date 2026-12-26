@@ -40,6 +40,16 @@ func _check() -> void:
 	check("caminho até a extração", length(World.DATA_POS, World.EXTRACTION) < 140.0, length(World.DATA_POS, World.EXTRACTION))
 	check("treze inimigos, em lugar onde se anda", Game.enemies.size() == 13 and Game.enemies.all(func(e: Enemy) -> bool: return e.route.all(func(p: Vector3) -> bool: return Game.flat_dist(Game.on_nav(p), p) < 2.5)), Game.enemies.filter(func(e: Enemy) -> bool: return not e.route.all(func(p: Vector3) -> bool: return Game.flat_dist(Game.on_nav(p), p) < 2.5)).map(func(e: Enemy) -> Array: return e.route))
 	check("a ponte leva de um lado a outro", length(Vector3(World.BRIDGE_X, 0, 18), Vector3(World.BRIDGE_X, 0, 2)) < 18.0, length(Vector3(World.BRIDGE_X, 0, 18), Vector3(World.BRIDGE_X, 0, 2)))
+	var tight := Game.vehicles.filter(func(v: Vehicle) -> bool:
+		var q := PhysicsShapeQueryParameters3D.new()
+		q.shape = BoxShape3D.new()
+		q.shape.size = Vector3(0.9, 0.7, 2.0)
+		q.transform = Transform3D(Basis(Vector3.UP, v._yaw), v.global_position + Vector3.UP * 0.75)
+		q.collision_mask = Game.L_WORLD | Game.L_BARRIER
+		return not v.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty() or Game.flat_dist(Game.on_nav(v.global_position), v.global_position) > 1.0)
+	check("quatro veículos, em lugar livre e alcançável", Game.vehicles.size() == 4 and tight.is_empty(), tight.map(func(v: Vehicle) -> String: return v.kind))
+	var poles := Game.world.breaks.recs.filter(func(r: Dictionary) -> bool: return r.kind == "arvore" and minf(Game.flat_dist(r.pos, World.START), Game.flat_dist(r.pos, World.EXTRACTION)) < 8.5)
+	check("nenhum tronco onde o helicóptero pousa", poles.is_empty(), poles.map(func(r: Dictionary) -> Vector3: return r.pos))
 	match Game.goal():
 		"combustivel": check("três depósitos ao alcance", Game.depots.size() == 3 and Game.depots.all(func(d: Dictionary) -> bool: return Game.flat_dist(Game.on_nav(d.pos), d.pos) < 2.4), Game.depots.map(func(d: Dictionary) -> float: return Game.flat_dist(Game.on_nav(d.pos), d.pos)))
 		"refem": check("o pesquisador está na tenda", Game.world.hostage != null and Game.flat_dist(Game.world.hostage.global_position, World.DATA_POS) < 1.0)

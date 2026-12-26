@@ -29,6 +29,12 @@ var wade := 0.0 ## metros de água em volta: zero no seco, 1,1 no meio do rio
 var _ripple := 0.0 ## quanto falta andar até a próxima onda
 var _soak := 0.0 ## até que altura a roupa está molhada
 var _soak_shown := 0.0
+var mount: Node3D ## veículo ou helicóptero em que está sentado
+var seat := 0
+var _hop := 0.0 ## subindo ou descendo: 1 no começo, 0 no lugar
+var _hop_secs := 0.5
+var _hop_from := Transform3D.IDENTITY
+var _hop_to := Transform3D.IDENTITY
 var _anim_dt := 0.0
 var _anim_skip := 0
 var _shape: CapsuleShape3D
@@ -80,6 +86,90 @@ func active() -> bool:
 	return not downed and not dead
 
 
+# --- sentado: moto, quadriciclo ou helicóptero ------------------------------------------
+
+## Sobe em `on`, no lugar `i`; quem o leva dali em diante é ele.
+func board(on: Node3D, i: int) -> void:
+	_hop_from = global_transform
+	_hop = 1.0
+	_hop_secs = 0.75 if on is Heli else 0.5
+	mount = on
+	seat = i
+	velocity = Vector3.ZERO
+	crouching = false
+	aiming = false
+	reload_left = 0.0
+	_path = PackedVector3Array()
+	rig.sit(on.pose(i))
+
+
+## Desce até `spot`; com `fling`, é arremessado.
+func alight(spot: Vector3, yaw: float, fling := Vector3.ZERO) -> void:
+	mount = null
+	rig.stand()
+	velocity = fling
+	_hop_from = global_transform
+	_hop_to = Transform3D(Basis(Vector3.UP, yaw), spot)
+	_hop = 1.0 if fling == Vector3.ZERO else 0.0
+	_hop_secs = 0.5
+	if fling != Vector3.ZERO:
+		global_transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(global_position.x, spot.y, global_position.z))
+
+
+## Cuida da posição de quem está sentado, subindo ou descendo; falso se está a pé.
+func _carried(delta: float) -> bool:
+	if mount == null and _hop <= 0.0:
+		return false
+	_hop = maxf(0.0, _hop - delta / _hop_secs)
+	var to: Transform3D = mount.seat_xf(seat) if mount else _hop_to
+	if _hop > 0.0:
+		var k := smoothstep(0.0, 1.0, 1.0 - _hop)
+		to = _hop_from.orthonormalized().interpolate_with(to.orthonormalized(), k)
+		to.origin.y += sin(k * PI) * 0.28
+	global_transform = to
+	velocity = mount.velocity if mount is Vehicle else Vector3.ZERO
+	return true
+
+
+## Vai até o lugar que o espera, no helicóptero ou no comboio, e sobe; falso se não há nenhum.
+static func embark(s: Soldier, delta: float, pace: float) -> bool:
+	var spot := Vector3.INF
+	var ride := []
+	if Game.boarding:
+		if Game.heli.seats.find(null) < 0:
+			return false
+		spot = Game.heli.door()
+	elif Game.player.mount is Vehicle and (s is not Operative or ((s as Operative).order == Vector3.INF and (s as Operative).hold_pos == Vector3.INF)):
+		ride = Game.ride_for(s)
+		if ride.is_empty():
+			return false
+		spot = (ride[0] as Vehicle).global_position
+	else:
+		return false
+	var gap := Game.flat_dist(spot, s.global_position)
+	if gap < 1.7:
+		if ride.is_empty():
+			Game.heli.take(s)
+			return true
+		if absf((ride[0] as Vehicle).speed) < 2.5:
+			(ride[0] as Vehicle).mount(s, ride[1])
+			return true
+	s.aiming = false
+	s.crouching = false
+	var dir := s._nav_dir(Game.on_nav(spot))
+	if gap < 3.0 or dir == Vector3.ZERO: # o último trecho é reto: a malha não chega à porta
+		dir = (spot - s.global_position) * Vector3(1, 0, 1)
+		dir = dir.normalized()
+	s._move((dir + s._separation(Game.squad) * 0.5).limit_length(1.0), pace if gap > 3.0 else 2.6, delta)
+	s._face(dir, delta)
+	return true
+
+
+## Está dentro do helicóptero: ninguém o vê nem o acerta.
+func aboard() -> bool:
+	return mount is Heli
+
+
 ## O rio: segura o passo, espirra e molha a roupa, que demora a secar.
 func _water(delta: float) -> void:
 	var was := wade
@@ -112,7 +202,8 @@ func _water(delta: float) -> void:
 
 
 func _tick(delta: float) -> void:
-	_water(delta)
+	if mount == null:
+		_water(delta)
 	cooldown = maxf(0.0, cooldown - delta)
 	_shot_ago += delta
 	if reload_left > 0.0:
@@ -150,7 +241,7 @@ func _animate(delta: float) -> void:
 	if _spot.visible and Relief.grid:
 		var river := global_position.z > World.BANK_N and global_position.z < World.BANK_S
 		_spot.global_basis = Basis.IDENTITY if river else Relief.lean(global_position)
-	_spot.visible = wade < 0.1
+	_spot.visible = wade < 0.1 and mount == null
 	rig.on_guard = active() and (_hands_on() or wade > 0.4)
 	rig.raised = smoothstep(0.35, 0.8, wade) # na água funda, a arma vai erguida para não molhar
 	rig.reload_u = 1.0 - reload_left / float(weapon.reload) if active() and reload_left > 0.0 else -1.0

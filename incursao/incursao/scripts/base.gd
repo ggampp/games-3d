@@ -9,6 +9,9 @@ const ARMORY := Vector3(-13, 0, -3)
 const PAD := Vector3(14.5, 0, -5)
 const GATE := Vector3(-15.5, 0, 12.5)
 const PAD_R := 6.6
+const PAD_YAW := 0.42 ## a porta fica virada para o pátio
+
+static var returning := false ## voltando de uma missão: a equipe começa ao lado do helicóptero
 
 var main: Node ## quem abre as telas
 var _flag: MeshInstance3D
@@ -189,19 +192,23 @@ func _helipad() -> void:
 	_mesh(ring, paint, PAD + Vector3.UP * 0.07).scale.y = 0.12
 	for b: Array in [[-1.1, 0.0, 0.42, 3.4], [1.1, 0.0, 0.42, 3.4], [0.0, 0.0, 2.2, 0.42]]:
 		_mesh(_box_mesh(Vector3(b[2], 0.012, b[3])), paint, PAD + Vector3(b[0], 0.078, b[1]))
-	heli = _prop("helicoptero", PAD + Vector3.UP * 0.07, -0.55)
-	var hull := BoxShape3D.new()
-	hull.size = Vector3(2.6, 3.0, 6.4)
-	_collider(hull, PAD + Vector3.UP * 1.5, -0.55)
-	var tail := BoxShape3D.new()
-	tail.size = Vector3(0.7, 2.0, 6.0)
-	_collider(tail, PAD + Vector3(0, 2.2, 6.0).rotated(Vector3.UP, -0.55), -0.55)
+	_heli()
+	heli.position = PAD + Vector3.UP * 0.07
+	heli.rotation.y = PAD_YAW
+	heli.solid(true)
+	var hull := BoxShape3D.new() # o piso é alto: sem isto, a guarnição passaria por baixo
+	hull.size = Vector3(3.2, 3.0, 7.8)
+	_collider(hull, PAD + Vector3(0, 1.5, -3.2).rotated(Vector3.UP, PAD_YAW), PAD_YAW, Game.L_NAV)
+	if returning:
+		heli.spin = 1.0
+		heli.stop_engine.call_deferred()
+		heli.power = 0.01
 	for i in 8:
 		var a := TAU * i / 8.0
 		_mesh(_cyl(0.07, 0.09, 0.10, 8), mat(Color(0.95, 0.62, 0.12), 0.3), PAD + Vector3(cos(a), 0, sin(a)) * (PAD_R + 0.5) + Vector3.UP * 0.05)
 	for o: Array in [[8.2, 3.2, 0.2], [8.0, 4.0, 1.4], [8.9, 3.8, 2.4]]:
 		_block("barril", Vector3(0.6, 0.9, 0.6), PAD + Vector3(-o[0] + 1.0, 0, o[1] + 3.2), o[2], false)
-	_post(PAD + Vector3(-2.6, 0, 1.6), 3.2, "Embarcar: escolher a missão", "Helicóptero", func() -> void: main.open_map())
+	_post(PAD + Heli.DOOR.rotated(Vector3.UP, PAD_YAW), 3.2, "Embarcar: escolher a missão", "Helicóptero", func() -> void: main.open_map())
 
 
 func _range_gate() -> void:
@@ -277,8 +284,10 @@ func _tower(at: Vector3) -> void:
 func _quarters() -> void:
 	for t: Array in [[-10.5, -14.5, 0.55], [10.2, -17.0, -0.45], [-19.0, 3.0, 1.45]]:
 		_shelter("barraca", Vector3(t[0], 0, t[1]), t[2], BARRACA)
-	for j: Array in [[9.5, 11.5, 0.7], [13.0, 8.2, 0.95]]:
-		_block("jipe", Vector3(1.75, 1.45, 3.9), Vector3(j[0], 0, j[1]), j[2], false)
+	_block("jipe", Vector3(1.75, 1.45, 3.9), Vector3(9.5, 0, 11.5), 0.7, false)
+	_block("utilitario", Vector3(1.75, 1.8, 4.1), Vector3(13.2, 0, 8.4), 0.95, false)
+	park("quadri_areia", Vector3(5.2, 0, 11.6), 0.35)
+	park("moto", Vector3(3.4, 0, 13.4), 0.2)
 	for c: Array in [[3.6, -5.6, 0.3], [4.3, -6.6, 0.9], [-4.6, -10.8, 0.1]]:
 		_block("caixa", Vector3(1.08, 1.1, 1.08), Vector3(c[0], 0, c[1]), c[2], false)
 	_prop("botijao", Vector3(-7.4, 0, 9.2), 0.3)
@@ -295,6 +304,26 @@ func _quarters() -> void:
 	_sign("BASE HARPIA", Vector3(0, 2.72, -13.05), 0.0, 120)
 
 
+# --- partida --------------------------------------------------------------------------
+
+## Missão escolhida: o motor liga e a equipe corre para o helicóptero.
+func call_up() -> void:
+	if Game.boarding:
+		return
+	Game.boarding = true
+	heli.start_engine()
+	Game.say("%s. Todos para o helicóptero!" % Missions.LIST[main.mission].name, 5.0)
+
+
+func take_off() -> void:
+	_leave(Vector3(-18, 36, -84), Vector3(4.6, 1.75, 0.6), func() -> void: main.go("missao"))
+
+
 ## Onde cada um da equipe fica enquanto se escolhe a missão.
 func places() -> Array:
+	if returning: # acabaram de descer
+		var out := []
+		for p: Vector3 in [Vector3(-4.6, 0.05, -3.6), Vector3(-4.0, 0.05, -1.6), Vector3(-4.9, 0.05, 0.4)]:
+			out.append([PAD + p.rotated(Vector3.UP, PAD_YAW), PAD_YAW + 1.3])
+		return out
 	return [[Vector3(-4.0, 0.05, 6.2), 1.3], [start + Vector3.UP * 0.05, 0.0], [Vector3(-6.4, 0.05, 4.4), PI]]

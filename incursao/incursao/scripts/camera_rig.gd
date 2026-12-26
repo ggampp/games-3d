@@ -9,6 +9,7 @@ var pitch := -0.08
 var arm: SpringArm3D
 var cam: Camera3D
 var _kick := 0.0
+var _still := 9.0 ## há quanto tempo o mouse não gira a câmera
 
 
 func _ready() -> void:
@@ -32,12 +33,15 @@ func snap() -> void:
 
 func _pivot() -> Vector3:
 	var p := Game.player
+	if p.mount is Vehicle or (p.mount and p._hop > 0.0):
+		return p.global_position + Vector3.UP * 1.72
 	return p.global_position + Vector3.UP * (1.15 if p.crouching else (0.7 if p.downed else 1.62))
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var k := SENS * cam.fov / 68.0
+		_still = 0.0
 		yaw -= event.relative.x * k
 		pitch = clampf(pitch - event.relative.y * k, -1.1, 0.9)
 
@@ -50,8 +54,13 @@ func kick(deg: float) -> void:
 func _process(delta: float) -> void:
 	if Game.player == null:
 		return
-	var aim := Input.is_action_pressed("aim") and Game.player.active() and Game.phase not in [Game.Phase.ENDED, Game.Phase.BASE]
-	global_position = global_position.lerp(_pivot(), 1.0 - exp(-delta * 16.0))
+	var car := Game.player.mount as Vehicle
+	var aim := Input.is_action_pressed("aim") and Game.player.active() and Game.player.mount == null and Game.phase not in [Game.Phase.ENDED, Game.Phase.BASE]
+	global_position = global_position.lerp(_pivot(), 1.0 - exp(-delta * (30.0 if car else 16.0)))
+	_still += delta
+	if car and _still > 1.0 and absf(car.speed) > 1.5: # sem mexer no mouse, a câmera fica atrás do veículo
+		yaw = lerp_angle(yaw, car._yaw, 1.0 - exp(-delta * 2.6))
+		pitch = lerpf(pitch, -0.14, 1.0 - exp(-delta * 1.5))
 	var k := 1.0 - exp(-delta * 12.0)
 	pitch = minf(0.9, pitch + _kick * k)
 	_kick -= _kick * k
@@ -60,19 +69,24 @@ func _process(delta: float) -> void:
 	var scout := Game.player.id == "batedora"
 	var big := Game.player.id == "pesado" # a mochila ocupa mais tela
 	arm.position.x = lerpf(arm.position.x, (0.5 if aim else 0.62) * (1.5 if big else 1.0), k)
-	arm.spring_length = lerpf(arm.spring_length, (1.35 if aim else 3.0) * (1.3 if big else 1.0), k)
+	arm.spring_length = lerpf(arm.spring_length, (1.35 if aim else (4.6 if car else 3.0)) * (1.3 if big else 1.0), k)
 	if Relief.grid and absf(global_position.z - 10.0) < 9.0 and pitch > 0.0: # olhando para cima, não mergulha no rio
 		var above := global_position.y - Relief.WATER - 0.18
 		arm.spring_length = minf(arm.spring_length, maxf(0.5, above / sin(maxf(pitch, 0.01))))
-	cam.fov = lerpf(cam.fov, (26.0 if scout else 48.0) if aim else 68.0, k)
+	cam.fov = lerpf(cam.fov, (26.0 if scout else 48.0) if aim else (68.0 + clampf(absf(car.speed) * 0.7, 0.0, 9.0) if car else 68.0), k)
+
+
+## A câmera em uso: a do jogador ou a da cena de voo.
+func _live() -> Camera3D:
+	return Game.heli.film if is_instance_valid(Game.heli) and Game.heli.film else cam
 
 
 func eye() -> Vector3:
-	return cam.global_position
+	return _live().global_position
 
 
 func look_dir() -> Vector3:
-	return -cam.global_basis.z
+	return -_live().global_basis.z
 
 
 func _ray(mask: int) -> Dictionary:

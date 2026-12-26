@@ -14,6 +14,8 @@ const RECORDED := {
 	"arara": 0.0, "tucano": 0.0, "galo": 0.0, "harpia": 0.0, "mico": 0.0, "prego": 0.0, "cheiro": 0.0, "bugio": 0.0,
 	"asas": 0.0, "asas_grandes": 0.0, "folhagem": 0.0,
 	"agua": -9.0, "mergulho": -3.0, # travessia do rio
+	"moto_liga": -7.0, "moto_desliga": -9.0, "quadri_liga": -7.0, "quadri_desliga": -9.0, "derrapa": -6.0, "batida": -2.0, # os laços do motor ficam em vehicle.gd
+	"heli_liga": 0.0, "heli_desliga": 0.0,
 	"estalo": 1.0, "quebra": 0.0, "queda": 5.0, "racha": 1.0, "pano": -3.0,
 }
 const RATE := 22050

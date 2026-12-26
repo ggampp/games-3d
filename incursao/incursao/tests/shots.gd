@@ -151,10 +151,9 @@ func _ready() -> void:
 		n += 1
 	Game.phase = Game.Phase.EXTRACT
 	await view("8_extracao", Vector3(42, 0, -82), -0.5, -0.08)
-	Game.extract_left = 14.0
+	Game.extract_left = 10.0
 	await view("8b_helicoptero_chegando", Vector3(44, 0, -99), -2.55, 0.16)
-	Game.extract_left = 5.0
-	await secs(2.0)
+	await secs(12.0)
 	await view("8c_helicoptero", Vector3(42, 0, -98), -2.4, 0.02)
 	get_tree().quit()
 

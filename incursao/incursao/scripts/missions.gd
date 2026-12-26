@@ -17,7 +17,7 @@ const LIST := [
 	},
 	{
 		"id": "tapajos", "name": "Garimpo em Chamas", "place": "Médio Tapajós, Pará", "at": Vector2(-57.4, -6.0),
-		"goal": "combustivel", "clima": "sol", "when": "Meio-dia, sol forte", "level": 2, "seed": 41,
+		"goal": "combustivel", "rides": ["quadri_areia"], "clima": "sol", "when": "Meio-dia, sol forte", "level": 2, "seed": 41,
 		"lay": {"flip": -1.0, "start": 14.0, "river": 6.0, "camp": -4.0}, "mix": {"palmeira": 2.0, "embauba": 1.8, "antigo": 0.4},
 		"task": "Destruir os três depósitos de combustível",
 		"brief": "Um garimpo ilegal envenena o rio com mercúrio e se mantém com combustível escondido na mata. Destruam os três depósitos: com carga explosiva ou a tiros, mas de longe.",
