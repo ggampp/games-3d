@@ -27,7 +27,7 @@ export class TerrainView {
   private water: THREE.Mesh;
   private tmp = new THREE.Color();
 
-  constructor(private terrain: Terrain) {
+  constructor(private terrain: Terrain, private region = 'serra-do-cafe') {
     const { cols, rows } = terrain;
     const geo = new THREE.BufferGeometry();
     const n = cols * rows;
@@ -114,6 +114,8 @@ export class TerrainView {
         const n2 = this.noise(x * 0.31, z * 0.31);
         const c = this.tmp.copy(C.grassA).lerp(C.grassB, smoothstep((n1 - 0.35) / 0.3));
         c.lerp(C.grassDry, smoothstep((y - 9) / 14) * 0.6 + (n2 > 0.72 ? 0.18 : 0));
+        if (this.region === 'chapada') c.copy(C.dirt).lerp(C.grassDry, n1 * 0.6).multiplyScalar(1.18);
+        if (this.region === 'porto' && z > 83) c.lerp(C.grassDry, smoothstep((z - 83) / 15));
         c.lerp(C.dirt, smoothstep((slope - 0.42) / 0.3) * 0.8);
         c.lerp(C.rock, smoothstep((slope - 0.8) / 0.35));
         // Margem e leito do rio.

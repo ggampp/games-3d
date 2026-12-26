@@ -75,6 +75,7 @@ export interface BackupInfo {
   name: string;
   label: string;
   savedAt: number;
+  preview?: string;
 }
 
 const CURRENT = 'maquete:atual';
@@ -84,6 +85,7 @@ const SESSION = 'sessao:atual';
 const MAX_BACKUPS = 6;
 
 export class ProjectStore {
+  private pending: Promise<void> = Promise.resolve();
   constructor(private kv: KV) {}
 
   /** Último salvamento válido; se estiver corrompido, cai para a versão anterior. */
@@ -101,7 +103,15 @@ export class ProjectStore {
 
   /** Grava o projeto. Se falhar, o salvamento anterior continua intacto e o erro sobe. */
   async save(project: Project): Promise<void> {
-    const snapshot = { ...project, updatedAt: Date.now() };
+    const snapshot = structuredClone({ ...project, updatedAt: Date.now() });
+    const job = this.pending.then(() => this.write(snapshot));
+    this.pending = job.catch(() => {});
+    return job;
+  }
+
+  private async write(snapshot: Project): Promise<void> {
+    const result = validateProjectData(snapshot);
+    if (!result.ok) throw new Error(result.error);
     let current: unknown;
     try {
       current = await this.kv.get(CURRENT);
@@ -126,7 +136,16 @@ export class ProjectStore {
     const out: BackupInfo[] = [];
     for (const key of (await this.kv.keys()).filter((k) => k.startsWith(BACKUP))) {
       const v = (await this.kv.get(key)) as { label?: string; savedAt?: number; project?: { name?: string } } | undefined;
-      if (v?.project) out.push({ key, name: String(v.project.name ?? 'Maquete'), label: String(v.label ?? ''), savedAt: Number(v.savedAt ?? 0) });
+      if (!v?.project) continue;
+      const parsed = validateProjectData(v.project);
+      let preview: string | undefined;
+      if (parsed.ok) {
+        const { bench, rail } = parsed.project;
+        preview = rail.lines.map(line => 'M' + line.points.map(p =>
+          [Math.round(50 + p.x * 96 / bench.width), Math.round(35 + p.z * 66 / bench.depth)].join(',')
+        ).join(' ') + 'Z').join(' ');
+      }
+      out.push({ key, preview, name: String(v.project.name ?? 'Maquete'), label: String(v.label ?? ''), savedAt: Number(v.savedAt ?? 0) });
     }
     return out.sort((a, b) => b.savedAt - a.savedAt);
   }

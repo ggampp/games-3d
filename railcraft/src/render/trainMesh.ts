@@ -64,7 +64,33 @@ function proceduralVehicle(spec: VehicleSpec, liveryId: string): Built {
   group.add(block(W - 0.3, 0.35, L - 0.5, dark, 0.95));
   group.add(block(0.5, 0.3, 0.5, dark, 0.85, L / 2 - 0.1), block(0.5, 0.3, 0.5, dark, 0.85, -L / 2 + 0.1));
 
-  if (spec.id === 'cafeeira') {
+  if (spec.id === 'tanque') {
+    const tank = new THREE.CylinderGeometry(1.23, 1.23, L - 1, 20);
+    tank.rotateX(Math.PI / 2);
+    group.add(part(tank, body, 0, 2.45, 0), block(1, 0.27, 1, dark, 3.66));
+    for (const z of [-3.6, 0, 3.6]) group.add(part(new THREE.TorusGeometry(1.24, 0.065, 6, 20), band, 0, 2.45, z));
+  } else if (spec.id === 'toras' || spec.id === 'plataforma') {
+    group.add(block(W, 0.32, L - 0.4, band, 1.12));
+    if (spec.id === 'toras') {
+      const logs = new THREE.CylinderGeometry(0.38, 0.4, L - 1, 10);
+      logs.rotateX(Math.PI / 2);
+      const wood = std(0x90522c);
+      for (const x of [-0.8, 0, 0.8]) group.add(part(logs, wood, x, 1.84, 0));
+      for (const x of [-0.4, 0.4]) group.add(part(logs, wood, x, 2.54, 0));
+      for (const x of [-1.3, 1.3]) for (const z of [-4, 0, 4]) group.add(block(0.13, 1.9, 0.17, steel, 1.3, z, x));
+    }
+  } else if (spec.id === 'cais') {
+    group.add(block(W, 0.35, L - 0.3, band, 1.15), block(W, 2.4, 3, body, 1.5));
+    group.add(block(W + 0.2, 0.15, 3.3, roof, 3.85), block(W + 0.02, 0.85, 3.04, glass, 2.9));
+    for (const z of [-3.25, 3.25]) group.add(block(W - 0.65, 1.24, 3.5, band, 1.5, z), block(W - 0.6, 0.1, 3.6, roof, 2.74, z));
+  } else if (spec.id === 'litoral') {
+    group.add(block(W, 1.3, L - 0.3, band, 1.15), block(W, 1.45, L - 0.3, body, 2.45), block(W, 0.24, L - 0.2, roof, 3.9));
+    for (const sign of [-1, 1]) {
+      group.add(block(W - 0.4, 0.95, 0.1, glass, 2.74, sign * (L / 2 - 0.15)));
+      group.add(block(W + 0.03, 0.95, 2.1, glass, 2.74, sign * 6.7));
+    }
+    for (let i = -6; i <= 6; i++) group.add(block(W + 0.05, 0.82, 0.25, steel, 2.8, i * 0.68));
+  } else if (spec.id === 'cafeeira') {
     const boiler = new THREE.CylinderGeometry(1.05, 1.05, L * 0.56, 16);
     boiler.rotateX(Math.PI / 2);
     group.add(part(boiler, body, 0, 2.55, L * 0.14));

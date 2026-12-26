@@ -15,7 +15,7 @@ import { TerrainView } from './terrainMesh';
 import { TrackView } from './trackMesh';
 import { TrainView } from './trainMesh';
 
-export type TimeOfDay = 'dia' | 'entardecer';
+export type TimeOfDay = 'dia' | 'entardecer' | 'noite';
 export type Quality = 'economica' | 'equilibrada' | 'alta';
 
 /** Um passageiro esperando na plataforma. */
@@ -196,18 +196,18 @@ export class Stage {
     return g;
   }
 
-  setTerrain(terrain: Terrain): void {
+  setTerrain(terrain: Terrain, region?: string): void {
     if (this.terrainView) {
       this.world.remove(this.terrainView.group);
       this.terrainView.dispose();
     }
-    this.terrainView = new TerrainView(terrain);
+    this.terrainView = new TerrainView(terrain, region);
     this.world.add(this.terrainView.group);
   }
 
   setTime(time: TimeOfDay): void {
     this.time = time;
-    const dusk = time === 'entardecer';
+    const dusk = time !== 'dia';
     this.sunDir.set(dusk ? -0.82 : -0.5, dusk ? 0.3 : 0.78, dusk ? 0.36 : 0.42).normalize();
     this.sun.color.set(dusk ? 0xff9c58 : 0xfff0d4);
     this.sun.intensity = dusk ? 2.5 : 3.1;
@@ -218,13 +218,61 @@ export class Stage {
     (this.scene.background as THREE.Color).set(dusk ? 0x6f5a4c : 0xcdb89a);
     this.windowMat.color.set(dusk ? 0xffb070 : 0xfff6e0);
     this.renderer.toneMappingExposure = dusk ? 0.95 : 1.02;
+    if (time === 'noite') {
+      this.sun.color.set(0x9dbfff);
+      this.sun.intensity = 0.65;
+      this.hemi.intensity = 0.28;
+      this.scene.environmentIntensity = 0.12;
+      this.windowMat.color.set(0x263865);
+      (this.scene.background as THREE.Color).set(0x111e38);
+    }
     this.glowGroup.visible = dusk;
     for (const view of this.trains.values()) view.setLights(view.train.lights, dusk);
   }
 
+  private rain?: THREE.LineSegments;
+  private weather = '';
+
+  updateWeather(weather: string, dt: number, focus: THREE.Vector3, editing: boolean): void {
+    const mode = editing ? 'limpo' : weather;
+    const key = mode + this.time;
+    if (key !== this.weather) {
+      this.weather = key;
+      const tint = this.time === 'noite' ? 0x263655 : this.time === 'dia' ? 0xc6d4d9 : 0x988984;
+      this.scene.fog = mode === 'limpo' ? null : new THREE.FogExp2(tint, mode === 'chuva' ? 0.0025 : 0.006);
+      if (this.rain) this.rain.visible = mode === 'chuva';
+    }
+    if (mode !== 'chuva') return;
+    if (!this.rain) {
+      const geometry = new THREE.BufferGeometry();
+      const positions = new Float32Array(3600 * 6);
+      for (let i = 0; i < positions.length; i += 6) {
+        positions[i] = Math.random() * 200 - 100;
+        positions[i + 1] = Math.random() * 68;
+        positions[i + 2] = Math.random() * 200 - 100;
+      }
+      geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3).setUsage(THREE.DynamicDrawUsage));
+      this.rain = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({
+        color: 0xd3eaff, transparent: true, opacity: 0.38, depthWrite: false,
+      }));
+      this.rain.frustumCulled = false;
+      this.scene.add(this.rain);
+    }
+    this.rain.position.set(focus.x, 0, focus.z);
+    const attr = this.rain.geometry.getAttribute('position');
+    const v = attr.array;
+    for (let i = 0; i < v.length; i += 6) {
+      v[i + 1] = (v[i + 1] + 68 - 30 * dt) % 68;
+      v[i + 3] = v[i] + 0.18;
+      v[i + 4] = v[i + 1] + 1.2;
+      v[i + 5] = v[i + 2];
+    }
+    attr.needsUpdate = true;
+  }
+
   applySettings(s: StageSettings): void {
     this.settings = { ...s };
-    const ratio = s.quality === 'economica' ? 1 : s.quality === 'alta' ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 1.5);
+    const ratio = s.quality === 'economica' ? 0.85 : s.quality === 'alta' ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 1.5);
     this.renderer.setPixelRatio(ratio);
     const size = s.quality === 'alta' ? 4096 : s.quality === 'economica' ? 1024 : 2048;
     if (this.sun.shadow.mapSize.x !== size) {
@@ -269,7 +317,7 @@ export class Stage {
       } else {
         view.refresh();
       }
-      view.setLights(tr.lights, this.time === 'entardecer');
+      view.setLights(tr.lights, this.time !== 'dia');
     }
   }
 
@@ -340,7 +388,7 @@ export class Stage {
       }
       list.push(m);
     }
-    for (const [type, mats] of byType) this.forestGroup.add(instanced(this.assets.objectLod(type), mats));
+    for (const [type, mats] of byType) this.forestGroup.add(instanced(this.assets.objectLod(type, this.settings.quality === 'economica'), mats));
   }
 
   /** Passageiros esperando nas plataformas. */
@@ -402,6 +450,10 @@ export class Stage {
     this.sun.position.set(fx + this.sunDir.x * 420, this.sunDir.y * 420, fz + this.sunDir.z * 420);
     const persp = camera as THREE.PerspectiveCamera;
     const dist = camera.position.distanceTo(focus);
+    if (this.scene.fog instanceof THREE.FogExp2) {
+      const density = this.weather.startsWith('chuva') ? 0.0025 : 0.006;
+      this.scene.fog.density = Math.min(density, 0.62 / Math.max(dist, 1));
+    }
     const extent = persp.isPerspectiveCamera ? THREE.MathUtils.clamp(dist * 0.95, 110, 300) : 300;
     const sc = this.sun.shadow.camera;
     if (Math.abs(sc.right - extent) > 12) {

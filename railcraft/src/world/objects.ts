@@ -22,6 +22,29 @@ export interface ObjectType {
   model: string;
 }
 
+// Peças construídas diretamente em Three.js. Dimensões em metros.
+const extras: [string, string, ObjectType['group'], number, number][] = [
+  ['capela', 'Capela', 'Edificações', 10, 12],
+  ['galpao', 'Galpão de carga', 'Edificações', 16, 7],
+  ['guarita', 'Guarita', 'Edificações', 4, 4],
+  ['farol', 'Farol', 'Edificações', 5, 17],
+  ['silo', 'Silo de grãos', 'Edificações', 7, 12],
+  ['chale', 'Chalé', 'Edificações', 8, 6],
+  ['ipe', 'Ipê-amarelo', 'Vegetação', 7, 9],
+  ['pinheiro', 'Pinheiro', 'Vegetação', 5, 12],
+  ['cacto', 'Mandacaru', 'Vegetação', 2, 4],
+  ['moita', 'Moita', 'Vegetação', 3, 2],
+  ['barril', 'Barril', 'Detalhes', 1, 1.3],
+  ['caixote', 'Caixote', 'Detalhes', 1.6, 1.5],
+  ['conteiner', 'Contêiner', 'Detalhes', 6, 2.6],
+  ['pallet', 'Palete', 'Detalhes', 2, 0.3],
+  ['lenha', 'Pilha de lenha', 'Detalhes', 3, 1.5],
+  ['muro', 'Muro de pedra', 'Detalhes', 5, 1.5],
+  ['floreira', 'Floreira', 'Detalhes', 2, 1],
+  ['mesa', 'Mesa de piquenique', 'Detalhes', 2.6, 1],
+  ['poco', 'Poço', 'Detalhes', 2, 2.6],
+];
+
 export const OBJECT_TYPES: ObjectType[] = [
   { id: 'estacao', name: 'Estação', group: 'Edificações', radius: 13, size: 26, height: 8, spacing: 30, clearance: 11, model: 'estacao' },
   { id: 'armazem', name: 'Armazém', group: 'Edificações', radius: 12, size: 24, height: 8, spacing: 28, clearance: 9, model: 'armazem' },
@@ -35,6 +58,9 @@ export const OBJECT_TYPES: ObjectType[] = [
   { id: 'poste', name: 'Poste', group: 'Detalhes', radius: 0.6, size: 2.2, height: 8, spacing: 24, clearance: 4, model: 'poste' },
   { id: 'banco', name: 'Banco', group: 'Detalhes', radius: 1, size: 2.2, height: 1.1, spacing: 4, clearance: 3.4, model: 'banco' },
   { id: 'placa', name: 'Placa', group: 'Detalhes', radius: 1.2, size: 3.2, height: 2.6, spacing: 8, clearance: 3.6, model: 'placa' },
+  ...extras.map(([id, name, group, size, height]) => ({
+    id, name, group, size, height, radius: size * 0.55, clearance: 3 + size * 0.55, spacing: size * 1.15, model: '',
+  })),
   { id: 'carro', name: 'Automóvel', group: 'Detalhes', radius: 2.4, size: 4.6, height: 1.7, spacing: 7, clearance: 4.4, model: 'carro' },
 ];
 

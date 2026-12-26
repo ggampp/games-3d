@@ -16,7 +16,13 @@ export class OperationCard {
   /** Chamado quando uma etapa (ou o cartão inteiro) é concluída. */
   onProgress: (step: number, done: boolean) => void = () => {};
 
-  reset(): void {
+  private delivery = false;
+  private trainId = '';
+  private baseline = 0;
+
+  reset(delivery = this.delivery): void {
+    this.delivery = delivery;
+    this.trainId = '';
     this.step = 0;
   }
 
@@ -26,6 +32,18 @@ export class OperationCard {
 
   update(sim: Sim, tr: Train | undefined): void {
     if (!tr || this.done || tr.path.length === 0) return;
+    if (this.trainId && tr.id !== this.trainId) return;
+    if (this.delivery) {
+      if (this.step === 0) {
+        if (!tr.route || !tr.def.cars.includes('passageiros')) return;
+        this.trainId = tr.id;
+        this.baseline = tr.delivered;
+      } else if (this.step === 1 && !tr.riders.length) return;
+      else if (this.step === 2 && tr.delivered <= this.baseline) return;
+      this.step++;
+      this.onProgress(this.step, this.done);
+      return;
+    }
     const net = sim.net;
     const stopped = Math.abs(tr.v) < 0.05;
     const onSpur = tr.path.some((d) => net.segments.get(d.seg)?.kind === 'ramal');
@@ -45,12 +63,20 @@ export class OperationCard {
       }
     }
     if (ok) {
+      this.trainId = tr.id;
       this.step += 1;
       this.onProgress(this.step, this.done);
     }
   }
 
   info(hasSpur: boolean): CardInfo {
+    if (this.delivery) return {
+      title: 'Serviço de passageiros',
+      steps: ['Escolha uma rota com um trem de passageiros.', 'Embarque passageiros na plataforma.', 'Leve o grupo até a próxima estação.'].map(
+        (text, i) => ({ text, state: i < this.step ? 'feito' : i === this.step ? 'atual' : 'pendente' })
+      ),
+      done: this.done,
+    };
     return {
       title: 'Cartão 1 · Manobra no armazém',
       steps: hasSpur

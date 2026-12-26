@@ -53,13 +53,25 @@ Ao arrastar um ponto da via (ou subir a sua altura), os pontos vizinhos acompanh
 - **Ferrovia** — circuitos por pontos (Catmull-Rom centrípeta), rede de nós e trechos, via de passagem e ramal com batente, agulhas bloqueadas enquanto houver trem sobre elas, alinhamento automático pelo calcanhar.
 - **Condução** — passo fixo de 1/60 s, tração/arrasto/rampa/freio, ré, emergência com rearme, proteção de fim de via (para a 2 m do batente), parada assistida com espera de 8 s, voltas, 0,5×/1×/2×.
 - **Câmeras** — órbita, acompanhar, cabine, vista superior, passagem e bancada, com foco seletivo de miniatura.
-- **Oficina** — selecionar/mover/girar/duplicar peças, remodelar e criar circuitos, criar e remover desvios, quatro pincéis de relevo (pontes automáticas sobre água), 13 peças de cenário em série, 50 níveis de desfazer.
+- **Oficina** — selecionar/mover/girar/duplicar peças, remodelar e criar circuitos, criar e remover desvios, quatro pincéis de relevo (pontes automáticas sobre água), 32 peças de cenário em série, 50 níveis de desfazer.
 - **Arquivos** — salvamento automático em IndexedDB com versão anterior, cópias guardadas, importação validada e exportação em JSON.
-- **Mundo** — Serra do Café em dia e entardecer; cartão de operação "Manobra no armazém"; dicas dos primeiros cinco minutos.
+- **Mundo** — Serra do Café, Porto das Marés e Chapada de Pedra. Os dois cartões de operação tratam de manobras no armazém e de transporte de passageiros.
+- **Frota** — quatro modelos de locomotiva, seis tipos de carro ou vagão, três pinturas e até quatro trens simultâneos.
 
-## Fora desta entrega
+## Como testar as novidades
 
-Do plano, ficam para depois: circulação compartilhada com blocos e reservas (T09), mais de um trem por circuito, postes e catenária, as regiões Porto das Marés e Chapada de Pedra, clima, biblioteca com miniaturas e os testes com pessoas e em aparelhos de toque reais. O desempenho foi medido só de forma pontual (ver o medidor em Preferências), não no protocolo de 60 s do plano.
+1. Em **Oficina → Regiões**, abra Porto das Marés ou Chapada de Pedra. A troca guarda a maquete atual antes de abrir a nova. **Oficina → Arquivos → Cópias guardadas** mostra as seis cópias mais recentes com miniaturas esquemáticas das vias.
+2. No Porto, selecione o Litorâneo. Em **Condução → Rota e passageiros**, ative a rota entre Cais Sul e Farol e inicie a simulação. Acompanhe o embarque e a entrega no cartão.
+3. Em **Oficina → Frota**, escolha a via e adicione outro trem. Também é possível trocar a via de uma composição sem passageiros. Selecione cada trem pelos botões numerados e ajuste a potência individualmente. Os blocos de até 12 m protegem também as entradas de agulhas. A reserva considera a distância de frenagem. O painel indica qual trem está bloqueando o trajeto.
+4. Em **Preferências**, selecione tempo limpo, chuva ou neblina, ative os postes e a catenária ou habilite o ciclo automático. Cada fase dura dois minutos simulados. O botão de horário permite alternar entre dia, entardecer e noite. A Oficina suspende os efeitos atmosféricos para facilitar a edição.
+
+## Validação e limites
+
+- Execute `npm test` e `npm run build`. Para testar o pacote compilado, use `npm run preview -- --host 127.0.0.1 --port 4193`. A pasta `dist` pode ser servida via HTTP por qualquer hospedagem estática. Abrir o HTML diretamente no disco não carrega os módulos e modelos corretamente.
+- A validação local incluiu 42 testes em sete arquivos, teste de carregamento dos 41 arquivos públicos e inspeção WebGL em desktop e largura de celular. O navegador integrado apresentou cerca de 2 FPS durante a inspeção inicial. O modo econômico agora usa vegetação simplificada e menor resolução interna. A meta de desempenho sustentado ainda precisa de medição em hardware de referência. A emulação de tela não substitui testes de toque em aparelhos físicos.
+- Em um encontro de frente em via singela, a proteção para as composições. O jogador deve recuar uma delas ou usar um desvio. Não há despachante automático para decidir qual composição deve recuar. O T09 cobre a parada e a retomada após liberação.
+- O jogo retoma pausado. O JSON preserva o traçado, agulhas, trens, rotas, clima e objetos. A câmera e os contadores de sessão ficam no navegador. Os arquivos antigos da versão 1 continuam usando os valores padrão para campos opcionais.
+- Na falta de espaço para uma cópia, a troca de maquete é cancelada. Exporte o JSON e preserve uma cópia fora do navegador.
 
 ## Estrutura
 
@@ -73,7 +85,7 @@ Do plano, ficam para depois: circulação compartilhada com blocos e reservas (T
 | `src/project`, `src/storage` | Formato do projeto, validação, salvamento |
 | `src/render` | Three.js: via, relevo, trens, câmeras, palco |
 | `src/ui`, `src/audio`, `src/game` | Interface, som, integração |
-| `tests` | Ensaios T01–T08 e T10 do plano, mais terreno, estações, passageiros, rotas e descarrilamento (Vitest, sem janela 3D) |
+| `tests` | Ensaios T01–T10 do plano, mais terreno, estações, passageiros, rotas e descarrilamento (Vitest, sem janela 3D) |
 
 `src/rail`, `src/sim`, `src/world`, `src/editor/ops.ts` e `src/project` não dependem de renderização.
 
