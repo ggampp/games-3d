@@ -51,6 +51,9 @@ func _ready() -> void:
 	await view("2b_mata", Vector3(-8, 0, 58), 0.6, 0.05)
 	await view("2c_grama", Vector3(9, 0, 44), -0.4, -0.3)
 	await view("3_ponte", Vector3(14, 0, 21), 0.0, -0.1)
+	await view("3b_rio", Vector3(14, 0, 10), 1.35, -0.16)
+	await view("3c_margem", Vector3(-20, 0, 16.2), 0.75, -0.22)
+	await view("3d_barranco", Vector3(-36, 0, -24), 0.4, -0.05)
 	await view("4_corda", Vector3(-46.5, 0, 17.5), 0.15, -0.15)
 	Game.world.deploy_rope()
 	await view("4b_corda_pronta", Vector3(-48, 0, 18.5), 0.0, -0.2)
@@ -60,6 +63,7 @@ func _ready() -> void:
 				await view("4c_" + id, (n as Node3D).position + Vector3(0.8, 0, 4.0), 0.0, -0.15)
 				break
 	await view("5b_fogueira", Vector3(2.6, 0, -39.0), 0.15, -0.25)
+	await view("5a_escondido", Vector3(5, 0, -10), 0.12, -0.04)
 	Game.locate_camp()
 	await view("5_acampamento", Vector3(1, 0, -27), 0.0, -0.06)
 	await view("6_tenda", Vector3(-3, 0, -47), 0.0, -0.05)
@@ -157,7 +161,7 @@ func _ready() -> void:
 
 func place(i: int, p: Vector3, yaw: float) -> void:
 	var o := Game.squad[i]
-	o.global_position = p + Vector3.UP * 0.05
+	o.global_position = Vector3(p.x, Ragdoll.ground(p) + 0.05, p.z)
 	o.rotation.y = yaw
 	o.velocity = Vector3.ZERO
 	o.hold_pos = p

@@ -8,6 +8,7 @@ uniform vec3 tint : source_color = vec3(0.2, 0.32, 0.08); // cor das folhas que 
 uniform vec3 tone = vec3(1.0);
 uniform vec3 glow = vec3(0.65, 0.75, 0.30); // luz que atravessa a folha
 uniform float sway = 0.12;
+uniform float edge = 0.0; // 1 = some com o cartão visto de perfil, que pareceria uma lâmina
 uniform float fixed_shade = -1.0; // tom da copa que está caindo; -1 = sorteado pelo lugar
 
 void vertex() {
@@ -24,6 +25,10 @@ void fragment() {
 	if (COLOR.a > 0.5) {
 		vec4 t = texture(skin, UV2);
 		// de longe a foto encolhe e perderia as pontas: o corte afrouxa junto
+		if (edge > 0.5) {
+			vec3 flat_n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+			t.a *= smoothstep(0.03, 0.22, abs(dot(flat_n, VIEW)));
+		}
 		float far = max(0.0, textureQueryLod(skin, UV2).x);
 		if (t.a * (1.0 + far * 0.30) < 0.45) { discard; }
 		c *= t.rgb * tone;

@@ -328,6 +328,50 @@ func _rules() -> void:
 			check("%s não gira em volta do principal" % Game.squad[i].id, Game.squad[i].global_position.distance_to(spots[i]) < 0.6, Game.squad[i].global_position.distance_to(spots[i]))
 	lead.crouching = false
 
+	# relevo: ninguém nasce enterrado, o leito não é caminho e os pés acompanham a rampa
+	var buried := []
+	for x in range(-64, 65, 4):
+		if absf(x - World.BRIDGE_X) > 3.0 and NavigationServer3D.map_get_closest_point(get_viewport().find_world_3d().navigation_map, Vector3(x, -0.4, 13.8)).z < World.BANK_S - 0.1:
+			buried.append(["leito navegável", x])
+	var hill := Vector3.ZERO
+	for x in range(-60, 61, 3):
+		for z in range(-90, 91, 3):
+			var p := Vector3(x, 0, z)
+			if Relief.normal(x, z).y < 0.93 and absf(z - 10) > 8 and Game.flat_dist(Game.on_nav(p), p) < 0.1:
+				hill = Relief.on(p)
+	var climber := dummy(hill, 0.0)
+	await wait(1.0)
+	for f: String in ["LeftFoot", "RightFoot"]:
+		var foot: Vector3 = climber.rig.sk.global_transform * climber.rig.sk.get_bone_global_pose(climber.rig.sk.find_bone(Rig.BONE + f)).origin
+		if absf(foot.y - Relief.at(foot.x, foot.z) - climber.rig.ankle_h) > 0.09:
+			buried.append([f, "longe do chão", foot.y - Relief.at(foot.x, foot.z), climber.rig.ankle_h])
+	if absf(climber.global_position.y - Relief.at(climber.global_position.x, climber.global_position.z)) > 0.08:
+		buried.append(["corpo fora do chão", climber.global_position, hill])
+	Game.enemies.erase(climber)
+	climber.queue_free()
+	check("relevo: leito sem caminho, corpo e pés no chão da rampa", hill != Vector3.ZERO and buried.is_empty(), buried)
+
+	# árvores: modelo só perto e à frente; atrás, só sombra; derrubada, some de todos os níveis
+	var f := Game.world.forest
+	f.set_process(false)
+	var eye := Vector3(0, 1.7, 60)
+	f.refresh(eye, Vector3.FORWARD, 1.2)
+	var odd_trees := []
+	var seen := [0, 0, 0]
+	for i in f._x.size():
+		var gap := Vector3(f._x[i], f._y[i], f._z[i]).distance_to(eye)
+		var level := f._state[i] & 3
+		seen[level] += 1
+		if level == 1 and gap > Forest.NEAR + 12.0 or level > 0 and gap > Forest.FAR + 1.6:
+			odd_trees.append(["modelo longe demais", gap])
+		if level > 0 and f._z[i] > eye.z + f._r[i] * 3.0 + 6.0:
+			odd_trees.append(["modelo atrás da câmera", f._z[i]])
+		if level == 0 and gap < Forest.FAR and f._z[i] < eye.z - 4.0 and absf(f._x[i]) < (eye.z - f._z[i]) * 1.1:
+			odd_trees.append(["sumiu na frente", f._x[i], f._z[i]])
+	check("árvores: modelo perto e à frente, imagem ao longe", odd_trees.is_empty() and seen[1] > 0 and seen[2] > seen[1] and f.count[2] == f._x.size(), [seen, odd_trees.slice(0, 4)])
+	f.set_process(true)
+	check("o cinturão esconde o acampamento dos dois lados, menos de perto", Game.thicket(Vector3(5, 1, -8), World.CAMP) and Game.thicket(World.CAMP, Vector3(5, 1, -8)) and not Game.thicket(Vector3(2, 1, -16), Vector3(1, 1, -21)) and not Game.thicket(Vector3(1, 1, -30), World.CAMP))
+
 	# ponte de corda
 	var a := Vector3(World.ROPE_X, 0, 19)
 	var b := Vector3(World.ROPE_X, 0, 1)
@@ -707,7 +751,7 @@ func _breaking() -> void:
 	await wait(6.0)
 	check("cai deitada para o lado oposto ao tiro", b.falling.is_empty() and b.fallen.size() == 1 and (b.fallen[0].pivot.global_basis.y as Vector3).dot(way) > 0.9, b.fallen.size())
 	var tip: Vector3 = b.fallen[0].pivot.global_transform * Vector3(0, tall - tree.cut, 0) if b.fallen else Vector3.INF
-	check("a ponta fica no chão", absf(tip.y) < 0.6, tip.y)
+	check("a ponta fica no chão", absf(tip.y - Ragdoll.ground(tip)) < 0.6, tip.y - Ragdoll.ground(tip))
 	check("fere quem estava embaixo", victim.hp < victim.max_hp, victim.hp)
 	var stump := thing("toco", tree.pos)
 	check("sobra o toco, que ainda segura quem passa", not stump.is_empty() and stump.pos.is_equal_approx(tree.pos))

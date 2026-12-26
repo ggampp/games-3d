@@ -28,6 +28,7 @@ var _anim_dt := 0.0
 var _anim_skip := 0
 var _shape: CapsuleShape3D
 var _col: CollisionShape3D
+var _spot: MeshInstance3D
 static var _contact: PlaneMesh ## sombra sob os pés
 
 
@@ -48,10 +49,11 @@ func _setup(kind: String, layer: int) -> void:
 		_contact.material.shader = load("res://shaders/contact.gdshader")
 	var spot := MeshInstance3D.new()
 	spot.mesh = _contact
-	spot.position.y = 0.02
+	spot.position.y = 0.03
 	spot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	spot.visibility_range_end = 30.0
 	add_child(spot)
+	_spot = spot
 	rig = Rig.new()
 	add_child(rig)
 	rig.setup(kind)
@@ -105,6 +107,9 @@ func _animate(delta: float) -> void:
 	delta = _anim_dt
 	_anim_dt = 0.0
 	_anim_skip = _anim_every()
+	if _spot.visible and Relief.grid:
+		var river := global_position.z > World.BANK_N and global_position.z < World.BANK_S
+		_spot.global_basis = Basis.IDENTITY if river else Relief.lean(global_position)
 	rig.on_guard = active() and _hands_on()
 	rig.reload_u = 1.0 - reload_left / float(weapon.reload) if active() and reload_left > 0.0 else -1.0
 	rig.gaze = _gaze() if active() else Vector2.ZERO
@@ -157,6 +162,7 @@ func _face(dir: Vector3, delta: float, rate := 9.0) -> void:
 ## Direção para chegar ao destino pela malha de navegação.
 ## As distâncias são medidas no plano, porque a malha fica um pouco acima do chão.
 func _nav_dir(target: Vector3) -> Vector3:
+	target.y = Ragdoll.ground(target)
 	var dt := get_physics_process_delta_time()
 	_path_age += dt
 	_stuck = _stuck + dt if get_real_velocity().length() < 0.4 else 0.0

@@ -57,7 +57,8 @@ static var _tris := {} ## modelo -> malha para achar o ponto exato do furo
 
 var recs: Array[Dictionary] = []
 var by_body := {}
-var species := {} ## espécie -> {profile, sides, flute, bark, crown, leaf}
+var species := {} ## espécie -> {profile, sides, flute, bark, crown, leaf e o que forest.gd usa}
+var forest: Forest
 var plants := {} ## quadrado do mapa -> plantas que uma bala pode ceifar
 var falling: Array[Dictionary] = []
 var fallen: Array[Dictionary] = []
@@ -143,11 +144,10 @@ func add(kind: String, body: CollisionObject3D, pos: Vector3, r: float, extra :=
 	return rec
 
 
-## Árvore desenhada em lote: `trunk` e `crown` são [MultiMesh, índice].
-func add_tree(kind: String, body: CollisionObject3D, xf_trunk: Transform3D, xf_crown: Transform3D, trunk: Array, crown: Array, cover: Vector3) -> void:
-	var r := xf_trunk.basis.x.length()
-	var rec := add("bambu" if kind == "bambu" else "arvore", body, Vector3(xf_trunk.origin.x, 0, xf_trunk.origin.z), cover.y,
-		{"species": kind, "xf_trunk": xf_trunk, "xf_crown": xf_crown, "trunk": trunk, "crown": crown, "cover": cover})
+## Árvore da mata: `id` é o número dela em Forest e `r`, o raio do tronco.
+func add_tree(kind: String, body: CollisionObject3D, xf_trunk: Transform3D, xf_crown: Transform3D, id: int, r: float, cover: Vector3) -> void:
+	var rec := add("bambu" if kind == "bambu" else "arvore", body, xf_trunk.origin + Vector3.UP * 0.05, cover.y,
+		{"species": kind, "xf_trunk": xf_trunk, "xf_crown": xf_crown, "tree": id, "canopy": xf_crown * (species[kind].crown as Mesh).get_aabb().get_center(), "cover": cover})
 	rec.hp = 200.0 if kind == "bambu" else 130.0 + 3300.0 * r * r + 350.0 * r
 	recs.append(rec)
 
@@ -177,8 +177,8 @@ func hit(body: Object, at: Vector3, normal: Vector3, dir: Vector3, damage: float
 	if rec.is_empty() or rec.broken:
 		struck.emit(rec, at, damage)
 		return
-	if rec.has("crown") and _dice.randf() < 0.35: # a copa sente a pancada
-		_leaves((rec.xf_crown as Transform3D).origin - Vector3.UP * 0.8, rec.species, 2, 1.2)
+	if rec.has("canopy") and _dice.randf() < 0.35: # a copa sente a pancada
+		_leaves(rec.canopy - Vector3.UP * 0.8, rec.species, 2, 1.2)
 	hurt(rec, damage, dir, at)
 	struck.emit(rec, at, damage)
 
@@ -187,7 +187,7 @@ func hurt(rec: Dictionary, damage: float, dir: Vector3, at: Vector3, power := 1.
 	if rec.broken:
 		return
 	rec.hp -= damage
-	var y := clampf(at.y, 0.45, 1.9) # a árvore parte onde levou mais tiros
+	var y := clampf(at.y - (rec.pos as Vector3).y, 0.45, 1.9) # a árvore parte onde levou mais tiros
 	rec.cut = y if rec.cut < 0.0 else lerpf(rec.cut, y, 0.25)
 	if rec.hp > 0.0:
 		return
@@ -218,7 +218,7 @@ func blast(pos: Vector3, radius: float, damage: float) -> void:
 			for p: Dictionary in plants.get(Vector2i(x, z), []).duplicate():
 				if Game.flat_dist(p.pos, pos) < radius * 0.6:
 					_mow(p, 99)
-	if Ragdoll.ground(pos) == 0.0:
+	if pos.z < World.BANK_N or pos.z > World.BANK_S:
 		_spray(pos + Vector3.UP * 0.2, Vector3.UP, KINDS.chao.chip, 14, 7.0)
 		Game.world.crater(pos, radius * 0.36)
 
@@ -326,7 +326,7 @@ func _fell(rec: Dictionary, dir: Vector3) -> void:
 	var top: Transform3D = rec.xf_crown
 	var h := xf.basis.y.length()
 	var cut: float = rec.cut
-	rec.crown[0].set_instance_transform(rec.crown[1], _none())
+	forest.remove(rec.tree)
 	var pivot := Node3D.new()
 	add_child(pivot)
 	var length := h - cut
@@ -336,7 +336,6 @@ func _fell(rec: Dictionary, dir: Vector3) -> void:
 		pivot.global_position = rec.pos
 	else:
 		pivot.global_position = Vector3(rec.pos.x, xf.origin.y + cut, rec.pos.z)
-		rec.trunk[0].set_instance_transform(rec.trunk[1], _none())
 		var jag := PackedFloat32Array()
 		for i: int in s.sides:
 			jag.append(_dice.randf_range(-0.1, 0.16) / h)
@@ -344,6 +343,8 @@ func _fell(rec: Dictionary, dir: Vector3) -> void:
 		stump.mesh = _trunk_slice(kind, 0.0, cut / h, jag, false, true)
 		add_child(stump)
 		stump.global_transform = xf
+		if s.has("cut"): # a casca de verdade por fora; a fatia fica por dentro, como miolo
+			_bark_part(stump, s, Vector2(-1.0, cut / h), xf)
 		var shape := CylinderShape3D.new()
 		shape.radius = rec.r
 		shape.height = cut
@@ -364,10 +365,56 @@ func _fell(rec: Dictionary, dir: Vector3) -> void:
 	crown.material_override = leaf
 	pivot.add_child(crown)
 	crown.global_transform = top
+	if s.has("cut"):
+		_bark_part(pivot, s, Vector2(cut / h, 9.0), xf)
 	falling.append({"pivot": pivot, "axis": Vector3.UP.cross(dir).normalized(), "dir": dir, "angle": 0.02, "speed": 0.12, "len": length, "cut": cut,
-		"end": PI / 2 + (asin(clampf((cut - 0.15) / length, 0.0, 0.5)) if cut > 0.0 else -0.18), "kind": kind, "r": float(rec.r), "h": h, "leaf": top.basis.x.length(), "bounces": 0})
+		"end": _rest_angle(pivot.global_position, dir, length, cut), "kind": kind, "r": float(rec.r), "h": h, "leaf": top.basis.x.length(), "bounces": 0})
 	_sound("estalo", pivot.global_position)
 	Game.noise(pivot.global_position, 30.0)
+
+
+## Deixa prontos, na carga, os materiais que só uma árvore caindo usa: sem isto, a primeira
+## a tombar trava o jogo por quase um segundo. As peças ficam enterradas, em tamanho mínimo.
+func warm_up() -> void:
+	for kind: String in species:
+		var s: Dictionary = species[kind]
+		var hide := Transform3D(Basis.from_scale(Vector3.ONE * 0.01), Vector3(0, -3.0, World.CAMP.z))
+		var holder := Node3D.new()
+		add_child(holder)
+		var crown := MeshInstance3D.new()
+		crown.mesh = s.crown
+		crown.material_override = s.leaf
+		holder.add_child(crown)
+		crown.global_transform = hide
+		if s.has("cut"):
+			_bark_part(holder, s, Vector2(0.1, 9.0), hide)
+		if s.has("bark"):
+			var piece := MeshInstance3D.new()
+			piece.mesh = _trunk_slice(kind, 0.0, 0.2, PackedFloat32Array(range(s.sides).map(func(_i: int) -> float: return 0.0)), false, true)
+			holder.add_child(piece)
+			piece.global_transform = hide
+
+
+## Pedaço da casca modelada, entre duas alturas do modelo.
+func _bark_part(parent: Node3D, s: Dictionary, keep: Vector2, xf: Transform3D) -> void:
+	var n := MeshInstance3D.new()
+	n.mesh = s.casca
+	var m: ShaderMaterial = s.bark.duplicate()
+	m.shader = s.cut
+	m.set_shader_parameter("keep", keep)
+	n.material_override = m
+	parent.add_child(n)
+	n.global_transform = xf
+
+
+## Até onde o tronco tomba: para no primeiro ponto do terreno que encosta nele.
+func _rest_angle(from: Vector3, dir: Vector3, length: float, cut: float) -> float:
+	var end := PI
+	for i in range(3, 11):
+		var s := length * i / 10.0
+		var drop := from.y - maxf(Ragdoll.ground(from + dir * s), Relief.WATER)
+		end = minf(end, PI / 2 + (asin(clampf((drop - 0.15) / s, -0.6, 0.6)) if cut > 0.0 else asin(clampf(drop / s, -0.6, 0.6)) - 0.18))
+	return end
 
 
 func _topple(rec: Dictionary, dir: Vector3) -> void:
@@ -402,12 +449,14 @@ func _swing(f: Dictionary, delta: float) -> bool:
 ## O tronco bate no chão: fere quem estava embaixo e quebra o que acertou.
 func _crash(f: Dictionary) -> void:
 	var a: Vector3 = f.pivot.global_position
-	a.y = 0
+	a.y -= f.cut
 	var b: Vector3 = a + f.dir * f.len
+	b.y = Ragdoll.ground(b)
 	_sound("queda", a.lerp(b, 0.6))
 	for i in 7:
 		var p := a.lerp(b, (i + 1) / 7.0) + Vector3(_dice.randf_range(-0.6, 0.6), 0.3, _dice.randf_range(-0.6, 0.6))
-		if Ragdoll.ground(p) > -1.0:
+		p.y = Ragdoll.ground(p) + 0.3
+		if p.y > Relief.WATER:
 			Fx.puff(p, Color(0.42, 0.36, 0.26, 0.55), 5.0, 1.1)
 	if f.kind != "":
 		_leaves(b, f.kind, 26, 3.0)
@@ -435,7 +484,7 @@ func _settle(f: Dictionary) -> void:
 		var xf: Transform3D = f.pivot.global_transform
 		var body := _body(shape, Transform3D(xf.basis, xf * Vector3(0, f.len * 0.5, 0)), Game.L_PROP)
 		var mid := xf * Vector3(0, f.len * 0.5, 0)
-		var rec := add("tora", body, Vector3(mid.x, 0, mid.z), 1.2, {"node": f.pivot, "species": f.kind, "from": f.cut / f.h, "len": f.len, "xf": f.pivot.get_child(0).global_transform})
+		var rec := add("tora", body, Vector3(mid.x, Ragdoll.ground(mid), mid.z), 1.2, {"node": f.pivot, "species": f.kind, "from": f.cut / f.h, "len": f.len, "xf": f.pivot.get_child(0).global_transform})
 		rec.hp = 200.0 + f.r * 700.0
 		fallen.append({"pivot": f.pivot, "rec": rec})
 	if fallen.size() > MAX_FALLEN: # as mais antigas afundam no mato
@@ -452,11 +501,11 @@ func _split_log(rec: Dictionary, dir: Vector3, power: float) -> void:
 	var pivot: Node3D = rec.node
 	fallen = fallen.filter(func(f: Dictionary) -> bool: return f.pivot != pivot)
 	var crown: MeshInstance3D = pivot.get_child(1)
-	_leaves(crown.global_position, rec.species, 24, 2.4)
+	_leaves(crown.global_transform * crown.mesh.get_aabb().get_center(), rec.species, 24, 2.4)
 	crown.reparent(self)
 	var tw := crown.create_tween().set_parallel()
 	tw.tween_property(crown, "scale", crown.scale * Vector3(1.1, 0.25, 1.1), 0.9)
-	tw.tween_property(crown, "position:y", -1.6, 2.5).set_delay(0.6)
+	tw.tween_property(crown, "position:y", Ragdoll.ground(crown.global_position) - 1.6, 2.5).set_delay(0.6)
 	tw.chain().tween_callback(crown.queue_free)
 	pivot.queue_free()
 	var n := 5
@@ -784,6 +833,8 @@ func discard(rec: Dictionary) -> void:
 		rec.broken = true
 		rec.erase("on_break")
 		_remove(rec)
+		if rec.has("tree"):
+			forest.remove(rec.tree)
 	if is_instance_valid(rec.get("node")):
 		rec.node.queue_free()
 
@@ -917,7 +968,7 @@ func mow(from: Vector3, to: Vector3) -> void:
 			var t := (at - a).dot(dir)
 			if t < 0.8 or t > full + 0.2 or absf((at - a).dot(Vector2(-dir.y, dir.x))) > p.r:
 				continue
-			if lerpf(from.y, to.y, t / full) < p.h:
+			if lerpf(from.y, to.y, t / full) - p.pos.y < p.h:
 				_mow(p, 1, shown < 3)
 				shown += 1
 
@@ -964,7 +1015,7 @@ func _mark(rec: Dictionary, at: Vector3, normal: Vector3, dir: Vector3, look: Di
 	elif rec.has("xf_trunk") and rec.species != "bambu":
 		var xf: Transform3D = rec.xf_trunk
 		var out := Vector3(normal.x, 0, normal.z).normalized()
-		at = Vector3(rec.pos.x, at.y, rec.pos.z) + out * xf.basis.x.length() * _radius(rec.species, clampf(at.y / xf.basis.y.length(), 0.0, 1.0))
+		at = Vector3(rec.pos.x, at.y, rec.pos.z) + out * xf.basis.x.length() * _radius(rec.species, clampf((at.y - xf.origin.y) / xf.basis.y.length(), 0.0, 1.0))
 	elif rec.get("kind", "") == "bambu" or rec.has("nomark"):
 		return
 	var i := _mark_i

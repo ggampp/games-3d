@@ -5,6 +5,7 @@ render_mode skip_vertex_transform, cull_disabled, diffuse_lambert_wrap, specular
 // UV.y = altura na folha (0 raiz, 1 ponta). Não nasce em trilha, acampamento nem rio (path_mask).
 uniform sampler2D path_mask : filter_linear, repeat_disable;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform sampler2D relevo : filter_linear, repeat_disable, hint_default_black; // alturas, um ponto por metro
 uniform vec2 map_size = vec2(180.0, 260.0);
 uniform vec2 center;
 uniform float tile = 30.0;
@@ -29,7 +30,8 @@ void vertex() {
 		v.xz += normalize(d + vec2(0.001)) * k * 0.22 * UV.y;
 		v.y *= 1.0 - 0.65 * k;
 	}
-	VERTEX = (VIEW_MATRIX * vec4(p.x + v.x, v.y, p.y + v.z, 1.0)).xyz;
+	float ground = textureLod(relevo, (p + map_size * 0.5 + 0.5) / (map_size + 1.0), 0.0).r;
+	VERTEX = (VIEW_MATRIX * vec4(p.x + v.x, ground + v.y, p.y + v.z, 1.0)).xyz;
 	NORMAL = normalize((VIEW_MATRIX * vec4(v.x * 0.5, 1.0, v.z * 0.5, 0.0)).xyz);
 	vec3 low = vec3(0.030, 0.050, 0.014);
 	vec3 high = mix(vec3(0.115, 0.185, 0.040), vec3(0.215, 0.235, 0.065), smoothstep(0.35, 0.65, n1 * 0.6 + COLOR.r * 0.4));

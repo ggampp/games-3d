@@ -287,7 +287,7 @@ func _mark_enemies() -> void:
 		if e.dead:
 			continue
 		var d := e.head() - cam.eye()
-		if d.length() < MARK_RANGE and d.angle_to(cam.look_dir()) < deg_to_rad(28) and Game.can_see(cam.eye(), e.head()):
+		if d.length() < MARK_RANGE and d.angle_to(cam.look_dir()) < deg_to_rad(28) and Game.can_see(cam.eye(), e.head(), true): # ela acha movimento até entre as folhas
 			e.marked = 30.0
 			n += 1
 			if e.guards_camp():
@@ -300,11 +300,11 @@ func _mark_enemies() -> void:
 
 func _call_mortar() -> void:
 	var p := Game.camera.aim_point()
-	if p.distance_to(global_position) > 85.0 or p.y > 4.0:
+	if p.distance_to(global_position) > 85.0 or p.y - Ragdoll.ground(p) > 4.0:
 		Game.say("Mire em um ponto no chão, a até 85 m.", 2.0)
 		return
 	ability_wait = info.recharge
-	p.y = 0.0
+	p.y = maxf(Ragdoll.ground(p), Relief.WATER)
 	Sfx.play("radio")
 	Game.say("Morteiro a caminho. Afastem-se do alvo!", 3.0)
 	Fx.ring(p, 6.0, Color(1.0, 0.45, 0.12, 1.0), 5.0)
@@ -336,7 +336,7 @@ func give_order() -> void:
 	if foe:
 		Game.say("Equipe: fogo no alvo!", 2.0)
 	else:
-		Fx.ring(Vector3(p.x, 0, p.z), 1.4, Color(0.95, 0.68, 0.15, 1.0), 1.6)
+		Fx.ring(Vector3(p.x, Ragdoll.ground(p), p.z), 1.4, Color(0.95, 0.68, 0.15, 1.0), 1.6)
 		Game.say("Equipe: avancem para a posição.", 2.0)
 
 

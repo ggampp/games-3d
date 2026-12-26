@@ -7,7 +7,7 @@ const AMBER := Color(0.94, 0.66, 0.13)
 const RED := Color(0.86, 0.24, 0.15)
 const INK := Color(0.055, 0.065, 0.04, 0.78)
 const DIM := Color(0.93, 0.90, 0.80, 0.82)
-const FACES := {"batedora": Rect2(222, 74, 150, 150), "lider": Rect2(635, 24, 165, 165), "pesado": Rect2(1130, 4, 170, 170)}
+const FACES := {"batedora": Rect2(0, 0, 160, 160), "lider": Rect2(160, 0, 160, 160), "pesado": Rect2(320, 0, 160, 160)} ## em art/retratos.webp
 const HELP := [
 	["W A S D", "Mover"], ["Shift / C", "Correr / agachar"], ["Mouse", "Mirar e atirar"], ["R", "Recarregar"], ["X", "Trocar de arma"],
 	["1  2  3", "Trocar de personagem"], ["Q", "Habilidade do personagem"], ["E", "Interagir (segure)"],
@@ -16,6 +16,7 @@ const HELP := [
 
 var main: Node
 var art: Texture2D
+var faces: Texture2D
 var font: SystemFont
 var bold: SystemFont
 var messages: Array[Dictionary] = []
@@ -27,6 +28,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	art = load("res://art/equipe.webp")
+	faces = load("res://art/retratos.webp")
 	font = SystemFont.new()
 	font.font_names = PackedStringArray(["Bahnschrift", "DIN Alternate", "Roboto Condensed", "Arial"])
 	bold = font.duplicate()
@@ -160,7 +162,7 @@ func _objective() -> void:
 	_text(bold, Vector2(40, 58), Game.objective_text(), 32, BONE)
 	var sub := "%d m" % int(Game.flat_dist(Game.objective_pos(), Game.player.global_position))
 	if Game.phase == Game.Phase.LOCATE:
-		sub = "Siga a trilha para o norte. A Batedora marca o acampamento de longe com Q."
+		sub = "Siga o rastro no mato, para o norte. A Batedora descobre o acampamento de longe com Q."
 	elif Game.phase == Game.Phase.EXTRACT and Game.in_extraction(Game.player):
 		sub = "Helicóptero em %d s. Fique na clareira." % ceili(Game.extract_left)
 	_text(font, Vector2(40, 88), sub, 21, DIM)
@@ -282,7 +284,7 @@ func _squad() -> void:
 		draw_rect(r, INK)
 		var side := r.size.y
 		var tint := Color.WHITE if o.active() else Color(0.55, 0.3, 0.28)
-		draw_texture_rect_region(art, Rect2(r.position, Vector2(side, side)), FACES[o.id], tint)
+		draw_texture_rect_region(faces, Rect2(r.position, Vector2(side, side)), FACES[o.id], tint)
 		if on:
 			draw_rect(Rect2(r.position + Vector2(0, side), Vector2(w, 4)), AMBER)
 		var t := r.position + Vector2(side + 12, 26)
@@ -362,7 +364,7 @@ func _arsenal() -> void:
 		draw_rect(r, Color(AMBER, 0.18) if on else INK)
 		if on:
 			draw_rect(Rect2(r.position + Vector2(0, r.size.y - 4), Vector2(r.size.x, 4)), AMBER)
-		draw_texture_rect_region(art, Rect2(r.position + Vector2(10, 10), Vector2(76, 76)), FACES[o.id])
+		draw_texture_rect_region(faces, Rect2(r.position + Vector2(10, 10), Vector2(76, 76)), FACES[o.id])
 		_text(bold, r.position + Vector2(100, 42), "%d  %s" % [i + 1, o.info.name], 28, BONE if on else DIM)
 		_text(font, r.position + Vector2(100, 72), "%s  /  %s" % [o.guns[0].name, o.guns[1].name], 19, AMBER if on else DIM)
 	var slot: int = main.pick_slot

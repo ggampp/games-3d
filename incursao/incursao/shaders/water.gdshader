@@ -1,12 +1,50 @@
 shader_type spatial;
+render_mode ambient_light_disabled, cull_disabled;
+#include "res://shaders/ambiente.gdshaderinc"
+// Rio barrento. A profundidade vem do mapa `leito` (R = metros / 2, G = perto de pedra ou estaca),
+// não da tela: na placa integrada, ler profundidade e cena custaria uma cópia da imagem por quadro.
+// O reflexo é desenhado: copas escuras embaixo e céu claro no alto, partidos pelas ondas.
+uniform sampler2D leito : filter_linear, repeat_disable, hint_default_black;
+uniform sampler2D ondas : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform vec4 area = vec4(-90.0, 3.0, 180.0, 14.0); // canto e tamanho do mapa, em x e z
 varying vec3 wpos;
+
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+
 void fragment() {
-	float a = texture(noise_tex, wpos.xz * 0.05 + vec2(TIME * 0.02, 0.0)).r;
-	float b = texture(noise_tex, wpos.xz * 0.11 - vec2(TIME * 0.035, TIME * 0.01)).r;
-	ALBEDO = mix(vec3(0.10, 0.075, 0.035), vec3(0.20, 0.16, 0.08), a * b * 1.8);
-	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4((a - 0.5) * 0.7, 0.0, (b - 0.5) * 0.7, 0.0)).xyz);
-	ROUGHNESS = 0.12;
-	SPECULAR = 0.7;
+	vec2 bed = texture(leito, (wpos.xz - area.xy) / area.zw).rg;
+	float slow = texture(noise_tex, wpos.xz * 0.045 - vec2(TIME * 0.006, 0.0)).r;
+	float depth = bed.r * 2.0;
+	// a correnteza anda mais no meio do que na beira
+	float t = TIME * 0.10;
+	vec2 bend = vec2(0.0, slow * 0.9);
+	vec3 a = texture(ondas, wpos.xz * vec2(0.16, 0.26) + bend * 0.3 - vec2(t * 0.9, 0.0)).rgb;
+	vec3 b = texture(ondas, wpos.xz * vec2(0.42, 0.62) + bend - vec2(t * 2.1, t * 0.2)).rgb;
+	vec2 wave = (a.rg - 0.5) * 0.9 + (b.rg - 0.5) * 0.6;
+	wave *= 0.35 + 0.65 * smoothstep(0.05, 0.6, depth) + bed.g * 0.8;
+	vec3 n = normalize(vec3(wave.x * 0.55, 1.0, wave.y * 0.55));
+	vec3 view = normalize(CAMERA_POSITION_WORLD - wpos);
+	float fres = 0.03 + 0.97 * pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 3.6);
+	vec3 r = reflect(-view, n);
+	float crown = texture(noise_tex, vec2(atan(r.x, r.z) * 0.55, r.y * 0.35)).r;
+	float open = smoothstep(0.30, 0.75, r.y + (crown - 0.5) * 0.9);
+	vec3 sky = mix(vec3(0.045, 0.062, 0.030), vec3(0.62, 0.68, 0.64), open);
+
+	vec3 silt = mix(vec3(0.075, 0.055, 0.026), vec3(0.020, 0.021, 0.011), smoothstep(0.1, 0.9, depth));
+	silt *= 0.85 + 0.4 * slow;
+	float body = 1.0 - exp(-max(depth, 0.0) * 4.2); // quanto a água esconde o fundo
+	// espuma fina: risco na beira e esteira atrás das pedras, sempre rasgada
+	float torn = texture(noise_tex, wpos.xz * vec2(0.55, 1.3) - vec2(t * 2.4, 0.0)).r;
+	float lace = texture(noise_tex, wpos.xz * vec2(1.7, 2.3) - vec2(t * 3.5, 0.3)).r;
+	float rim = (1.0 - smoothstep(0.02, 0.13, depth)) * 0.55 + bed.g * 0.95;
+	float foam = smoothstep(0.62, 0.95, rim * 0.75 + (torn * 0.6 + lace * 0.4 - 0.5) * 1.5) * smoothstep(0.0, 0.03, depth + bed.g * 0.1);
+
+	vec3 c = mix(silt, vec3(0.42, 0.41, 0.34), foam * 0.7);
+	ALBEDO = c;
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	EMISSION = mata_ambiente(c, 0.8) * (1.0 - fres) + sky * fres * (1.0 - foam);
+	ROUGHNESS = mix(0.10, 0.9, foam);
+	SPECULAR = 0.5 * (1.0 - foam);
+	ALPHA = clamp(max(max(body, fres), foam * 0.85) * smoothstep(0.0, 0.05, depth), 0.0, 1.0);
 }

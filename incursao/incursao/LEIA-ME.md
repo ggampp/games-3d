@@ -43,8 +43,15 @@ O jogo é só para PC, mas usa o renderizador `mobile` do Godot de propósito: n
 
 - `art/mata/`: fotos de chão, casca e folhas geradas no Muse; `models/fontes/mata/texturas.py` tira a emenda, cria o relevo (`*_n.png`) e recorta as folhas do fundo magenta
 - Luz, céu, névoa e cor: `_light()` em `scripts/world.gd`. Luz ambiente da mata: `shaders/ambiente.gdshaderinc`
+- Terreno: `_rise()` em `scripts/world.gd` diz a altura de cada ponto (trilhas, acampamento e clareira ficam em zero) e `_bed()` cava o rio. `scripts/relief.gd` guarda a grade de 1 m que colisão, navegação, grama, pés e quedas consultam. Para pôr algo no chão, use `Relief.on(ponto)`, e `Ragdoll.ground(ponto)` se puder ser em cima de uma ponte
+- Rio: `shaders/water.gdshader`. A profundidade vem de um mapa montado em `_bed_map()`, não da tela, e o reflexo é desenhado, para não pesar
+- Retratos da equipe: `art/retratos.webp`, gerados no Muse a partir das fichas
 - Chão: `shaders/ground.gdshader`; casca: `bark.gdshader`; folhagem com foto: `foliage.gdshader`; sombra sob os pés: `contact.gdshader`
-- `LOD_AT` em `scripts/world.gd`: distância em que copas e moitas trocam para a malha simples. Menor é mais leve
+- Árvores: `scripts/forest.gd` desenha em três níveis. Até `NEAR` (17 m), o modelo com galhos; até `FAR` (46 m), uma versão leve; daí em diante, uma imagem escolhida entre 8 lados. O que está fora da visão só faz sombra
+- Para mudar ou acrescentar uma árvore: ponha o GLB em `../originais/arvores/`, inclua a linha em `models/fontes/arvores/gerar.sh` e rode-o (cria malhas e texturas), acrescente a espécie em `TREES`, no `scripts/world.gd`, e gere a imagem de longe com `res://models/fontes/arvores/imagens.tscn`. Confira com `res://tests/arvores.tscn`
+- `share` em `TREES` é a porcentagem de cada espécie. O pinheiro está pronto, mas com 0, porque não combina com mata tropical
+- Mata fechada: não há estrada, só um rastro que some e volta (`_mask_at()`). `THICKET_R` é o raio do cinturão de mato alto do acampamento, que barra a visão dos dois lados (`Game.thicket()`)
+- `LOD_AT` em `scripts/world.gd`: distância em que as moitas trocam para a malha simples. Menor é mais leve
 
 ## Campo de tiro
 

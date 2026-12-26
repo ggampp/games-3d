@@ -30,19 +30,32 @@ void fragment() {
 	vec2 uc = mat2(vec2(0.94, -0.34), vec2(0.34, 0.94)) * at * 0.31;
 	vec3 na = texture(folhico_n, ua).rgb;
 	vec3 nb = texture(musgo_n, ub).rgb;
-	vec3 nc = texture(lama_n, uc).rgb;
 	float green = smoothstep(0.35, 0.65, 0.5 + (n1 * 0.55 + n2 * 0.45 - 0.5) * 2.4 + (nb.b - na.b) * 0.35);
 	vec3 soil = mix(texture(folhico, ua).rgb * 0.80, texture(musgo, ub).rgb * 0.85, green);
 	vec3 bump = mix(na, nb, green);
-	float mud = smoothstep(0.38, 0.62, path + (n2 - 0.5) * 0.5 + (nc.b - bump.b) * 0.30);
-	vec3 dirt = texture(lama, uc).rgb;
-	dirt = mix(dirt, vec3(dot(dirt, vec3(0.3, 0.6, 0.1))), 0.42); // menos laranja
-	float low = texture(noise_tex, wpos.xz * vec2(0.055, 0.075) + 0.6).r;
-	// poças: partes baixas da trilha; em volta a terra fica molhada
-	float deep = (low - 0.585) * 14.0 + (0.45 - nc.b) * 0.7;
-	float worn = smoothstep(0.72, 0.95, path) * step(0.5, wn.y) * wet;
-	float damp = smoothstep(-0.9, 0.2, deep) * worn;
-	float puddle = smoothstep(0.0, 0.16, deep) * worn;
+	// barranco: a terra aparece onde a folha não para; na beira do rio, tudo é lodo molhado
+	float steep = smoothstep(0.93, 0.80, wn.y) * step(0.5, wn.y);
+	float soaked = smoothstep(-0.45, -0.85, wpos.y) * step(0.5, wn.y);
+	float bare = max(path, steep * 0.75);
+	vec3 nc = vec3(0.5);
+	float mud = 0.0;
+	vec3 dirt = vec3(0.0);
+	float puddle = 0.0;
+	float damp = soaked;
+	vec2 gx = dFdx(uc);
+	vec2 gy = dFdy(uc);
+	if (bare > 0.04) { // no meio da mata não há lama nem poça: poupa três leituras
+		nc = textureGrad(lama_n, uc, gx, gy).rgb;
+		mud = smoothstep(0.38, 0.62, bare + (n2 - 0.5) * 0.5 + (nc.b - bump.b) * 0.30);
+		dirt = textureGrad(lama, uc, gx, gy).rgb;
+		dirt = mix(dirt, vec3(dot(dirt, vec3(0.3, 0.6, 0.1))), 0.42); // menos laranja
+		float low = textureLod(noise_tex, wpos.xz * vec2(0.055, 0.075) + 0.6, 0.0).r;
+		// poças: partes baixas da trilha; em volta a terra fica molhada
+		float deep = (low - 0.585) * 14.0 + (0.45 - nc.b) * 0.7;
+		float worn = smoothstep(0.72, 0.95, path) * smoothstep(0.985, 0.998, wn.y) * wet;
+		damp = max(smoothstep(-0.9, 0.2, deep) * worn, soaked);
+		puddle = smoothstep(0.0, 0.16, deep) * worn;
+	}
 	bump = mix(bump, nc, mud);
 	vec3 c = mix(soil, dirt, mud) * (0.72 + 0.55 * n1);
 	c *= 0.55 + 0.6 * bump.b; // frestas mais escuras
@@ -50,6 +63,6 @@ void fragment() {
 	ALBEDO = mix(c, vec3(0.035, 0.030, 0.022), puddle * 0.85);
 	ROUGHNESS = mix(mix(0.95, 0.5, damp), 0.04, puddle);
 	SPECULAR = mix(mix(0.25, 0.5, damp), 0.8, puddle);
-	vec2 tilt = (bump.rg * 2.0 - 1.0) * (1.0 - puddle);
+	vec2 tilt = (bump.rg * 2.0 - 1.0) * (1.0 - puddle) * (1.0 - 0.6 * soaked);
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(tilt.x, 0.0, tilt.y, 0.0)).xyz * 1.1);
 }

@@ -1,31 +1,3 @@
 shader_type spatial;
 render_mode ambient_light_disabled, specular_disabled;
-#include "res://shaders/ambiente.gdshaderinc"
-// Casca de árvore, com relevo e limo que sobe da raiz.
-uniform sampler2D skin : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D bump : filter_linear_mipmap, repeat_enable;
-uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
-uniform vec3 tone = vec3(1.0);
-uniform float moss = 0.6;
-uniform vec2 repeat = vec2(1.0);
-varying vec3 wpos;
-
-void vertex() {
-	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	TANGENT = normalize(cross(vec3(0.0, 1.0, 0.0), NORMAL));
-	BINORMAL = cross(NORMAL, TANGENT);
-}
-
-void fragment() {
-	vec2 uv = UV * repeat;
-	vec3 n = texture(bump, uv).rgb;
-	float spot = texture(noise_tex, vec2(wpos.x + wpos.z, wpos.y * 0.6) * 0.16).r;
-	float green = moss * smoothstep(0.42, 0.62, spot + 0.30 * (1.0 - smoothstep(0.0, 3.5, wpos.y)) - 0.08 + (0.5 - n.b) * 0.15);
-	vec3 c = texture(skin, uv).rgb * tone * COLOR.rgb;
-	c = mix(c, vec3(0.085, 0.120, 0.030) * (0.5 + n.b), green * 0.75);
-	ALBEDO = c * (0.55 + 0.6 * n.b) * mix(0.55, 1.0, smoothstep(-0.05, 0.7, wpos.y)); // escurece rente ao chão
-	ROUGHNESS = 0.92;
-	vec2 t = n.rg * 2.0 - 1.0;
-	NORMAL = normalize(NORMAL + TANGENT * t.x * 1.2 - BINORMAL * t.y * 1.2);
-	EMISSION = mata_ambiente(ALBEDO, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
-}
+#include "res://shaders/bark.gdshaderinc"

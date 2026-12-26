@@ -28,9 +28,9 @@ const OBJECTS := [
 	{"title": "Sacos de areia", "kind": "sacos", "size": Vector3(3.9, 1.0, 0.8)},
 	{"title": "Pedra", "kind": "pedra", "size": Vector3(1.8, 0.95, 1.65)},
 	{"title": "Tronco caído", "kind": "tronco", "size": Vector3(4.0, 0.9, 1.0), "scale": Vector3(2.15, 1.0, 0.95)},
-	{"title": "Árvore comum", "tree": "comum", "r": 0.32, "h": 11.0, "crown": 1.05},
-	{"title": "Árvore gigante", "tree": "gigante", "r": 0.7, "h": 17.0, "crown": 1.9},
-	{"title": "Bambu", "tree": "bambu", "r": 1.0, "h": 1.0, "crown": 1.05},
+	{"title": "Árvore comum", "tree": "carvalho", "h": 11.0},
+	{"title": "Árvore gigante", "tree": "antigo", "h": 14.0},
+	{"title": "Bambu", "tree": "bambu", "h": 1.05},
 	{"title": "Jipe abandonado", "kind": "jipe", "size": Vector3(1.75, 1.45, 3.9), "yaw": 0.9, "boom": true},
 ]
 
@@ -75,13 +75,21 @@ func build() -> void:
 
 # --- terreno -------------------------------------------------------------------------
 
-func _slabs() -> Array:
-	return [Vector2(-130.0, 130.0)]
+## Chão plano: as distâncias são medidas.
+func _lay(gm: Material) -> void:
+	_mesh(_box_mesh(Vector3(180, 4, 260)), gm, Vector3(0, -2, 0))
+	var s := BoxShape3D.new()
+	s.size = Vector3(HALF_X * 2, 4, 260)
+	_collider(s, Vector3(0, -2, 0))
 
 
 func _mask_at(p: Vector2) -> float:
 	var side := 1.0 - smoothstep(12.0, 17.0, absf(p.x))
 	return 0.8 * side * smoothstep(-116.0, -110.0, p.y) * (1.0 - smoothstep(5.0, 9.0, p.y))
+
+
+func _camp_trees() -> Array[Vector2]:
+	return []
 
 
 func path_dist(p: Vector2) -> float:
@@ -261,27 +269,16 @@ func _boom(at: Vector3, r: float) -> void:
 	Game.explode(at, r, 80.0)
 
 
-## Uma árvore só, no mesmo formato em lote que a mata usa.
+## Uma árvore só, da mesma floresta que a mata usa.
 func _plant_tree(s: Dictionary) -> void:
 	var kind: String = s.what.tree
-	var sp: Dictionary = breaks.species[kind]
-	var pos: Vector3 = s.pos + Vector3.DOWN * 0.05
-	var r: float = s.what.r
 	var h: float = s.what.h
-	var k: float = s.what.crown
-	var trunk := Transform3D(Basis.from_scale(Vector3(r, h, r)), pos)
-	var crown := Transform3D(Basis.from_scale(Vector3.ONE * k), pos + Vector3.UP * (h - 0.3) if kind != "bambu" else pos)
-	var first := get_child_count()
-	var trunk_ref := []
-	if kind != "bambu":
-		trunk_ref = _scatter(_trunk(sp.profile, sp.sides, sp.flute), sp.bark, [trunk] as Array[Transform3D], 130.0, true)[0]
-	var crown_ref: Array = _scatter(sp.crown, sp.leaf, [crown] as Array[Transform3D], 130.0, true)[0]
-	s.extra.append_array(get_children().slice(first))
-	var wide := r * 1.05 if kind != "bambu" else 0.55
+	var wide := h * float(TREES[kind].r) if kind != "bambu" else 0.55
+	var xf := Transform3D(Basis.from_scale(Vector3.ONE * h), s.pos + Vector3.DOWN * 0.05)
 	var shape := CylinderShape3D.new()
 	shape.radius = wide
 	shape.height = 6.0
-	breaks.add_tree(kind, _collider(shape, s.pos + Vector3.UP * 3.0), trunk, crown, trunk_ref, crown_ref, Vector3(s.pos.x, wide, s.pos.z))
+	breaks.add_tree(kind, _collider(shape, s.pos + Vector3.UP * 3.0), xf, xf, forest.plant(kind, xf, xf), wide, Vector3(s.pos.x, wide, s.pos.z))
 	s.rec = breaks.recs[-1]
 	s.rec.title = s.what.title
 	s.rec.full = s.rec.hp

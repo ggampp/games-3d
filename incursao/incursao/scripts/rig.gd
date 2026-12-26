@@ -440,6 +440,10 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 	var feet: Array[Dictionary] = []
 	for i in 2:
 		feet.append(_foot(i, fposmod(phase + i * 0.5, 1.0), dir, cycle, duty, moving, run, a, kneel, delta))
+	if Relief.grid: # cada pé na altura do chão debaixo dele
+		for f in feet:
+			var spot := global_transform * (f.ankle as Vector3)
+			f.ankle.y += clampf(Ragdoll.ground(spot) - global_position.y, -0.3, 0.3)
 	if _step_t > 0.0:
 		_step_t = maxf(0.0, _step_t - delta / 0.27)
 		if _step_t == 0.0:
