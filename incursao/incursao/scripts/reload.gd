@@ -21,6 +21,13 @@ const SPECIAL := {
 	"carabina": {"bolt": [], "latch": Vector3(-0.024, 0.04, -0.045)},
 	"revolver": {"style": "tambor"},
 	"escopeta": {"style": "cartuchos", "bolt": ["bomba"]},
+	"mk18": {"box": [-0.140, -0.066, -0.020], "latch": Vector3(-0.026, 0.030, -0.075)},
+	"m4": {"box": [-0.160, -0.068, -0.024], "latch": Vector3(-0.026, 0.030, -0.085)},
+	"m16": {"box": [-0.176, -0.074, -0.024], "latch": Vector3(-0.026, 0.028, -0.09)},
+	# `pump` recorta a telha de modelos de peça única: [z mínimo, z máximo, altura abaixo da qual é telha]
+	"spas12": {"style": "cartuchos", "pump": [-0.548, -0.292, 0.070]},
+	"mossberg": {"style": "cartuchos", "pump": [-0.466, -0.289, 0.028]},
+	"remington": {"style": "cartuchos", "pump": [-0.504, -0.302, 0.036]},
 	"sks": {"style": "clipe", "mag": []},
 	"m14": {"bolt": ["ferrolho", "haste"]},
 }
@@ -359,6 +366,11 @@ static func split(id: String) -> Dictionary:
 		var inside := func(c: Vector3) -> bool: return c.z > b[0] and c.z < b[1] and c.y < b[2]
 		out.corpo = Rig.merged_part(id, "corpo", func(_n: String) -> bool: return true, func(c: Vector3) -> bool: return not inside.call(c))
 		out.pente = Rig.merged_part(id, "pente", func(_n: String) -> bool: return true, inside)
+	elif how.has("pump"):
+		var p: Array = how.pump
+		var grip := func(c: Vector3) -> bool: return c.z > p[0] and c.z < p[1] and c.y < p[2]
+		out.corpo = Rig.merged_part(id, "corpo", func(_n: String) -> bool: return true, func(c: Vector3) -> bool: return not grip.call(c))
+		out.ferrolho = Rig.merged_part(id, "ferrolho", func(_n: String) -> bool: return true, grip)
 	else:
 		out.corpo = Rig.merged_part(id, "corpo", func(n: String) -> bool: return n not in mag and n not in bolt)
 		out.pente = Rig.merged_part(id, "pente", func(n: String) -> bool: return n in mag)

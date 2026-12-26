@@ -1,17 +1,20 @@
 extends Node3D
 ## Monta a missão e controla título, pausa e reinício.
 
-enum Screen { TITLE, PLAY, PAUSE, END, ARSENAL }
+enum Screen { TITLE, PLAY, PAUSE, END, ARSENAL, MAP, LOADING }
 
 static var skip_title := false
-static var mode := "missao" ## ou "campo", o campo de tiro
+static var mode := "base" ## "base", "missao" ou "campo", o campo de tiro
+static var mission := 0 ## qual de Missions.LIST
 
 var screen := Screen.TITLE
-var auto := false ## ligado pelos testes: não captura o mouse
+var auto := false ## ligado pelos testes: não captura o mouse e abre direto na missão
 var hud: Hud
 var pick := 1 ## personagem mostrado no arsenal
 var pick_slot := 0 ## 0 arma principal, 1 secundária
 var _from := Screen.TITLE ## tela que abriu o arsenal
+var stage: Stage ## personagem em 3D do arsenal; criado na primeira vez
+var _spin := false ## arrastando o mouse para girar o personagem
 
 
 var _to_split: Array = Rig.WEAPONS.keys()
@@ -19,14 +22,24 @@ var _to_split: Array = Rig.WEAPONS.keys()
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if auto and mode == "base":
+		mode = "missao"
 	Game.reset()
+	Missions.restore()
+	World.plan(Missions.LIST[mission] if mode == "missao" else {})
 	Arsenal.chosen = {}
 	if not auto: # os testes usam sempre as armas de origem
 		Arsenal.restore()
 	var sim := Node3D.new()
 	sim.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(sim)
-	var world: World = ShootingRange.new() if mode == "campo" else World.new()
+	var world: World
+	match mode:
+		"campo": world = ShootingRange.new()
+		"base":
+			world = Base.new()
+			world.main = self
+		_: world = World.new()
 	Game.world = world
 	sim.add_child(world)
 	world.build()
@@ -41,6 +54,14 @@ func _ready() -> void:
 	Game.player = Game.squad[1]
 	if mode == "campo":
 		Game.phase = Game.Phase.RANGE
+	elif mode == "base":
+		Game.phase = Game.Phase.BASE
+		for k in 3:
+			var at: Array = (world as Base).places()[k]
+			Game.squad[k].position = at[0]
+			Game.squad[k].rotation.y = at[1]
+			if k != 1:
+				Game.squad[k].hold_pos = at[0]
 	world.spawn_garrison()
 	var cam := CameraRig.new()
 	sim.add_child(cam)
@@ -61,10 +82,28 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if not _to_split.is_empty(): # separa carregador e ferrolho aos poucos, para a primeira recarga não engasgar
 		Reload.split(_to_split.pop_back())
+	_show_stage()
+
+
+## O palco só é desenhado com o arsenal aberto; enquanto isso, a mata lá atrás descansa.
+func _show_stage() -> void:
+	var on := screen == Screen.ARSENAL
+	if on and stage == null:
+		stage = Stage.new()
+		add_child(stage)
+	if stage == null or (not on and stage.render_target_update_mode == SubViewport.UPDATE_DISABLED):
+		return
+	stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	get_viewport().disable_3d = on
+	if on:
+		stage.size = get_window().size
+		var o := Game.squad[pick]
+		stage.show_off(o.id, [o.guns[0].model, o.guns[1].model], pick_slot)
 
 
 func _exit_tree() -> void:
 	Game.player = null
+	get_viewport().disable_3d = false
 
 
 func play() -> void:
@@ -74,7 +113,9 @@ func play() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-func _on_ended(_won: bool, _reason: String) -> void:
+func _on_ended(won: bool, _reason: String) -> void:
+	if won and not auto:
+		Missions.done(mission, Game.elapsed)
 	await get_tree().create_timer(1.5).timeout
 	screen = Screen.END
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -92,37 +133,41 @@ func _notification(what: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	var go := event.is_action_pressed("confirm") or event.is_action_pressed("fire")
+	var go_ := event.is_action_pressed("confirm") or event.is_action_pressed("fire")
 	match screen:
 		Screen.TITLE:
 			if event.is_action_pressed("arsenal"):
 				_open_arsenal()
 			elif event.is_action_pressed("range"):
-				_go("campo")
-			elif go:
+				go("campo")
+			elif go_:
 				play()
 		Screen.ARSENAL:
 			_arsenal_input(event)
 		Screen.PAUSE:
 			if event.is_action_pressed("arsenal"):
 				_open_arsenal()
-			elif go or event.is_action_pressed("pause"):
+			elif go_ or event.is_action_pressed("pause"):
 				play()
-			elif event.is_action_pressed("reload"):
+			elif event.is_action_pressed("reload") and mode != "base":
 				_restart()
 			elif event.is_action_pressed("range"):
-				_go("campo" if mode == "missao" else "missao")
+				go("campo" if mode == "base" else "base")
 			elif event is InputEventKey and event.pressed and event.physical_keycode == KEY_F10:
 				get_tree().quit()
 		Screen.END:
 			if event.is_action_pressed("confirm"):
+				go("base")
+			elif event.is_action_pressed("reload"):
 				_restart()
+		Screen.MAP:
+			_map_input(event)
 		Screen.PLAY:
 			if event.is_action_pressed("pause"):
 				_pause()
 			if mode == "campo":
 				_range_input(event)
-			if event.is_action_pressed("swap") and Game.player.active():
+			if event.is_action_pressed("swap") and Game.player.active() and mode != "base":
 				Game.player.swap_weapon()
 			for i in 3:
 				if event.is_action_pressed("char_%d" % (i + 1)):
@@ -140,9 +185,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _range_input(event: InputEvent) -> void:
 	var field := Game.world as ShootingRange
 	if event.is_action_pressed("arsenal"):
-		get_tree().paused = true
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		_open_arsenal()
+		open_arsenal()
 	elif event.is_action_pressed("order"):
 		field.set_pad(1)
 	elif event.is_action_pressed("hold"):
@@ -154,12 +197,50 @@ func _range_input(event: InputEvent) -> void:
 		choose(Game.squad.find(Game.player), -1 if Input.is_action_pressed("run") else 1)
 
 
-## Troca de fase. Para a missão, volta pelo título.
-func _go(where: String) -> void:
+## Troca de fase. A tela de viagem fica parada enquanto o mapa novo é montado.
+func go(where: String) -> void:
 	mode = where
-	skip_title = where == "campo"
+	skip_title = true
+	screen = Screen.LOADING
+	for i in 3: # dá tempo de a tela aparecer
+		await get_tree().process_frame
 	get_tree().paused = false
 	get_tree().reload_current_scene()
+
+
+func open_arsenal() -> void:
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_open_arsenal()
+
+
+## Mapa da Amazônia: escolher a missão e partir.
+func open_map() -> void:
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	screen = Screen.MAP
+
+
+func _map_input(event: InputEvent) -> void:
+	var step := int(event.is_action_pressed("right") or event.is_action_pressed("back")) - int(event.is_action_pressed("left") or event.is_action_pressed("forward"))
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			if hud.map_click(event.position):
+				launch()
+			return
+		step = int(event.button_index == MOUSE_BUTTON_WHEEL_DOWN) - int(event.button_index == MOUSE_BUTTON_WHEEL_UP)
+	if step != 0:
+		mission = posmod(mission + step, Missions.LIST.size())
+		Sfx.play("click", -4.0)
+	elif event.is_action_pressed("confirm"):
+		launch()
+	elif event.is_action_pressed("pause"):
+		play()
+
+
+func launch() -> void:
+	Sfx.play("radio", -4.0)
+	go("missao")
 
 
 func _open_arsenal() -> void:
@@ -181,7 +262,14 @@ func _arsenal_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		step = int(event.button_index == MOUSE_BUTTON_WHEEL_DOWN) - int(event.button_index == MOUSE_BUTTON_WHEEL_UP)
 		if event.button_index == MOUSE_BUTTON_LEFT:
-			hud.arsenal_click(event.position)
+			_spin = not hud.arsenal_click(event.position)
+	if event is InputEventMouseButton and not event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_spin = false
+	if stage:
+		if event is InputEventMouseMotion and _spin:
+			stage.yaw += event.relative.x * 0.010
+		if event.is_action("aim"):
+			stage.aiming = event.is_pressed()
 	if step != 0:
 		choose(pick, step)
 	if event.is_action_pressed("confirm") or event.is_action_pressed("pause") or event.is_action_pressed("arsenal"):

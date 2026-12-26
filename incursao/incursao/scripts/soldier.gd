@@ -25,6 +25,10 @@ var _path_to := Vector3.INF
 var _path_age := 0.0
 var _stuck := 0.0
 var _shot_ago := 99.0
+var wade := 0.0 ## metros de água em volta: zero no seco, 1,1 no meio do rio
+var _ripple := 0.0 ## quanto falta andar até a próxima onda
+var _soak := 0.0 ## até que altura a roupa está molhada
+var _soak_shown := 0.0
 var _anim_dt := 0.0
 var _anim_skip := 0
 var _shape: CapsuleShape3D
@@ -36,6 +40,8 @@ static var _contact: PlaneMesh ## sombra sob os pés
 func _setup(kind: String, layer: int) -> void:
 	collision_layer = layer
 	collision_mask = Game.L_WORLD | Game.L_BARRIER
+	floor_max_angle = deg_to_rad(52.0) # o barranco do rio
+	floor_snap_length = 0.3
 	_shape = CapsuleShape3D.new()
 	_shape.radius = 0.32
 	_shape.height = 1.75
@@ -74,7 +80,39 @@ func active() -> bool:
 	return not downed and not dead
 
 
+## O rio: segura o passo, espirra e molha a roupa, que demora a secar.
+func _water(delta: float) -> void:
+	var was := wade
+	wade = 0.0
+	if Relief.grid and absf(global_position.z - 10.0) < 6.5:
+		wade = maxf(0.0, Relief.WATER - global_position.y)
+	if wade < 0.05 and was < 0.05 and _soak <= 0.0:
+		return
+	if wade > 0.45: # agachado aqui, ficaria debaixo d'água
+		crouching = false
+	var top := Vector3(global_position.x, Relief.WATER, global_position.z)
+	var speed := Vector2(velocity.x, velocity.z).length()
+	if wade > 0.05:
+		if was <= 0.05 and speed > 1.0:
+			Fx.splash(top, 0.6)
+			Sfx.play_at("mergulho", top, -6.0)
+			_ripple = 0.8
+		_ripple -= speed * delta
+		if _ripple <= 0.0 and speed > 0.3:
+			_ripple = 0.75
+			var push := clampf(speed / 3.0, 0.4, 1.2)
+			Fx.ripple(top + Vector3(randf_range(-0.12, 0.12), 0, randf_range(-0.12, 0.12)), 0.7 + 0.7 * push)
+			if speed > 1.4:
+				Fx.splash(top + velocity.normalized() * 0.25, 0.3 * push)
+			Sfx.play_at("agua", top, linear_to_db(push))
+	_soak = maxf(_soak - delta / 45.0, minf(1.35, wade + 0.10) if wade > 0.05 else 0.0)
+	if absf(_soak - _soak_shown) > 0.02 or (_soak == 0.0 and _soak_shown > 0.0):
+		_soak_shown = _soak
+		rig.soak(_soak)
+
+
 func _tick(delta: float) -> void:
+	_water(delta)
 	cooldown = maxf(0.0, cooldown - delta)
 	_shot_ago += delta
 	if reload_left > 0.0:
@@ -91,7 +129,7 @@ func _tick(delta: float) -> void:
 func _move(dir: Vector3, speed: float, delta: float) -> void:
 	if rig.rise_t > 0.35: # ainda se levantando
 		dir = Vector3.ZERO
-	var want := dir * speed
+	var want := dir * speed * lerpf(1.0, 0.45, smoothstep(0.1, 1.0, wade))
 	# arranca e freia com peso, sem perder a resposta
 	var k := 1.0 - exp(-delta * (7.5 if dir != Vector3.ZERO else 9.0))
 	velocity.x = lerpf(velocity.x, want.x, k)
@@ -112,7 +150,9 @@ func _animate(delta: float) -> void:
 	if _spot.visible and Relief.grid:
 		var river := global_position.z > World.BANK_N and global_position.z < World.BANK_S
 		_spot.global_basis = Basis.IDENTITY if river else Relief.lean(global_position)
-	rig.on_guard = active() and _hands_on()
+	_spot.visible = wade < 0.1
+	rig.on_guard = active() and (_hands_on() or wade > 0.4)
+	rig.raised = smoothstep(0.35, 0.8, wade) # na água funda, a arma vai erguida para não molhar
 	rig.reload_u = 1.0 - reload_left / float(weapon.reload) if active() and reload_left > 0.0 else -1.0
 	rig.gaze = _gaze() if active() else Vector2.ZERO
 	var flat := Game.flat_dist(aim_point, global_position)
@@ -164,7 +204,7 @@ func _face(dir: Vector3, delta: float, rate := 9.0) -> void:
 ## Direção para chegar ao destino pela malha de navegação.
 ## As distâncias são medidas no plano, porque a malha fica um pouco acima do chão.
 func _nav_dir(target: Vector3) -> Vector3:
-	target.y = Ragdoll.ground(target)
+	target.y = Ragdoll.ground(target, true)
 	var dt := get_physics_process_delta_time()
 	_path_age += dt
 	_stuck = _stuck + dt if get_real_velocity().length() < 0.4 else 0.0
@@ -217,6 +257,7 @@ func _shoot(point: Vector3, spread_deg: float) -> Soldier:
 	cooldown = weapon.rate
 	rig.shot(clampf(weapon.get("kick", 0.35) / 0.35, 0.5, 2.0))
 	_shot_ago = 0.0
+	spread_deg *= 1.0 + 0.5 * wade # sem apoio firme
 	var from := chest()
 	var aim := (point - from).normalized()
 	var side := aim.cross(Vector3.UP).normalized()
@@ -230,6 +271,14 @@ func _shoot(point: Vector3, spread_deg: float) -> Soldier:
 		var q := PhysicsRayQueryParameters3D.create(from, from + dir * weapon.range, Game.L_WORLD | Game.L_PROP | target_mask, [get_rid()])
 		var hit := get_world_3d().direct_space_state.intersect_ray(q)
 		last = hit.position if hit else q.to
+		if last.y < Relief.WATER - 0.05 and from.y > Relief.WATER and Relief.grid: # o tiro que morre no rio
+			var skin := from.lerp(last, (from.y - Relief.WATER) / (from.y - last.y))
+			if absf(skin.z - 10.0) < 6.0 and Relief.at(skin.x, skin.z) < Relief.WATER:
+				Fx.splash(skin, 0.5)
+				Fx.ripple(skin, 0.7)
+				if not hit or hit.collider is not Soldier:
+					last = skin
+					continue
 		if hit:
 			var s := hit.collider as Soldier
 			if s == null:

@@ -13,6 +13,7 @@ var look := "inimigo" ## aparência: uma de Rig.FOES
 var state := State.PATROL
 var route: Array[Vector3] = []
 var hunter := false
+var boss := false ## alvo da missão: mais resistente e anunciado
 var marked := 0.0
 var detect := 0.0
 var suppressed := 0.0
@@ -80,6 +81,13 @@ func _ready() -> void:
 	add_child(_marker)
 
 
+## Vira o chefe: aguenta mais, e a etiqueta aparece quando alguém o marca ou o enfrenta.
+func crown() -> void:
+	boss = true
+	hp = 210.0
+	max_hp = 210.0
+
+
 func guards_camp() -> bool:
 	return Game.flat_dist(global_position, World.CAMP) < 26.0
 
@@ -109,6 +117,9 @@ func _physics_process(delta: float) -> void:
 	_marker.position.y = 2.15 + sin(Time.get_ticks_msec() * 0.005) * 0.05
 	_icon.text = "!" if state == State.COMBAT else ("?" if state != State.PATROL or detect > 0.12 else "")
 	_icon.modulate = Color(1, 0.25, 0.15) if state == State.COMBAT else Color(1, 0.8, 0.25)
+	if boss and (marked > 0.0 or state == State.COMBAT):
+		_icon.text = "Chefe"
+		_icon.modulate = Color(1.0, 0.55, 0.15)
 	_icon.visible = Game.player != null and global_position.distance_to(Game.player.global_position) < 50.0
 
 
@@ -135,7 +146,7 @@ func _look(dt: float) -> void:
 			continue
 		var d := o.global_position - global_position
 		var dist := d.length()
-		var reach := SIGHT * (1.25 if state == State.COMBAT else 1.0)
+		var reach: float = SIGHT * (1.25 if state == State.COMBAT else 1.0) * Game.world.sight
 		if dist > reach or (dist > 0.8 and (-global_basis.z).dot(d.normalized()) < fov):
 			continue
 		if state != State.COMBAT and o.crouching and o.hidden_in_bush and dist > 6.0:
@@ -382,6 +393,8 @@ func _die() -> void:
 	dead = true
 	hp = 0.0
 	Game.kills += 1
+	if boss:
+		Game.boss_down()
 	Game.world.drop_ammo(global_position)
 	collision_layer = 0
 	_icon.visible = false

@@ -17,6 +17,7 @@ const HELP := [
 var main: Node
 var art: Texture2D
 var faces: Texture2D
+var backdrop: Texture2D ## mata desfocada atrás do personagem, no arsenal
 var font: SystemFont
 var bold: SystemFont
 var messages: Array[Dictionary] = []
@@ -29,6 +30,7 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	art = load("res://art/equipe.webp")
 	faces = load("res://art/retratos.webp")
+	backdrop = load("res://art/arsenal_fundo.webp")
 	font = SystemFont.new()
 	font.font_names = PackedStringArray(["Bahnschrift", "DIN Alternate", "Roboto Condensed", "Arial"])
 	bold = font.duplicate()
@@ -66,11 +68,15 @@ func _draw() -> void:
 			_text(bold, Vector2(120, 190), "Pausa", 84, BONE)
 			_help(Vector2(120, 270))
 			if Game.phase == Game.Phase.RANGE:
-				_text(font, Vector2(120, size.y - 90), "Enter: continuar      B: arsenal      R: recomeçar o campo      T: voltar ao título      F10: sair", 24, AMBER)
+				_text(font, Vector2(120, size.y - 90), "Enter: continuar      B: arsenal      R: recomeçar o campo      T: voltar à base      F10: sair", 24, AMBER)
+			elif Game.phase == Game.Phase.BASE:
+				_text(font, Vector2(120, size.y - 90), "Enter: continuar      B: arsenal      T: campo de tiro      F10: sair", 24, AMBER)
 			else:
-				_text(font, Vector2(120, size.y - 90), "Enter: continuar      B: arsenal      R: reiniciar a missão      T: campo de tiro      F10: sair", 24, AMBER)
+				_text(font, Vector2(120, size.y - 90), "Enter: continuar      B: arsenal      R: reiniciar a missão      T: abandonar e voltar à base      F10: sair", 24, AMBER)
 		3: _end()
 		4: _arsenal()
+		5: _map()
+		6: _loading()
 
 
 func _cover_art() -> void:
@@ -87,8 +93,8 @@ func _title() -> void:
 	draw_polygon([Vector2(0, h * 0.42), Vector2(size.x, h * 0.42), Vector2(size.x, h * 0.78), Vector2(0, h * 0.78)], [clear, clear, solid, solid])
 	draw_rect(Rect2(0, h * 0.78, size.x, h * 0.22), solid)
 	_text(bold, Vector2(72, h * 0.78), "Incursão", 150, BONE)
-	_text(font, Vector2(80, h * 0.78 + 48), "Três operadores. Um acampamento escondido na mata.", 23, DIM)
-	_text(bold, Vector2(80, h * 0.78 + 122), "Enter para começar", 36, AMBER)
+	_text(font, Vector2(80, h * 0.78 + 48), "Três operadores. A maior floresta do mundo.", 23, DIM)
+	_text(bold, Vector2(80, h * 0.78 + 122), "Enter para entrar na base", 36, AMBER)
 	_text(bold, Vector2(80, h * 0.78 + 160), "B para escolher as armas      T para o campo de tiro", 24, BONE)
 	for i in HELP.size():
 		var p := Vector2(size.x - 860 + (i / 4) * 275, h * 0.78 + 26 + (i % 4) * 44)
@@ -110,7 +116,8 @@ func _end() -> void:
 	_text(bold, Vector2(120, y), "Missão cumprida" if Game.victory else "Missão fracassada", 110, BONE if Game.victory else RED)
 	_text(font, Vector2(126, y + 56), Game.end_text, 30, BONE)
 	_text(font, Vector2(126, y + 110), "Tempo %d:%02d      Inimigos neutralizados: %d" % [int(Game.elapsed) / 60, int(Game.elapsed) % 60, Game.kills], 24, DIM)
-	_text(bold, Vector2(126, y + 190), "Enter para jogar de novo", 34, AMBER)
+	_text(bold, Vector2(126, y - 118), String(World.mission.get("name", "")), 34, AMBER)
+	_text(bold, Vector2(126, y + 190), "Enter para voltar à base      R para tentar de novo", 34, AMBER)
 
 
 func _play() -> void:
@@ -124,11 +131,14 @@ func _play() -> void:
 	_damage(p)
 	if Game.phase == Game.Phase.RANGE:
 		_range(Game.world as ShootingRange)
+	elif Game.phase == Game.Phase.BASE:
+		_base()
 	else:
 		_objective()
 	_squad()
-	_weapon(p)
-	_crosshair(p)
+	if Game.phase != Game.Phase.BASE:
+		_weapon(p)
+		_crosshair(p)
 	_interaction(p)
 	for i in messages.size():
 		var m := messages[i]
@@ -349,86 +359,290 @@ func _gun_icon(model: String, box: Rect2, c: Color) -> void:
 	draw_texture_rect(t, Rect2(at, s), false, c)
 
 
+# --- base e mapa ------------------------------------------------------------------
+
+## Na base: onde fica cada posto, com nome e distância.
+func _base() -> void:
+	_text(bold, Vector2(40, 58), "Base Harpia", 32, BONE)
+	_text(font, Vector2(40, 88), "Escolha a missão na mesa do mapa, debaixo da lona.", 21, DIM)
+	var cam := Game.camera.cam
+	for i in Game.interactables:
+		var at: Vector3 = i.pos + Vector3.UP * 3.9
+		var far := Game.flat_dist(i.pos, Game.player.global_position)
+		if cam.is_position_behind(at) or far < i.radius:
+			continue
+		var s := cam.unproject_position(at)
+		if s.x < 60 or s.x > size.x - 60 or s.y < 110 or s.y > size.y - 200:
+			continue
+		draw_colored_polygon([s + Vector2(0, -8), s + Vector2(7, 0), s + Vector2(0, 8), s + Vector2(-7, 0)], AMBER)
+		_text(font, s + Vector2(-110, 28), "%s  %d m" % [i.title, roundi(far)], 18, BONE, HORIZONTAL_ALIGNMENT_CENTER, 220)
+
+
+func _map_rect() -> Rect2:
+	var k := maxf(size.x / Amazonia.SIZE.x, size.y / Amazonia.SIZE.y)
+	return Rect2(Vector2.ZERO, Amazonia.SIZE * k)
+
+
+func _map_pin(lonlat: Vector2) -> Vector2:
+	return Amazonia.to_px(lonlat) * _map_rect().size.x / Amazonia.SIZE.x
+
+
+func _launch_button() -> Rect2:
+	return Rect2(size.x - 474, size.y - 108, 410, 60)
+
+
+## Clique no mapa: em um alfinete, escolhe; devolve se foi no botão de partir.
+func map_click(at: Vector2) -> bool:
+	at = get_global_transform_with_canvas().affine_inverse() * at
+	if _launch_button().has_point(at):
+		return true
+	var best := 46.0
+	for i in Missions.LIST.size():
+		var d := _map_pin(Missions.LIST[i].at).distance_to(at)
+		if d < best:
+			best = d
+			main.mission = i
+	return false
+
+
+func _map() -> void:
+	draw_texture_rect(Amazonia.picture(self), _map_rect(), false)
+	var shade := Color(0.03, 0.04, 0.02, 0.82)
+	var none := Color(shade, 0.0)
+	draw_polygon([Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x, 120), Vector2(0, 120)], [shade, shade, none, none])
+	_text(bold, Vector2(64, 78), "Escolha a missão", 52, BONE)
+	var m: Dictionary = Missions.LIST[main.mission]
+	var t := Time.get_ticks_msec() * 0.001
+	# rota do helicóptero até a missão escolhida
+	var home := _map_pin(Missions.BASE)
+	var goal := _map_pin(m.at)
+	var bow := (goal - home).orthogonal() * 0.10
+	var last := home
+	for i in 41:
+		var k := i / 40.0
+		var p := home.lerp(goal, k) + bow * sin(k * PI)
+		if i % 2 == 0:
+			draw_line(last, p, Color(AMBER, 0.85), 3.0, true)
+		last = p
+	var fly := fmod(t * 0.28, 1.0)
+	draw_circle(home.lerp(goal, fly) + bow * sin(fly * PI), 5.0, BONE)
+	draw_circle(home, 11, Color(0.05, 0.06, 0.03, 0.9))
+	draw_colored_polygon([home + Vector2(0, -9), home + Vector2(8, 6), home + Vector2(-8, 6)], BONE)
+	_tag(home + Vector2(0, -20), "Base Harpia", 19, BONE)
+	for i in Missions.LIST.size():
+		var x: Dictionary = Missions.LIST[i]
+		var p := _map_pin(x.at)
+		var on: bool = i == main.mission
+		if on:
+			draw_arc(p, 24.0 + 5.0 * sin(t * 4.0), 0, TAU, 40, Color(AMBER, 0.8), 2.5, true)
+		draw_circle(p, 16.0, Color(0.05, 0.06, 0.03, 0.92))
+		draw_circle(p, 13.0, AMBER if on else Color(0.62, 0.58, 0.46))
+		draw_string(bold, p + Vector2(-16, 8), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 32, 22, Color(0.08, 0.07, 0.03))
+		_tag(p + Vector2(0, 40 if x.get("tag", 1) > 0 else -30), x.name, 21, BONE if on else DIM)
+		if Missions.best.has(x.id): # já cumprida
+			draw_circle(p + Vector2(14, -13), 9.0, Color(0.42, 0.56, 0.22))
+			draw_polyline([p + Vector2(10, -13), p + Vector2(13, -10), p + Vector2(19, -17)], BONE, 2.5, true)
+	# ficha da missão
+	var left := size.x - 504
+	draw_rect(Rect2(left, 0, 504, size.y), Color(0.035, 0.045, 0.025, 0.90))
+	draw_rect(Rect2(left, 0, 4, size.y), AMBER)
+	var at := Vector2(left + 34, 92)
+	_text(font, at, m.place, 21, AMBER)
+	_text(bold, at + Vector2(0, 48), m.name, 44, BONE)
+	var y := at.y + 96
+	draw_multiline_string(font, Vector2(at.x, y), m.brief, HORIZONTAL_ALIGNMENT_LEFT, 434, 22, -1, BONE)
+	y += font.get_multiline_string_size(m.brief, HORIZONTAL_ALIGNMENT_LEFT, 434, 22).y + 26
+	var clock := "Ainda não cumprida"
+	if Missions.best.has(m.id):
+		clock = "Cumprida em %d:%02d" % [int(Missions.best[m.id]) / 60, int(Missions.best[m.id]) % 60]
+	for f: Array in [["Objetivo", m.task], ["Condições", m.when], ["Distância", "%d km da base" % Missions.distance(main.mission)], ["Situação", clock]]:
+		_text(font, Vector2(at.x, y), f[0], 18, DIM)
+		draw_multiline_string(font, Vector2(at.x + 116, y), f[1], HORIZONTAL_ALIGNMENT_LEFT, 318, 21, -1, BONE)
+		y += maxf(38.0, font.get_multiline_string_size(f[1], HORIZONTAL_ALIGNMENT_LEFT, 318, 21).y + 12.0)
+	_text(font, Vector2(at.x, y), "Dificuldade", 18, DIM)
+	for i in 3:
+		draw_rect(Rect2(at.x + 116 + i * 40, y - 13, 34, 11), AMBER if i < m.level else Color(BONE, 0.15))
+	y += 40
+	for i in 3: # quem vai e com o quê
+		var o := Game.squad[i]
+		draw_texture_rect_region(faces, Rect2(at.x, y, 54, 54), FACES[o.id])
+		_text(bold, Vector2(at.x + 68, y + 23), o.info.name, 21, BONE)
+		_text(font, Vector2(at.x + 68, y + 46), "%s  /  %s" % [o.guns[0].name, o.guns[1].name], 18, DIM)
+		y += 62
+	var b := _launch_button()
+	draw_rect(b, AMBER)
+	draw_string(bold, b.position + Vector2(0, 41), "Partir", HORIZONTAL_ALIGNMENT_CENTER, b.size.x, 32, Color(0.08, 0.07, 0.03))
+	_text(font, Vector2(64, size.y - 30), "A D ou clique: escolher     Enter: partir     Esc: voltar à base", 20, AMBER)
+
+
+func _tag(at: Vector2, text: String, px: int, c: Color) -> void:
+	draw_string_outline(bold, at + Vector2(-150, 0), text, HORIZONTAL_ALIGNMENT_CENTER, 300, px, 7, Color(0.04, 0.05, 0.02, 0.85))
+	draw_string(bold, at + Vector2(-150, 0), text, HORIZONTAL_ALIGNMENT_CENTER, 300, px, c)
+
+
+## Parada na tela enquanto o próximo mapa é montado.
+func _loading() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.04, 0.02))
+	if main.mode == "missao":
+		var m: Dictionary = Missions.LIST[main.mission]
+		draw_texture_rect(Amazonia.picture(self), _map_rect(), false, Color(0.45, 0.45, 0.45))
+		draw_rect(Rect2(0, size.y * 0.52, size.x, size.y * 0.48), Color(0.03, 0.04, 0.02, 0.86))
+		_text(font, Vector2(120, size.y * 0.62), m.place, 26, AMBER)
+		_text(bold, Vector2(116, size.y * 0.62 + 84), m.name, 92, BONE)
+		_text(font, Vector2(120, size.y * 0.62 + 136), m.task, 28, BONE)
+		_text(font, Vector2(120, size.y * 0.62 + 190), "Voando para a área da missão...", 22, DIM)
+	else:
+		_text(bold, Vector2(120, size.y * 0.55), "Base Harpia" if main.mode == "base" else "Campo de tiro", 84, BONE)
+		_text(font, Vector2(124, size.y * 0.55 + 50), "Preparando...", 22, DIM)
+
+
 # --- arsenal ----------------------------------------------------------------------
 
-## Uma coluna por personagem em cima; embaixo, a arma escolhida e os dados dela.
+## O personagem em 3D à esquerda, com a arma nas mãos (stage.gd); à direita, os dados dela e
+## todas as opções de uma vez.
 func _arsenal() -> void:
-	_cover_art()
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.04, 0.02, 0.9))
-	_text(bold, Vector2(100, 112), "Arsenal", 72, BONE)
+	var ts := backdrop.get_size()
+	var k := maxf(size.x / ts.x, size.y / ts.y)
+	draw_texture_rect(backdrop, Rect2((size - ts * k) * 0.5, ts * k), false)
+	if main.stage:
+		draw_texture_rect(main.stage.get_texture(), Rect2(Vector2.ZERO, size), false)
+	var shade := Color(0.03, 0.04, 0.02, 0.85)
+	var none := Color(shade, 0.0)
+	draw_polygon([Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x, 130), Vector2(0, 130)], [shade, shade, none, none])
+	draw_polygon([Vector2(0, size.y - 170), Vector2(size.x, size.y - 170), size, Vector2(0, size.y)], [none, none, shade, shade])
+	_text(bold, Vector2(64, 92), "Arsenal", 64, BONE)
 	var who: Operative = Game.squad[main.pick]
+	var slot: int = main.pick_slot
+	var w: Dictionary = who.guns[slot]
 	for i in 3:
 		var o: Operative = Game.squad[i]
 		var r := _arsenal_tab(i)
 		var on: bool = i == main.pick
-		draw_rect(r, Color(AMBER, 0.18) if on else INK)
+		draw_rect(r, Color(0.16, 0.13, 0.05, 0.88) if on else INK)
 		if on:
-			draw_rect(Rect2(r.position + Vector2(0, r.size.y - 4), Vector2(r.size.x, 4)), AMBER)
-		draw_texture_rect_region(faces, Rect2(r.position + Vector2(10, 10), Vector2(76, 76)), FACES[o.id])
-		_text(bold, r.position + Vector2(100, 42), "%d  %s" % [i + 1, o.info.name], 28, BONE if on else DIM)
-		_text(font, r.position + Vector2(100, 72), "%s  /  %s" % [o.guns[0].name, o.guns[1].name], 19, AMBER if on else DIM)
-	var slot: int = main.pick_slot
-	var w: Dictionary = who.guns[slot]
-	var list := Arsenal.options(who.id, slot)
+			draw_rect(Rect2(r.position, Vector2(4, r.size.y)), AMBER)
+		draw_texture_rect_region(faces, Rect2(r.position + Vector2(12, 8), Vector2(60, 60)), FACES[o.id], Color.WHITE if on else Color(0.7, 0.7, 0.7))
+		_text(bold, r.position + Vector2(84, 46), "%d  %s" % [i + 1, o.info.name], 25, BONE if on else DIM)
+	_text(bold, Vector2(64, size.y - 112), who.info.name, 58, BONE)
+	_text(font, Vector2(66, size.y - 80), who.info.ability, 22, AMBER)
+
+	var x := size.x - 784
+	draw_rect(Rect2(x - 20, 72, 760, 760), Color(0.035, 0.045, 0.025, 0.74))
 	for i in 2:
 		var r := _arsenal_slot(i)
-		draw_rect(r, Color(AMBER, 0.85) if i == slot else INK)
-		draw_string(bold, r.position + Vector2(0, 30), ["Principal", "Secundária"][i], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 24, Color(0.08, 0.08, 0.05) if i == slot else DIM)
-	var at := list.find(w.model)
-	var box := Rect2(size.x * 0.5 - 380, 330, 760, 200)
+		var on := i == slot
+		draw_rect(r, Color(AMBER, 0.20) if on else Color(BONE, 0.06))
+		if on:
+			draw_rect(Rect2(r.position + Vector2(0, r.size.y - 4), Vector2(r.size.x, 4)), AMBER)
+		_text(font, r.position + Vector2(14, 26), ["Principal", "Secundária"][i], 18, AMBER if on else DIM)
+		_text(bold, r.position + Vector2(14, 58), who.guns[i].name, 27, BONE if on else DIM)
+	# a arma de perfil, sobre um claro que destaca o metal escuro
+	var box := Rect2(x, 182, 720, 208)
+	var mid := box.get_center().x
+	var edge := Color(0.30, 0.31, 0.24, 0.55)
+	var lit := Color(0.66, 0.65, 0.54, 0.95)
+	for half: Array in [[box.position.x, mid, edge, lit], [mid, box.end.x, lit, edge]]:
+		draw_polygon([Vector2(half[0], box.position.y), Vector2(half[1], box.position.y), Vector2(half[1], box.end.y), Vector2(half[0], box.end.y)], [half[2], half[3], half[3], half[2]])
 	var key := "cor_" + String(w.model)
 	if not icons.has(key):
 		icons[key] = load("res://art/arsenal/%s.png" % w.model)
 	var t: Texture2D = icons[key]
-	draw_rect(box.grow(18), Color(0.62, 0.60, 0.50, 0.92))
+	var room := box.grow_individual(-64, -18, -64, -18)
 	# mesma escala para todas, pelo comprimento real; pistolas são ampliadas para caber
-	var k := minf(box.size.x / t.get_width(), box.size.y / t.get_height()) * (0.92 if slot == 1 else clampf(w.get("len", 950) / 1090.0, 0.6, 1.0))
-	draw_texture_rect(t, Rect2(box.get_center() - t.get_size() * k * 0.5, t.get_size() * k), false)
+	var fit := minf(room.size.x / t.get_width(), room.size.y / t.get_height()) * (0.92 if slot == 1 else clampf(w.get("len", 950) / 1090.0, 0.6, 1.0))
+	draw_texture_rect(t, Rect2(box.get_center() - t.get_size() * fit * 0.5, t.get_size() * fit), false)
 	for sx: int in [-1, 1]:
 		var c := _arsenal_arrow(sx).get_center()
-		draw_colored_polygon(PackedVector2Array([c + Vector2(sx * 18, 0), c + Vector2(-sx * 12, -24), c + Vector2(-sx * 12, 24)]), AMBER)
-	_center(bold, 592, w.name, 42, BONE)
-	_center(font, 620, "%d de %d%s" % [at + 1, list.size(), "  (arma de origem)" if at == 0 else ""], 20, DIM)
-	var x := size.x * 0.5 - 380
-	var bars := [["Dano", w.damage * w.get("pellets", 1) / 60.0], ["Cadência", 0.075 / w.rate], ["Precisão", clampf(1.15 - w.spread * 0.6, 0.08, 1.0)], ["Alcance", w.range / 120.0], ["Discrição", clampf(1.0 - w.noise / 45.0, 0.04, 1.0)]]
+		draw_colored_polygon(PackedVector2Array([c + Vector2(sx * 11, 0), c + Vector2(-sx * 8, -17), c + Vector2(-sx * 8, 17)]), Color(0.10, 0.09, 0.04))
+	var list := Arsenal.options(who.id, slot)
+	var at := list.find(w.model)
+	_text(bold, Vector2(x, 440), w.name, 44, BONE)
+	_text(font, Vector2(x, 438), "Arma de origem" if at == 0 else "%d de %d" % [at + 1, list.size()], 20, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 720)
+	# barras; o risco claro é a arma de origem, para comparar
+	var base := _gun_bars(Arsenal.original(who.id, slot))
+	var bars := _gun_bars(w)
 	for i in bars.size():
-		var p := Vector2(x, 668 + i * 32)
+		var p := Vector2(x, 484 + i * 33)
 		_text(font, p, bars[i][0], 21, DIM)
-		draw_rect(Rect2(p + Vector2(110, -14), Vector2(260, 12)), Color(BONE, 0.14))
-		draw_rect(Rect2(p + Vector2(110, -14), Vector2(260 * clampf(bars[i][1], 0.0, 1.0), 12)), AMBER)
+		draw_rect(Rect2(p + Vector2(100, -13), Vector2(250, 11)), Color(BONE, 0.15))
+		draw_rect(Rect2(p + Vector2(100, -13), Vector2(250 * bars[i][1], 11)), AMBER)
+		if at != 0:
+			draw_rect(Rect2(p + Vector2(99 + 250 * base[i][1], -17), Vector2(3, 19)), BONE)
 	var facts := [["Carregador", "%d tiros" % w.mag]]
 	if w.has("cal"):
 		facts = [["Calibre", w.cal], ["Comprimento", "%d mm" % w.len], ["Peso", ("%.2f kg" % w.kg).replace(".", ",")], ["Disparo", "%d tiros/min" % w.rpm if w.has("rpm") else "um por clique"]] + facts
 	for i in facts.size():
-		var p := Vector2(x + 430, 668 + i * 32)
+		var p := Vector2(x + 400, 484 + i * 33)
 		_text(font, p, facts[i][0], 21, DIM)
-		_text(font, p + Vector2(150, 0), facts[i][1], 21, BONE)
-	_center(font, size.y - 42, "1 2 3: personagem      W e S: principal ou secundária      A e D ou roda do mouse: trocar a arma      Enter: pronto", 22, AMBER)
+		_text(font, p + Vector2(140, 0), facts[i][1], 21, BONE)
+	for i in list.size():
+		var r := _arsenal_thumb(i)
+		var on := i == at
+		draw_rect(r, Color(AMBER, 0.24) if on else Color(BONE, 0.07))
+		if on:
+			draw_rect(r, AMBER, false, 2.0)
+		_gun_thumb(list[i], r.grow(-7), BONE if on else Color(BONE, 0.62))
+	_center(font, size.y - 24, "1 2 3: personagem     W S: principal ou secundária     A D ou roda: trocar     Arraste: girar     Botão direito: mirar     Enter: pronto", 20, AMBER)
+
+
+## Dados de uma arma de 0 a 1, para as barras.
+func _gun_bars(w: Dictionary) -> Array:
+	var out := [["Dano", w.damage * w.get("pellets", 1) / 60.0], ["Cadência", 0.075 / w.rate], ["Precisão", clampf(1.15 - w.spread * 0.6, 0.08, 1.0)], ["Alcance", w.range / 120.0], ["Discrição", clampf(1.0 - w.noise / 45.0, 0.04, 1.0)]]
+	for b: Array in out:
+		b[1] = clampf(b[1], 0.0, 1.0)
+	return out
+
+
+## Silhueta centrada em uma caixa pequena.
+func _gun_thumb(model: String, box: Rect2, c: Color) -> void:
+	if not icons.has(model):
+		icons[model] = load("res://art/armas/%s.png" % model)
+	var t: Texture2D = icons[model]
+	var s := t.get_size() * minf(box.size.x / t.get_width(), box.size.y / t.get_height())
+	draw_texture_rect(t, Rect2(box.get_center() - s * 0.5, s), false, c)
 
 
 func _arsenal_tab(i: int) -> Rect2:
-	return Rect2(100 + i * ((size.x - 200) / 3.0), 150, (size.x - 200) / 3.0 - 16, 96)
+	return Rect2(64, 128 + i * 84, 210, 76)
 
 
 func _arsenal_slot(i: int) -> Rect2:
-	return Rect2(size.x * 0.5 - 182 + i * 184, 262, 180, 42)
+	return Rect2(size.x - 784 + i * 364, 90, 356, 76)
 
 
 func _arsenal_arrow(side: int) -> Rect2:
-	return Rect2(size.x * 0.5 + side * 470 - 35, 395, 70, 70)
+	return Rect2(size.x - 424 + side * 330 - 28, 250, 56, 72)
 
 
-func arsenal_click(at: Vector2) -> void:
+## Miniaturas de todas as opções, oito por linha, em até três linhas.
+func _arsenal_thumb(i: int) -> Rect2:
+	return Rect2(size.x - 784 + (i % 8) * 90.6, 652 + (i / 8) * 58, 85, 53)
+
+
+## Devolve se o clique acertou algum botão; fora deles, arrastar gira o personagem.
+func arsenal_click(at: Vector2) -> bool:
 	at = get_global_transform_with_canvas().affine_inverse() * at
 	for i in 3:
 		if _arsenal_tab(i).has_point(at):
 			main.pick = i
+			return true
 	for i in 2:
 		if _arsenal_slot(i).has_point(at):
 			main.pick_slot = i
+			return true
 	for side: int in [-1, 1]:
 		if _arsenal_arrow(side).has_point(at):
 			main.choose(main.pick, side)
+			return true
+	var who: Operative = Game.squad[main.pick]
+	var list := Arsenal.options(who.id, main.pick_slot)
+	for i in list.size():
+		if _arsenal_thumb(i).has_point(at):
+			var step := i - list.find(who.guns[main.pick_slot].model)
+			if step != 0:
+				main.choose(main.pick, step)
+			return true
+	return false
 
 
 func _crosshair(p: Operative) -> void:

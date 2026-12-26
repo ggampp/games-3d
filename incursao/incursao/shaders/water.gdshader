@@ -43,7 +43,7 @@ void fragment() {
 	vec3 c = mix(silt, vec3(0.42, 0.41, 0.34), foam * 0.7);
 	ALBEDO = c;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	EMISSION = mata_ambiente(c, 0.8) * (1.0 - fres) + sky * fres * (1.0 - foam);
+	EMISSION = mata_ambiente(c, 0.8) * (1.0 - fres) + sky * mata_tom * fres * (1.0 - foam);
 	ROUGHNESS = mix(0.10, 0.9, foam);
 	SPECULAR = 0.5 * (1.0 - foam);
 	ALPHA = clamp(max(max(body, fres), foam * 0.85) * smoothstep(0.0, 0.05, depth), 0.0, 1.0);

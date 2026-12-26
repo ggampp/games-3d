@@ -13,6 +13,7 @@ const RECORDED := {
 	"sapo": 0.0, "esquilo": 0.0, "saira": 0.0, "sagui": 0.0, "jaguatirica": 0.0, "quati": 0.0, "tatu": 0.0, "paca": 0.0,
 	"arara": 0.0, "tucano": 0.0, "galo": 0.0, "harpia": 0.0, "mico": 0.0, "prego": 0.0, "cheiro": 0.0, "bugio": 0.0,
 	"asas": 0.0, "asas_grandes": 0.0, "folhagem": 0.0,
+	"agua": -9.0, "mergulho": -3.0, # travessia do rio
 	"estalo": 1.0, "quebra": 0.0, "queda": 5.0, "racha": 1.0, "pano": -3.0,
 }
 const RATE := 22050
@@ -39,6 +40,28 @@ func _ready() -> void:
 	_jungle.play()
 
 
+## Chuva: chiado abafado contínuo, com pingos nas folhas.
+func rain(on: bool) -> void:
+	if on and _rain == null:
+		var low := [0.0]
+		var tick := [0.0]
+		var wav := _make(4.0, func(t: float) -> float:
+			low[0] += (_n() - low[0]) * 0.42
+			if randf() < 0.004:
+				tick[0] = randf_range(0.3, 1.0)
+			tick[0] *= 0.93
+			return (low[0] * 0.5 + _n() * tick[0] * 0.35) * 0.55)
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_end = int(4.0 * RATE)
+		_rain = AudioStreamPlayer.new()
+		_rain.stream = wav
+		_rain.volume_db = -17.0
+		add_child(_rain)
+	if _rain:
+		_rain.playing = on
+
+
+var _rain: AudioStreamPlayer
 const JUNGLE := -19.0
 var _jungle: AudioStreamPlayer
 

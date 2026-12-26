@@ -7,6 +7,9 @@ var _fire := StandardMaterial3D.new()
 var _ball := SphereMesh.new()
 var _puff := QuadMesh.new()
 var _soft := GradientTexture2D.new()
+var _hoop := GradientTexture2D.new() ## anel macio, para as ondas
+var _drop := QuadMesh.new()
+var _drop_mat: StandardMaterial3D
 
 const MAX_SHELLS := 60
 const SHELLS := {"rifle": [0.0062, 0.042], "pistola": [0.0062, 0.021], "cartucho": [0.0105, 0.062]} # raio e comprimento, um pouco maiores que o real para aparecerem
@@ -34,6 +37,15 @@ func _ready() -> void:
 	_soft.fill = GradientTexture2D.FILL_RADIAL
 	_soft.fill_from = Vector2(0.5, 0.5)
 	_soft.fill_to = Vector2(1.0, 0.5)
+	var h := Gradient.new()
+	h.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 0.1), Color(1, 1, 1, 0.5), Color(1, 1, 1, 0)])
+	h.offsets = PackedFloat32Array([0.0, 0.45, 0.62, 0.72, 0.86, 1.0])
+	_hoop.gradient = h
+	_hoop.fill = GradientTexture2D.FILL_RADIAL
+	_hoop.fill_from = Vector2(0.5, 0.5)
+	_hoop.fill_to = Vector2(1.0, 0.5)
+	_drop.size = Vector2(0.05, 0.05)
+	_drop_mat = _dust(Color(0.72, 0.74, 0.66, 0.75))
 	for id: String in SHELLS:
 		_shell_mesh[id] = _make_shell(id)
 
@@ -127,6 +139,44 @@ func _make_flash() -> ArrayMesh:
 ## Nuvenzinha de poeira na cor do que foi atingido.
 func puff(pos: Vector3, c: Color, grow := 4.0, life := 0.35) -> void:
 	_spawn(_puff, _dust(c), Transform3D(Basis.from_scale(Vector3.ONE * (0.1 if grow <= 4.0 else 0.22)), pos), life, grow)
+
+
+## Onda que se abre na superfície do rio.
+func ripple(pos: Vector3, size: float) -> void:
+	if Game.camera == null or Game.camera.eye().distance_to(pos) > 40.0:
+		return
+	var m := _glow(Color(0.70, 0.73, 0.64, 0.22))
+	m.albedo_texture = _hoop
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.render_priority = 1 # por cima da água, que também é transparente
+	_spawn(_puff, m, Transform3D(Basis(Vector3.RIGHT, -PI / 2).scaled(Vector3.ONE * size * 0.3), Vector3(pos.x, Relief.WATER + 0.015, pos.z)), 1.5, 3.6)
+
+
+## Respingos: gotas que sobem e caem.
+func splash(pos: Vector3, power: float) -> void:
+	if Game.camera == null or Game.camera.eye().distance_to(pos) > 45.0:
+		return
+	var p := CPUParticles3D.new()
+	p.mesh = _drop
+	p.material_override = _drop_mat
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.amount = int(10 + 22 * power)
+	p.lifetime = 0.55
+	p.direction = Vector3.UP
+	p.spread = 48.0
+	p.gravity = Vector3(0, -9.8, 0)
+	p.initial_velocity_min = 1.0 + 1.0 * power
+	p.initial_velocity_max = 1.8 + 3.2 * power
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.6
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.14
+	add_child(p)
+	p.global_position = pos
+	p.emitting = true
+	p.finished.connect(p.queue_free)
 
 
 func explosion(pos: Vector3, radius: float) -> void:

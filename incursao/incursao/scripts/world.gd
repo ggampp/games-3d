@@ -5,32 +5,87 @@ extends Node3D
 
 const HALF_X := 70.0
 const HALF_Z := 110.0
-const START := Vector3(0, 0, 98)
-const CAMP := Vector3(0, 0, -45)
+static var START := Vector3(0, 0, 98)
+static var CAMP := Vector3(0, 0, -45)
 const CAMP_R := 23.0
 const THICKET_R := 26.5 ## raio do cinturão de mato alto que esconde o acampamento
-const DATA_POS := Vector3(-3, 0, -54)
-const EXTRACTION := Vector3(48, 0, -92)
+static var DATA_POS := Vector3(-3, 0, -54)
+static var EXTRACTION := Vector3(48, 0, -92)
 const EXTRACTION_R := 9.0
 const BANK_S := 15.0
 const BANK_N := 5.0
-const BRIDGE_X := 14.0
-const ROPE_X := -48.0
+static var BRIDGE_X := 14.0
+static var ROPE_X := -48.0
 const LOD_AT := 18.0 ## distância em que a mata troca para a malha simples
 const MASK_SIZE := Vector2(180, 260)
 
+static var mission := {} ## ficha em missions.gd; vazia na base e no campo de tiro
+static var lay := {"flip": 1.0, "start": 0.0, "river": 0.0, "camp": 0.0}
+static var PATHS := []
+
 ## Rastros quase apagados no mato. Não há árvore neles: é por onde a equipe e os inimigos passam.
-const PATHS := [
+const TRAILS := [
 	[Vector2(0, 108), Vector2(0, 90), Vector2(8, 72), Vector2(-4, 54), Vector2(6, 36), Vector2(14, 20), Vector2(14, 0), Vector2(8, -14), Vector2(0, -26), Vector2(0, -45)],
 	[Vector2(-4, 54), Vector2(-26, 42), Vector2(-44, 28), Vector2(-48, 14), Vector2(-48, 4), Vector2(-42, -14), Vector2(-30, -34), Vector2(-18, -45)],
 	[Vector2(12, -50), Vector2(28, -62), Vector2(40, -78), Vector2(48, -92)],
 ]
 
+## Luz e tempo. `tom` é a cor da claridade que entra na mata (shaders/ambiente.gdshaderinc);
+## `sight` e `hearing`, o quanto os inimigos enxergam e ouvem.
+const CLIMAS := {
+	"neblina": {"sun": Vector3(-38, 152, 0), "color": Color(1.0, 0.90, 0.74), "energy": 3.4, "top": Color(0.40, 0.54, 0.66), "horizon": Color(0.88, 0.87, 0.80),
+		"ambient": 1.5, "exposure": 1.15, "fog": Color(0.65, 0.67, 0.58), "fog_energy": 0.75, "density": 0.013, "tom": Vector3(1, 1, 1), "shafts": 1.0, "wet": 1.0, "sight": 1.0, "hearing": 1.0},
+	"sol": {"sun": Vector3(-64, 118, 0), "color": Color(1.0, 0.96, 0.86), "energy": 4.3, "top": Color(0.22, 0.46, 0.78), "horizon": Color(0.78, 0.86, 0.90),
+		"ambient": 1.5, "exposure": 1.08, "fog": Color(0.70, 0.78, 0.76), "fog_energy": 0.8, "density": 0.006, "tom": Vector3(1.10, 1.10, 1.04), "shafts": 0.5, "wet": 0.15, "sight": 1.1, "hearing": 1.0},
+	"noite": {"sun": Vector3(-46, 205, 0), "color": Color(0.56, 0.70, 1.0), "energy": 0.95, "top": Color(0.015, 0.025, 0.055), "horizon": Color(0.07, 0.10, 0.15),
+		"ambient": 1.1, "exposure": 1.7, "fog": Color(0.09, 0.13, 0.19), "fog_energy": 0.5, "density": 0.010, "tom": Vector3(0.23, 0.30, 0.42), "shafts": 0.0, "wet": 0.8, "sight": 0.62, "hearing": 1.1},
+	"chuva": {"sun": Vector3(-58, 160, 0), "color": Color(0.80, 0.86, 0.90), "energy": 0.9, "top": Color(0.30, 0.34, 0.37), "horizon": Color(0.50, 0.54, 0.55),
+		"ambient": 1.2, "exposure": 1.15, "fog": Color(0.46, 0.52, 0.52), "fog_energy": 0.7, "density": 0.019, "tom": Vector3(0.66, 0.73, 0.76), "shafts": 0.0, "wet": 2.2, "sight": 0.82, "hearing": 0.6},
+	"tarde": {"sun": Vector3(-24, 122, 0), "color": Color(1.0, 0.80, 0.55), "energy": 3.8, "top": Color(0.34, 0.48, 0.66), "horizon": Color(0.95, 0.82, 0.64),
+		"ambient": 1.4, "exposure": 1.12, "fog": Color(0.78, 0.70, 0.55), "fog_energy": 0.7, "density": 0.007, "tom": Vector3(1.04, 0.98, 0.88), "shafts": 0.6, "wet": 0.3, "sight": 1.0, "hearing": 1.0},
+}
+
+
+## Prepara o mapa de uma missão; chamar antes de criar o mundo.
+static func plan(m: Dictionary) -> void:
+	mission = m
+	lay = m.get("lay", {"flip": 1.0, "start": 0.0, "river": 0.0, "camp": 0.0})
+	START = warp(0, 98)
+	CAMP = warp(0, -45)
+	DATA_POS = warp(-3, -54)
+	EXTRACTION = warp(48, -92)
+	BRIDGE_X = warp(14, 10).x
+	ROPE_X = warp(-48, 10).x
+	PATHS = []
+	for line: Array in TRAILS:
+		var out := []
+		for p: Vector2 in line:
+			var q := warp(p.x, p.y)
+			out.append(Vector2(q.x, q.z))
+		PATHS.append(out)
+
+
+## Leva um ponto do traçado original para o da missão: espelha e desloca, sem deformar o
+## acampamento nem as pontes, porque o deslocamento só varia no trecho entre eles.
+static func warp(x: float, z: float, y := 0.0) -> Vector3:
+	var s: float = lay.river
+	if z > 22.0:
+		s = lerpf(lay.river, lay.start, clampf((z - 22.0) / 40.0, 0.0, 1.0))
+	elif z < -3.0:
+		s = lerpf(lay.river, lay.camp, clampf((-3.0 - z) / 18.0, 0.0, 1.0))
+	return Vector3(clampf(lay.flip * x + s, -64.0, 64.0), y, z)
+
+
 var start := START ## onde a equipe começa
+var clima := "neblina"
+var sight := 1.0
+var hearing := 1.0
+var hostage: Hostage
+var _rain: GPUParticles3D
 var rng := RandomNumberGenerator.new()
 var noise_tex: NoiseTexture2D
 var nav: NavigationRegion3D
-var rope_barriers: Array[Node] = []
+var river: NavigationRegion3D ## leito, por onde se passa a pé
 var rope_link: NavigationLink3D
 var rope_deployed := false
 var _guns: Array = [] ## monte de armas dos inimigos
@@ -52,11 +107,20 @@ var _hill := FastNoiseLite.new()
 var _stones: Array[Vector3] = [] ## pedras no rio: x, raio, z
 
 
+func _seed() -> int:
+	return mission.get("seed", 0)
+
+
 ## Ruído, navegação e o sistema de quebra, comuns a todas as fases.
 func _begin() -> void:
-	rng.seed = 20
+	clima = mission.get("clima", clima)
+	Sfx.rain(false)
+	sight = CLIMAS[clima].sight
+	hearing = CLIMAS[clima].hearing
+	wet = CLIMAS[clima].wet
+	rng.seed = 20 + _seed()
 	Relief.clear()
-	_hill.seed = 7
+	_hill.seed = 7 + _seed()
 	_hill.frequency = 0.022
 	_hill.fractal_octaves = 3
 	var noise := FastNoiseLite.new()
@@ -75,6 +139,7 @@ func _begin() -> void:
 
 
 func build() -> void:
+	start = START
 	_begin()
 	_light()
 	_ground()
@@ -185,9 +250,11 @@ func _is_clear(x: float, z: float, path_gap: float, extra := 0.0) -> bool:
 
 func _light() -> void:
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-38, 152, 0)
-	sun.light_color = Color(1.0, 0.90, 0.74)
-	sun.light_energy = 3.4
+	var c: Dictionary = CLIMAS[clima]
+	sun.rotation_degrees = c.sun
+	sun.light_color = c.color
+	sun.light_energy = c.energy
+	RenderingServer.global_shader_parameter_set("mata_tom", c.tom)
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL # um mapa só: dois custam 1 ms a mais
 	sun.directional_shadow_max_distance = 44.0
@@ -195,24 +262,24 @@ func _light() -> void:
 	sun.shadow_normal_bias = 2.5
 	add_child(sun)
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.40, 0.54, 0.66)
-	sky_mat.sky_horizon_color = Color(0.88, 0.87, 0.80)
-	sky_mat.ground_horizon_color = Color(0.88, 0.87, 0.80)
-	sky_mat.ground_bottom_color = Color(0.36, 0.33, 0.24)
+	sky_mat.sky_top_color = c.top
+	sky_mat.sky_horizon_color = c.horizon
+	sky_mat.ground_horizon_color = c.horizon
+	sky_mat.ground_bottom_color = Color(0.36, 0.33, 0.24) * (c.horizon as Color).get_luminance() * 1.15
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY # a mata não usa: ver shaders/ambiente.gdshaderinc
-	env.ambient_light_energy = 1.5
+	env.ambient_light_energy = c.ambient
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 1.15
+	env.tonemap_exposure = c.exposure
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.65, 0.67, 0.58)
-	env.fog_light_energy = 0.75
+	env.fog_light_color = c.fog
+	env.fog_light_energy = c.fog_energy
 	env.fog_sun_scatter = 0.25
-	env.fog_density = 0.013
+	env.fog_density = c.density
 	env.fog_sky_affect = 0.75
 	env.adjustment_enabled = true # o AgX tira cor; isto devolve um pouco
 	env.adjustment_saturation = 1.15
@@ -222,6 +289,8 @@ func _light() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
+	if clima == "chuva":
+		_rainfall()
 
 
 ## Quanto o chão é de terra batida em um ponto: 0 mata, 1 pisado.
@@ -261,7 +330,7 @@ func _bed(x: float, dz: float) -> float:
 		return 0.0
 	var free := smoothstep(2.4, 5.0, minf(absf(x - BRIDGE_X), absf(x - ROPE_X)))
 	var edge := lerpf(-0.3, clampf(3.2 * _hill.get_noise_2d(x * 2.6, 700.0 if side > 0.0 else 900.0) - 0.2, -1.5, 0.65), free)
-	return 1.95 * smoothstep(-0.3, 2.9, 5.0 - off + edge)
+	return 1.95 * smoothstep(-0.3, 3.5, 5.0 - off + edge) # rampa que se sobe andando
 
 
 func _ground() -> void:
@@ -334,17 +403,20 @@ func _river() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(180, 11.6)
 	_mesh(plane, wm, Vector3(0, Relief.WATER, 10)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# a IA não desce ao leito: caixas que só a navegação enxerga, baixas demais para caber alguém embaixo
-	for e: Array in [[-HALF_X, BRIDGE_X - 2.15], [BRIDGE_X + 2.15, HALF_X]]:
-		var block := BoxShape3D.new()
-		block.size = Vector3(e[1] - e[0], 10, BANK_S - BANK_N)
-		_collider(block, Vector3((e[0] + e[1]) * 0.5, 5.4, 10), 0.0, Game.L_NAV)
-	# margens: parede invisível com vãos na ponte e no ponto da corda
-	for z: float in [BANK_S + 0.3, BANK_N - 0.3]:
-		var edges := [-HALF_X, ROPE_X - 1.3, ROPE_X + 1.3, BRIDGE_X - 2.15, BRIDGE_X + 2.15, HALF_X]
-		for i in range(0, 6, 2):
-			_barrier(Vector3(edges[i + 1] - edges[i], 6, 0.4), Vector3((edges[i] + edges[i + 1]) * 0.5, 2, z))
-		rope_barriers.append(_barrier(Vector3(2.6, 6, 0.4), Vector3(ROPE_X, 2, z)))
+	# o rio se atravessa a pé (ver Soldier.wade); por baixo da ponte, não: falta altura
+	for sx: float in [-2.1, 2.1]:
+		var pile := BoxShape3D.new()
+		pile.size = Vector3(0.4, 2.6, 10.4)
+		_collider(pile, Vector3(BRIDGE_X + sx, -1.7, 10), 0.0, Game.L_NAV)
+	# guias curtas nas cabeceiras: quem chega torto vai para a ponte, em vez de descer o barranco
+	for at: Array in [[BRIDGE_X, 2.15], [ROPE_X, 1.3]]:
+		for sx: float in [-1.0, 1.0]:
+			for z: float in [BANK_S + 0.3, BANK_N - 0.3]:
+				var p := Vector3(at[0] + sx * (at[1] + 1.4), 0.5, z)
+				_barrier(Vector3(2.8, 7, 0.4), p)
+				var guide := BoxShape3D.new()
+				guide.size = Vector3(2.8, 7, 0.4)
+				_collider(guide, p, 0.0, Game.L_NAV)
 	# ponte de madeira
 	var wood := mat(Color(0.25, 0.17, 0.10))
 	_prop("ponte", Vector3(BRIDGE_X, 0, 10))
@@ -353,7 +425,7 @@ func _river() -> void:
 	breaks.add("ponte", _collider(deck, Vector3(BRIDGE_X, -0.13, 10)), Vector3(BRIDGE_X, 0, 10), 5.0)
 	# a barreira fica 0,2 m além do corrimão: mais justa que isso, quem entra pela quina fica preso
 	for sx: float in [-2.1, 2.1]:
-		_barrier(Vector3(0.2, 4, 10.4), Vector3(BRIDGE_X + sx, 2, 10))
+		_barrier(Vector3(0.2, 7, 10.4), Vector3(BRIDGE_X + sx, 0.5, 10))
 	# ponto da corda: tronco de amarração
 	for z: float in [BANK_S + 1.2, BANK_N - 1.2]:
 		for sx: float in [-1.0, 1.0]:
@@ -365,7 +437,7 @@ func _river() -> void:
 	add_child(rope_link)
 	Game.interactables.append({
 		"pos": Vector3(ROPE_X, 0, BANK_S + 1.4), "radius": 3.0, "time": 2.5, "only": "pesado",
-		"label": "Lançar ponte de corda", "denied": "Só o Pesado tem corda para atravessar aqui",
+		"label": "Lançar ponte de corda", "denied": "Só o Pesado tem corda para a ponte. Pela água também dá para passar.",
 		"action": deploy_rope,
 	})
 
@@ -373,7 +445,7 @@ func _river() -> void:
 ## Pedras meio afundadas no rio, longe das pontes.
 func _river_stones() -> void:
 	var dice := RandomNumberGenerator.new()
-	dice.seed = 4
+	dice.seed = 4 + _seed()
 	for i in 22:
 		var x := -66.0 + i * 6.1 + dice.randf_range(-2.0, 2.0)
 		if minf(absf(x - BRIDGE_X), absf(x - ROPE_X)) < 4.5:
@@ -411,7 +483,7 @@ func _bed_map() -> ImageTexture:
 ## Mato que desce até a água, nas duas margens.
 func _riverside() -> void:
 	var dice := RandomNumberGenerator.new()
-	dice.seed = 6
+	dice.seed = 6 + _seed()
 	var fern: Array[Transform3D] = []
 	var reed: Array[Transform3D] = []
 	for i in 620:
@@ -435,15 +507,12 @@ func _riverside() -> void:
 
 func deploy_rope() -> void:
 	rope_deployed = true
-	for b in rope_barriers:
-		b.queue_free()
-	rope_barriers.clear()
 	for n in rope_posts:
 		n.queue_free()
 	rope_posts.clear()
 	_prop("ponte_corda", Vector3(ROPE_X, 0, 10))
 	for sx: float in [-0.95, 0.95]:
-		_barrier(Vector3(0.2, 4, 10.4), Vector3(ROPE_X + sx * 1.15, 2, 10))
+		_barrier(Vector3(0.2, 7, 10.4), Vector3(ROPE_X + sx * 1.15, 0.5, 10))
 	# o piso acompanha a barriga da ponte (a mesma curva de models/fontes/cenario/pontes.py)
 	var last := Vector3.ZERO
 	for i in 13:
@@ -486,12 +555,15 @@ func _block(id: String, size: Vector3, pos: Vector3, yaw: float, cover := true) 
 	breaks.add(id, _collider(s, pos + Vector3.UP * size.y * 0.5, yaw), pos, maxf(size.x, size.z) * 0.5, extra)
 
 
+const BARRACA := [[Vector3(4.85, 2, 5.45), Vector3(0, 1, 0)]] ## cobre também a barra da lona, em que se tropeçava
+
+
 ## Barraca ou tenda: a colisão segue a lona, com portas e janelas de verdade.
 ## `walls` são caixas [tamanho, posição] que só a navegação da IA enxerga.
 func _shelter(id: String, pos: Vector3, yaw: float, walls: Array, extra := {}) -> void:
 	var n := _prop(id, pos, yaw)
 	var mesh: MeshInstance3D = n.find_children("*", "MeshInstance3D", true, false)[0]
-	var half: Vector3 = walls[0][0] * 0.5 + Vector3(0.35, 9, 0.35)
+	var half: Vector3 = walls[0][0] * 0.5 + Vector3(0.0, 9, 0.0)
 	if walls.size() > 1:
 		half = Vector3(3.7, 9, 3.7)
 	var faces := PackedVector3Array()
@@ -522,46 +594,45 @@ func _shelter(id: String, pos: Vector3, yaw: float, walls: Array, extra := {}) -
 func _camp() -> void:
 	var metal := mat(Color(0.16, 0.17, 0.16), 0.5, 0.5)
 	# tenda de comando, com a porta para o sul
-	var lamp := _lamp(Vector3(-3, 2.2, -54.5), 7.0)
-	_shelter("tenda", Vector3(-3, 0, -54.5), 0.0, [
+	var lamp := _lamp(warp(-3, -54.5, 2.2), 7.0)
+	_shelter("tenda", warp(-3, -54.5), 0.0, [
 		[Vector3(6.8, 2, 0.3), Vector3(0, 1, -3.3)], [Vector3(0.3, 2, 6.8), Vector3(-3.35, 1, 0)], [Vector3(0.3, 2, 6.8), Vector3(3.35, 1, 0)],
 		[Vector3(2.6, 2, 0.3), Vector3(-2.1, 1, 3.3)], [Vector3(2.6, 2, 0.3), Vector3(2.1, 1, 3.3)]], {"extras": [lamp]})
-	var radio := _prop("mesa_radio", Vector3(-3, 0, -56))
+	var radio := _prop("mesa_radio", warp(-3, -56))
 	var table := BoxShape3D.new()
 	table.size = Vector3(1.5, 1.2, 0.95)
-	breaks.add("mesa", _collider(table, Vector3(-3, 0.6, -56.3)), Vector3(-3, 0, -56), 0.7, {"node": radio, "model": "mesa_radio"})
-	Game.interactables.append({
-		"pos": DATA_POS, "radius": 2.2, "time": 3.0, "only": "", "label": "Copiar dados inimigos",
-		"action": Game.take_data,
-	})
+	breaks.add("mesa", _collider(table, warp(-3, -56.3, 0.6)), warp(-3, -56), 0.7, {"node": radio, "model": "mesa_radio"})
+	_goal()
 	# antena de rádio
 	var mast := BoxShape3D.new()
 	mast.size = Vector3(0.5, 9, 0.5)
-	var parts := [_mesh(_box_mesh(mast.size), metal, Vector3(3.5, 4.5, -58))]
+	var parts := [_mesh(_box_mesh(mast.size), metal, warp(3.5, -58, 4.5))]
 	for i in 3:
-		parts.append(_mesh(_box_mesh(Vector3(2.4 - i * 0.6, 0.06, 0.06)), metal, Vector3(3.5, 6.5 + i, -58)))
-	var mast_cover := Vector3(3.5, 0.25, -58)
+		parts.append(_mesh(_box_mesh(Vector3(2.4 - i * 0.6, 0.06, 0.06)), metal, warp(3.5, -58, 6.5 + i)))
+	var mast_cover := warp(3.5, -58, 0.25)
 	Game.covers.append(mast_cover)
-	breaks.add("mastro", _collider(mast, Vector3(3.5, 4.5, -58)), Vector3(3.5, 0, -58), 0.25, {"nodes": parts, "cover": mast_cover})
+	breaks.add("mastro", _collider(mast, warp(3.5, -58, 4.5)), warp(3.5, -58), 0.25, {"nodes": parts, "cover": mast_cover})
 	# barracas
 	for t: Array in [[-14, -50, 0.5], [-15, -40, 1.2], [13, -54, -0.6], [15, -44, -1.4]]:
-		_shelter("barraca", Vector3(t[0], 0, t[1]), t[2], [[Vector3(4.1, 2, 4.7), Vector3(0, 1, 0)]], {"cover": Vector3(t[0], 2.6, t[1])})
-		Game.covers.append(Vector3(t[0], 2.6, t[1]))
+		var spot := warp(t[0], t[1], 2.6)
+		_shelter("barraca", Vector3(spot.x, 0, spot.z), t[2] * float(lay.flip), BARRACA, {"cover": spot})
+		Game.covers.append(spot)
 	# caixas e sacos de areia
 	for c: Array in [[6, -40, 0.2], [7.2, -41, 0.5], [-8, -43, 0.9], [9, -50, 0.1], [-10, -34, 0.3], [4, -34, 0.7], [-5, -48, 0.4]]:
-		_block("caixa", Vector3(1.08, 1.1, 1.08), Vector3(c[0], 0, c[1]), c[2])
-	_block("caixa", Vector3(1.08, 1.1, 1.08), Vector3(6.4, 1.08, -40.4), 0.8, false)
-	for b: Array in [[-6, -27, 0.1], [6, -27, -0.1], [-19, -34, 0.9], [19, -36, -0.9], [18, -54, 0.5], [BRIDGE_X - 4.4, -1, 0.0], [BRIDGE_X + 4.4, -1, 0.0]]:
-		_block("sacos", Vector3(3.9, 1.0, 0.8), Vector3(b[0], 0, b[1]), b[2])
+		_block("caixa", Vector3(1.08, 1.1, 1.08), warp(c[0], c[1]), c[2] * float(lay.flip))
+	_block("caixa", Vector3(1.08, 1.1, 1.08), warp(6.4, -40.4, 1.08), 0.8, false)
+	for b: Array in [[-6, -27, 0.1], [6, -27, -0.1], [-19, -34, 0.9], [19, -36, -0.9], [18, -54, 0.5], [9.6, -1, 0.0], [18.4, -1, 0.0]]:
+		_block("sacos", Vector3(3.9, 1.0, 0.8), warp(b[0], b[1]), b[2] * float(lay.flip))
 	# fogueira
-	var pit_prop := _prop("fogueira", Vector3(0, 0, -42))
+	var hearth := warp(0, -42)
+	var pit_prop := _prop("fogueira", hearth)
 	var pit := CylinderShape3D.new()
 	pit.radius = 0.8
 	pit.height = 0.8
-	var pit_body := _collider(pit, Vector3(0, 0.4, -42))
-	breaks.add("fogueira", pit_body, Vector3(0, 0, -42), 0.8, {"node": pit_prop, "model": "fogueira", "extras": [_campfire(Vector3(0, 0.1, -42))]})
+	var pit_body := _collider(pit, hearth + Vector3.UP * 0.4)
+	breaks.add("fogueira", pit_body, hearth, 0.8, {"node": pit_prop, "model": "fogueira", "extras": [_campfire(hearth + Vector3.UP * 0.1)]})
 	# munição
-	for a: Vector3 in [Vector3(9.5, 0, -47), Vector3(-10.5, 0, -46), Vector3(3.5, 0, 88)]:
+	for a: Vector3 in [warp(9.5, -47), warp(-10.5, -46), warp(3.5, 88)]:
 		var offer := {
 			"pos": a, "radius": 1.8, "time": 0.8, "only": "", "label": "Pegar munição",
 			"action": _resupply,
@@ -574,6 +645,96 @@ func _camp() -> void:
 			"on_break": func() -> void: # ainda dá para salvar um pouco da munição
 				Game.interactables.erase(offer)
 				drop_ammo(a)})
+
+
+## O que a missão pede no acampamento.
+func _goal() -> void:
+	match mission.get("goal", "dados"):
+		"dados":
+			Game.interactables.append({
+				"pos": DATA_POS, "radius": 2.2, "time": 3.0, "only": "", "label": "Copiar dados inimigos",
+				"action": Game.take_data,
+			})
+		"combustivel":
+			for d: Array in [[11, -34.5], [-10.5, -55], [9.5, -60.5]]:
+				_depot(warp(d[0], d[1]))
+		"refem":
+			hostage = Hostage.new()
+			hostage.position = DATA_POS + Vector3(0, 0.05, -0.2)
+			hostage.rotation.y = PI
+			add_child(hostage)
+			Game.interactables.append({"pos": DATA_POS, "radius": 2.0, "time": 2.0, "only": "", "label": "Soltar o pesquisador", "action": hostage.release})
+
+
+## Tambores de combustível: explodem todos juntos, com a carga ou com tiro.
+func _depot(pos: Vector3) -> void:
+	var depot := {"pos": pos, "burnt": false, "armed": false, "recs": []}
+	Game.depots.append(depot)
+	for i in 5:
+		var at := pos + Vector3(cos(i * 1.257), 0, sin(i * 1.257)) * (0.72 if i else 0.0)
+		var s := BoxShape3D.new()
+		s.size = Vector3(0.60, 0.90, 0.60)
+		var rec := breaks.add("barril", _collider(s, at + Vector3.UP * 0.45), at, 0.3, {"node": _prop("barril", at, i * 1.1), "model": "barril"})
+		rec.on_break = func() -> void: _blow.call_deferred(depot)
+		depot.recs.append(rec)
+	Game.covers.append(Vector3(pos.x, 1.1, pos.z))
+	depot.offer = {"pos": pos, "radius": 2.6, "time": 2.0, "only": "", "label": "Armar carga explosiva", "action": func() -> void:
+		depot.armed = true
+		Game.say("Carga armada: 8 segundos. Afastem-se!", 4.0)
+		for t in 8: # apita cada vez mais perto
+			get_tree().create_timer(float(t), false).timeout.connect(func() -> void:
+				if not depot.burnt:
+					Sfx.play_at("click", pos, 2.0 + t))
+		get_tree().create_timer(8.0, false).timeout.connect(_blow.bind(depot))}
+	Game.interactables.append(depot.offer)
+
+
+func _blow(depot: Dictionary) -> void:
+	if depot.burnt:
+		return
+	depot.burnt = true
+	Game.interactables.erase(depot.offer)
+	Game.explode(depot.pos + Vector3.UP * 0.5, 7.0, 130.0)
+	for rec: Dictionary in depot.recs:
+		if not rec.get("broken", false):
+			breaks.hurt(rec, 99999.0, Vector3.UP, rec.pos + Vector3.UP * 0.4)
+	_campfire(depot.pos + Vector3.UP * 0.05).scale = Vector3.ONE * 2.2 # o combustível continua queimando
+	Game.depot_burnt()
+
+
+## Chuva em volta da câmera.
+func _rainfall() -> void:
+	var m := ParticleProcessMaterial.new()
+	m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	m.emission_box_extents = Vector3(13, 1, 13)
+	m.direction = Vector3(0.08, -1, 0.04)
+	m.spread = 2.0
+	m.initial_velocity_min = 15.0
+	m.initial_velocity_max = 19.0
+	m.gravity = Vector3.ZERO
+	var q := QuadMesh.new()
+	q.size = Vector2(0.009, 0.55)
+	var skin := StandardMaterial3D.new()
+	skin.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	skin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	skin.albedo_color = Color(0.72, 0.80, 0.84, 0.20)
+	skin.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	skin.disable_fog = true
+	skin.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA # some perto da câmera
+	skin.distance_fade_min_distance = 0.8
+	skin.distance_fade_max_distance = 4.0
+	q.material = skin
+	_rain = GPUParticles3D.new()
+	_rain.process_material = m
+	_rain.draw_pass_1 = q
+	_rain.amount = 1300
+	_rain.lifetime = 0.85
+	_rain.preprocess = 0.85
+	_rain.local_coords = false
+	_rain.visibility_aabb = AABB(Vector3(-15, -18, -15), Vector3(30, 22, 30))
+	_rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_rain)
+	Sfx.rain(true)
 
 
 var _fire_light: OmniLight3D
@@ -654,6 +815,8 @@ func _swap_lods() -> void:
 
 func _process(_delta: float) -> void:
 	_swap_lods()
+	if _rain and Game.camera:
+		_rain.global_position = Game.camera.eye() + Vector3.UP * 9.0 + Game.camera.look_dir() * 5.0
 	if _fire_light and is_instance_valid(_fire_light):
 		var t := Time.get_ticks_msec() * 0.001
 		_fire_light.light_energy = 2.3 + 0.45 * sin(t * 11.0) * sin(t * 7.3) + 0.3 * sin(t * 23.0)
@@ -1034,7 +1197,7 @@ func tree_species(all := false) -> Dictionary:
 ## Árvores em volta e na beira do acampamento: vistas de fora, as copas o escondem.
 func _camp_trees() -> Array[Vector2]:
 	var dice := RandomNumberGenerator.new()
-	dice.seed = 12
+	dice.seed = 12 + _seed()
 	var out: Array[Vector2] = []
 	for i in 400:
 		var a := dice.randf() * TAU
@@ -1054,7 +1217,7 @@ func _trees() -> void:
 	breaks.forest = forest
 	add_child(forest)
 	var dice := RandomNumberGenerator.new() # sorteio próprio das espécies
-	dice.seed = 8
+	dice.seed = 8 + _seed()
 	var placed: Array[Vector2] = []
 	placed.assign(_camp_trees())
 	var ring := placed.size()
@@ -1082,14 +1245,18 @@ func _trees() -> void:
 			p.y = (HALF_Z + rng.randf_range(0, 18)) * (1 if a == 2 else -1)
 		if p.y < 3.0 or p.y > 17.0:
 			placed.append(p)
+	var mix: Dictionary = mission.get("mix", {})
+	var total := 0.0
+	for k: String in breaks.species:
+		total += TREES[k].share * float(mix.get(k, 1.0))
 	var rooted := {} # espécie -> [lugar, raio] das que têm raiz à mostra
 	for i in placed.size():
 		var p := placed[i]
-		var pick := dice.randf() * 100.0
+		var pick := dice.randf() * total
 		var kind := ""
 		for k: String in breaks.species:
 			kind = k
-			pick -= TREES[k].share
+			pick -= TREES[k].share * float(mix.get(k, 1.0))
 			if pick < 0.0:
 				break
 		if kind == "antigo" and i < inside and path_dist(p) < 4.0: # tronco largo demais para a beira do rastro
@@ -1149,7 +1316,7 @@ func _slant(length: float) -> void:
 ## Sorteio próprio, para não mudar o lugar das árvores.
 func _landmarks() -> void:
 	var dice := RandomNumberGenerator.new()
-	dice.seed = 11
+	dice.seed = 11 + _seed()
 	var taken: Array[Vector3] = Game.covers.duplicate()
 	var leaves := _leaf_mat(Color(0.72, 0.76, 0.72), Color(0.45, 0.5, 0.2), 0.05) # a cor vem dos vértices
 	# modelo, quantos, distância mínima e máxima da trilha, raio ocupado
@@ -1242,6 +1409,9 @@ func _hiding_spots() -> void:
 		Vector2(-24, -38), Vector2(-22, -52), Vector2(24, -46), Vector2(8, -66), Vector2(-8, -64),
 		Vector2(-39, -14), Vector2(3, 50), Vector2(-9, 60), Vector2(13, 78),
 	]
+	for i in spots.size():
+		var at := warp(spots[i].x, spots[i].y)
+		spots[i] = Vector2(at.x, at.z)
 	var tries := 0
 	var ring := spots.size()
 	for i in 47: # cinturão em volta do acampamento, mais alto que uma pessoa
@@ -1277,11 +1447,14 @@ func _hiding_spots() -> void:
 func _sun_shafts() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/shaft.gdshader")
+	m.set_shader_parameter("power", CLIMAS[clima].shafts)
+	if CLIMAS[clima].shafts <= 0.0:
+		return
 	for i in 26:
 		var line: Array = PATHS[i % 3]
 		var k := rng.randi() % (line.size() - 1)
 		var p: Vector2 = (line[k] as Vector2).lerp(line[k + 1], rng.randf())
-		var n := _mesh(_cyl(0.6, 1.5, 19.0, 20), m, Vector3(p.x + rng.randf_range(-4, 4), 6.0, p.y), Vector3(deg_to_rad(-52), deg_to_rad(152), 0))
+		var n := _mesh(_cyl(0.6, 1.5, 19.0, 20), m, Vector3(p.x + rng.randf_range(-4, 4), 6.0, p.y), Vector3(deg_to_rad(-52), deg_to_rad(CLIMAS[clima].sun.y), 0))
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.visibility_range_end = 75.0
 
@@ -1353,18 +1526,42 @@ func _bake_navigation() -> void:
 	nm.agent_radius = 0.5
 	nm.agent_height = 1.75
 	nm.agent_max_climb = 0.25
-	nm.filter_baking_aabb = AABB(Vector3(-HALF_X + 2, -1, -HALF_Z + 2), Vector3(HALF_X * 2 - 4, 3 if Relief.grid.is_empty() else 8, HALF_Z * 2 - 4))
+	var flat := Relief.grid.is_empty()
+	nm.filter_baking_aabb = AABB(Vector3(-HALF_X + 2, -1.0 if flat else -2.6, -HALF_Z + 2), Vector3(HALF_X * 2 - 4, 3.0 if flat else 9.6, HALF_Z * 2 - 4))
 	nav.navigation_mesh = nm
 	nav.bake_navigation_mesh(false)
+	if not flat:
+		_split_river(nm)
 
 
-func spawn_enemy(pos: Vector3, route: Array[Vector3], gun := "") -> Enemy:
+## Passa o que fica debaixo d'água para outra região, mais cara: a IA atravessa o rio, mas
+## prefere a ponte quando ela está perto. As duas usam os mesmos vértices, então emendam.
+func _split_river(whole: NavigationMesh) -> void:
+	var dry := whole.duplicate() as NavigationMesh
+	var deep := whole.duplicate() as NavigationMesh
+	dry.clear_polygons()
+	deep.clear_polygons()
+	var vs := whole.get_vertices()
+	for i in whole.get_polygon_count():
+		var poly := whole.get_polygon(i)
+		var mid := Vector3.ZERO
+		for k in poly:
+			mid += vs[k] / poly.size()
+		(deep if mid.y < -0.6 and Relief.at(mid.x, mid.z) < Relief.WATER - 0.15 else dry).add_polygon(poly)
+	nav.navigation_mesh = dry
+	river = NavigationRegion3D.new()
+	river.travel_cost = 3.0
+	river.navigation_mesh = deep
+	add_child(river)
+
+
+func spawn_enemy(pos: Vector3, route: Array[Vector3], gun := "", look := "") -> Enemy:
 	var e := Enemy.new()
 	e.gun = gun
 	if _looks.is_empty(): # ninguém se repete até acabarem todas
 		_looks = Rig.FOES.duplicate()
 		_looks.shuffle()
-	e.look = _looks.pop_back()
+	e.look = look if look else String(_looks.pop_back())
 	e.route = route
 	e.position = Vector3(pos.x, maxf(pos.y, Relief.at(pos.x, pos.z) + 0.02), pos.z)
 	add_child(e)
@@ -1423,12 +1620,25 @@ func spawn_garrison() -> void:
 	sidearms.shuffle()
 	for i in routes.size():
 		var list: Array[Vector3] = []
-		list.assign(routes[i])
+		for p: Vector3 in routes[i]:
+			list.append(warp(p.x, p.z))
+		if mission.get("goal", "") == "chefe" and i == 9:
+			var boss := spawn_enemy(list[0], [list[0], warp(1.0, -47.5), warp(-7.0, -46.0)] as Array[Vector3], "fal", "colono")
+			boss.crown()
+			Game.boss = boss
+			continue
+		var elite: String = {6: "escolta", 9: "digital", 10: "digital", 11: "escolta"}.get(i, "") if mission.get("level", 1) >= 3 else ""
+		if elite: # nas missões difíceis, mercenários guardam o acampamento
+			_looks.erase(elite)
+			var e := spawn_enemy(list[0], list, ["mk18", "m16", "spas12", "m4"][i % 4], elite)
+			e.hp = 105.0
+			e.max_hp = 105.0
+			continue
 		spawn_enemy(list[0], list, sidearms.pop_back() if i in [7, 8, 9, 12] else _draw_gun())
 
 
 func spawn_reinforcements() -> void:
-	var far: Array[Vector3] = [Vector3(-58, 0, -92), Vector3(-50, 0, -60), Vector3(56, 0, -40), Vector3(20, 0, -98)]
+	var far: Array[Vector3] = [warp(-58, -92), warp(-50, -60), warp(56, -40), warp(20, -98)]
 	far.sort_custom(func(a: Vector3, b: Vector3) -> bool:
 		return Game.flat_dist(a, Game.player.global_position) > Game.flat_dist(b, Game.player.global_position))
 	for i in 5:

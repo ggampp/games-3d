@@ -4,6 +4,7 @@ extends Node
 func _ready() -> void:
 	Arsenal.file = "user://arsenal_teste.cfg" # não mexe na escolha de quem joga
 	DirAccess.remove_absolute(Arsenal.file)
+	(load("res://scripts/main.gd") as GDScript).set("mode", "missao") # sem passar pela base
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await wait(0.3)

@@ -50,7 +50,7 @@ func kick(deg: float) -> void:
 func _process(delta: float) -> void:
 	if Game.player == null:
 		return
-	var aim := Input.is_action_pressed("aim") and Game.player.active() and Game.phase != Game.Phase.ENDED
+	var aim := Input.is_action_pressed("aim") and Game.player.active() and Game.phase not in [Game.Phase.ENDED, Game.Phase.BASE]
 	global_position = global_position.lerp(_pivot(), 1.0 - exp(-delta * 16.0))
 	var k := 1.0 - exp(-delta * 12.0)
 	pitch = minf(0.9, pitch + _kick * k)
@@ -61,6 +61,9 @@ func _process(delta: float) -> void:
 	var big := Game.player.id == "pesado" # a mochila ocupa mais tela
 	arm.position.x = lerpf(arm.position.x, (0.5 if aim else 0.62) * (1.5 if big else 1.0), k)
 	arm.spring_length = lerpf(arm.spring_length, (1.35 if aim else 3.0) * (1.3 if big else 1.0), k)
+	if Relief.grid and absf(global_position.z - 10.0) < 9.0 and pitch > 0.0: # olhando para cima, não mergulha no rio
+		var above := global_position.y - Relief.WATER - 0.18
+		arm.spring_length = minf(arm.spring_length, maxf(0.5, above / sin(maxf(pitch, 0.01))))
 	cam.fov = lerpf(cam.fov, (26.0 if scout else 48.0) if aim else 68.0, k)
 
 

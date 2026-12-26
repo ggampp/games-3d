@@ -86,6 +86,11 @@ Com o executável de console do Godot, nesta pasta. Acrescente `--audio-driver D
 - Braços e mãos nas armas, de quatro lados: `--path . res://tests/maos.tscn` (com `-- lider perto`, só as mãos do Líder; em `scripts/rig.gd`, `FRONT` afasta o pulso do colete e `ELBOWS` abre os cotovelos)
 - Recarga de cada arma, quadro a quadro: `--path . res://tests/recarga.tscn` (com `-- fuzil glock`, só essas; o gesto está em `scripts/reload.gd`)
 - Troca de armas, quadro a quadro: `--path . res://tests/saque.tscn -- lider batedora pesado` (com `parado`, sem mirar; com `posturas`, a outra arma no corpo correndo, agachado e caído). O gesto, a bandoleira e o coldre estão em `scripts/carry.gd`
+- Regras em três partes, para rodar ao mesmo tempo: `res://tests/playtest.tscn -- corpos`, `-- jogo` e `-- quebra` (sem nada, todas). O robô joga qualquer missão com `-- bot 1 missao=3`
+- Base e mapa: `--path . res://tests/base.tscn`. Missões: `--path . res://tests/missoes.tscn -- 2` (fotos, caminhos, objetivo e FPS da segunda)
+- Ver qualquer GLB do disco: `--path . res://tests/olhar.tscn -- lado=900 arquivo.glb`
+- Rio a pé: `--path . res://tests/rio.tscn` atravessa andando, fotografa, luta dentro d'água e mede o quadro. A água segura o passo, impede de correr e agachar, faz barulho e molha a roupa (`_water` em `scripts/soldier.gd`). A IA prefere a ponte quando está perto: `river.travel_cost` em `scripts/world.gd`
+- Arsenal: `--path . res://tests/arsenal.tscn` mostra cada personagem e testa os cliques. O avatar em 3D está em `scripts/stage.gd`; o fundo é `art/arsenal_fundo.webp`, tirado com `res://tests/fundo.tscn`
 - Tiro de joelho no chão: `--path . res://tests/joelho.tscn -- lider russo` (com `maos`, as mãos na pistola de perto)
 - Personagens na sombra e ao sol: `--path . res://tests/luz.tscn` (com `-- variantes`, compara tons). A luz do corpo está em `shaders/corpo.gdshader`: `tone` escurece ou clareia, `wash` tira cor
 - Campo de tiro: fotos com `--path . res://tests/campo.tscn`; troca de fase com teclas reais e FPS com `--path . res://tests/troca.tscn`
@@ -98,3 +103,14 @@ Com o executável de console do Godot, nesta pasta. Acrescente `--audio-driver D
 - Custo de cada parte do cenário, na mesma cena: `--path . res://tests/custo.tscn`
 - FPS com inimigos em pé, caindo, deitados, em tiroteio e com o cenário quebrando: `--path . res://tests/fps.tscn` (com `-- limite`, a 60 quadros como no jogo)
 - Fotos e desempenho: `--path . res://tests/shots.tscn` (com `-- 3_ponte 6c_mesa`, só essas vistas)
+
+## Base e missões
+
+O jogo começa na Base Harpia (`scripts/base.gd`), perto de Manaus. Na mesa do mapa ou no helicóptero, E abre o mapa da Amazônia (`scripts/amazonia.gd`, com rios e fronteiras em longitude e latitude aproximadas). A bancada abre o arsenal e o portão leva ao campo de tiro.
+
+Cada missão é uma ficha em `scripts/missions.gd`: lugar, traçado (`lay`), semente do terreno, clima e objetivo. Para criar outra, copie uma ficha e mude os valores; os climas estão em `World.CLIMAS`. O melhor tempo de cada uma fica em `user://progresso.cfg`.
+
+- Alto Rio Negro, neblina: copiar os dados
+- Médio Tapajós, sol: queimar três depósitos de combustível do garimpo, com carga ou a tiros
+- Vale do Javari, noite: libertar o pesquisador e levá-lo até a clareira. Eles enxergam menos
+- Rio Madeira, chuva: neutralizar o chefe. Eles ouvem menos

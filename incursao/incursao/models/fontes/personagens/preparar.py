@@ -4,7 +4,7 @@ Ossos sem rotação própria, nomes Mixamo, até 4 pesos por vértice, cor e rel
 import sys,os,json,struct,io,argparse
 import numpy as np
 from PIL import Image
-ap=argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('out'); ap.add_argument('--relevo'); ap.add_argument('--bracadeira',action='store_true'); ap.add_argument('--cor',type=int,default=2048); ap.add_argument('--n',type=int,default=1024); ap.add_argument('--ombro',type=float,default=0,help='sobe a junta do ombro, em metros'); A=ap.parse_args()
+ap=argparse.ArgumentParser(); ap.add_argument('src'); ap.add_argument('out'); ap.add_argument('--relevo'); ap.add_argument('--bracadeira',action='store_true'); ap.add_argument('--cor',type=int,default=2048); ap.add_argument('--n',type=int,default=1024); ap.add_argument('--ombro',type=float,default=0,help='sobe a junta do ombro, em metros'); ap.add_argument('--tom',help='saturação,R,G,B: puxa a cor da roupa inteira'); ap.add_argument('--emblema',help='x0,x1,y0,y1 no peito, em frações da altura: pinta a bandeira do Brasil ali'); ap.add_argument('--apaga',help='mesma medida: cobre o que houver ali com a cor do tecido em volta'); A=ap.parse_args()
 T={5120:'i1',5121:'u1',5122:'<i2',5123:'<u2',5125:'<u4',5126:'<f4'}; N={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4,'MAT4':16}
 class G:
     def __init__(s,p):
@@ -85,6 +85,23 @@ if A.bracadeira: # faixa vermelha em volta dos dois braços, pintada na textura
             l0=((u[1,1]-u[2,1])*(X-u[2,0])+(u[2,0]-u[1,0])*(Y-u[2,1]))/den; l1=((u[2,1]-u[0,1])*(X-u[2,0])+(u[0,0]-u[2,0])*(Y-u[2,1]))/den; l2=1-l0-l1; ins=(l0>-.2)&(l1>-.2)&(l2>-.2); z=l0*t[0]+l1*t[1]+l2*t[2]; on=ins&(z>.42)&(z<.66)
             band[(Y[on]).astype(int)%S,(X[on]).astype(int)%S]=1
     lum=(c@[.3,.59,.11])[...,None]; r=np.clip(lum*.75+.22,0,1)*np.array([.86,.09,.06]); c=c*(1-band[...,None])+r*band[...,None]; print('braçadeira %.3f'%band.mean(),end=' ')
+def peito(faixa): # pontos da textura numa região do peito: (linha, coluna, x de 0 a 1, y de 0 a 1)
+    x0,x1,y0,y1=[float(t)*(hi[1]-lo[1]) for t in faixa.split(',')]; out=[]
+    f=v[ix]; m=f.mean(1); fn=np.cross(f[:,1]-f[:,0],f[:,2]-f[:,0]); on=(m[:,2]>0)&(f[:,:,0].max(1)>x0)&(f[:,:,0].min(1)<x1)&(f[:,:,1].max(1)>y0)&(f[:,:,1].min(1)<y1)&(np.abs(fn[:,2])>.5*np.linalg.norm(fn,axis=1))
+    for tri in ix[on]:
+        u=uv[tri]*S; a0,b0=np.floor(u.min(0)).astype(int)-1; a1,b1=np.ceil(u.max(0)).astype(int)+2; X,Y=np.meshgrid(np.arange(a0,a1)+.5,np.arange(b0,b1)+.5); den=(u[1,1]-u[2,1])*(u[0,0]-u[2,0])+(u[2,0]-u[1,0])*(u[0,1]-u[2,1])
+        if abs(den)<1e-9: continue
+        l0=((u[1,1]-u[2,1])*(X-u[2,0])+(u[2,0]-u[1,0])*(Y-u[2,1]))/den; l1=((u[2,1]-u[0,1])*(X-u[2,0])+(u[0,0]-u[2,0])*(Y-u[2,1]))/den; l2=1-l0-l1; q=l0[...,None]*v[tri[0]]+l1[...,None]*v[tri[1]]+l2[...,None]*v[tri[2]]
+        k=(l0>-.1)&(l1>-.1)&(l2>-.1)&(q[...,0]>x0)&(q[...,0]<x1)&(q[...,1]>y0)&(q[...,1]<y1); out.append(np.stack([Y[k].astype(int)%S,X[k].astype(int)%S,(q[...,0][k]-x0)/(x1-x0),(q[...,1][k]-y0)/(y1-y0)],1))
+    return np.vstack(out)
+if A.tom:
+    sat,r_,g_,b_=[float(t) for t in A.tom.split(',')]; lum=(c@[.3,.59,.11])[...,None]; pele=((c[...,0]>c[...,1]*1.22)&(c[...,1]>c[...,2]*1.05)&(c[...,0]>.45)&(c[...,2]>.28))[...,None]; c=np.where(pele,c*.72,(lum+(c-lum)*sat)*np.array([r_,g_,b_])).clip(0,1)
+if A.apaga or A.emblema:
+    q=peito(A.apaga or A.emblema); i,j=q[:,0].astype(int),q[:,1].astype(int); lum=(c[i,j]@[.3,.59,.11])[:,None]
+    if A.emblema: # verde, losango, círculo; a trama do tecido continua por baixo
+        x,y=(q[:,2]-.5)*20,(q[:,3]-.5)*14; cor=np.tile([.02,.36,.14],(len(q),1)); cor[np.abs(x)/8.3+np.abs(y)/5.3<1]=[.86,.66,.05]; cor[np.hypot(x,y)<3.5]=[.05,.12,.40]; c[i,j]=cor*(.72+.5*lum)
+    else: base=np.median(c[i,j],0); c[i,j]=base*(.85+.3*(lum-lum.mean()))
+    print('peito',len(q),'pontos',end=' | ')
 def jpg(im,q=92): f=io.BytesIO(); im.save(f,'JPEG',quality=q); return f.getvalue()
 ims=[('cor',jpg(Image.fromarray((c.clip(0,1)*255).astype('u1'))))]
 if nor: ims.append(('relevo',jpg(nor.resize((A.n,A.n),Image.LANCZOS),94)))

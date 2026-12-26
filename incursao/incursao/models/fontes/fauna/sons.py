@@ -3,6 +3,7 @@ Uso: python sons.py pasta_de_trabalho [nome ...]     A chave vem de ELEVENLABS_A
 import os,sys,json,subprocess,urllib.request,urllib.error
 from concurrent.futures import ThreadPoolExecutor
 AQUI=os.path.dirname(os.path.abspath(__file__)); SONS=os.path.join(AQUI,'..','..','..','sons'); T=sys.argv[1]; SO=sys.argv[2:]; os.makedirs(T,exist_ok=True)
+AGUA=' Isolated close field recording, dry, no music, no voice, no background.'
 LIMPO=' Isolated close field recording, single animal, no background noise, no music, no human voice.'
 # nome: [(segundos, o que gravar), ...]; "~" no fim do nome = fundo contínuo, sem emenda
 SONS_={
@@ -25,13 +26,15 @@ SONS_={
  'asas':[(1.0,'Small bird taking off, quick light wing flutter'),(1.2,'Several small birds bursting out of a tree, fluttering wings'),(1.0,'Medium bird taking flight, soft feather flapping')],
  'asas_grandes':[(2.0,'Four slow heavy wing flaps of a huge bird, feathery whoosh, whoosh, whoosh, whoosh'),(1.6,'Pigeon-sized bird flapping its wings hard while flying past, feathers beating the air, five beats')],
  'folhagem':[(1.0,'Small animal running through dry leaves, quick rustle'),(1.2,'Branches shaking and leaves rustling as a monkey jumps between trees'),(0.9,'Bush leaves brushed aside, short rustle')],
+ 'agua':[(1.1,'One slow step of a person wading in knee-deep river water, soft slosh'),(1.1,'Leg pushing through waist-deep water, single gentle swoosh and drip'),(1.2,'Person wading in a stream, one step, water swirling')],
+ 'mergulho':[(1.4,'Person jumping from a low bank into waist-deep water, one splash'),(1.3,'Heavy boot stepping hard into a river, big splash with droplets')],
  'mata~':[(22.0,'Amazon rainforest daytime ambience, dense insects and cicadas, distant birds, light wind in the canopy, no water, no thunder, immersive, seamless loop')],
  'rio~':[(12.0,'Calm jungle river flowing gently between rocks, soft water burble, seamless loop')],
 }
 def um(nome,i,seg,texto):
     laco=nome.endswith('~'); nome=nome.rstrip('~'); mp3=f'{T}/{nome}_{i}.mp3'; ogg=os.path.join(SONS,f'{nome}_{i}.ogg')
     if not os.path.exists(mp3):
-        corpo={'text':texto+('' if laco else LIMPO),'duration_seconds':seg,'prompt_influence':0.55,'model_id':'eleven_text_to_sound_v2'}
+        corpo={'text':texto+('' if laco else AGUA if nome in ('agua','mergulho') else LIMPO),'duration_seconds':seg,'prompt_influence':0.55,'model_id':'eleven_text_to_sound_v2'}
         if laco: corpo['loop']=True
         r=urllib.request.Request('https://api.elevenlabs.io/v1/sound-generation?output_format=mp3_44100_128',data=json.dumps(corpo).encode(),headers={'xi-api-key':os.environ['ELEVENLABS_API_KEY'],'Content-Type':'application/json'})
         try: d=urllib.request.urlopen(r,timeout=120).read()
