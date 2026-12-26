@@ -3,11 +3,11 @@ extends World
 ## Base Harpia: uma clareira na mata, ao norte de Manaus, onde a equipe escolhe a missão.
 ## Os postos (mapa, armas, campo de tiro, helicóptero) são interações que nunca se gastam.
 
-const R := 25.0 ## raio da área cercada
+const R := 33.0 ## raio da área cercada
 const TABLE := Vector3(0, 0, -7.5)
 const ARMORY := Vector3(-13, 0, -3)
 const PAD := Vector3(14.5, 0, -5)
-const GATE := Vector3(-15.5, 0, 12.5)
+const GATE := Vector3(-19.5, 0, 21.5)
 const PAD_R := 6.6
 const PAD_YAW := 0.42 ## a porta fica virada para o pátio
 
@@ -15,6 +15,7 @@ static var returning := false ## voltando de uma missão: a equipe começa ao la
 
 var main: Node ## quem abre as telas
 var _flag: MeshInstance3D
+var _seated := [] ## [aparência, lugar, rumo, altura do assento]
 
 
 func build() -> void:
@@ -32,6 +33,9 @@ func build() -> void:
 	_helipad()
 	_range_gate()
 	_quarters()
+	_mess()
+	_garage()
+	_walkways()
 	_bake_navigation()
 
 
@@ -65,9 +69,12 @@ func _is_clear(x: float, z: float, path_gap: float, _extra := 0.0) -> bool:
 func spawn_garrison() -> void:
 	for g: Array in [
 			["capitao", "mk18", "Capitão Moura", 2.5, [Vector3(-2.3, 0, -6.6)]],
-			["guarnicao", "m4", "", 0.0, [Vector3(-3, 0, 19), Vector3(-17, 0, 7.5), Vector3(-10, 0, 14.5)]],
-			["guarnicao", "m16", "", 0.0, [Vector3(5, 0, 18.5), Vector3(20, 0, 4), Vector3(8, 0, 4.5)]],
+			["guarnicao", "m4", "", 0.0, [Vector3(-3, 0, 26), Vector3(-16, 0, 13), Vector3(-10, 0, 15.5)]],
+			["guarnicao", "m16", "", 0.0, [Vector3(5, 0, 25), Vector3(24, 0, 3), Vector3(8, 0, 6)]],
+			["guarnicao", "m4", "", 0.0, [Vector3(-16.5, 0, -14), Vector3(-7, 0, -13), Vector3(8, 0, -14), Vector3(-6, 0, -1)]],
 			["guarnicao", "", "", -1.5, [Vector3(-15.2, 0, -4.4)]],
+			["guarnicao", "", "", 0.5, [Vector3(13.6, 0, 17.6)]], # mecânico
+			["capitao", "", "Tenente Prado", 2.9, [Vector3(-8.4, 0, -17.9)]], # enfermaria
 			["guarnicao", "m4", "", 2.6, [Vector3(10.0, 0, 1.8)]]]:
 		var n := Guard.new()
 		n.look = g[0]
@@ -76,6 +83,15 @@ func spawn_garrison() -> void:
 		n.facing = g[3]
 		n.route.assign(g[4])
 		n.position = g[4][0] + Vector3.UP * 0.05
+		add_child(n)
+	for g: Array in _seated: # no refeitório e em volta da fogueira
+		var n := Guard.new()
+		n.look = g[0]
+		n.gun = ""
+		n.facing = g[2]
+		n.bench = g[3]
+		n.route.assign([g[1]])
+		n.position = g[1]
 		add_child(n)
 
 
@@ -113,11 +129,8 @@ func _awning(at: Vector3, size: Vector2, high: float, tone: Color) -> void:
 
 ## Tenda de comando e, na frente dela, a mesa com o mapa da região.
 func _command() -> void:
-	_shelter("tenda", Vector3(0, 0, -16.5), 0.0, [
-		[Vector3(6.8, 2, 0.3), Vector3(0, 1, -3.3)], [Vector3(0.3, 2, 6.8), Vector3(-3.35, 1, 0)], [Vector3(0.3, 2, 6.8), Vector3(3.35, 1, 0)],
-		[Vector3(2.6, 2, 0.3), Vector3(-2.1, 1, 3.3)], [Vector3(2.6, 2, 0.3), Vector3(2.1, 1, 3.3)]])
-	_prop("mesa_radio", Vector3(0, 0, -18.3))
-	_lamp(Vector3(0, 2.3, -16.5), 7.0)
+	_tent("tenda_camuflada", Vector3(0, 0, -18.0), 0.0, 1.8)
+	_lamp(Vector3(0, 2.4, -17.6), 6.5)
 	_awning(TABLE, Vector2(5.4, 4.2), 2.65, Color(0.58, 0.68, 0.46))
 	var wood := mat(Color(0.30, 0.21, 0.13))
 	_mesh(_box_mesh(Vector3(2.9, 0.07, 1.75)), wood, TABLE + Vector3.UP * 0.86)
@@ -158,6 +171,44 @@ func _command() -> void:
 	_collider(pc, pole + Vector3.UP * 2.0)
 
 
+const OPEN := {"tenda_camuflada": Vector2(6.4, 4.1), "alojamento": Vector2(6.6, 6.4), "tenda_lona": Vector2(5.0, 6.0), "pavilhao": Vector2(8.0, 5.8)}
+
+
+## Tenda em que se entra, com a porta em +Z; `door` é a largura dela.
+func _tent(id: String, at: Vector3, yaw: float, door: float) -> void:
+	var z: Vector2 = OPEN[id]
+	var walls := [[Vector3(z.x, 2, 0.3), Vector3(0, 1, -z.y * 0.5)], [Vector3(0.3, 2, z.y), Vector3(-z.x * 0.5, 1, 0)], [Vector3(0.3, 2, z.y), Vector3(z.x * 0.5, 1, 0)]]
+	var side := (z.x - door) * 0.5
+	if side > 0.3:
+		for s: float in [-1.0, 1.0]:
+			walls.append([Vector3(side, 2, 0.3), Vector3(s * (door + side) * 0.5, 1, z.y * 0.5)])
+	_shelter(id, at, yaw, walls, {"half": Vector3(z.x * 0.5 + 0.35, 9, z.y * 0.5 + 0.35)})
+
+
+## Põe um objeto no espaço de uma tenda ou mesa: `off` é relativo a `at`, girado por `yaw`.
+func _inside(id: String, at: Vector3, yaw: float, off: Vector3, turn := 0.0) -> Node3D:
+	var p := at + off.rotated(Vector3.UP, yaw)
+	if GEAR.has(id) and off.y == 0.0:
+		_gear(id, p, yaw + turn)
+	else:
+		_prop(id, p, yaw + turn)
+	return _last_prop
+
+
+## Lampião aceso; a luz de verdade fica só nas tendas, que é o que pesa.
+func _lantern(at: Vector3) -> void:
+	_prop("lampiao", at, at.x * 2.0)
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.albedo_color = Color(2.6, 1.7, 0.75)
+	var flame := SphereMesh.new()
+	flame.radius = 0.035
+	flame.height = 0.10
+	flame.radial_segments = 8
+	flame.rings = 4
+	_mesh(flame, glow, at + Vector3.UP * 0.19).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 ## Bancada com as armas da equipe à mostra.
 func _armory() -> void:
 	_awning(ARMORY, Vector2(4.2, 5.4), 2.6, Color(0.52, 0.62, 0.42))
@@ -177,6 +228,11 @@ func _armory() -> void:
 		_block("caixa", Vector3(1.08, 1.1, 1.08), ARMORY + Vector3(c[0], 0, c[1]), c[2])
 	_prop("caixa_municao", ARMORY + Vector3(-1.9, 0, 0.2), 0.4)
 	_prop("caixa_municao", ARMORY + Vector3(-1.95, 0, -0.75), 1.5)
+	# depósito, atrás das bancadas
+	for g: Array in [["suprimentos", -18.4, -6.2, 1.57], ["estante", -18.5, -2.2, 1.57], ["bau_municao", -18.0, 0.6, 1.75], ["caixa_reforcada", -18.8, -9.4, 0.2], ["caixa_metal", -17.3, -9.0, 0.6], ["caixa_reforcada", -17.8, 2.6, 0.9]]:
+		_gear(g[0], Vector3(g[1], 0, g[2]), g[3])
+	for b: Array in [[-17.3, 0.62, -9.0, 0.3], [-18.8, 0.86, -9.5, 1.2], [-18.6, 0.86, -9.0, 0.4], [-13.2, 0.80, -0.6, 0.2]]:
+		_prop("caixa_balas", Vector3(b[0], b[1], b[2]), b[3])
 	_lamp(ARMORY + Vector3(0, 2.3, 0), 5.0).light_energy = 1.3
 	_post(ARMORY + Vector3(0.6, 0, 0), 2.7, "Escolher as armas", "Arsenal", func() -> void: main.open_arsenal())
 
@@ -217,7 +273,7 @@ func _range_gate() -> void:
 		_mesh(_box_mesh(Vector3(0.16, 2.9, 0.16)), wood, GATE + Vector3(sx, 1.45, 0).rotated(Vector3.UP, 0.9))
 	_mesh(_box_mesh(Vector3(3.5, 0.62, 0.08)), wood, GATE + Vector3.UP * 2.65, Vector3(0, 0.9, 0))
 	_sign("CAMPO DE TIRO", GATE + Vector3(0, 2.65, 0.05).rotated(Vector3.UP, 0.9), 0.9, 96)
-	_prop("manequim", GATE + Vector3(-2.6, 0, 0.4), 2.2)
+	_prop("manequim", GATE + Vector3(-2.4, 0, 0.9), 2.2)
 	_prop("pneus", GATE + Vector3(1.9, 0, 2.0), 0.3)
 	_post(GATE, 2.6, "Ir para o campo de tiro", "Campo de tiro", func() -> void: main.go("campo"))
 
@@ -242,23 +298,23 @@ func _fence() -> void:
 	var stakes: Array[Transform3D] = []
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 5
-	var n := 210
+	var n := 276
 	for i in n:
 		var a := TAU * i / n
-		if absf(angle_difference(a, PI / 2)) < 0.13: # portão ao sul
+		if absf(angle_difference(a, PI / 2)) < 0.10: # portão ao sul
 			continue
 		var h := dice.randf_range(1.9, 2.35)
 		stakes.append(Transform3D(Basis(Vector3.UP, dice.randf() * TAU) * Basis(Vector3.RIGHT, dice.randf_range(-0.04, 0.04)) * Basis.from_scale(Vector3(1, h, 1)), Vector3(cos(a), 0, sin(a)) * (R - 0.6) + Vector3.UP * h * 0.5))
 	_scatter(_cyl(0.035, 0.085, 1.0, 6), wood, stakes, 90.0, true)
-	for i in 40: # a cerca e o portão seguram todo mundo dentro
-		var a := TAU * i / 40.0
+	for i in 52: # a cerca e o portão seguram todo mundo dentro
+		var a := TAU * i / 52.0
 		var s := BoxShape3D.new()
 		s.size = Vector3(4.1, 6, 0.3)
 		_collider(s, Vector3(cos(a), 0, sin(a)) * (R - 0.7) + Vector3.UP * 2.0, PI / 2 - a, Game.L_BARRIER)
 	for b: Array in [[-4.6, R - 2.4, 0.25], [4.6, R - 2.4, -0.25]]:
 		_block("sacos", Vector3(3.9, 1.0, 0.8), Vector3(b[0], 0, b[1]), b[2])
 	_mesh(_box_mesh(Vector3(6.2, 0.12, 0.12)), mat(Color(0.75, 0.70, 0.60)), Vector3(0, 1.05, R - 0.9))
-	for t: Vector3 in [Vector3(-17.5, 0, -13.5), Vector3(17.0, 0, 13.0)]:
+	for t: Vector3 in [Vector3(-19.5, 0, -23.5), Vector3(25.5, 0, 16.5)]:
 		_tower(t)
 
 
@@ -280,16 +336,37 @@ func _tower(at: Vector3) -> void:
 	_collider(s, at + Vector3.UP * 2.0)
 
 
-## Barracas, jipes e a fogueira em volta da qual a equipe espera.
+## Alojamento com beliches, enfermaria, barracas e a fogueira em volta da qual a equipe espera.
 func _quarters() -> void:
-	for t: Array in [[-10.5, -14.5, 0.55], [10.2, -17.0, -0.45], [-19.0, 3.0, 1.45]]:
-		_shelter("barraca", Vector3(t[0], 0, t[1]), t[2], BARRACA)
-	_block("jipe", Vector3(1.75, 1.45, 3.9), Vector3(9.5, 0, 11.5), 0.7, false)
-	_block("utilitario", Vector3(1.75, 1.8, 4.1), Vector3(13.2, 0, 8.4), 0.95, false)
-	park("quadri_areia", Vector3(5.2, 0, 11.6), 0.35)
-	park("moto", Vector3(3.4, 0, 13.4), 0.2)
-	for c: Array in [[3.6, -5.6, 0.3], [4.3, -6.6, 0.9], [-4.6, -10.8, 0.1]]:
-		_block("caixa", Vector3(1.08, 1.1, 1.08), Vector3(c[0], 0, c[1]), c[2], false)
+	var bunk := Vector3(-22.0, 0, -13.0)
+	var by := 1.04
+	_tent("alojamento", bunk, by, 2.1)
+	for b: Array in [["beliche", -2.35, -1.7], ["beliche", -2.35, 0.7], ["beliche", 2.35, -1.7], ["cama_ferro", 2.35, 0.7]]:
+		_inside(b[0], bunk, by, Vector3(b[1], 0, b[2]), PI / 2 if b[1] < 0.0 else -PI / 2)
+	_inside("caixa_metal", bunk, by, Vector3(0.0, 0, -2.5), 0.2)
+	_lantern(bunk + Vector3(0.0, 0.62, -2.5).rotated(Vector3.UP, by))
+	_lamp(bunk + Vector3(0, 2.4, 0), 5.5).light_energy = 1.3
+	var ward := Vector3(-10.0, 0, -22.0)
+	var wy := 0.43
+	_tent("tenda_lona", ward, wy, 1.9)
+	_inside("estante_lab", ward, wy, Vector3(-1.1, 0, -2.4))
+	_inside("cama_ferro", ward, wy, Vector3(1.75, 0, -1.4), -PI / 2)
+	_inside("cama_ferro", ward, wy, Vector3(1.75, 0, 0.9), -PI / 2)
+	_lamp(ward + Vector3(0, 2.3, 0), 5.0).light_energy = 1.4
+	var red := mat(Color(0.62, 0.07, 0.05), 0.8)
+	var cross := ward + Vector3(2.9, 0, 3.7).rotated(Vector3.UP, wy)
+	_mesh(_cyl(0.04, 0.05, 2.0, 8), mat(Color(0.27, 0.19, 0.12)), cross + Vector3.UP)
+	_mesh(_box_mesh(Vector3(0.72, 0.72, 0.05)), mat(Color(0.78, 0.76, 0.68)), cross + Vector3.UP * 1.9, Vector3(0, wy, 0))
+	for k: Vector3 in [Vector3(0.48, 0.15, 0.07), Vector3(0.15, 0.48, 0.07)]:
+		_mesh(_box_mesh(k), red, cross + Vector3.UP * 1.9, Vector3(0, wy, 0))
+	for t: Array in [["barraca", 11.0, -22.0, -0.45], ["barraca_domo", 19.5, -20.0, -0.75], ["barraca_pau", -12.0, 23.5, 2.7], ["barraca_remendada", -7.0, 26.0, 2.9]]:
+		_shelter(t[0], Vector3(t[1], 0, t[2]), t[3], [[TENTS[t[0]], Vector3(0, 1, 0)]])
+	for c: Array in [["caixa", 3.6, -5.6, 0.3], ["caixa", 4.3, -6.6, 0.9], ["caixa", -4.6, -10.8, 0.1]]:
+		_block(c[0], Vector3(1.08, 1.1, 1.08), Vector3(c[1], 0, c[2]), c[3], false)
+	_prop("kit_expedicao", Vector3(14.6, 0, -19.4), 0.8)
+	_prop("kit_trilha", Vector3(-9.6, 0, 22.3), 0.4)
+	_prop("corda_rolo", Vector3(7.8, 0, -4.2), 0.4)
+	_prop("corda_rolo", Vector3(-15.4, 0, 0.9), 1.4)
 	_prop("botijao", Vector3(-7.4, 0, 9.2), 0.3)
 	var fire := Vector3(-6.0, 0, 6.6)
 	_prop("fogueira", fire)
@@ -301,7 +378,95 @@ func _quarters() -> void:
 	for l: Array in [[-6.4, 9.0, 0.1], [-8.6, 5.8, 1.35]]:
 		_block("tronco", Vector3(2.4, 0.7, 0.8), Vector3(l[0], 0, l[1]), l[2], false)
 		_last_prop.scale = Vector3(1.25, 0.8, 0.8)
-	_sign("BASE HARPIA", Vector3(0, 2.72, -13.05), 0.0, 120)
+	_seated.append(["guarnicao", Vector3(-8.35, 0, 6.3), -1.75, 0.52])
+	var post := mat(Color(0.27, 0.19, 0.12))
+	for sx: float in [-1.85, 1.85]:
+		_mesh(_box_mesh(Vector3(0.14, 3.2, 0.14)), post, Vector3(sx, 1.6, -13.4))
+	_mesh(_box_mesh(Vector3(4.1, 0.72, 0.08)), post, Vector3(0, 2.85, -13.4))
+	_sign("BASE HARPIA", Vector3(0, 2.85, -13.35), 0.0, 120)
+	_tank(Vector3(25.0, 0, -13.0))
+
+
+## Caixa-d'água sobre uma torre baixa.
+func _tank(at: Vector3) -> void:
+	var wood := mat(Color(0.27, 0.19, 0.12))
+	for sx: float in [-0.9, 0.9]:
+		for sz: float in [-0.9, 0.9]:
+			_mesh(_cyl(0.08, 0.10, 3.6, 8), wood, at + Vector3(sx, 1.8, sz))
+		_mesh(_box_mesh(Vector3(0.06, 2.6, 0.06)), wood, at + Vector3(sx, 1.5, 0), Vector3(0.75, 0, 0))
+	_mesh(_box_mesh(Vector3(2.3, 0.12, 2.3)), wood, at + Vector3.UP * 3.6)
+	var tin := mat(Color(0.36, 0.40, 0.34), 0.55, 0.3)
+	_mesh(_cyl(1.0, 1.0, 1.5, 24), tin, at + Vector3.UP * 4.4)
+	_mesh(_cyl(0.12, 1.05, 0.35, 24), tin, at + Vector3.UP * 5.3)
+	for y: float in [3.9, 4.4, 4.9]:
+		_mesh(_cyl(1.025, 1.025, 0.05, 24), mat(Color(0.22, 0.22, 0.20), 0.5, 0.4), at + Vector3.UP * y)
+	var s := BoxShape3D.new()
+	s.size = Vector3(2.0, 3.6, 2.0)
+	_collider(s, at + Vector3.UP * 1.8)
+
+
+## Refeitório: mesas compridas debaixo do pavilhão, com gente comendo.
+func _mess() -> void:
+	var at := Vector3(-24.5, 0, 6.5)
+	var yaw := 1.75
+	_tent("pavilhao", at, yaw, 7.9)
+	_lamp(at + Vector3(0, 2.5, 0), 6.5).light_energy = 1.5
+	var wood := mat(Color(0.19, 0.145, 0.10), 0.95)
+	for z: float in [-1.55, 1.15]:
+		for sx: float in [-1.0, 1.0]:
+			var c := at + Vector3(sx * 1.95, 0, z).rotated(Vector3.UP, yaw)
+			_mesh(_box_mesh(Vector3(2.3, 0.06, 0.78)), wood, c + Vector3.UP * 0.76, Vector3(0, yaw, 0))
+			for k: Array in [[-0.95, 0.0, 0.10, 0.74, 0.60, 0.37], [0.95, 0.0, 0.10, 0.74, 0.60, 0.37]]:
+				_mesh(_box_mesh(Vector3(k[2], k[3], k[4])), wood, c + Vector3(k[0], k[5], k[1]).rotated(Vector3.UP, yaw), Vector3(0, yaw, 0))
+			for b: float in [-0.68, 0.68]:
+				_mesh(_box_mesh(Vector3(2.3, 0.05, 0.28)), wood, c + Vector3(0, 0.45, b).rotated(Vector3.UP, yaw), Vector3(0, yaw, 0))
+				for e: float in [-0.95, 0.95]:
+					_mesh(_box_mesh(Vector3(0.08, 0.44, 0.24)), wood, c + Vector3(e, 0.22, b).rotated(Vector3.UP, yaw), Vector3(0, yaw, 0))
+			var s := BoxShape3D.new()
+			s.size = Vector3(2.3, 0.8, 1.6)
+			_collider(s, c + Vector3.UP * 0.4, yaw)
+			for m: float in [-0.6, 0.1, 0.75]: # canecas e pratos
+				_mesh(_cyl(0.10, 0.07, 0.03, 12), mat(Color(0.42, 0.44, 0.40), 0.4, 0.5), c + Vector3(m, 0.81, 0.22 * signf(m)).rotated(Vector3.UP, yaw))
+				_mesh(_cyl(0.035, 0.035, 0.08, 10), mat(Color(0.24, 0.30, 0.22), 0.5, 0.3), c + Vector3(m + 0.17, 0.83, 0.18 * signf(m)).rotated(Vector3.UP, yaw))
+		_lantern(at + Vector3(2.0 if z > 0.0 else -1.4, 0.79, z).rotated(Vector3.UP, yaw))
+	for g: Array in [["guarnicao", -2.4, 0.47, 0.0], ["guarnicao", -1.3, 1.83, 1.0], ["guarnicao", 1.7, 0.47, 0.0], ["guarnicao", 2.3, -0.87, 1.0]]: # quem come, de frente para a mesa
+		_seated.append([g[0], at + Vector3(g[1], 0, g[2]).rotated(Vector3.UP, yaw), yaw + (PI if g[3] == 0.0 else 0.0), 0.475])
+
+
+## Oficina: dois toldos com os veículos.
+func _garage() -> void:
+	_gear("toldo", Vector3(10.5, 0, 20.0), 0.45)
+	_gear("toldo", Vector3(17.0, 0, 16.0), 0.75)
+	_block("utilitario", Vector3(1.75, 1.8, 4.1), Vector3(17.0, 0, 16.0), 0.75 + PI / 2, false)
+	_block("jipe", Vector3(1.75, 1.45, 3.9), Vector3(22.5, 0, 9.5), 0.95, false)
+	park("quadri_areia", Vector3(9.69, 0, 20.4), 0.45)
+	park("moto", Vector3(11.22, 0, 19.65), 0.45)
+	_prop("pneus", Vector3(13.2, 0, 20.4), 0.3)
+	_gear("bau_municao", Vector3(14.6, 0, 19.6), 2.4)
+	_block("barril", Vector3(0.6, 0.9, 0.6), Vector3(19.9, 0, 13.0), 0.4, false)
+	_block("barril", Vector3(0.6, 0.9, 0.6), Vector3(20.6, 0, 13.5), 1.4, false)
+
+
+## Passarelas de tábua entre os postos e lampiões nos postes.
+func _walkways() -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 9
+	var planks: Array[Transform3D] = []
+	for line: Array in [[Vector2(1.5, 13), Vector2(1.2, 2), Vector2(0, -4.4)], [Vector2(1.2, 2), Vector2(8.6, -3.6)], [Vector2(0.4, -2.4), Vector2(-10.2, -2.6)], [Vector2(-1.4, -10.2), Vector2(-0.4, -14.6)],
+			[Vector2(-3.4, -8.8), Vector2(-10.5, -10.0), Vector2(-17.6, -10.6)], [Vector2(-9.2, -10.0), Vector2(-8.4, -17.6)], [Vector2(-10.6, -1.0), Vector2(-14.8, 5.0), Vector2(-20.0, 5.6)]]:
+		for i in line.size() - 1:
+			var a: Vector2 = line[i]
+			var b: Vector2 = line[i + 1]
+			var yaw := atan2(b.x - a.x, b.y - a.y)
+			for k in int(a.distance_to(b) / 0.31):
+				var p := a.move_toward(b, k * 0.31)
+				planks.append(Transform3D(Basis(Vector3.UP, yaw + dice.randf_range(-0.05, 0.05)) * Basis.from_scale(Vector3(dice.randf_range(0.92, 1.08), 1, 1)), Vector3(p.x, 0.022, p.y)))
+	_scatter(_box_mesh(Vector3(1.35, 0.045, 0.265)), mat(Color(0.17, 0.135, 0.10), 1.0), planks, 60.0, false)
+	var wood := mat(Color(0.27, 0.19, 0.12))
+	for p: Vector3 in [Vector3(2.6, 0, 7.0), Vector3(5.2, 0, 0.4), Vector3(-5.0, 0, -1.4), Vector3(-7.2, 0, -8.4), Vector3(-15.0, 0, -9.4), Vector3(-13.6, 0, 5.6), Vector3(3.0, 0, -13.6)]:
+		_mesh(_cyl(0.045, 0.06, 2.1, 8), wood, p + Vector3.UP * 1.05)
+		_mesh(_box_mesh(Vector3(0.42, 0.05, 0.05)), wood, p + Vector3(0.18, 2.02, 0))
+		_lantern(p + Vector3(0.32, 1.46, 0))
 
 
 # --- partida --------------------------------------------------------------------------

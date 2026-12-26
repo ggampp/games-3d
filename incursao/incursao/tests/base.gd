@@ -9,16 +9,21 @@ func _ready() -> void:
 	script.set("skip_title", true)
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
+	main.auto = true # sem isto, perder o foco da janela pausa o jogo
 	await wait(1.5)
 	var sheet := Image.create(1600, 1350, false, Image.FORMAT_RGB8)
-	var views := [[Vector3(1.5, 0, 12), 0.0, -0.10], [Vector3(-3, 0, 1), 0.35, -0.12], [Vector3(-9, 0, 0), 1.3, -0.12], [Vector3(6, 0, 3), -0.75, -0.06], [Vector3(-2, 0, 11), 0.95, -0.10], [Vector3(3, 0, -14), 2.7, -0.12]]
+	var views := [[Vector3(1.5, 0, 12), 0.0, -0.10], [Vector3(-3, 0, 1), 0.35, -0.12], [Vector3(-9, 0, 0), 1.3, -0.12], [Vector3(6, 0, 3), -0.75, -0.06], [Vector3(-15, 0, 4), 1.55, -0.08], [Vector3(-14, 0, -8.6), 1.0, -0.06],
+		[Vector3(-22.6, 0, -13.2), 1.04, -0.10], [Vector3(-7.6, 0, -15.5), 0.45, -0.06], [Vector3(-9.4, 0, -20.8), 0.3, -0.10], [Vector3(5, 0, 14), -2.2, -0.08], [Vector3(-2, 0, -12.6), -0.12, -0.05], [Vector3(-1, 0, 20), 0.5, -0.10]]
+	sheet = Image.create(1920, 1440, false, Image.FORMAT_RGB8)
 	for i in views.size():
 		Game.player.global_position = views[i][0] + Vector3.UP * 0.05
 		Game.player.rotation.y = views[i][1]
 		Game.camera.yaw = views[i][1]
 		Game.camera.pitch = views[i][2]
 		await wait(0.7)
-		sheet.blit_rect(await _snap(), Rect2i(0, 0, 800, 450), Vector2i(i % 2 * 800, i / 2 * 450))
+		var im := await _snap()
+		im.resize(640, 360, Image.INTERPOLATE_LANCZOS)
+		sheet.blit_rect(im, Rect2i(0, 0, 640, 360), Vector2i(i % 3 * 640, i / 3 * 360))
 	sheet.save_png("res://shots/base.png")
 	# de perto: mesa do mapa com o capitão, bancada de armas e guarnição
 	var near := Image.create(1600, 900, false, Image.FORMAT_RGB8)
@@ -28,7 +33,7 @@ func _ready() -> void:
 	Game.player.global_position = Vector3(1.6, 0.05, -5.4)
 	Game.player.rotation.y = 0.5
 	cam.make_current()
-	var close := [[Vector3(0.6, 2.35, -3.4), Vector3(-0.5, 0.95, -7.4)], [Vector3(-10.6, 2.1, -2.2), Vector3(-13.6, 0.75, -3.2)], [Vector3(-1.0, 1.65, -4.4), Vector3(-2.3, 1.45, -6.6)], [Vector3(8.4, 1.7, 4.4), Vector3(10.2, 1.2, 1.6)]]
+	var close := [[Vector3(-20.2, 1.75, 6.0), Vector3(-25.5, 0.9, 6.9)], [Vector3(-0.2, 1.7, -13.6), Vector3(-0.4, 1.0, -18.5)], [Vector3(-9.4, 1.9, 3.6), Vector3(-7.6, 0.7, 6.6)], [Vector3(13.6, 2.2, 14.8), Vector3(11.0, 0.7, 19.6)]]
 	for i in 4:
 		cam.look_at_from_position(close[i][0], close[i][1])
 		await wait(0.5)
@@ -36,13 +41,14 @@ func _ready() -> void:
 	near.save_png("res://shots/base_perto.png")
 	Game.camera.cam.make_current()
 	Engine.max_fps = 0
-	Game.player.global_position = views[0][0]
-	Game.camera.yaw = 0.0
-	await wait(0.5)
-	var t := Time.get_ticks_usec()
-	for i in 150:
-		await get_tree().process_frame
-	print("base: %.1f ms por quadro" % ((Time.get_ticks_usec() - t) / 150e3))
+	for v: int in [0, 4, 11]:
+		Game.player.global_position = views[v][0]
+		Game.camera.yaw = views[v][1]
+		await wait(0.5)
+		var t := Time.get_ticks_usec()
+		for i in 120:
+			await get_tree().process_frame
+		print("base, vista %d: %.1f ms por quadro" % [v + 1, (Time.get_ticks_usec() - t) / 120e3])
 	main.open_map()
 	main.mission = 2
 	await wait(0.5)

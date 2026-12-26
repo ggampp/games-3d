@@ -15,6 +15,7 @@ lo,hi=v.min(0),v.max(0)
 if not arma: k=float(alt)/(hi[1]-lo[1]); v=(v-[(lo[0]+hi[0])/2,lo[1],(lo[2]+hi[2])/2])*k
 if np.einsum('ij,ij->i',np.cross(v[ix[:,1]]-v[ix[:,0]],v[ix[:,2]]-v[ix[:,0]]),nr[ix].sum(1)).mean()<0: ix=ix[:,::-1].copy()
 n=os.path.splitext(os.path.basename(out))[0]
+DUPLAS=('tenda_camuflada','tenda_lona','pavilhao','toldo','alojamento','barraca_domo','barraca_pau','barraca_remendada','cama_rede') # lona vista também por dentro
 if n.startswith('ponte'):
     import pontes; v=pontes.ajustar(n,v)
 # normais: suaves entre faces parecidas (até 45 graus), duras nas quinas
@@ -47,7 +48,7 @@ for nome,f,eixo in parts: # cada peça com vértices próprios e origem no seu e
     ap={'POSITION':add(L[:,:3].astype('<f4'),5126,'VEC3',34962,True),'NORMAL':add(L[:,3:6].astype('<f4'),5126,'VEC3',34962),'TEXCOORD_0':add(L[:,6:].astype('<f4'),5126,'VEC2',34962)}
     meshes.append({'primitives':[{'attributes':ap,'indices':add(loc.astype('<u4').ravel(),5125,'SCALAR',34963),'material':0}]}); nodes.append({'name':nome,'mesh':len(meshes)-1,'translation':[float(e) for e in eixo]})
 views.append({'buffer':0,'byteOffset':len(buf),'byteLength':len(jb)}); buf+=jb+b'\0'*(-len(jb)%4)
-g={'asset':{'version':'2.0','generator':'incursao','copyright':'Comunidade do Meshy, CC0'},'scene':0,'scenes':[{'nodes':list(range(len(nodes)))}],'nodes':nodes,'meshes':meshes,'materials':[{'name':n,'pbrMetallicRoughness':{'baseColorTexture':{'index':0},'metallicFactor':.25 if arma else 0,'roughnessFactor':.5 if arma else .88}}],'textures':[{'source':0}],'images':[{'bufferView':len(views)-1,'mimeType':'image/jpeg','name':'cor'}],'accessors':acc,'bufferViews':views,'buffers':[{'byteLength':len(buf)}]}
+g={'asset':{'version':'2.0','generator':'incursao','copyright':'Comunidade do Meshy, CC0'},'scene':0,'scenes':[{'nodes':list(range(len(nodes)))}],'nodes':nodes,'meshes':meshes,'materials':[{'name':n,'pbrMetallicRoughness':{'baseColorTexture':{'index':0},'metallicFactor':.25 if arma else 0,'roughnessFactor':.5 if arma else .88},**({'doubleSided':True} if n in DUPLAS else {})}],'textures':[{'source':0}],'images':[{'bufferView':len(views)-1,'mimeType':'image/jpeg','name':'cor'}],'accessors':acc,'bufferViews':views,'buffers':[{'byteLength':len(buf)}]}
 js=json.dumps(g).encode(); js+=b' '*(-len(js)%4)
 open(out,'wb').write(struct.pack('<4sII',b'glTF',2,28+len(js)+len(buf))+struct.pack('<I4s',len(js),b'JSON')+js+struct.pack('<I4s',len(buf),b'BIN\0')+buf)
 sz=U[:,:3].max(0)-U[:,:3].min(0); print(f'{n:14s} {len(ix)} faces  {sz[0]:.2f} x {sz[1]:.2f} x {sz[2]:.2f} m  {os.path.getsize(out)//1024} KB  partes {[p[0] for p in parts]}')

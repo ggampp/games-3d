@@ -17,7 +17,7 @@ void vertex() {
 
 void fragment() {
 	vec3 c = texture(skin, UV).rgb;
-	float red = civil * smoothstep(0.10, 0.22, c.r - max(c.g, c.b) * 1.9);
+	float red = civil * smoothstep(4.0, 6.0, c.r / (max(c.g, c.b) + 0.004)) * smoothstep(0.015, 0.03, c.r); // a pele tem verde e azul; a braçadeira, não
 	c = mix(c, vec3(0.075, 0.066, 0.058) * (0.6 + 2.0 * c.r), red);
 	c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * vec3(0.98, 1.0, 0.93), wash) * tone;
 	float damp = soaked > 0.0 ? 1.0 - smoothstep(soaked - 0.10, soaked + 0.02, high) : 0.0;

@@ -4,11 +4,16 @@ extends Node3D
 
 var W := 420 ## `lado=900` nos argumentos aumenta
 var H := 420
+var inside := false ## `dentro`: a câmera fica no meio do modelo, para tendas
+var out := "olhar" ## `saida=nome` muda o arquivo, para rodar vários ao mesmo tempo
 
 
 func _ready() -> void:
 	DirAccess.make_dir_absolute("res://shots")
 	for a in OS.get_cmdline_user_args():
+		inside = inside or a == "dentro"
+		if a.begins_with("saida="):
+			out = a.trim_prefix("saida=")
 		if a.begins_with("lado="):
 			W = int(a.trim_prefix("lado="))
 			H = W
@@ -33,7 +38,7 @@ func _ready() -> void:
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	vp.add_child(cam)
-	var files := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return not a.begins_with("lado="))
+	var files := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return not a.begins_with("lado=") and not a.begins_with("saida=") and a != "dentro")
 	var sheet := Image.create(W * 4, H * files.size(), false, Image.FORMAT_RGB8)
 	for row in files.size():
 		var doc := GLTFDocument.new()
@@ -62,6 +67,20 @@ func _ready() -> void:
 			var im := vp.get_texture().get_image()
 			im.convert(Image.FORMAT_RGB8)
 			sheet.blit_rect(im, Rect2i(0, 0, W, H), Vector2i(v * W, row * H))
+		if inside: # de dentro: porta, fundo, um lado e o chão
+			cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+			cam.fov = 85
+			cam.near = 0.05
+			for v in 4:
+				var e := Vector3(c.x, 1.6, c.z)
+				cam.look_at_from_position(e, e + [Vector3(0, -0.15, 1), Vector3(0, -0.15, -1), Vector3(1, -0.3, 0), Vector3(-1, -0.3, 0)][v])
+				for f in 2:
+					await get_tree().process_frame
+				await RenderingServer.frame_post_draw
+				var im := vp.get_texture().get_image()
+				im.convert(Image.FORMAT_RGB8)
+				sheet.blit_rect(im, Rect2i(0, 0, W, H), Vector2i(v * W, row * H))
+			cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 		n.free()
-	sheet.save_png("res://shots/olhar.png")
+	sheet.save_png("res://shots/%s.png" % out)
 	get_tree().quit()

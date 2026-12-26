@@ -29,6 +29,7 @@ func start(where: String, air := false, mission := 0) -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	main.auto = where == "missao"
 	add_child(main)
+	main.auto = true # perder o foco da janela não pausa
 	main.play()
 	await wait(0.3)
 
@@ -102,6 +103,7 @@ func _guiar() -> void:
 	await wait(0.4)
 	check("perto do quadriciclo aparece a opção de subir", lead.interact.get("label", "") == "Subir no quadriciclo", lead.interact)
 	await press("interact", 0.4)
+	await wait(2.6)
 	check("E sobe e assume o guidão", quad.driver() == lead and lead.mount == quad)
 	await wait(6.0)
 	check("um companheiro sobe na garupa e o outro liga a moto", Game.squad.all(func(o: Operative) -> bool: return o.mount is Vehicle) and quad.seats[1] != null and bike.driver() != null, Game.squad.map(func(o: Operative) -> String: return (o.mount as Vehicle).kind if o.mount else "a pé"))
@@ -129,7 +131,7 @@ func _guiar() -> void:
 	await wait(0.8)
 	check("assumir a garupa passa o guidão para ela", quad.driver() == pal and quad.seats[1] == lead)
 	await press("interact", 0.1)
-	await wait(4.0)
+	await wait(5.0)
 	check("E desce, e a equipe desce junto", Game.squad.all(func(o: Operative) -> bool: return o.mount == null) and quad.driver() == null and absf(quad.speed) < 0.1, Game.squad.map(func(o: Operative) -> bool: return o.mount == null))
 	check("ninguém desce dentro de uma árvore ou debaixo da terra", Game.squad.all(func(o: Operative) -> bool: return absf(o.global_position.y - Vehicle.height(o.global_position)) < 0.35), Game.squad.map(func(o: Operative) -> float: return o.global_position.y - Vehicle.height(o.global_position)))
 	await wait(1.0)
@@ -137,8 +139,8 @@ func _guiar() -> void:
 	await press("forward", 1.0)
 	check("a pé, anda normalmente", pal.global_position.distance_to(was) > 1.5, pal.global_position.distance_to(was))
 	# bater em árvore
-	bike.mount(pal, 0)
-	await wait(0.7)
+	bike.mount(pal, 0, true)
+	await wait(0.3)
 	var tree: Dictionary = {}
 	for r: Dictionary in Game.world.breaks.recs:
 		if r.kind == "arvore" and Game.world.path_dist(Vector2(r.pos.x, r.pos.z)) > 2.4 and Game.world.path_dist(Vector2(r.pos.x, r.pos.z)) < 4.0 and r.pos.z > 25.0:
@@ -235,10 +237,10 @@ func _resgate() -> void:
 func _patio() -> void:
 	await start("base")
 	var bike: Vehicle = Game.vehicles[1]
-	Game.player.global_position = bike.global_position + Vector3(-1.2, 0.05, 0)
+	Game.player.global_position = bike.global_position + Vector3(-0.65, 0.05, 0.2)
 	await wait(0.3)
 	await press("interact", 0.4)
-	await wait(0.6)
+	await wait(3.0)
 	var was := bike.global_position
 	await press("forward", 1.5)
 	check("a moto anda no pátio", Game.flat_dist(bike.global_position, was) > 3.0 and absf(bike.global_position.y) < 0.05, bike.global_position)
@@ -252,7 +254,7 @@ func _patio() -> void:
 	check("os outros dois embarcam", Game.squad.filter(func(o: Operative) -> bool: return o.aboard()).size() == 2)
 	bike.speed = 0.0
 	await press("interact", 0.1)
-	await wait(1.0)
+	await wait(2.4)
 	check("desce com E no pátio", Game.player.mount == null and absf(Game.player.global_position.y) < 0.1, Game.player.global_position)
 
 
@@ -271,7 +273,7 @@ func _fotos() -> void:
 		var who: Array = [Game.squad[1], Game.squad[0]] if n % 2 == 0 else [Game.squad[2], Game.squad[1]]
 		Game.switch_to(who[0])
 		for i in v.seats.size():
-			v.mount(who[i], i)
+			v.mount(who[i], i, true)
 		await wait(1.2)
 		for a in 2:
 			cam.look_at_from_position(v.global_position + [Vector3(4.4, 1.5, -1.6), Vector3(-2.6, 1.9, -3.8)][a], v.global_position + Vector3(0, 0.85, 0.1))
@@ -289,6 +291,43 @@ func _fotos() -> void:
 	Engine.max_fps = 0
 
 
+## Subir e descer, quadro a quadro, por trás e de lado. `-- montar quadri` troca o veículo.
+func _montar() -> void:
+	await start("base")
+	main.hud.visible = false
+	var kind: String = (OS.get_cmdline_user_args() + PackedStringArray(["", "moto"]))[1]
+	var v := Game.world.park(kind if kind else "moto", Vector3(2.0, 0, 3.0), 0.0)
+	var who := Game.player
+	who.global_position = v.global_position + Vector3(-1.3, 0.05, 0.5)
+	var cams: Array[Camera3D] = []
+	for p: Vector3 in [Vector3(-3.3, 1.5, 1.2), Vector3(-0.9, 1.7, 3.6)]:
+		var c := Camera3D.new()
+		c.fov = 38
+		add_child(c)
+		c.look_at_from_position(v.global_position + p, v.global_position + Vector3(-0.1, 0.85, 0.2))
+		cams.append(c)
+	await wait(0.6)
+	var sheet := Image.create(1920, 1500, false, Image.FORMAT_RGB8)
+	for phase in 2:
+		if phase == 0:
+			v.mount(who, 0)
+			while who.mount == null:
+				await get_tree().physics_frame
+		else:
+			await wait(0.6)
+			v.leave(who)
+		for n in 8:
+			for c in 2:
+				cams[c].make_current()
+				get_tree().paused = true
+				await get_tree().process_frame
+				var im := await _snap(240, 375)
+				sheet.blit_rect(im, Rect2i(0, 0, 240, 375), Vector2i(n * 240, (phase * 2 + c) * 375))
+				get_tree().paused = false
+			await wait(0.235)
+	sheet.save_png("res://shots/montar.png")
+
+
 ## Dirigindo no rastro: a vista de quem joga, de fora, e o tempo por quadro. `-- estrada 3` é a missão 3.
 func _estrada() -> void:
 	var mission := int((OS.get_cmdline_user_args() + PackedStringArray(["", "1"]))[1]) - 1
@@ -297,7 +336,7 @@ func _estrada() -> void:
 		e.process_mode = Node.PROCESS_MODE_DISABLED
 	var line: Array = World.PATHS[0].slice(1, 6).map(func(p: Vector2) -> Vector3: return Vector3(p.x, 0, p.y))
 	Game.vehicles[1].mount(Game.player, 0)
-	await wait(6.5)
+	await wait(8.5)
 	var sheet := Image.create(1920, 1080, false, Image.FORMAT_RGB8)
 	sheet.blit_rect(await _snap(960, 540), Rect2i(0, 0, 960, 540), Vector2i.ZERO)
 	steer(line, 20.0)

@@ -744,26 +744,38 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 
 ## Passa a ficar sentado como `how` descreve: `hip` (meio dos quadris), `feet` e `hands` (tornozelos
 ## e manoplas, esquerda e direita), `bend` (tronco para a frente) e `style`: guiao, garupa ou banco.
-func sit(how: Dictionary) -> void:
+## `moved` leva do lugar antigo do personagem ao novo: a pose de partida continua onde estava no mundo.
+func sit(how: Dictionary, moved := Transform3D.IDENTITY, secs := 0.45) -> void:
 	if rag == null and _clock > 0.0:
-		_save_pose()
-		_snap_t = 1.0
-		_snap_len = 0.45
+		_carry_pose(moved, secs)
 	reload.stop()
 	duo.finish()
 	ride = how
 	_close_hands(false)
 
 
-func stand() -> void:
+func stand(moved := Transform3D.IDENTITY, secs := 0.45) -> void:
 	if rag == null:
-		_save_pose()
-		_snap_t = 1.0
-		_snap_len = 0.45
+		_carry_pose(moved, secs)
 	ride = {}
 	_clock = 0.0 # os pés se plantam de novo onde ele descer
 	aim_t = 0.0
 	_close_hands(reach > 0.4)
+
+
+func _carry_pose(moved: Transform3D, secs: float) -> void:
+	_save_pose()
+	_snap_t = 1.0
+	_snap_len = secs
+	for b: String in MAIN_BONES:
+		_snap[b] = _to_sk * moved * body.transform * (_snap[b] as Transform3D)
+	for k: String in ["torso", "cabeca", "arma"]:
+		_snap[k] = moved * (_snap[k] as Transform3D)
+
+
+## Altura dos quadris de quem está em pé.
+func hip_height() -> float:
+	return pivot + (hips[0].y + hips[1].y) * 0.5
 
 
 ## Arma comprida atravessada nas costas, por fora da mochila.
@@ -787,6 +799,8 @@ func _sit(delta: float) -> void:
 		var s := -1.0 if i == 0 else 1.0
 		var hip := pelvis * hips[i]
 		var pole := Vector3(s * (0.30 if bank else 0.55), 0.7, -1.0)
+		if ride.get("swing", -1) == i:
+			pole = Vector3(s * 1.0, -0.25, -0.5)
 		var k := _joint(hip, ride.feet[i], len_leg[0], len_leg[1], pole)
 		var ankle: Vector3 = k + ((ride.feet[i] as Vector3) - k).limit_length(len_leg[1])
 		_pose_leg(i, hip, k, ankle, pole, Basis(Vector3.UP, -s * 0.16))
@@ -812,6 +826,11 @@ func _sit(delta: float) -> void:
 			var out := Vector3(s * 1.0, -0.25, 0.55)
 			match ride.style:
 				"guiao": hand = ride.hands[i]
+				"preso": # braços para trás do encosto, pulsos cruzados
+					hand = (ride.hands[i] as Vector3)
+					fingers = Vector3(-s * 0.35, -0.80, 0.45).normalized()
+					palm = Vector3(-s * 0.2, 0.3, 0.9).normalized()
+					out = Vector3(s * 1.2, 0.05, 0.9)
 				"garupa":
 					hand = ride.hands[i]
 					fingers = Vector3(-s * 0.45, -0.15, -0.88).normalized()

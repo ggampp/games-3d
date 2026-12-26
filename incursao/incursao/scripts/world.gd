@@ -41,6 +41,8 @@ const CLIMAS := {
 		"ambient": 1.1, "exposure": 1.7, "fog": Color(0.09, 0.13, 0.19), "fog_energy": 0.5, "density": 0.010, "tom": Vector3(0.23, 0.30, 0.42), "shafts": 0.0, "wet": 0.8, "sight": 0.62, "hearing": 1.1},
 	"chuva": {"sun": Vector3(-58, 160, 0), "color": Color(0.80, 0.86, 0.90), "energy": 0.9, "top": Color(0.30, 0.34, 0.37), "horizon": Color(0.50, 0.54, 0.55),
 		"ambient": 1.2, "exposure": 1.15, "fog": Color(0.46, 0.52, 0.52), "fog_energy": 0.7, "density": 0.019, "tom": Vector3(0.66, 0.73, 0.76), "shafts": 0.0, "wet": 2.2, "sight": 0.82, "hearing": 0.6},
+	"tempestade": {"sun": Vector3(-46, 205, 0), "color": Color(0.52, 0.64, 0.92), "energy": 0.7, "top": Color(0.012, 0.02, 0.04), "horizon": Color(0.06, 0.08, 0.12),
+		"ambient": 1.1, "exposure": 1.75, "fog": Color(0.08, 0.11, 0.16), "fog_energy": 0.5, "density": 0.015, "tom": Vector3(0.24, 0.30, 0.41), "shafts": 0.0, "wet": 2.2, "sight": 0.55, "hearing": 0.6},
 	"tarde": {"sun": Vector3(-24, 122, 0), "color": Color(1.0, 0.80, 0.55), "energy": 3.8, "top": Color(0.34, 0.48, 0.66), "horizon": Color(0.95, 0.82, 0.64),
 		"ambient": 1.4, "exposure": 1.12, "fog": Color(0.78, 0.70, 0.55), "fog_energy": 0.7, "density": 0.007, "tom": Vector3(1.04, 0.98, 0.88), "shafts": 0.6, "wet": 0.3, "sight": 1.0, "hearing": 1.0},
 }
@@ -60,6 +62,7 @@ static func plan(m: Dictionary) -> void:
 	PARKED = [ # os do esquadrão, na clareira da chegada, e os do inimigo, na saída do acampamento
 		[m.get("rides", ["quadri"])[0], START + Vector3(-6.9, 0, -6.0), -0.30 * f], ["moto", START + Vector3(-4.7, 0, -7.6), -0.30 * f],
 		["moto_velha", warp(24.0, -55.6), -0.93 * f], ["moto_carga", warp(26.6, -57.6), -0.93 * f]]
+	CARGOES = [warp(-27.5, 47.5), warp(-40.5, -8.5), warp(9.5, -60.5)] if "cargas" in Missions.goals(m) else []
 	PATHS = []
 	for line: Array in TRAILS:
 		var out := []
@@ -119,7 +122,7 @@ func _seed() -> int:
 func _begin() -> void:
 	clima = mission.get("clima", clima)
 	Sfx.rain(false)
-	sight = CLIMAS[clima].sight
+	sight = CLIMAS[clima].sight * (float(Missions.level().sight) if mission else 1.0)
 	hearing = CLIMAS[clima].hearing
 	wet = CLIMAS[clima].wet
 	rng.seed = 20 + _seed()
@@ -249,6 +252,9 @@ func _is_clear(x: float, z: float, path_gap: float, extra := 0.0) -> bool:
 	for v: Array in PARKED:
 		if Game.flat_dist(p, v[1]) < 2.6 + extra:
 			return false
+	for c: Vector3 in CARGOES:
+		if Game.flat_dist(p, c) < 3.2 + extra:
+			return false
 	if Game.flat_dist(p, EXTRACTION) < EXTRACTION_R + 2.0 + extra:
 		return false
 	return path_dist(Vector2(x, z)) > path_gap
@@ -297,7 +303,7 @@ func _light() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
-	if clima == "chuva":
+	if clima in ["chuva", "tempestade"]:
 		_rainfall()
 
 
@@ -322,6 +328,10 @@ func _rise(p: Vector2) -> float:
 			var bank := smoothstep(-0.35, 0.35, _hill.get_noise_2d(p.x + 300.0, p.y)) # 0 barranco, 1 rampa
 			var k := smoothstep(2.2, lerpf(5.0, 10.0, bank), d) * smoothstep(5.5, 13.0, off)
 			k *= smoothstep(CAMP_R - 1.0, CAMP_R + 9.0, p.distance_to(Vector2(CAMP.x, CAMP.z)))
+			for v: Array in PARKED: # chão plano debaixo dos veículos e das cargas
+				k *= smoothstep(1.6, 4.5, p.distance_to(Vector2(v[1].x, v[1].z)))
+			for c: Vector3 in CARGOES:
+				k *= smoothstep(2.0, 5.5, p.distance_to(Vector2(c.x, c.z)))
 			k *= smoothstep(START_R, START_R + 9.0, p.distance_to(Vector2(START.x, START.z)))
 			k *= smoothstep(EXTRACTION_R + 1.0, EXTRACTION_R + 10.0, p.distance_to(Vector2(EXTRACTION.x, EXTRACTION.z)))
 			if k > 0.0:
@@ -415,8 +425,8 @@ func _river() -> void:
 	# o rio se atravessa a pé (ver Soldier.wade); por baixo da ponte, não: falta altura
 	for sx: float in [-2.1, 2.1]:
 		var pile := BoxShape3D.new()
-		pile.size = Vector3(0.4, 2.6, 10.4)
-		_collider(pile, Vector3(BRIDGE_X + sx, -1.7, 10), 0.0, Game.L_NAV)
+		pile.size = Vector3(0.4, 4.4, 10.4) # passa do piso: senão a malha sobe do barranco para a ponte pelo lado
+		_collider(pile, Vector3(BRIDGE_X + sx, -0.8, 10), 0.0, Game.L_NAV)
 	# guias curtas nas cabeceiras: quem chega torto vai para a ponte, em vez de descer o barranco
 	for at: Array in [[BRIDGE_X, 2.15], [ROPE_X, 1.3]]:
 		for sx: float in [-1.0, 1.0]:
@@ -565,6 +575,41 @@ func _block(id: String, size: Vector3, pos: Vector3, yaw: float, cover := true) 
 
 
 const BARRACA := [[Vector3(4.85, 2, 5.45), Vector3(0, 1, 0)]] ## cobre também a barra da lona, em que se tropeçava
+## O quanto cada barraca ocupa, para a IA dar a volta.
+const TENTS := {"barraca": Vector3(4.85, 2, 5.45), "barraca_domo": Vector3(4.5, 2, 5.1), "barraca_pau": Vector3(3.4, 2, 3.7), "barraca_remendada": Vector3(3.2, 2, 3.0),
+	"tenda_lona": Vector3(5.3, 2, 6.3), "alojamento": Vector3(6.9, 2, 6.7), "toldo": Vector3(4.6, 2, 3.3)}
+## Tamanho dos objetos sólidos; os que não estão aqui são só enfeite.
+const GEAR := {
+	"suprimentos": Vector3(3.2, 1.6, 0.95), "estante": Vector3(1.35, 1.8, 0.62), "estante_lab": Vector3(1.5, 1.9, 0.6),
+	"bau_municao": Vector3(1.45, 0.95, 0.80), "caixa_reforcada": Vector3(1.2, 0.85, 0.98), "caixa_metal": Vector3(0.92, 0.62, 0.94),
+	"carga": Vector3(2.0, 1.5, 1.5), "beliche": Vector3(2.05, 1.6, 0.98), "beliche_velho": Vector3(2.05, 1.6, 1.1),
+	"cama_ferro": Vector3(2.1, 0.62, 0.88), "cama_rustica": Vector3(0.98, 0.45, 1.9), "cama_velha": Vector3(1.8, 0.45, 0.8), "cama_rede": Vector3(1.0, 0.8, 1.2),
+}
+
+
+func _gear(id: String, at: Vector3, yaw: float) -> void:
+	if id == "toldo": # só os quatro mastros barram quem passa
+		_prop(id, at, yaw)
+		for sx: float in [-2.1, 2.1]:
+			for sz: float in [-1.45, 1.45]:
+				var pole := CylinderShape3D.new()
+				pole.radius = 0.06
+				pole.height = 2.4
+				_collider(pole, at + Vector3(sx, 1.2, sz).rotated(Vector3.UP, yaw))
+		return
+	if not GEAR.has(id):
+		_prop(id, at, yaw)
+		return
+	var size: Vector3 = GEAR[id]
+	var node := _prop(id, at, yaw)
+	var s := BoxShape3D.new()
+	s.size = size
+	var cover := Vector3(at.x, maxf(size.x, size.z) * 0.5, at.z)
+	var extra := {"node": node, "model": id}
+	if size.y > 0.75:
+		extra.cover = cover
+		Game.covers.append(cover)
+	breaks.add("material", _collider(s, at + Vector3.UP * size.y * 0.5, yaw), at, maxf(size.x, size.z) * 0.5, extra)
 
 
 ## Barraca ou tenda: a colisão segue a lona, com portas e janelas de verdade.
@@ -573,7 +618,9 @@ func _shelter(id: String, pos: Vector3, yaw: float, walls: Array, extra := {}) -
 	var n := _prop(id, pos, yaw)
 	var mesh: MeshInstance3D = n.find_children("*", "MeshInstance3D", true, false)[0]
 	var half: Vector3 = walls[0][0] * 0.5 + Vector3(0.0, 9, 0.0)
-	if walls.size() > 1:
+	if extra.has("half"):
+		half = extra.half
+	elif walls.size() > 1:
 		half = Vector3(3.7, 9, 3.7)
 	var faces := PackedVector3Array()
 	var all := mesh.mesh.get_faces()
@@ -622,10 +669,16 @@ func _camp() -> void:
 	Game.covers.append(mast_cover)
 	breaks.add("mastro", _collider(mast, warp(3.5, -58, 4.5)), warp(3.5, -58), 0.25, {"nodes": parts, "cover": mast_cover})
 	# barracas
+	var kinds: Array = mission.get("tents", ["barraca", "barraca", "barraca", "barraca"])
+	var n := 0
 	for t: Array in [[-14, -50, 0.5], [-15, -40, 1.2], [13, -54, -0.6], [15, -44, -1.4]]:
 		var spot := warp(t[0], t[1], 2.6)
-		_shelter("barraca", Vector3(spot.x, 0, spot.z), t[2] * float(lay.flip), BARRACA, {"cover": spot})
+		var kind: String = kinds[n]
+		n += 1
+		_shelter(kind, Vector3(spot.x, 0, spot.z), t[2] * float(lay.flip), [[TENTS[kind], Vector3(0, 1, 0)]], {"cover": spot})
 		Game.covers.append(spot)
+	for g: Array in mission.get("gear", []):
+		_gear(g[0], warp(g[1], g[2]), g[3] * float(lay.flip))
 	# caixas e sacos de areia
 	for c: Array in [[6, -40, 0.2], [7.2, -41, 0.5], [-8, -43, 0.9], [9, -50, 0.1], [-10, -34, 0.3], [4, -34, 0.7], [-5, -48, 0.4]]:
 		_block("caixa", Vector3(1.08, 1.1, 1.08), warp(c[0], c[1]), c[2] * float(lay.flip))
@@ -656,23 +709,42 @@ func _camp() -> void:
 				drop_ammo(a)})
 
 
-## O que a missão pede no acampamento.
+## O que a missão pede; com mais de um objetivo, tudo já está no lugar desde o começo.
 func _goal() -> void:
-	match mission.get("goal", "dados"):
-		"dados":
-			Game.interactables.append({
-				"pos": DATA_POS, "radius": 2.2, "time": 3.0, "only": "", "label": "Copiar dados inimigos",
-				"action": Game.take_data,
-			})
-		"combustivel":
-			for d: Array in [[11, -34.5], [-10.5, -55], [9.5, -60.5]]:
-				_depot(warp(d[0], d[1]))
-		"refem":
-			hostage = Hostage.new()
-			hostage.position = DATA_POS + Vector3(0, 0.05, -0.2)
-			hostage.rotation.y = PI
-			add_child(hostage)
-			Game.interactables.append({"pos": DATA_POS, "radius": 2.0, "time": 2.0, "only": "", "label": "Soltar o pesquisador", "action": hostage.release})
+	for g: String in Missions.goals(mission):
+		match g:
+			"dados":
+				Game.interactables.append({
+					"pos": DATA_POS, "radius": 2.2, "time": 3.0, "only": "", "label": "Copiar dados inimigos",
+					"action": Game.take_data,
+				})
+			"combustivel":
+				for d: Array in [[11, -34.5], [-10.5, -55], [9.5, -60.5]]:
+					_depot(warp(d[0], d[1]))
+			"refem":
+				hostage = Hostage.new()
+				hostage.position = DATA_POS + Vector3(0, 0.02, -0.2)
+				hostage.rotation.y = PI
+				add_child(hostage)
+				Game.interactables.append({"pos": DATA_POS, "radius": 2.0, "time": 2.5, "only": "", "label": "Cortar as cordas do pesquisador", "action": hostage.release})
+			"cargas":
+				Game.phase = Game.Phase.DATA # já se sabe onde procurar
+				for c: Vector3 in CARGOES:
+					_gear("carga", Relief.on(c), c.x)
+					_task(c, 2.4, "Prender o rastreador na carga", 2.5)
+			"amostras":
+				_task(DATA_POS, 2.0, "Pegar o lote de amostras", 2.5)
+				for d: Array in [[11, -34.5, 0.5], [-10.5, -55.5, 1.9]]:
+					var at := warp(d[0], d[1])
+					_gear("estante_lab", at, d[2] * float(lay.flip))
+					_task(at, 2.3, "Pegar o lote de amostras", 2.5)
+				_prop("caixa_metal", DATA_POS + Vector3(1.4, 0, 0.2), 0.4)
+
+
+func _task(at: Vector3, radius: float, label: String, secs: float) -> void:
+	var t := {"pos": at, "done": false}
+	Game.tasks.append(t)
+	Game.interactables.append({"pos": at, "radius": radius, "time": secs, "only": "", "label": label, "action": Game.task_done.bind(t)})
 
 
 ## Tambores de combustível: explodem todos juntos, com a carga ou com tiro.
@@ -1214,6 +1286,10 @@ func _camp_trees() -> Array[Vector2]:
 		var free := path_dist(p) > 2.4 and out.all(func(q: Vector2) -> bool: return q.distance_to(p) > 5.2)
 		for c in Game.covers:
 			free = free and Vector2(c.x, c.z).distance_to(p) > c.y + 1.7
+		for v: Array in PARKED:
+			free = free and Vector2(v[1].x, v[1].z).distance_to(p) > 3.0
+		for c: Vector3 in CARGOES:
+			free = free and Vector2(c.x, c.z).distance_to(p) > 3.4
 		if free:
 			out.append(p)
 	return out
@@ -1487,6 +1563,7 @@ func _extraction() -> void:
 
 const START_R := 11.0 ## clareira em que o helicóptero deixa a equipe
 const LANDING := [Vector3(-5.2, 0, -1.8), Vector3(-4.4, 0, 0.6), Vector3(-5.6, 0, 3.0)] ## onde cada um desce
+static var CARGOES := [] ## cargas de contrabando
 static var PARKED := [] ## [modelo, lugar, rumo] de cada veículo da missão
 
 var heli: Heli
@@ -1574,6 +1651,9 @@ func dust(c: Color) -> Color:
 func _vehicles() -> void:
 	for p: Array in PARKED:
 		park(p[0], p[1], p[2])
+		var s := BoxShape3D.new() # a IA dá a volta em quem está estacionado
+		s.size = Vector3(0.9, 1.4, 2.1)
+		_collider(s, Relief.on(p[1], 0.7), p[2], Game.L_NAV)
 
 
 func park(kind: String, at: Vector3, yaw: float) -> Vehicle:
@@ -1667,36 +1747,59 @@ func _draw_gun() -> String:
 	return _guns.pop_back()
 
 
+## Rondas de sempre, na ordem em que entram; as de EXTRA completam o número que a missão e a
+## dificuldade pedem. Na missão fácil, saem as de THIN.
+const ROUTES := [
+	[Vector2(5, 68), Vector2(-4, 52)],
+	[Vector2(-20, 45), Vector2(-42, 30), Vector2(-30, 55)],
+	[Vector2(6, 38), Vector2(12, 26), Vector2(26, 36)],
+	[Vector2(12.5, -3)],
+	[Vector2(15.5, -3), Vector2(14, 12)],
+	[Vector2(-40, -18), Vector2(-26, -30)],
+	[Vector2(-3, -29), Vector2(6, -31), Vector2(-9, -36)],
+	[Vector2(2.5, -41)],
+	[Vector2(-2, -40)],
+	[Vector2(-4.6, -50.2)],
+	[Vector2(10, -45), Vector2(16, -36), Vector2(10, -57)],
+	[Vector2(-11, -46), Vector2(-18, -38), Vector2(-10, -58)],
+	[Vector2(5, -61), Vector2(-7, -61)],
+]
+const EXTRA := [
+	[Vector2(20, -56), Vector2(30, -63)], [Vector2(-28, 43), Vector2(-14, 50)], [Vector2(-16, -29), Vector2(-5, -25)], [Vector2(4, 46), Vector2(-3, 55)],
+	[Vector2(38, -75), Vector2(45, -88)], [Vector2(17, -30), Vector2(8, -25)], [Vector2(-20, -52), Vector2(-16, -59)], [Vector2(-45, -4), Vector2(-41, -17)],
+	[Vector2(3, -51), Vector2(7, -56)], [Vector2(-46, 24), Vector2(-38, 33)], [Vector2(15, -62), Vector2(7, -66)], [Vector2(9, 32), Vector2(14, 21)],
+	[Vector2(-6, -44), Vector2(-11, -36)], [Vector2(31, -65), Vector2(41, -79)], [Vector2(14, -8), Vector2(8, -17)], [Vector2(-32, -27), Vector2(-24, -39)],
+	[Vector2(0, -37), Vector2(5, -44)], [Vector2(22, -44), Vector2(21, -51)], [Vector2(-9, -63), Vector2(1, -65)], [Vector2(-23, -45), Vector2(-22, -35)],
+	[Vector2(2, 60), Vector2(6, 70)],
+]
+const THIN := [12, 5, 11, 3, 1]
+
+
 func spawn_garrison() -> void:
-	var routes: Array[Array] = [
-		[Vector3(5, 0, 68), Vector3(-4, 0, 52)],
-		[Vector3(-20, 0, 45), Vector3(-42, 0, 30), Vector3(-30, 0, 55)],
-		[Vector3(6, 0, 38), Vector3(12, 0, 26), Vector3(26, 0, 36)],
-		[Vector3(12.5, 0, -3)],
-		[Vector3(15.5, 0, -3), Vector3(14, 0, 12)],
-		[Vector3(-40, 0, -18), Vector3(-26, 0, -30)],
-		[Vector3(-3, 0, -29), Vector3(6, 0, -31), Vector3(-9, 0, -36)],
-		[Vector3(2.5, 0, -41)],
-		[Vector3(-2, 0, -40)],
-		[Vector3(-4.6, 0, -50.2)],
-		[Vector3(10, 0, -45), Vector3(16, 0, -36), Vector3(10, 0, -57)],
-		[Vector3(-11, 0, -46), Vector3(-18, 0, -38), Vector3(-10, 0, -58)],
-		[Vector3(5, 0, -61), Vector3(-7, 0, -61)],
-	]
+	var goals := Missions.goals(mission)
+	var want := Missions.foes(mission)
+	var picks: Array = range(ROUTES.size())
+	var more: Array = mission.get("posts", []) + EXTRA
+	if "defesa" in goals: # o posto está vazio: só há gente na mata
+		picks = [0, 1, 2, 3, 4, 5]
+		more = [EXTRA[1], EXTRA[3], EXTRA[7], EXTRA[9], EXTRA[11], EXTRA[14], EXTRA[20], EXTRA[13]]
+	for t: int in THIN:
+		if picks.size() > want:
+			picks.erase(t)
 	# cada partida sorteia quem usa o quê, sem repetir arma longa; parte da guarda
 	# do acampamento leva só pistola
 	var sidearms := Arsenal.PISTOLS.duplicate()
 	sidearms.shuffle()
-	for i in routes.size():
+	for i: int in picks + range(ROUTES.size(), ROUTES.size() + clampi(want - picks.size(), 0, more.size())):
 		var list: Array[Vector3] = []
-		for p: Vector3 in routes[i]:
-			list.append(warp(p.x, p.z))
-		if mission.get("goal", "") == "chefe" and i == 9:
+		for p: Vector2 in (ROUTES[i] if i < ROUTES.size() else more[i - ROUTES.size()]):
+			list.append(warp(p.x, p.y))
+		if "chefe" in goals and i == 9:
 			var boss := spawn_enemy(list[0], [list[0], warp(1.0, -47.5), warp(-7.0, -46.0)] as Array[Vector3], "fal", "colono")
 			boss.crown()
 			Game.boss = boss
 			continue
-		var elite: String = {6: "escolta", 9: "digital", 10: "digital", 11: "escolta"}.get(i, "") if mission.get("level", 1) >= 3 else ""
+		var elite: String = {6: "escolta", 9: "digital", 10: "digital", 11: "escolta", 16: "digital", 19: "escolta", 21: "digital"}.get(i, "") if mission.get("level", 1) >= 3 else ""
 		if elite: # nas missões difíceis, mercenários guardam o acampamento
 			_looks.erase(elite)
 			var e := spawn_enemy(list[0], list, ["mk18", "m16", "spas12", "m4"][i % 4], elite)
@@ -1710,9 +1813,31 @@ func spawn_reinforcements() -> void:
 	var far: Array[Vector3] = [warp(-58, -92), warp(-50, -60), warp(56, -40), warp(20, -98)]
 	far.sort_custom(func(a: Vector3, b: Vector3) -> bool:
 		return Game.flat_dist(a, Game.player.global_position) > Game.flat_dist(b, Game.player.global_position))
-	for i in 5:
+	for i: int in Missions.level().backup:
 		var p := far[i % 2] + Vector3(rng.randf_range(-3, 3), 0, rng.randf_range(-3, 3))
 		p = Game.on_nav(p)
 		var e := spawn_enemy(p, [World.CAMP] as Array[Vector3], _draw_gun())
 		e.hunter = true
 		e.alert(Game.player.global_position)
+
+
+## Uma onda contra o posto, de dois lados que mudam a cada vez.
+func send_wave(count: int, wave: int) -> Array[Enemy]:
+	var gates := [warp(-46, -60), warp(50, -44), warp(16, -98), warp(-46, -14), warp(12, -8)]
+	var out: Array[Enemy] = []
+	for i in count:
+		var from: Vector3 = gates[(wave * 2 + i % (2 if wave < 3 else 3)) % gates.size()]
+		var p := Game.on_nav(from + Vector3(rng.randf_range(-4, 4), 0, rng.randf_range(-4, 4)))
+		var e := spawn_enemy(p, [World.CAMP] as Array[Vector3], _draw_gun(), "escolta" if wave == 3 and i % 4 == 0 else "")
+		e.hunter = true
+		e.alert(Game.player.global_position)
+		out.append(e)
+	return out
+
+
+## Repõe a munição do posto entre uma onda e outra.
+func restock() -> void:
+	for a: Vector3 in [warp(9.5, -47), warp(-10.5, -46)]:
+		var known := Game.interactables.any(func(i: Dictionary) -> bool: return i.label == "Pegar munição" and Game.flat_dist(i.pos, a) < 0.5)
+		if not known:
+			Game.interactables.append({"pos": a, "radius": 1.8, "time": 0.8, "only": "", "label": "Pegar munição", "action": _resupply})

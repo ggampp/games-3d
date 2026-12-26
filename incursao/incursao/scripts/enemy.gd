@@ -46,10 +46,14 @@ func _init() -> void:
 func _ready() -> void:
 	weapon = WEAPON if gun == "" else Arsenal.enemy(gun)
 	ammo = weapon.mag
-	wreck = 2.5 # o tiro deles machuca menos a equipe, mas quebra o cenário como os outros
+	weapon = weapon.duplicate()
+	weapon.damage *= float(Missions.level().damage)
+	wreck = 2.5 / float(Missions.level().damage) # o tiro deles machuca menos a equipe, mas quebra o cenário como os outros
 	reserve = weapon.reserve
 	_setup(look, Game.L_ENEMY)
 	_sense = randf() * 0.15
+	for m: MeshInstance3D in rig.find_children("*", "MeshInstance3D", true, false): # a 85 m, a neblina já o cobre
+		m.visibility_range_end = 85.0
 	_base_yaw = PI + randf_range(-0.4, 0.4)
 	rotation.y = _base_yaw
 	_icon = Label3D.new()
