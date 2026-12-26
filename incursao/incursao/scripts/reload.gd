@@ -154,6 +154,8 @@ func gun_pose(high: Vector3) -> Transform3D:
 		tilt.x += 0.07 * _bump(fit, 0.05)
 	at.z += 0.02 * _bump(0.86 if not hot else 9.0, 0.05)
 	at.z += 0.025 * _bump(0.93, 0.05) if style == "cartuchos" else 0.0
+	if rig.kind == "pesado": # peito largo e bolsos cheios: a arma sobe e abre para o antebraço passar
+		at += Vector3(0.05, 0.05, -0.01)
 	return Transform3D(Basis.from_euler(tilt), at)
 
 

@@ -32,4 +32,5 @@ window/vsync/vsync_mode=0
 
 renderer/rendering_method="mobile"
 lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/soft_filter_quality=1
 anti_aliasing/quality/msaa_3d=1

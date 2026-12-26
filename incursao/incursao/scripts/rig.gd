@@ -3,12 +3,21 @@ extends Node3D
 ## Personagem com esqueleto (models/corpo_*.glb) e animação procedural.
 
 ## Altura em metros de cada corpo.
-const HEIGHTS := {"batedora": 1.72, "lider": 1.80, "pesado": 1.88, "inimigo": 1.84}
+const HEIGHTS := {"batedora": 1.72, "lider": 1.86, "pesado": 1.92, "inimigo": 1.84,
+	"aventureiro": 1.80, "barbudo": 1.84, "camuflado": 1.86, "colono": 1.78, "jaqueta": 1.84, "pistoleiro": 1.92,
+	"rua": 1.80, "russo": 1.84, "sobrevivente": 1.82, "vanguarda": 1.90, "veterano": 1.86}
+## Aparências dos inimigos; cada um sorteia a sua (world.gd).
+const FOES := ["inimigo", "aventureiro", "barbudo", "camuflado", "colono", "jaqueta", "pistoleiro", "rua", "russo", "sobrevivente", "vanguarda", "veterano"]
+## Altura dos olhos sobre a altura total, para quem usa chapéu ou é calvo; os outros, 0,932.
+const EYES := {"pesado": 0.950, "pistoleiro": 0.900, "russo": 0.917}
 const BONE := "mixamorig_"
 ## Do eixo do corpo até a frente do colete, mais a grossura do braço: o pulso não passa daí.
-const FRONT := {"batedora": 0.27, "lider": 0.235, "pesado": 0.345, "inimigo": 0.275}
+## As medidas saem de models/fontes/personagens/preparar.py.
+const FRONT := {"batedora": 0.24, "lider": 0.29, "pesado": 0.45, "inimigo": 0.275,
+	"aventureiro": 0.18, "barbudo": 0.275, "camuflado": 0.28, "colono": 0.28, "jaqueta": 0.225, "pistoleiro": 0.20,
+	"rua": 0.18, "russo": 0.30, "sobrevivente": 0.305, "vanguarda": 0.245, "veterano": 0.27}
 ## Quanto os cotovelos abrem para os lados quando as mãos estão na arma.
-const ELBOWS := {"batedora": 0.85, "lider": 0.95, "pesado": 1.25, "inimigo": 1.05}
+const ELBOWS := {"batedora": 0.85, "lider": 1.05, "pesado": 1.80} ## os outros, 1,05
 
 static var _mat_cache := {}
 static var _mesh_cache := {}
@@ -19,6 +28,7 @@ var torso: Node3D
 var gun: Node3D
 var muzzle := Vector3(0, 0.05, -0.6)
 var foregrip := Vector3(0, -0.02, -0.26)
+var slide := 0.0 ## quanto a mão esquerda recuou do lugar ideal, para quem tem braço curto
 var gun_mesh: MeshInstance3D
 var port := Vector3.ZERO
 var shell := "rifle"
@@ -97,7 +107,7 @@ func setup(k: String) -> void:
 	_build_body(k)
 
 
-## Corpo com esqueleto: mede os ossos, veste o equipamento e fecha as mãos.
+## Corpo com esqueleto: mede os ossos e fecha as mãos.
 func _build_body(k: String) -> void:
 	body = (load("res://models/corpo_%s.glb" % k) as PackedScene).instantiate()
 	add_child(body)
@@ -108,9 +118,9 @@ func _build_body(k: String) -> void:
 	var mat: StandardMaterial3D = mesh.mesh.surface_get_material(0)
 	mat.metallic = 0.0
 	mat.roughness = 0.85
-	var fixed := "res://art/texturas/corpo_%s.png" % k # pele corrigida pelo tom da ficha
-	if ResourceLoader.exists(fixed):
-		mat.albedo_texture = load(fixed)
+	mat.rim_enabled = true # contorno de luz: destaca o corpo do fundo da mata
+	mat.rim = 0.12
+	mat.rim_tint = 0.3
 	mat.metallic_texture = null
 	mat.roughness_texture = null
 	# o modelo olha para +Z; o jogo, para -Z
@@ -130,26 +140,6 @@ func _build_body(k: String) -> void:
 	len_arm = [_at("LeftArm").distance_to(_at("LeftForeArm")), _at("LeftForeArm").distance_to(_at("LeftHand"))]
 	head_gear = Node3D.new()
 	add_child(head_gear)
-	for part: Array in [[torso, "tronco"], [head_gear, "cabeca"]]:
-		if GEAR.has(k) and GEAR[k].has(part[1]):
-			var g := MeshInstance3D.new()
-			g.mesh = _merged(k + part[1], GEAR[k][part[1]])
-			part[0].add_child(g)
-	if k in ["batedora", "pesado"]: # bolsa da Batedora ou faca do Pesado, presas à coxa direita
-		var hold := BoneAttachment3D.new()
-		sk.add_child(hold)
-		hold.bone_name = BONE + "RightUpLeg"
-		var item := MeshInstance3D.new()
-		if k == "batedora":
-			item.mesh = _merged("bolsa_perna", [["bolsa_perna", Vector3.ZERO, Vector3.ZERO]])
-		else:
-			_add(item, _box(0.03, 0.2, 0.05), _m(Color(0.16, 0.11, 0.08)), Vector3(0.118, -0.03, 0))
-			_add(item, _box(0.026, 0.1, 0.032), _m(Color(0.05, 0.05, 0.05)), Vector3(0.118, 0.12, 0))
-			_add(item, _cyl(0.113, 0.113, 0.03), _m(Color(0.09, 0.08, 0.07)), Vector3(0, -0.05, 0))
-			_bake(item)
-		hold.add_child(item)
-		var mid := (_at("RightUpLeg") + _at("RightLeg")) * 0.5
-		item.transform = (body.transform * _rest["RightUpLeg"][1]).affine_inverse() * Transform3D(Basis.IDENTITY, mid)
 	_close_hands(false)
 
 
@@ -163,7 +153,7 @@ func _close_hands(sidearm: bool) -> void:
 			var bend := [55.0, 60.0, 35.0] if side == "Left" else [70.0, 75.0, 40.0]
 			if sidearm and side == "Left":
 				bend = [48.0, 58.0, 30.0]
-			if kind == "inimigo": # luva de quatro dedos juntos, já meio fechada
+			if not _rest.has(side + "HandIndex1"): # quatro dedos juntos, já meio fechados
 				bend = [35.0, 40.0, 25.0]
 			if f == "Thumb":
 				bend = [6.0, 10.0, 8.0] if sidearm else [10.0, 25.0, 25.0]
@@ -203,20 +193,6 @@ func _at(bone: String) -> Vector3:
 	return _pos[bone]
 
 
-## Equipamento de cada personagem: modelo, posição e rotação no tronco (origem no quadril).
-const GEAR := {
-	"batedora": {
-		"tronco": [["arnes", Vector3.ZERO, Vector3.ZERO], ["binoculo", Vector3(0, 0.33, -0.205), Vector3(0.06, 0, 0)]],
-		"cabeca": [["bandana", Vector3(0, 0.76, 0.02), Vector3(0.12, 0, 0)]],
-	},
-	"lider": {
-		"tronco": [["colete_lider", Vector3.ZERO, Vector3.ZERO], ["radio", Vector3(-0.138, 0.36, 0.20), Vector3(0, PI, 0)], ["lenco", Vector3.ZERO, Vector3.ZERO]],
-		"cabeca": [["fone", Vector3(0, 0.74, 0.02), Vector3.ZERO], ["chapeu", Vector3(0, 0.80, 0.03), Vector3(0.05, 0, 0)]],
-	},
-	"pesado": {
-		"tronco": [["colete_pesado", Vector3.ZERO, Vector3.ZERO], ["cinto_pesado", Vector3.ZERO, Vector3.ZERO], ["mochila", Vector3(0, 0, 0.012), Vector3.ZERO], ["corda", Vector3(0.222, 0.49, 0.312), Vector3.ZERO]],
-	},
-}
 ## Texturas tiradas das fichas: rugosidade, metal, repetições por metro e tom medido na arte.
 const TEXTURES := {
 	"metal": [0.50, 0.35, 6.0, Color(0.72, 0.72, 0.74)],
@@ -573,12 +549,18 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 	var g := gun.transform
 	var fingers := g.basis * GRIP_F.normalized()
 	var palm := g.basis * GRIP_P.normalized()
-	var open: float = ELBOWS[kind] * (1.0 - 0.5 * a if sidearm else 1.0) # com a pistola estendida, cotovelos quase embaixo
+	var open: float = ELBOWS.get(kind, 1.05) * (1.0 - 0.5 * a if sidearm else 1.0) # com a pistola estendida, cotovelos quase embaixo
 	_trigger_finger(aim_t)
 	var right := _pose_arm(1, tt * shoulders[1], g * wrist_at, fingers, palm, Vector3(0.25, -0.15, 1.0).lerp(Vector3(open, -0.85, 0.2), hold))
 	fingers = g.basis * Vector3(0.75, 0.15, -0.65).normalized()
 	palm = g.basis * Vector3(0.1, 1, 0).normalized()
-	var grip := [g * foregrip, fingers, palm]
+	# braço curto: a mão recua pelo guarda-mão até alcançar
+	slide = 0.0
+	if not sidearm:
+		var reachable: float = len_arm[0] + len_arm[1] - 0.012
+		while slide < 0.16 and (tt * shoulders[0]).distance_to(g * (foregrip + Vector3(0, 0, slide)) - fingers * 0.085 - palm * 0.028) > reachable:
+			slide += 0.01
+	var grip := [g * (foregrip + Vector3(0, 0, slide)), fingers, palm]
 	if sidearm: # palma no lado livre do cabo, punho torcido para baixo, dedos por cima dos da direita
 		fingers = g.basis * Vector3(0.42, -0.24, -0.87).normalized()
 		palm = g.basis * Vector3(0.90, 0.10, 0.42).normalized()
@@ -614,7 +596,7 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 # --- queda e reanimação --------------------------------------------------------------
 
 const MAIN_BONES := ["Hips", "Spine", "Neck", "Head", "LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg", "LeftFoot", "RightFoot", "LeftArm", "RightArm", "LeftForeArm", "RightForeArm", "LeftHand", "RightHand"]
-const PACK := {"pesado": 0.20, "lider": 0.06, "inimigo": 0.05} ## volume nas costas
+const PACK := {"pesado": 0.20, "lider": 0.10, "sobrevivente": 0.10} ## volume nas costas
 
 
 ## Centro da cabeça em relação à base do pescoço do equipamento.
@@ -652,7 +634,7 @@ func _fall(delta: float) -> void:
 				var from: String = pair[0] if pair[0] in ["Hips", "Spine"] else n + pair[0]
 				_limb[n + pair[1]] = (_turns[from] as Basis).orthonormalized().transposed() * (_turns[n + pair[1]] as Basis).orthonormalized()
 		rag = Ragdoll.new()
-		rag.start(now, rest, carry, push, limp, PACK.get(kind, 0.0), get_world_3d().direct_space_state)
+		rag.start(now, rest, carry, push, limp, PACK.get(kind, 0.05 if kind in FOES else 0.0), get_world_3d().direct_space_state)
 		push = Vector3.ZERO
 	elif rag.asleep and _snap_t <= 0.0:
 		return
@@ -873,7 +855,7 @@ func _pose_trunk(pelvis: Transform3D, look_pitch: float, a: float, sidearm: bool
 	var look := Basis.from_euler(Vector3(look_pitch * 0.9 - 0.05 + turn.y * 0.7, turn.x, (0.0 if sidearm else -0.17) * a))
 	_set_bone("Head", look, neck)
 	head_gear.transform = Transform3D(look, neck) * Transform3D(Basis.IDENTITY, _at("Head") - base).affine_inverse()
-	eye = neck + look * Vector3(0.032, HEIGHTS[kind] * 0.932 - _at("Head").y, -0.10)
+	eye = neck + look * Vector3(0.032, HEIGHTS[kind] * EYES.get(kind, 0.932) - _at("Head").y, -0.10)
 
 
 func _pose_leg(i: int, hip: Vector3, knee: Vector3, ankle: Vector3, pole: Vector3, foot: Basis) -> void:

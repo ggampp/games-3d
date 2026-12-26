@@ -28,6 +28,7 @@ var _anim_dt := 0.0
 var _anim_skip := 0
 var _shape: CapsuleShape3D
 var _col: CollisionShape3D
+static var _contact: PlaneMesh ## sombra sob os pés
 
 
 func _setup(kind: String, layer: int) -> void:
@@ -40,6 +41,17 @@ func _setup(kind: String, layer: int) -> void:
 	_col.shape = _shape
 	_col.position.y = 0.875
 	add_child(_col)
+	if _contact == null: # uma só para todos: criar por soldado engasga quando o inimigo aparece
+		_contact = PlaneMesh.new()
+		_contact.size = Vector2(1.3, 1.3)
+		_contact.material = ShaderMaterial.new()
+		_contact.material.shader = load("res://shaders/contact.gdshader")
+	var spot := MeshInstance3D.new()
+	spot.mesh = _contact
+	spot.position.y = 0.02
+	spot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	spot.visibility_range_end = 30.0
+	add_child(spot)
 	rig = Rig.new()
 	add_child(rig)
 	rig.setup(kind)

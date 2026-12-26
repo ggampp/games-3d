@@ -1,5 +1,6 @@
 shader_type spatial;
-render_mode skip_vertex_transform, cull_disabled, diffuse_lambert_wrap, specular_disabled;
+render_mode skip_vertex_transform, cull_disabled, diffuse_lambert_wrap, specular_disabled, ambient_light_disabled;
+#include "res://shaders/ambiente.gdshaderinc"
 // Gramado que acompanha a câmera: as touceiras dão a volta em um quadrado de lado `tile`.
 // UV.y = altura na folha (0 raiz, 1 ponta). Não nasce em trilha, acampamento nem rio (path_mask).
 uniform sampler2D path_mask : filter_linear, repeat_disable;
@@ -39,4 +40,5 @@ void fragment() {
 	ALBEDO = tone;
 	BACKLIGHT = tone * 0.6;
 	ROUGHNESS = 0.8;
+	EMISSION = mata_ambiente(tone, 0.8);
 }

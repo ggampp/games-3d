@@ -8,6 +8,7 @@ const WEAPON := {"name": "Fuzil", "model": "fuzil_inimigo", "damage": 8.0, "rate
 const SIGHT := 36.0
 
 var gun := "" ## modelo do arsenal; vazio usa a arma padrão acima
+var look := "inimigo" ## aparência: uma de Rig.FOES
 
 var state := State.PATROL
 var route: Array[Vector3] = []
@@ -45,7 +46,7 @@ func _ready() -> void:
 	ammo = weapon.mag
 	wreck = 2.5 # o tiro deles machuca menos a equipe, mas quebra o cenário como os outros
 	reserve = weapon.reserve
-	_setup("inimigo", Game.L_ENEMY)
+	_setup(look, Game.L_ENEMY)
 	_sense = randf() * 0.15
 	_base_yaw = PI + randf_range(-0.4, 0.4)
 	rotation.y = _base_yaw

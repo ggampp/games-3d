@@ -3,6 +3,8 @@ extends Node
 ## godot --headless --fixed-fps 60 --path . res://tests/playtest.tscn [-- bot 1 [ak47]]
 ## Com o nome de um fuzil do arsenal, o robô joga com a equipe toda armada dele.
 
+const FULL := ["batedora", "lider", "pesado", "inimigo"] ## estes passam por todas as armas
+var CAST: Array = ["batedora", "lider", "pesado"] + Rig.FOES
 var main: Node
 var fails := 0
 
@@ -162,8 +164,8 @@ func _rules() -> void:
 
 	# sem atirar, uma mão na arma e o braço esquerdo livre, fora do corpo; mirando ou recarregando, as duas
 	var wrong := []
-	for who: String in ["batedora", "lider", "pesado", "inimigo"]:
-		for m: String in ["fuzil", "m14", "uzi", "glock"]:
+	for who: String in CAST:
+		for m: String in (["fuzil", "m14", "uzi", "glock"] if who in FULL else ["ak47", "glock"]):
 			for mode: String in ["parado", "andando", "correndo", "mirando", "recarregando"]:
 				var r := Rig.new()
 				add_child(r)
@@ -175,7 +177,7 @@ func _rules() -> void:
 					r.update(1.0 / 60.0, v, false, mode == "mirando", 0.0, false)
 				var hand := func(side: String) -> Vector3: return r.body.transform * r.sk.get_bone_global_pose(r.sk.find_bone("mixamorig_%sHand" % side)).origin
 				var left: Vector3 = hand.call("Left")
-				var two: bool = left.distance_to(r.gun.transform * r.foregrip) < 0.16
+				var two: bool = left.distance_to(r.gun.transform * (r.foregrip + Vector3(0, 0, r.slide))) < 0.16
 				var right_ok: bool = (hand.call("Right") as Vector3).distance_to(r.gun.transform * Vector3(0.018, -0.07, 0.03)) < 0.14
 				if two != (mode in ["mirando", "recarregando"]) or not right_ok or (not two and left.x > -0.2):
 					wrong.append([who, m, mode, left])
@@ -235,12 +237,12 @@ func _rules() -> void:
 
 	# braços fora do corpo: o eixo do braço nunca entra no colete, com qualquer arma
 	var inside := []
-	for who: String in ["batedora", "lider", "pesado", "inimigo"]:
+	for who: String in CAST:
 		var r := Rig.new()
 		add_child(r)
 		r.setup(who)
 		var shape := _trunk_shape(r)
-		for m: String in Rig.WEAPONS:
+		for m: String in (Rig.WEAPONS.keys() if who in FULL else ["ak47", "g3", "glock"]):
 			for mode: String in ["mirando", "guarda", "recarregando"]:
 				r.set_weapon(m, true)
 				r.on_guard = mode != "mirando"
@@ -269,7 +271,7 @@ func _rules() -> void:
 
 	# quedas: o corpo para deitado, sem afundar, sem esticar e com a arma no chão
 	var odd := []
-	for who: String in ["batedora", "lider", "pesado", "inimigo"]:
+	for who: String in CAST:
 		for n in 6:
 			var r := Rig.new()
 			add_child(r)

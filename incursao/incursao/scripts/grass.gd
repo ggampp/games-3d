@@ -4,7 +4,7 @@ extends Node3D
 ## Tudo é posto no lugar pela placa de vídeo; ver shaders/grass.gdshader.
 
 ## Lado do quadrado (m), touceiras, folhas por touceira, largura e altura da folha.
-const LAYERS := [[26.0, 7000, 7, 0.022, 0.34], [62.0, 9000, 5, 0.06, 0.38]]
+const LAYERS := [[26.0, 7000, 7, 0.015, 0.34], [62.0, 5500, 5, 0.050, 0.38]]
 const NAMES := ["Gramado: cheio.", "Gramado: leve.", "Gramado: desligado."]
 
 static var level := 0 ## 0 cheio, 1 leve, 2 desligado; F2 alterna

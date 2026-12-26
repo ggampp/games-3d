@@ -57,6 +57,7 @@ func build() -> void:
 	_begin()
 	_light()
 	env.fog_density = 0.0035 # os alvos de 90 m precisam aparecer
+	wet = 0.0
 	_ground()
 	_trees()
 	_undergrowth()
