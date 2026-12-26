@@ -91,7 +91,7 @@ Com o executável de console do Godot, nesta pasta. Acrescente `--audio-driver D
 - Troca de armas, quadro a quadro: `--path . res://tests/saque.tscn -- lider batedora pesado` (com `parado`, sem mirar; com `posturas`, a outra arma no corpo correndo, agachado e caído). O gesto, a bandoleira e o coldre estão em `scripts/carry.gd`
 - Regras em três partes, para rodar ao mesmo tempo: `res://tests/playtest.tscn -- corpos`, `-- jogo` e `-- quebra` (sem nada, todas). O robô joga qualquer missão com `-- bot 1 missao=3 nivel=2`
 - Base e mapa: `--path . res://tests/base.tscn`. Missões: `--path . res://tests/missoes.tscn -- 2` (fotos, caminhos, objetivo e FPS da segunda)
-- Motos, quadriciclos e voos: `--headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- guiar`, `-- voo`, `-- resgate` e `-- patio` testam as regras. Com janela, `-- montar` mostra o gesto de subir e descer quadro a quadro; `-- fotos` mostra todos de perto; `-- cabine`, os bancos do helicóptero; `-- cena 2`, os voos da missão 2; `-- estrada 3`, a direção na missão 3 e o tempo por quadro
+- Motos, quadriciclos e voos: `--headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- guiar`, `-- voo`, `-- pular`, `-- resgate` e `-- patio` testam as regras. Com janela, `-- montar` mostra o gesto de subir e descer quadro a quadro; `-- fotos` mostra todos de perto; `-- cabine`, os bancos do helicóptero; `-- embarque 0`, entrar e sair pela porta quadro a quadro; `-- corda 4`, a chegada e a descida por corda na missão 4; `-- viagem 3`, da base ao mapa; `-- volta`, a equipe descendo na base; `-- cena 2`, os voos da missão 2; `-- estrada 3`, a direção na missão 3 e o tempo por quadro
 - Pesquisador amarrado e solto: `--path . res://tests/refem.tscn`
 - FPS com todos os inimigos de uma missão: `--path . res://tests/fps.tscn -- cheia normal 3` (sem `normal`, no Veterano; `partes` mostra o que pesa)
 - Ver qualquer GLB do disco: `--path . res://tests/olhar.tscn -- lado=900 arquivo.glb` (com `dentro`, vê uma tenda por dentro)
@@ -112,7 +112,7 @@ Com o executável de console do Godot, nesta pasta. Acrescente `--audio-driver D
 
 ## Base e missões
 
-O jogo começa na Base Harpia (`scripts/base.gd`), perto de Manaus. Na mesa do mapa ou no helicóptero, E abre o mapa da Amazônia (`scripts/amazonia.gd`, com rios e fronteiras em longitude e latitude aproximadas). A bancada abre o arsenal e o portão leva ao campo de tiro. Há alojamento, enfermaria, refeitório, depósito e oficina, em que se entra.
+O jogo começa na Base Harpia (`scripts/base.gd`), perto de Manaus. Na mesa do mapa ou no helicóptero, E abre o mapa da Amazônia (`scripts/amazonia.gd`, com rios e fronteiras em longitude e latitude aproximadas). A bancada abre o arsenal e o portão leva ao campo de tiro. Há alojamento, enfermaria, refeitório, depósito e oficina, em que se entra. A bandeira (4,5 por 3,15 m, mastro de 12 m) é desenhada por `models/fontes/cenario/bandeira.py` nas proporções da Lei 5.700; o pano e o vento estão em `shaders/bandeira.gdshader`. `res://tests/base.tscn -- bandeira` a fotografa de perto.
 
 Cada missão é uma ficha em `scripts/missions.gd`: lugar, traçado (`lay`), semente do terreno, clima, objetivo, inimigos (`foes`), barracas e objetos do acampamento (`tents`, `gear`). Para criar outra, copie uma ficha e mude os valores; os climas estão em `World.CLIMAS`. Tempo e dificuldade de cada uma ficam em `user://progresso.cfg`.
 
@@ -129,7 +129,11 @@ Cada missão é uma ficha em `scripts/missions.gd`: lugar, traçado (`lay`), sem
 
 ## Transporte
 
-**Helicóptero** (`scripts/heli.gd`). Escolhida a missão, o motor liga na base e a equipe corre para a porta; com os três a bordo, decola. A missão começa com o pouso em uma clareira (`World.insertion`) e termina do mesmo jeito: 25 s depois que alguém entra na clareira de extração, ele pousa, todos embarcam e ele decola (`Game._board`). Quem está caído ou longe demais fica para trás depois de 14 s com o jogador a bordo; o pesquisador, nunca. A tela de resultado dura `END_SECS` (5 s, em `scripts/main.gd`) e leva direto à base, ao lado do helicóptero. Nos testes, a chegada só acontece com `main.air` ligado.
+**Helicóptero** (`scripts/heli.gd`). Escolhida a missão, o motor liga na base e a equipe corre para a porta, em fila; com os três a bordo, decola, visto de fora (`World._leave`), e cruza o mapa da Amazônia até a missão (`main.fly_map`, `Hud._trip`, `TRIP_SECS`). Lá ele não tem onde pousar: paira a `World.HOVER` metros, solta duas cordas, a equipe desce, corre para longe do rotor e ajoelha até ele ir embora (`World.insertion`). Enter pula cada parte.
+
+Na volta, 25 s depois que alguém entra na clareira de extração, ele pousa, todos embarcam e ele decola (`Game._board`). Quem está caído ou longe demais fica para trás depois de 14 s com o jogador a bordo; o pesquisador, nunca. A tela de resultado dura `END_SECS` (5 s, em `scripts/main.gd`) e leva direto à base, onde a equipe desce pela porta (`Base.come_home`). Nos testes, a chegada só acontece com `main.air` ligado.
+
+Os gestos estão em `scripts/heli_steps.gd`, em quadros-chave no espaço do helicóptero, tirados de vídeos oficiais de treino: entrar e sair ([3-126 de Infantaria](https://www.dvidshub.net/video/1008701/3-126-conducts-cold-load-training)) e corda ([Guarda Nacional de Maryland](https://dvidshub.net/video/398416/fast-rope-training)). Perto do rotor girando, anda-se curvado (`Rig.stoop`).
 
 **Motos e quadriciclos** (`scripts/vehicle.gd`). Dois ficam na clareira da chegada e dois na saída do acampamento, tomados do inimigo; os lugares estão em `World.PARKED`. Quem o jogador controla sempre dirige. Um companheiro vai na garupa e outro pega o segundo veículo, que segue o rastro do primeiro. Velocidade, aceleração, bancos, pedais e manoplas de cada modelo estão em `SPEC`; a postura de quem senta, em `Rig._sit`. Subir e descer segue o vídeo de referência (pé no pedal, corpo à frente, perna por trás do banco): os instantes estão em `Vehicle.step`.
 

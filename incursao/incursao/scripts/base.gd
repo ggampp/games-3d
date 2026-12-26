@@ -153,20 +153,41 @@ func _command() -> void:
 	s.size = Vector3(2.9, 0.95, 1.75)
 	_collider(s, TABLE + Vector3.UP * 0.47)
 	_post(TABLE, 2.9, "Escolher a missão no mapa", "Mapa das missões", func() -> void: main.open_map())
-	# bandeira
-	var pole := Vector3(5.6, 0, -10.5)
-	_mesh(_cyl(0.035, 0.05, 7.4, 10), mat(Color(0.62, 0.62, 0.60), 0.45, 0.4), pole + Vector3.UP * 3.7)
+	_flagpole(Vector3(5.6, 0, -10.5))
+
+
+## Mastro de 12 m com a bandeira de 4,5 por 3,15 m, na adriça, e a base de concreto caiado.
+func _flagpole(pole: Vector3) -> void:
+	const TOP := 12.0
+	const SIZE := Vector2(4.5, 3.15)
+	var steel := mat(Color(0.66, 0.66, 0.63), 0.42, 0.5)
+	var lime := mat(Color(0.74, 0.72, 0.66), 0.95)
+	_mesh(_cyl(0.045, 0.085, TOP, 14), steel, pole + Vector3.UP * TOP * 0.5)
+	_mesh(_cyl(0.75, 0.82, 0.22, 24), lime, pole + Vector3.UP * 0.11)
+	_mesh(_cyl(0.42, 0.46, 0.24, 24), lime, pole + Vector3.UP * 0.33)
+	_mesh(_cyl(0.13, 0.16, 0.30, 14), steel, pole + Vector3.UP * 0.58)
+	var ball := SphereMesh.new()
+	ball.radius = 0.11
+	ball.height = 0.22
+	ball.radial_segments = 16
+	ball.rings = 8
+	_mesh(ball, mat(Color(0.72, 0.53, 0.18), 0.30, 0.8), pole + Vector3.UP * (TOP + 0.09))
+	var cord := mat(Color(0.80, 0.78, 0.70), 0.9)
+	_mesh(_cyl(0.008, 0.008, TOP - 1.4, 5), cord, pole + Vector3(0.115, (TOP + 1.3) * 0.5, 0)) # adriça
+	_mesh(_box_mesh(Vector3(0.05, 0.20, 0.03)), steel, pole + Vector3(0.10, 1.35, 0))
 	var cloth := PlaneMesh.new()
-	cloth.size = Vector2(1.7, 1.19)
-	cloth.subdivide_width = 14
-	cloth.subdivide_depth = 2
+	cloth.size = SIZE
+	cloth.subdivide_width = 63
+	cloth.subdivide_depth = 31
 	cloth.orientation = PlaneMesh.FACE_Z
-	cloth.center_offset = Vector3(0.88, 0, 0)
 	var skin := ShaderMaterial.new()
 	skin.shader = load("res://shaders/bandeira.gdshader")
-	_flag = _mesh(cloth, skin, pole + Vector3.UP * 6.65)
+	skin.set_shader_parameter("pano", load("res://art/texturas/bandeira.webp"))
+	skin.set_shader_parameter("tamanho", SIZE)
+	_flag = _mesh(cloth, skin, pole + Vector3(0.13, TOP - 0.25, 0)) # o shader mede do canto de cima do mastro
+	_flag.custom_aabb = AABB(Vector3(0, -SIZE.y - 0.8, -0.8), Vector3(SIZE.x, SIZE.y + 1.2, 1.6))
 	var pc := CylinderShape3D.new()
-	pc.radius = 0.12
+	pc.radius = 0.62
 	pc.height = 4.0
 	_collider(pc, pole + Vector3.UP * 2.0)
 
@@ -481,7 +502,38 @@ func call_up() -> void:
 
 
 func take_off() -> void:
-	_leave(Vector3(-18, 36, -84), Vector3(4.6, 1.75, 0.6), func() -> void: main.go("missao"))
+	_leave(Vector3(-18, 36, -84), Vector3(3.8, 1.75, -2.2), func() -> void: main.fly_map(), 2)
+
+
+## De volta da missão: o motor para e a equipe desce pela porta, um de cada vez.
+func come_home() -> void:
+	var to := places() # antes de qualquer espera: `returning` só vale durante a montagem
+	Game.flying = true
+	heli.spin = 1.0
+	heli.solid(false)
+	for i in [2, 1, 0]:
+		heli.take(Game.squad[i], true)
+	heli.roll(0, heli.global_transform * Vector3(-8.6, 1.85, 3.6))
+	await _pause(0.6)
+	for i in 3:
+		if not Game.skip:
+			heli.unload(Game.squad[i], to[i][0], to[i][1])
+			await _pause(1.5)
+	while not Game.skip and Game.squad.any(func(o: Operative) -> bool: return o.mount != null):
+		await get_tree().physics_frame
+	await _pause(0.5)
+	for i in 3:
+		if Game.squad[i].mount:
+			heli.put_down(Game.squad[i], to[i][0], to[i][1])
+		Game.squad[i]._march = Vector3.INF
+		Game.squad[i].crouching = false
+	heli.cut()
+	heli.solid(true)
+	Game.camera.yaw = Game.player.rotation.y
+	Game.camera.cam.make_current()
+	Game.camera.snap()
+	Game.flying = false
+	Game.skip = false
 
 
 ## Onde cada um da equipe fica enquanto se escolhe a missão.

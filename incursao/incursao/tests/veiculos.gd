@@ -191,8 +191,10 @@ func _voo() -> void:
 	# chegada
 	await start("missao", true)
 	check("a missão começa em voo, com os três sentados", Game.flying and Game.squad.all(func(o: Operative) -> bool: return o.aboard()) and Game.heli.global_position.y > 15.0, Game.heli.global_position)
-	await wait(14.0)
-	check("pousa, todos descem e o comando volta", not Game.flying and Game.squad.all(func(o: Operative) -> bool: return o.mount == null and Game.flat_dist(o.global_position, World.START) < 9.0), [Game.flying, Game.squad.map(func(o: Operative) -> Vector3: return o.global_position)])
+	await wait(13.0)
+	check("ele paira sobre a clareira e solta duas cordas", Game.heli.mode == Heli.Mode.HOVER and Game.heli.ropes.size() == 2 and absf(Game.heli.global_position.y - Vehicle.height(World.START) - World.HOVER) < 0.6, Game.heli.global_position)
+	await wait(9.0)
+	check("todos descem pelas cordas e o comando volta", not Game.flying and Game.squad.all(func(o: Operative) -> bool: return o.mount == null and Game.flat_dist(o.global_position, World.START) < 9.0), [Game.flying, Game.squad.map(func(o: Operative) -> Vector3: return o.global_position)])
 	check("ninguém percebeu a chegada", not Game.alarm and Game.enemies.all(func(e: Enemy) -> bool: return e.state != Enemy.State.COMBAT))
 	await wait(14.0)
 	check("o helicóptero vai embora", not is_instance_valid(Game.heli))
@@ -214,10 +216,24 @@ func _voo() -> void:
 	await wait(0.3)
 	check("na porta aparece a opção de embarcar", Game.player.interact.get("label", "") == "Embarcar no helicóptero", Game.player.interact)
 	await press("interact", 0.4)
-	await wait(1.5)
+	await wait(6.0)
 	check("com todos a bordo, decola", Game.flying and Game.player.aboard())
 	await wait(8.0)
 	check("a missão termina no ar, com os três", Game.phase == Game.Phase.ENDED and Game.victory and Game.end_text.begins_with("3 de 3"), Game.end_text)
+
+
+## Pular a chegada com Enter: todos no chão, armados e com o comando, sem nada pela metade.
+func _pular() -> void:
+	for when: float in [2.0, 11.6, 13.6, 16.0]:
+		await start("missao", true)
+		await wait(when)
+		Game.skip = true
+		await wait(1.0)
+		check("pulando aos %.1f s, a equipe está no chão" % when, not Game.flying and Game.squad.all(func(o: Operative) -> bool: return o.mount == null and o._way.is_empty() and o.collision_layer == Game.L_SQUAD and absf(o.global_position.y - Vehicle.height(o.global_position)) < 0.3 and Game.flat_dist(o.global_position, World.START) < 9.0), Game.squad.map(func(o: Operative) -> Vector3: return o.global_position))
+		await wait(4.0)
+		var was := Game.player.global_position
+		await press("forward", 1.0)
+		check("e anda", Game.player.global_position.distance_to(was) > 1.0 and not Game.skip)
 
 
 ## O pesquisador também embarca.
@@ -229,7 +245,7 @@ func _resgate() -> void:
 		s.global_position = Relief.on(World.EXTRACTION + Vector3(randf_range(-3, 3), 0, 6.5), 0.1)
 	await wait(Game.EXTRACT_TIME + 0.4)
 	Game.heli.take(Game.player)
-	await wait(12.0)
+	await wait(13.0)
 	check("o pesquisador embarca junto", Game.world.hostage.aboard() and (Game.flying or Game.victory), [Game.flying, Game.squad.map(func(o: Operative) -> Array: return [o.id, o.aboard(), o.downed, o.global_position - Game.heli.door(), o.velocity, o._hop])])
 
 
@@ -326,6 +342,145 @@ func _montar() -> void:
 				get_tree().paused = false
 			await wait(0.235)
 	sheet.save_png("res://shots/montar.png")
+
+
+## Entrar e sair do helicóptero, quadro a quadro, de lado e por trás. `-- embarque 1` usa o lugar 1.
+func _embarque() -> void:
+	await start("base")
+	main.hud.visible = false
+	var h := Game.heli
+	h.spin = 1.0
+	h.power = 1.0
+	h.solid(false)
+	var who := Game.player
+	var place := int((OS.get_cmdline_user_args() + PackedStringArray(["", "0"]))[1])
+	for i in place:
+		h.seats[i] = Game.squad[2]
+	who.global_position = h.global_transform * Vector3(-3.4, 0.05, -1.7)
+	var cams: Array[Camera3D] = []
+	for p: Array in [[Vector3(-5.6, 2.1, -3.6), 40.0], [Vector3(-4.9, 2.4, 0.9), 40.0]]:
+		var c := Camera3D.new()
+		c.fov = p[1]
+		h.add_child(c)
+		c.transform = Transform3D(Basis.IDENTITY, p[0]).looking_at(Vector3(-1.2, 1.5, -1.6), Vector3.UP)
+		cams.append(c)
+	await wait(0.4)
+	var sheet := Image.create(2400, 1640, false, Image.FORMAT_RGB8)
+	for phase in 2:
+		if phase == 0:
+			h.take(who)
+			while who.mount == null:
+				await get_tree().physics_frame
+		else:
+			await wait(0.8)
+			h.unload(who, h.global_transform * Vector3(-5.5, 0, -1.0), 0.0)
+		var step := float(who._way.secs) / 9.6
+		print("gesto %d: %.1f s" % [phase, who._way.secs])
+		for n in 10:
+			for c in 2:
+				cams[c].make_current()
+				get_tree().paused = true
+				await get_tree().process_frame
+				sheet.blit_rect(await _snap(240, 410), Rect2i(0, 0, 240, 410), Vector2i(n * 240, (phase * 2 + c) * 410))
+				get_tree().paused = false
+			await wait(step)
+	sheet.save_png("res://shots/embarque.png")
+
+
+## A descida por corda: de perto, seguindo quem desce, e a cena como o jogador a vê. `-- corda 3` é a missão 3.
+func _corda() -> void:
+	var mission := int((OS.get_cmdline_user_args() + PackedStringArray(["", "1"]))[1]) - 1
+	await start("missao", true, mission)
+	main.hud.visible = false
+	var h := Game.heli
+	var sheet := Image.create(2400, 1660, false, Image.FORMAT_RGB8)
+	var n := [0]
+	var scene := func() -> void:
+		if n[0] < 8:
+			sheet.blit_rect(await _snap(600, 420), Rect2i(0, 0, 600, 420), Vector2i(n[0] % 4 * 600, 820 + n[0] / 4 * 420))
+	await wait(1.6)
+	await scene.call()
+	n[0] += 1
+	await wait(2.2)
+	await scene.call()
+	n[0] += 1
+	h.t = 0.56
+	await wait(1.0)
+	await scene.call()
+	n[0] += 1
+	h.t = 0.99
+	while h.ropes.is_empty() or h.ropes[1].who == null:
+		await get_tree().physics_frame
+	var who := Game.squad[0]
+	var near := Camera3D.new()
+	near.fov = 36.0
+	add_child(near)
+	var step := float(who._way.secs) / 18.5
+	for i in 20:
+		if i == 9:
+			await scene.call()
+			n[0] += 1
+		get_tree().paused = true
+		var p := who.global_position + Vector3.UP * 1.0
+		near.look_at_from_position(p + Vector3(-3.4, 0.7, 3.2), p)
+		near.make_current()
+		await get_tree().process_frame
+		sheet.blit_rect(await _snap(240, 410), Rect2i(0, 0, 240, 410), Vector2i(i % 10 * 240, i / 10 * 410))
+		h.film.make_current()
+		await get_tree().process_frame
+		get_tree().paused = false
+		await wait(step)
+	for i in 4:
+		await scene.call()
+		n[0] += 1
+		await wait([1.0, 1.4, 1.6, 0.0][i])
+	sheet.save_png("res://shots/corda_%d.png" % (mission + 1))
+
+
+## Da base até o mapa: decolagem vista de fora e o voo no mapa. `-- viagem 2` é a missão 2.
+func _viagem() -> void:
+	var mission := int((OS.get_cmdline_user_args() + PackedStringArray(["", "1"]))[1]) - 1
+	await start("base", false, mission)
+	var sheet := Image.create(1920, 1440, false, Image.FORMAT_RGB8)
+	var n := [0]
+	var put := func() -> void:
+		sheet.blit_rect(await _snap(640, 360), Rect2i(0, 0, 640, 360), Vector2i(n[0] % 3 * 640, n[0] / 3 * 360))
+		n[0] += 1
+	(Game.world as Base).call_up()
+	await wait(4.5)
+	await put.call() # os outros na fila da porta
+	Game.player.global_position = Game.heli.door() + Vector3(0, 0.05, 1.2)
+	await wait(0.5)
+	Game.heli.take(Game.player)
+	await wait(1.6)
+	await put.call() # o que o jogador vê ao subir
+	while not Game.flying:
+		await get_tree().physics_frame
+	for t: float in [1.0, 2.4, 1.2, 1.4]:
+		await wait(t)
+		await put.call()
+	while main.trip < 0.0:
+		await get_tree().physics_frame
+	for x: float in [0.04, 0.3, 0.5, 0.7, 0.9]:
+		while main.trip < x:
+			await get_tree().process_frame
+		await put.call()
+	while main.screen != main.Screen.LOADING:
+		await get_tree().process_frame
+	await put.call()
+	sheet.save_png("res://shots/viagem_%d.png" % (mission + 1))
+
+
+## De volta à base: a equipe desce pela porta.
+func _volta() -> void:
+	Base.returning = true
+	await start("base")
+	var sheet := Image.create(1920, 1080, false, Image.FORMAT_RGB8)
+	for i in 9:
+		await wait(0.85)
+		sheet.blit_rect(await _snap(640, 360), Rect2i(0, 0, 640, 360), Vector2i(i % 3 * 640, i / 3 * 360))
+	sheet.save_png("res://shots/volta_cena.png")
+	check("todos no chão e o comando de volta", not Game.flying and Game.squad.all(func(o: Operative) -> bool: return o.mount == null and absf(o.global_position.y) < 0.2), Game.squad.map(func(o: Operative) -> Vector3: return o.global_position))
 
 
 ## Dirigindo no rastro: a vista de quem joga, de fora, e o tempo por quadro. `-- estrada 3` é a missão 3.

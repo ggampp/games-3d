@@ -1562,7 +1562,8 @@ func _extraction() -> void:
 # --- helicóptero e veículos ----------------------------------------------------------
 
 const START_R := 11.0 ## clareira em que o helicóptero deixa a equipe
-const LANDING := [Vector3(-5.2, 0, -1.8), Vector3(-4.4, 0, 0.6), Vector3(-5.6, 0, 3.0)] ## onde cada um desce
+const LANDING := [Vector3(-5.2, 0, -1.8), Vector3(-4.4, 0, 0.6), Vector3(-5.6, 0, 3.0)] ## para onde cada um corre ao descer
+const FACING := [1.1, -0.2, 2.4] ## para que lado cada um faz a segurança
 static var CARGOES := [] ## cargas de contrabando
 static var PARKED := [] ## [modelo, lugar, rumo] de cada veículo da missão
 
@@ -1582,29 +1583,40 @@ func _heli() -> Heli:
 	return heli
 
 
-## Chegada: a equipe vem sentada, o helicóptero pousa, todos descem e ele vai embora.
+const HOVER := 8.0 ## a que altura ele paira para a equipe descer
+
+## Chegada: vista de fora, o helicóptero vem por cima da mata e paira, porque não há onde pousar; a
+## equipe desce pelas cordas, afasta-se e faz a segurança, e ele solta as cordas e vai embora.
 func insertion() -> void:
 	Game.flying = true
 	var h := _heli()
-	h.arrive(START, 0.0, Vector3(-24.0 * float(lay.flip), 38, 84), 11.0)
-	for o in Game.squad:
-		h.take(o)
-		o._hop = 0.0
-		o.rig._snap_t = 0.0
-	h.roll(1)
-	while h.mode == Heli.Mode.ARRIVE:
+	h.arrive(START, 0.0, Vector3(76, 24, -4), 11.0, HOVER) # por cima da mata, com a porta virada para a câmera
+	for i in [2, 1, 0]: # o primeiro da equipe fica mais perto da porta
+		h.take(Game.squad[i], true)
+	h.roll(2)
+	while h.mode == Heli.Mode.ARRIVE and not Game.skip:
 		await get_tree().physics_frame
-		if Game.skip:
-			h.t = maxf(h.t, 0.999)
-		if h.t > 0.55 and h.shot == 1:
-			h.roll(0, START + Vector3(-9.6, 1.7, 3.4))
-	for i in 3:
-		var o := Game.squad[i]
-		h.unload(o, START + LANDING[i], 0.5 - i * 0.25)
-		await _pause(0.45)
-	await _pause(0.7)
-	for o in Game.squad:
-		o.hold_pos = Vector3.INF
+		if h.t > 0.50 and h.shot == 2:
+			h.roll(0, _vantage())
+	if not Game.skip:
+		h.roll(3)
+		h.drop_ropes()
+		await _pause(1.1)
+	for o: Array in [[0, 1, 1.3], [1, 0, 1.9], [2, 1, 0.0]]: # quem, por qual corda, e quanto espera o próximo
+		if not Game.skip:
+			h.rope_down(Game.squad[o[0]], o[1], START + LANDING[o[0]], FACING[o[0]])
+			await _pause(o[2])
+	while not Game.skip and Game.squad.any(func(o: Operative) -> bool: return o.mount != null):
+		await get_tree().physics_frame
+	await _pause(0.5)
+	if Game.skip:
+		h.t = 1.0
+		h.mode = Heli.Mode.HOVER
+		for i in 3:
+			if Game.squad[i].mount or Game.flat_dist(Game.squad[i].global_position, START + LANDING[i]) > 9.0:
+				h.put_down(Game.squad[i], START + LANDING[i], FACING[i])
+	h.cut_ropes()
+	Game.player._march = Vector3.INF
 	h.cut()
 	Game.camera.yaw = 0.0
 	Game.camera.pitch = -0.08
@@ -1612,9 +1624,31 @@ func insertion() -> void:
 	Game.camera.snap()
 	Game.flying = false
 	Game.skip = false
-	await _pause(2.5)
+	await _pause(1.6)
 	if is_instance_valid(h):
 		h.depart(Vector3(40.0 * float(lay.flip), 44, 90), 10.0)
+	await _pause(1.4)
+	for o in Game.squad: # a segurança acaba quando ele vai embora
+		o._march = Vector3.INF
+		o.hold_pos = Vector3.INF
+
+
+## De onde filmar a descida: dentro da clareira, do lado da porta, onde as copas menos atrapalham.
+func _vantage() -> Vector3:
+	var best := START + Vector3(-8.5, 1.8, 2.0)
+	var most := -1.0
+	for i in 25:
+		var a := deg_to_rad(-70.0 + i * 6.0) # do nariz à cauda, sempre pelo lado das cordas
+		var p := START + Vector3(-cos(a), 0, sin(a)) * 8.8
+		var room := 9.0
+		for r: Dictionary in breaks.recs:
+			if r.kind == "arvore" or r.kind == "bambu":
+				room = minf(room, Game.flat_dist(r.pos, p))
+		room -= absf(a - 0.35) * 0.8 # empate: um pouco para trás, de onde se veem as duas cordas
+		if room > most:
+			most = room
+			best = p
+	return best + Vector3.UP * 1.8
 
 
 func _pause(secs: float) -> void:
@@ -1625,18 +1659,18 @@ func _pause(secs: float) -> void:
 			left -= 1.0 / 60.0
 
 
-## Decolagem com todos a bordo: vista do chão, depois da porta; no fim, `landed`.
+## Decolagem com todos a bordo: vista do chão, depois da porta (ou de fora, com `second` 2).
 func take_off() -> void:
 	_leave(Vector3(-55.0 * float(lay.flip), 36, 70), heli.global_transform * Vector3(-10.5, 1.7, 3.2), Game.extracted)
 
 
-func _leave(to: Vector3, eye: Vector3, done: Callable) -> void:
+func _leave(to: Vector3, eye: Vector3, done: Callable, second := 1) -> void:
 	var h := heli
 	h.depart(to, 9.5)
 	h.roll(0, eye)
 	await _pause(4.0)
 	if not Game.skip:
-		h.roll(1)
+		h.roll(second)
 	await _pause(3.4)
 	Game.skip = false
 	done.call()

@@ -88,6 +88,7 @@ var reload: Reload
 var _trigger := -1.0
 var _fist := -1.0 ## mão esquerda: 0 na arma, 1 livre e fechada
 var _parts := {}
+var stoop := 0.0 ## curvado debaixo do rotor
 var ride := {} ## sentado: onde vão quadril, pés e mãos (ver Vehicle.pose e Heli.pose)
 var _snap_len := 0.9 ## segundos para passar de uma pose guardada à atual
 # medidas tiradas do esqueleto, em metros
@@ -202,6 +203,16 @@ func _trigger_finger(k: float) -> void:
 	var axis := out.cross(Vector3.DOWN).normalized()
 	for j in 3:
 		_curl("RightHandIndex" + str(j + 1), Basis(axis, deg_to_rad(lerpf([14.0, 18.0, 10.0][j], [25.0, 45.0, 25.0][j], k))))
+
+
+## Punho fechado em volta de uma corda ou de um batente.
+func _clench(side: String) -> void:
+	var out: Vector3 = _rest[side + "HandMiddle1"][1].origin - _rest[side + "Hand"][1].origin
+	var axis := out.cross(Vector3.DOWN).normalized()
+	var bend := [72.0, 88.0, 52.0] if _rest.has(side + "HandIndex1") else [66.0, 84.0, 50.0]
+	for f: String in ["Index", "Middle", "Ring", "Pinky"]:
+		for j in 3:
+			_curl(side + "Hand" + f + str(j + 1), Basis(axis, deg_to_rad(bend[j])))
 
 
 ## Mão esquerda solta: dedos dobrados, como quem corre, em vez da palma aberta de quem segura a arma.
@@ -563,6 +574,7 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 	var breath := sin(_clock * 1.7) * 0.006 * (1.0 - moving)
 	var pack: float = PACK.get(kind, 0.0) # peso nas costas puxa o tronco para a frente
 	var lean := 0.03 + (0.21 + 0.06 * _load) * a * (1.0 - lerpf(0.4, 0.75, _short) * kneel) + 0.20 * run + 0.45 * pack * moving * (1.0 - a) + 0.22 * crouch_t * (1.0 - moving * 0.2) * (1.0 - 0.75 * kneel) + breath
+	lean += 0.36 * stoop * (1.0 - a) * (1.0 - kneel)
 	lean -= 0.05 * moving * a * maxf(0.0, dir.z) # recuando, não se joga para a frente
 	var sidearm := reach > 0.4
 	var blade := lerpf(0.32, 0.12 + square, smoothstep(0.0, 1.0, _short)) # quase de frente para o alvo
@@ -743,7 +755,8 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 # --- sentado --------------------------------------------------------------------------
 
 ## Passa a ficar sentado como `how` descreve: `hip` (meio dos quadris), `feet` e `hands` (tornozelos
-## e manoplas, esquerda e direita), `bend` (tronco para a frente) e `style`: guiao, garupa ou banco.
+## e manoplas, esquerda e direita), `bend` (tronco para a frente) e `style`: guiao, garupa, banco, porta
+## (uma mão no batente, `grip` diz quanto, e com `gun` a arma na direita) ou corda.
 ## `moved` leva do lugar antigo do personagem ao novo: a pose de partida continua onde estava no mundo.
 func sit(how: Dictionary, moved := Transform3D.IDENTITY, secs := 0.45) -> void:
 	if rag == null and _clock > 0.0:
@@ -752,6 +765,10 @@ func sit(how: Dictionary, moved := Transform3D.IDENTITY, secs := 0.45) -> void:
 	duo.finish()
 	ride = how
 	_close_hands(false)
+	if how.style in ["porta", "corda"]:
+		_clench("Left")
+		if not how.get("gun", false):
+			_clench("Right")
 
 
 func stand(moved := Transform3D.IDENTITY, secs := 0.45) -> void:
@@ -803,7 +820,7 @@ func _sit(delta: float) -> void:
 			pole = Vector3(s * 1.0, -0.25, -0.5)
 		var k := _joint(hip, ride.feet[i], len_leg[0], len_leg[1], pole)
 		var ankle: Vector3 = k + ((ride.feet[i] as Vector3) - k).limit_length(len_leg[1])
-		_pose_leg(i, hip, k, ankle, pole, Basis(Vector3.UP, -s * 0.16))
+		_pose_leg(i, hip, k, ankle, pole, Basis(Vector3.UP, -s * 0.16) * Basis(Vector3.RIGHT, float(ride.get("toe", 0.0))))
 		legs.append_array([hip, k, ankle])
 	var joint := [tt * shoulders[0], tt * shoulders[1]]
 	var arms := []
@@ -814,7 +831,10 @@ func _sit(delta: float) -> void:
 		arms.append(_pose_arm(0, joint[0], g * foregrip - g.basis * Vector3(0.75, 0.15, -0.65).normalized() * 0.085 - g.basis * Vector3(0.1, 1, 0).normalized() * 0.028, g.basis * Vector3(0.75, 0.15, -0.65).normalized(), g.basis * Vector3(0.1, 1, 0).normalized(), Vector3(-0.8, -0.7, 0.3)))
 		arms.append(_pose_arm(1, joint[1], g * _wrist_in_gun(false), g.basis * grip_fingers(false), g.basis * GRIP_P.normalized(), Vector3(0.8, -0.6, 0.6)))
 	else:
-		if duo.on:
+		var armed: bool = ride.get("gun", false) and longer and reach < 0.4
+		if armed: # em uma mão, ao lado do corpo, cano para o chão
+			gun.transform = tt * Transform3D(Basis.from_euler(Vector3(float(ride.bend) - 1.0, 0.07, 0)), Vector3(shoulders[1].x + 0.115, 0.05, -0.05))
+		elif duo.on:
 			gun.transform = _slung() if not duo.side else duo.stowed(true)
 		else:
 			gun.transform = _slung()
@@ -824,7 +844,24 @@ func _sit(delta: float) -> void:
 			var fingers := Vector3(0, -0.42, -0.91)
 			var palm := Vector3(0, -0.91, 0.42)
 			var out := Vector3(s * 1.0, -0.25, 0.55)
+			if armed and i == 1:
+				var g := gun.transform
+				arms.append(_pose_arm(1, joint[1], g * _wrist_in_gun(false), g.basis * grip_fingers(false), g.basis * GRIP_P.normalized(), Vector3(0.25, -0.15, 1.0)))
+				continue
 			match ride.style:
+				"corda": # as duas mãos fechadas na corda, uma acima da outra
+					hand = ride.hands[i]
+					fingers = Vector3(-s * 0.55, 0.10, -0.82).normalized()
+					palm = Vector3(-s * 0.82, 0.0, -0.55).normalized()
+					out = Vector3(s * 0.8, -1.0, 0.2)
+				"porta": # uma no batente; a outra solta, um pouco à frente
+					var hold := smoothstep(0.0, 1.0, float(ride.grip)) if ride.hand == i else 0.0
+					var arm: float = len_arm[0] + len_arm[1]
+					var free := (joint[i] as Vector3) + Vector3(s * 0.10, -arm * 0.80, -0.16)
+					hand = free.lerp(ride.hands[i], hold)
+					fingers = Vector3(0.0, -1.0, -0.25).normalized().slerp(Vector3(s * 0.35, 0.45, -0.82).normalized(), hold)
+					palm = Vector3(-s, 0.0, 0.0).slerp(Vector3(s * 0.55, -0.35, -0.60).normalized(), hold * 0.98 + 0.01)
+					palm = (palm - fingers * fingers.dot(palm)).normalized()
 				"guiao": hand = ride.hands[i]
 				"preso": # braços para trás do encosto, pulsos cruzados
 					hand = (ride.hands[i] as Vector3)
@@ -840,8 +877,9 @@ func _sit(delta: float) -> void:
 					fingers = Vector3(-s * 0.35, -0.12, -0.93).normalized()
 					palm = Vector3(0, -1, 0)
 			arms.append(_pose_arm(i, joint[i], hand - fingers * 0.085 - palm * 0.028, fingers, palm, out))
-		_trigger_finger(1.0)
-		_free_hand(0.0)
+		if ride.style not in ["porta", "corda"]:
+			_trigger_finger(1.0)
+			_free_hand(0.0)
 	_joints = PackedVector3Array([joint[0], joint[1], legs[0], legs[3], head_gear.transform * _crown(), arms[0][0], arms[1][0], arms[0][1], arms[1][1], legs[1], legs[4], legs[2], legs[5]])
 	if _snap_t > 0.0:
 		_snap_t = maxf(0.0, _snap_t - delta / _snap_len)

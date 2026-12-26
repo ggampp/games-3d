@@ -127,6 +127,9 @@ func _play() -> void:
 	var p := Game.player
 	if p == null:
 		return
+	if main.trip >= 0.0:
+		_trip()
+		return
 	if Game.flying:
 		_flight()
 		return
@@ -160,7 +163,10 @@ func _flight() -> void:
 	draw_rect(Rect2(0, 0, size.x, h), Color.BLACK)
 	draw_rect(Rect2(0, size.y - h, size.x, h), Color.BLACK)
 	var m: Dictionary = World.mission if World.mission else Missions.LIST[main.mission]
-	if Game.phase != Game.Phase.EXTRACT:
+	if Game.phase == Game.Phase.BASE and not Game.boarding and Game.heli and Game.heli.on_ground():
+		_text(bold, Vector2(64, size.y - h - 58), "Base Harpia", 46, BONE)
+		_text(font, Vector2(66, size.y - h - 26), "Missão cumprida. De volta à base.", 22, DIM)
+	elif Game.phase != Game.Phase.EXTRACT:
 		_text(bold, Vector2(64, size.y - h - 58), m.name, 46, BONE)
 		_text(font, Vector2(66, size.y - h - 26), "%s.  %s" % [m.place, m.when], 22, DIM)
 	_text(font, Vector2(size.x - 364, size.y - h * 0.38), "Enter: pular", 20, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 300)
@@ -548,8 +554,109 @@ func _tag(at: Vector2, text: String, px: int, c: Color) -> void:
 	draw_string(bold, at + Vector2(-150, 0), text, HORIZONTAL_ALIGNMENT_CENTER, 300, px, c)
 
 
+## O voo até a missão: o mapa acompanha o helicóptero, visto de cima, com a rota e a distância.
+func _trip() -> void:
+	var m: Dictionary = Missions.LIST[main.mission]
+	var u: float = main.trip
+	var k := smoothstep(0.0, 1.0, u)
+	var a := Amazonia.to_px(Missions.BASE)
+	var b := Amazonia.to_px(m.at)
+	var bow := (b - a).orthogonal() * 0.10
+	var on := func(x: float) -> Vector2: return a.lerp(b, x) + bow * sin(x * PI)
+	var here: Vector2 = on.call(k)
+	# perto da base, afasta para mostrar a rota inteira e fecha de novo na chegada
+	var fit := maxf(size.x / Amazonia.SIZE.x, size.y / Amazonia.SIZE.y)
+	var wide := clampf(minf(size.x * 0.62 / maxf(absf(b.x - a.x), 1.0), size.y * 0.52 / maxf(absf(b.y - a.y), 1.0)), fit, fit * 1.75)
+	var zoom := lerpf(fit * 1.95, wide, smoothstep(0.0, 0.25, u) * (1.0 - smoothstep(0.72, 1.0, u)))
+	var look := here.lerp((a + b) * 0.5, 0.75 * smoothstep(0.0, 0.25, u) * (1.0 - smoothstep(0.72, 1.0, u)))
+	var half := size * 0.5 / zoom
+	look = look.clamp(half, Amazonia.SIZE - half)
+	var pin := func(p: Vector2) -> Vector2: return (p - look) * zoom + size * 0.5
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.04, 0.02))
+	draw_texture_rect(Amazonia.picture(self), Rect2(pin.call(Vector2.ZERO), Amazonia.SIZE * zoom), false)
+	var last: Vector2 = pin.call(a)
+	for i in range(1, 121): # o que já voou, cheio; o que falta, tracejado
+		var x := i / 120.0
+		var p: Vector2 = pin.call(on.call(x))
+		if x <= k:
+			draw_line(last, p, AMBER, 5.0, true)
+		elif i % 4 < 2:
+			draw_line(last, p, Color(BONE, 0.55), 3.0, true)
+		last = p
+	var t := Time.get_ticks_msec() * 0.001
+	var home: Vector2 = pin.call(a)
+	var goal: Vector2 = pin.call(b)
+	draw_circle(home, 13, Color(0.05, 0.06, 0.03, 0.9))
+	draw_colored_polygon([home + Vector2(0, -10), home + Vector2(9, 7), home + Vector2(-9, 7)], BONE)
+	_tag(home + Vector2(0, -24), "Base Harpia", 24, BONE)
+	draw_arc(goal, 24.0 + 6.0 * sin(t * 4.0), 0, TAU, 40, Color(AMBER, 0.9), 3.0, true)
+	draw_circle(goal, 15, Color(0.05, 0.06, 0.03, 0.92))
+	draw_circle(goal, 11, AMBER)
+	_tag(goal + Vector2(0, 78 if goal.y > home.y else -62), m.name, 26, BONE)
+	var at: Vector2 = pin.call(here)
+	var course: Vector2 = on.call(minf(1.0, k + 0.01)) - on.call(maxf(0.0, k - 0.01))
+	var ship := _heli_top()
+	var wide_ := 190.0
+	for pass_ in 2: # sombra na mata, depois o helicóptero
+		draw_set_transform(at + (Vector2(20, 30) if pass_ == 0 else Vector2(sin(t * 1.3), cos(t * 1.7)) * 2.0), course.angle() + PI * 0.5, Vector2.ONE * (0.9 if pass_ == 0 else 1.0))
+		draw_texture_rect(ship, Rect2(Vector2.ONE * -wide_ * 0.5, Vector2.ONE * wide_), false, Color(0, 0, 0, 0.38) if pass_ == 0 else Color.WHITE)
+	draw_set_transform(Vector2.ZERO)
+	var h := size.y * 0.085
+	draw_rect(Rect2(0, 0, size.x, h), Color.BLACK)
+	draw_rect(Rect2(0, size.y - h, size.x, h), Color.BLACK)
+	var shade := Color(0.03, 0.04, 0.02, 0.88)
+	draw_polygon([Vector2(0, size.y - h - 210), Vector2(size.x, size.y - h - 210), Vector2(size.x, size.y - h), Vector2(0, size.y - h)], [Color(shade, 0.0), Color(shade, 0.0), shade, shade])
+	_text(font, Vector2(66, size.y - h - 112), "%s.  %s" % [m.place, m.when], 24, AMBER)
+	_text(bold, Vector2(64, size.y - h - 54), m.name, 58, BONE)
+	_text(font, Vector2(66, size.y - h - 20), m.task, 23, BONE)
+	var far := Missions.distance(main.mission)
+	_text(bold, Vector2(size.x - 364, size.y - h - 54), "%d km" % roundi(far * (1.0 - k)) if u < 1.0 else "Chegando", 46, BONE, HORIZONTAL_ALIGNMENT_RIGHT, 300)
+	_text(font, Vector2(size.x - 364, size.y - h - 20), "até a área da missão" if u < 1.0 else "Preparando as cordas", 21, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 300)
+	if u < 1.0:
+		_text(font, Vector2(size.x - 364, size.y - h * 0.38), "Enter: pular", 20, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 300)
+
+
+## O helicóptero do jogo visto de cima, com as hélices girando, para a viagem no mapa.
+var _top: SubViewport
+func _heli_top() -> Texture2D:
+	if _top == null:
+		_top = SubViewport.new()
+		_top.size = Vector2i(512, 512)
+		_top.own_world_3d = true
+		_top.transparent_bg = true
+		_top.msaa_3d = Viewport.MSAA_4X
+		_top.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		add_child(_top)
+		var we := WorldEnvironment.new()
+		we.environment = Environment.new()
+		we.environment.background_mode = Environment.BG_COLOR
+		we.environment.background_color = Color(0, 0, 0, 0)
+		we.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		we.environment.ambient_light_color = Color(0.80, 0.86, 0.90)
+		we.environment.ambient_light_energy = 0.55
+		_top.add_child(we)
+		var sun := DirectionalLight3D.new()
+		sun.rotation = Vector3(-1.0, 0.7, 0)
+		sun.light_energy = 1.0
+		_top.add_child(sun)
+		var body: Node3D = (load("res://models/helicoptero.glb") as PackedScene).instantiate()
+		body.name = "corpo"
+		_top.add_child(body)
+		var cam := Camera3D.new()
+		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+		cam.size = 17.0
+		cam.transform = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0, 20, 0.0))
+		_top.add_child(cam)
+		cam.make_current()
+	(_top.get_node("corpo/rotor") as Node3D).rotation.y = Time.get_ticks_msec() * 0.021
+	return _top.get_texture()
+
+
 ## Parada na tela enquanto o próximo mapa é montado.
 func _loading() -> void:
+	if main.trip >= 0.0:
+		_trip()
+		return
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.04, 0.02))
 	if main.mode == "missao":
 		var m: Dictionary = Missions.LIST[main.mission]
