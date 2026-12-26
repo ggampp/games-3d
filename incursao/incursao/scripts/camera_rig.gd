@@ -33,6 +33,8 @@ func snap() -> void:
 
 func _pivot() -> Vector3:
 	var p := Game.player
+	if p.mount is Heli: # embarcando, a câmera fica do lado de fora da porta
+		return (p.mount as Heli).door() + Vector3.UP * 1.9 - p.mount.global_basis.x * 0.9
 	if p.mount is Vehicle or (p.mount and p._hop > 0.0):
 		return p.global_position + Vector3.UP * 1.72
 	return p.global_position + Vector3.UP * (1.15 if p.crouching else (0.7 if p.downed else 1.62))

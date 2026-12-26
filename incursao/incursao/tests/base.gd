@@ -11,6 +11,9 @@ func _ready() -> void:
 	add_child(main)
 	main.auto = true # sem isto, perder o foco da janela pausa o jogo
 	await wait(1.5)
+	if "bandeira" in OS.get_cmdline_user_args():
+		await _flag()
+		return
 	var sheet := Image.create(1600, 1350, false, Image.FORMAT_RGB8)
 	var views := [[Vector3(1.5, 0, 12), 0.0, -0.10], [Vector3(-3, 0, 1), 0.35, -0.12], [Vector3(-9, 0, 0), 1.3, -0.12], [Vector3(6, 0, 3), -0.75, -0.06], [Vector3(-15, 0, 4), 1.55, -0.08], [Vector3(-14, 0, -8.6), 1.0, -0.06],
 		[Vector3(-22.6, 0, -13.2), 1.04, -0.10], [Vector3(-7.6, 0, -15.5), 0.45, -0.06], [Vector3(-9.4, 0, -20.8), 0.3, -0.10], [Vector3(5, 0, 14), -2.2, -0.08], [Vector3(-2, 0, -12.6), -0.12, -0.05], [Vector3(-1, 0, 20), 0.5, -0.10]]
@@ -55,6 +58,31 @@ func _ready() -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("res://shots/mapa.png")
 	get_tree().quit()
+
+
+## `-- bandeira`: o mastro de longe, de perto, pelas costas e em dois instantes do vento.
+func _flag() -> void:
+	main_hud_off()
+	var sheet := Image.create(1920, 1080, false, Image.FORMAT_RGB8)
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.make_current()
+	var top := Vector3(7.8, 10.1, -10.5)
+	var views := [[Vector3(1.5, 1.7, 6.0), 60.0], [Vector3(7.5, 6.0, -3.0), 45.0], [Vector3(7.2, 8.2, -18.0), 45.0], [Vector3(6.4, 10.6, -6.6), 45.0]]
+	for i in 4:
+		cam.fov = views[i][1]
+		cam.look_at_from_position(views[i][0], top if i else Vector3(6.4, 6.0, -10.5))
+		await wait(0.6)
+		var im := await _snap()
+		im.resize(960, 540, Image.INTERPOLATE_LANCZOS)
+		sheet.blit_rect(im, Rect2i(0, 0, 960, 540), Vector2i(i % 2 * 960, i / 2 * 540))
+	sheet.save_png("res://shots/bandeira.png")
+	get_tree().quit()
+
+
+func main_hud_off() -> void:
+	for h in find_children("*", "CanvasLayer", true, false):
+		(h as CanvasLayer).visible = false
 
 
 func wait(s: float) -> void:

@@ -17,6 +17,8 @@ var _from := Screen.TITLE ## tela que abriu o arsenal
 var stage: Stage ## personagem em 3D do arsenal; criado na primeira vez
 const END_SECS := 5.0 ## tempo da tela de resultado antes de voltar à base
 var end_left := END_SECS
+const TRIP_SECS := 7.0 ## o voo no mapa, da base à missão
+var trip := -1.0 ## andamento dele, de 0 a 1; negativo quando não há
 var _spin := false ## arrastando o mouse para girar o personagem
 
 
@@ -76,6 +78,8 @@ func _ready() -> void:
 	hud.main = self
 	layer.add_child(hud)
 	Game.ended.connect(_on_ended)
+	if mode == "base" and Base.returning:
+		(world as Base).come_home()
 	Base.returning = false
 	if mode == "missao" and air:
 		world.insertion()
@@ -209,6 +213,21 @@ func _range_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("range"):
 		pick_slot = Game.player.slot
 		choose(Game.squad.find(Game.player), -1 if Input.is_action_pressed("run") else 1)
+
+
+## A viagem: o helicóptero cruza o mapa da Amazônia até a missão, e só então o lugar é montado.
+func fly_map() -> void:
+	trip = 0.0
+	if Game.heli:
+		Game.heli.hum = true
+	get_viewport().disable_3d = true
+	while trip < 1.0 and not Game.skip:
+		await get_tree().process_frame
+		if not get_tree().paused:
+			trip = minf(1.0, trip + get_process_delta_time() / TRIP_SECS)
+	trip = 1.0
+	Game.skip = false
+	go("missao")
 
 
 ## Troca de fase. A tela de viagem fica parada enquanto o mapa novo é montado.

@@ -37,8 +37,12 @@ var _hop_from := Transform3D.IDENTITY
 var _hop_to := Transform3D.IDENTITY
 var _off := false ## descendo da moto: o mesmo gesto de subir, ao contrário
 var _side := -1 ## por que lado sobe ou desce: -1 esquerda, 1 direita
-var _pending: Vehicle ## veículo a que está chegando a pé, com o lugar já guardado
+var _pending: Node3D ## veículo ou helicóptero a que está chegando a pé, com o lugar já guardado
 var _pending_t := 0.0
+var _way := {} ## gesto no helicóptero, em quadros-chave: ver HeliSteps
+var _march := Vector3.INF ## recém-desembarcado: corre até aqui e ajoelha
+var _march_yaw := 0.0
+var _march_t := 0.0
 var _anim_dt := 0.0
 var _anim_skip := 0
 var _shape: CapsuleShape3D
@@ -115,16 +119,82 @@ func board(on: Node3D, i: int, quick := false) -> void:
 		reload_left = 0.0
 		_path = PackedVector3Array()
 		return
+	var ship := on as Heli
+	collision_layer = 0
 	velocity = Vector3.ZERO
 	crouching = false
 	aiming = false
 	reload_left = 0.0
+	_march = Vector3.INF
 	_path = PackedVector3Array()
-	rig.sit(on.pose(i))
+	ship.line.erase(self)
+	if quick:
+		_way = {}
+		_hop = 0.0
+		rig.sit(ship.pose(i))
+		rig._snap_t = 0.0
+		global_transform = ship.seat_xf(i)
+		return
+	_way = ship.way_in(self, i)
+	_hop_secs = _way.secs
+	var first := HeliSteps.at(_way, 0.0)
+	var to := (ship.global_transform * (first.xf as Transform3D)).orthonormalized()
+	rig.sit(first.pose, to.affine_inverse() * global_transform.orthonormalized(), 0.30)
+	global_transform = to
+	Sfx.play_at("troca", global_position + Vector3.UP * 2.0, -6.0, 0.0, 0.5)
 
 
-## Vai a pé até o lado do veículo e só então sobe.
-func approach(car: Vehicle, i: int) -> void:
+## Em que instante do gesto do helicóptero está.
+func _way_t() -> float:
+	return (1.0 - _hop) * _hop_secs
+
+
+## Sai do helicóptero pelo gesto `way`; no chão, corre até `spot` e ajoelha virado para `yaw`.
+func get_off(way: Dictionary, spot: Vector3, yaw: float) -> void:
+	_way = way
+	_off = true
+	_hop = 1.0
+	_hop_secs = way.secs
+	_march = spot
+	_march_yaw = yaw
+	_march_t = 0.0
+	rig.sit(HeliSteps.at(way, 0.0).pose, Transform3D.IDENTITY, 0.35)
+
+
+## Direto no chão, ajoelhado no lugar.
+func land(spot: Vector3, yaw: float) -> void:
+	mount = null
+	_off = false
+	_way = {}
+	_hop = 0.0
+	_pending = null
+	rig.stand()
+	velocity = Vector3.ZERO
+	spot.y = Vehicle.height(spot) + 0.05
+	global_transform = Transform3D(Basis(Vector3.UP, yaw), spot)
+	_march = spot
+	_march_yaw = yaw
+
+
+## Depois de descer, afasta-se do rotor e faz a segurança ajoelhado; falso quando está liberado.
+func _marching(delta: float) -> bool:
+	if _march == Vector3.INF:
+		return false
+	_march_t += delta
+	var d := (_march - global_position) * Vector3(1, 0, 1)
+	if d.length() < 0.35 or _march_t > 4.0:
+		crouching = true
+		_move(Vector3.ZERO, 0.0, delta)
+		_face(Vector3(-sin(_march_yaw), 0, -cos(_march_yaw)), delta, 6.0)
+	else:
+		crouching = false
+		_move(d.normalized(), clampf(d.length() * 3.0, 1.2, 4.0), delta)
+		_face(d, delta, 9.0)
+	return true
+
+
+## Vai a pé até o lado do veículo e só então sobe; no helicóptero, espera a vez na fila.
+func approach(car: Node3D, i: int) -> void:
 	seat = i
 	_pending = car
 	_pending_t = 0.0
@@ -134,10 +204,18 @@ func approach(car: Vehicle, i: int) -> void:
 
 func _approaching(delta: float) -> bool:
 	if _pending == null:
-		return false
+		return _marching(delta)
 	_pending_t += delta
-	var spot := _pending.step_spot(seat, self)
+	var spot: Vector3 = _pending.step_spot(seat, self)
 	var d := (spot - global_position) * Vector3(1, 0, 1)
+	if _pending is Heli:
+		var ship := _pending as Heli
+		if ship.turn(self) and d.length() < 0.16 or _pending_t > 16.0:
+			board(ship, seat, _pending_t > 16.0)
+			return true
+		_move(d.normalized() if d.length() > 0.08 else Vector3.ZERO, clampf(d.length() * 4.0, 0.8, 3.0), delta)
+		_face(ship.global_basis.x if d.length() < 0.6 else d, delta, 10.0)
+		return true
 	if d.length() < 0.16 or _pending_t > 1.4:
 		board(_pending, seat)
 		return true
@@ -193,7 +271,33 @@ func _carried(delta: float) -> bool:
 		else:
 			rig.ride = car.pose(seat)
 		return true
-	var to: Transform3D = mount.seat_xf(seat) if mount else _hop_to
+	if mount is Heli:
+		var ship := mount as Heli
+		if _way.is_empty():
+			global_transform = ship.seat_xf(seat)
+			velocity = Vector3.ZERO
+			return true
+		var now := HeliSteps.at(_way, _way_t())
+		var here := (ship.global_transform * (now.xf as Transform3D)).orthonormalized()
+		global_transform = here
+		velocity = Vector3.ZERO
+		if _hop > 0.0:
+			rig.ride = now.pose
+		elif _off: # os dois pés no chão
+			var on := Transform3D(Basis(Vector3.UP, here.basis.get_euler().y), Vector3(here.origin.x, Vehicle.height(here.origin) + 0.03, here.origin.z))
+			mount = null
+			_off = false
+			_way = {}
+			rig.stand(on.affine_inverse() * here, 0.25)
+			global_transform = on
+			ship.vacate(self)
+			Sfx.play_at("terra", on.origin, -4.0)
+		else:
+			_way = {}
+			rig.sit(ship.pose(seat), ship.seat_xf(seat).orthonormalized().affine_inverse() * here, 0.40)
+			global_transform = ship.seat_xf(seat)
+		return true
+	var to := _hop_to
 	if _hop > 0.0:
 		var k := smoothstep(0.0, 1.0, 1.0 - _hop)
 		to = _hop_from.orthonormalized().interpolate_with(to.orthonormalized(), k)
@@ -219,10 +323,10 @@ static func embark(s: Soldier, delta: float, pace: float) -> bool:
 	else:
 		return false
 	var gap := Game.flat_dist(spot, s.global_position)
-	if gap < 1.7:
-		if ride.is_empty():
-			Game.heli.take(s)
-			return true
+	if ride.is_empty() and gap < 3.4:
+		Game.heli.take(s)
+		return true
+	if gap < 1.7 and not ride.is_empty():
 		if absf((ride[0] as Vehicle).speed) < 2.5:
 			(ride[0] as Vehicle).mount(s, ride[1])
 			return true
@@ -318,10 +422,19 @@ func _animate(delta: float) -> void:
 	rig.raised = smoothstep(0.35, 0.8, wade) # na água funda, a arma vai erguida para não molhar
 	rig.reload_u = 1.0 - reload_left / float(weapon.reload) if active() and reload_left > 0.0 else -1.0
 	rig.gaze = _gaze() if active() else Vector2.ZERO
+	rig.stoop = move_toward(rig.stoop, 1.0 if _under_rotor() else 0.0, delta * 2.6)
 	var flat := Game.flat_dist(aim_point, global_position)
 	var pitch := clampf(atan2(aim_point.y - chest().y, maxf(flat, 0.5)), -1.0, 1.0)
 	var v := global_basis.inverse() * get_real_velocity()
 	rig.update(delta, Vector3.ZERO if not active() else v, crouching, aiming and active(), pitch, not active())
+
+
+## Perto de um rotor girando baixo, anda-se curvado.
+func _under_rotor() -> bool:
+	var ship := Game.heli
+	if ship == null or not is_instance_valid(ship) or mount or aiming or collision_layer != Game.L_SQUAD:
+		return false
+	return ship.spin > 0.35 and ship.global_position.y - global_position.y < 4.0 and Game.flat_dist(ship.global_position, global_position) < 6.2
 
 
 ## Para onde a cabeça olha sem mirar: giro e inclinação em relação ao corpo.

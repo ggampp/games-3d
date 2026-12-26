@@ -93,12 +93,22 @@ func _ready() -> void:
 	await wait(0.3)
 	await shot("partida_1")
 	await tap(KEY_E, 0.4)
-	await wait(2.6)
+	await wait(5.6)
 	check("com os três a bordo, decola da base", Game.flying and Game.world is Base)
 	await shot("partida_2")
 	await wait(3.0)
 	await shot("partida_3")
-	await wait(7.5)
+	for i in 400:
+		if main().trip > 0.3:
+			break
+		await wait(0.02)
+	check("depois da vista de fora, o helicóptero cruza o mapa até a missão", main().trip > 0.3 and main().trip < 0.6 and Game.world is Base, main().trip)
+	await shot("partida_4")
+	for i in 600:
+		if Game.world is not Base and Game.flying:
+			break
+		await wait(0.02)
+	await wait(0.4)
 	check("a missão escolhida começa pelo ar", main().screen == 1 and Game.goal() == "chefe" and Game.flying and Game.heli.mode == Heli.Mode.ARRIVE and Game.squad.all(func(o: Operative) -> bool: return o.aboard()))
 	await tap(KEY_ENTER)
 	await wait(1.0)
@@ -110,8 +120,10 @@ func _ready() -> void:
 	await wait(3.4)
 	check("e fica cinco segundos", main().screen == 3, main().end_left)
 	await wait(3.6)
-	check("sem tocar em nada, volta à base, com a missão cumprida", Game.world is Base and main().screen == 1 and Missions.best.has("madeira") and Game.player.weapon.model == "fuzil")
-	check("a equipe começa ao lado do helicóptero, que desliga", Game.squad.all(func(o: Operative) -> bool: return Game.flat_dist(o.global_position, Base.PAD) < 8.0) and Game.heli.power == 0.0 and Game.heli.spin < 1.0, [Game.heli.power, Game.heli.spin])
+	check("a equipe chega sentada e desce pela porta", Game.flying and Game.heli.on_ground())
+	await wait(8.0)
+	check("sem tocar em nada, volta à base, com a missão cumprida", not Game.flying and Game.world is Base and main().screen == 1 and Missions.best.has("madeira") and Game.player.weapon.model == "fuzil")
+	check("a equipe começa ao lado do helicóptero, que desliga", Game.squad.all(func(o: Operative) -> bool: return o.mount == null and Game.flat_dist(o.global_position, Base.PAD) < 8.0) and Game.heli.power == 0.0 and Game.heli.spin < 1.0, [Game.heli.power, Game.heli.spin])
 	await shot("volta")
 	print("RESULTADO: %d falha(s)" % fails)
 	get_tree().quit(1 if fails else 0)

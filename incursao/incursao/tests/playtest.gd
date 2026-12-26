@@ -545,7 +545,7 @@ func _rules() -> void:
 	Game.player.global_position = Game.heli.door() + Vector3(0, 0.1, 0)
 	await wait(0.2)
 	await hold("interact", 0.5)
-	await wait(10.0)
+	await wait(14.0)
 	check("vitória", Game.phase == Game.Phase.ENDED and Game.victory, Game.end_text)
 
 	if _part == "":
