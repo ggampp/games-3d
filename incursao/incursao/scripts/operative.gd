@@ -74,6 +74,7 @@ func init(kind: String) -> void:
 
 func _ready() -> void:
 	_setup(id, Game.L_SQUAD)
+	rig.set_weapon(weapon.model, true, guns[1].model)
 
 
 func on_control() -> void:
@@ -112,12 +113,19 @@ func _physics_process(delta: float) -> void:
 	_animate(delta)
 
 
+## Depois de atirar, a arma fica um instante em guarda, com as duas mãos, antes de voltar para uma só.
+func _hands_on() -> bool:
+	return reload_left > 0.0 or (_shot_ago < 2.6 and velocity.length() < 4.2)
+
+
 ## Quem é controlado olha para onde a câmera aponta; os companheiros, para o lado que vigiam.
 func _gaze() -> Vector2:
 	if Game.player == self:
 		var yaw := wrapf(Game.camera.yaw - rotation.y, -PI, PI)
 		if absf(yaw) > 2.2: # câmera de frente para o rosto: olha para a frente
 			return Vector2.ZERO
+		if _shot_ago < 2.8: # confere em volta por cima da arma
+			yaw += sin((_shot_ago - 1.0) * 3.6) * 0.5 * smoothstep(1.0, 1.4, _shot_ago) * (1.0 - smoothstep(2.3, 2.8, _shot_ago))
 		return Vector2(clampf(yaw, -1.1, 1.1), clampf(Game.camera.pitch, -0.5, 0.5))
 	var t := Time.get_ticks_msec() * 0.001 + get_index() * 7.0
 	var look := Vector2((sin(t * 0.6) + 0.6 * sin(t * 1.4)) * 0.38, sin(t * 0.45) * 0.07)
@@ -221,9 +229,10 @@ func swap_weapon(to := -1) -> void:
 	ammo = bags[slot][0]
 	reserve = bags[slot][1]
 	reload_left = 0.0
-	cooldown = 0.4
-	rig.set_weapon(weapon.model)
-	Sfx.play_at("troca", global_position)
+	rig.set_weapon(weapon.model, false, guns[1 - slot].model, slot == 1)
+	cooldown = rig.duo.secs * 0.92 # só atira com a arma já apontada
+	Sfx.play_at("troca", global_position, -4.0, 0.0, 0.0, 0.9) # a que sai...
+	Sfx.play_at("troca", global_position, 0.0, 0.0, rig.duo.secs * 0.42, 1.08) # ...e a que entra
 
 
 ## Põe nas mãos as armas escolhidas no arsenal, guardando a proporção de munição.
@@ -240,7 +249,7 @@ func equip() -> void:
 			weapon = new
 			reload_left = 0.0
 			cooldown = 0.4
-			rig.set_weapon(weapon.model)
+	rig.set_weapon(weapon.model, true, guns[1 - slot].model, slot == 1)
 	ammo = bags[slot][0]
 	reserve = bags[slot][1]
 

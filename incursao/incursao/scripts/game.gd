@@ -158,6 +158,8 @@ func raise_alarm() -> void:
 
 ## Um som se espalha: quem estiver dentro do raio vai investigar.
 func noise(pos: Vector3, radius: float) -> void:
+	if radius > 19.0 and world and world.fauna:
+		world.fauna.startle(pos, radius)
 	for e in enemies:
 		if not e.dead and e.global_position.distance_to(pos) < radius:
 			e.hear(pos)

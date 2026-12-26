@@ -792,6 +792,7 @@ func _shatter(rec: Dictionary, dir: Vector3, power: float) -> void:
 func litter(mesh: Mesh, xf: Transform3D, vel: Vector3) -> void:
 	var mid := mesh.get_aabb().get_center()
 	_chunk(mesh, mid, Transform3D(xf.basis.orthonormalized(), xf * mid), vel, 7.0)
+	chunks[-1].litter = true
 	var n: Node3D = chunks[-1].node
 	var tw := n.create_tween()
 	tw.tween_interval(30.0)

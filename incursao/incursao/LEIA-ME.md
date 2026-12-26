@@ -53,6 +53,17 @@ O jogo é só para PC, mas usa o renderizador `mobile` do Godot de propósito: n
 - Mata fechada: não há estrada, só um rastro que some e volta (`_mask_at()`). `THICKET_R` é o raio do cinturão de mato alto do acampamento, que barra a visão dos dois lados (`Game.thicket()`)
 - `LOD_AT` em `scripts/world.gd`: distância em que as moitas trocam para a malha simples. Menor é mais leve
 
+## Animais
+
+63 bichos de 16 espécies vivem no mapa e reagem a gente: aves levantam voo quando alguém chega perto, da equipe ou inimigo, então um bando no ar entrega movimento. Depois de um tiro a mata se cala por alguns segundos.
+
+- `scripts/fauna.gd`: quantos são e onde vivem (tabela `PACKS`), onde podem pousar e andar
+- `scripts/bicho.gd`: comportamento e voz de cada espécie (tabela `SPECIES`: `fear` é a distância do susto, `call` o intervalo entre as chamadas)
+- `shaders/bicho.gdshader`: anda, galopa, salta, cava e bate asas, sem esqueleto. As partes vêm marcadas na cor dos vértices
+- Modelos: imagens feitas no Muse a partir das fichas em `../originais/fauna/`, modelos no Meshy. `models/fontes/fauna/bichos.py` os prepara (tamanho, frente, patas, cauda, asas)
+- Sons: `models/fontes/fauna/sons.py` gera no ElevenLabs (chave em `ELEVENLABS_API_KEY`); `mata_1` e `rio_1` são os fundos contínuos
+- Conferir: `res://tests/bichos.tscn` (poses de todos) e `res://tests/fauna.tscn` (cada um no mapa)
+
 ## Campo de tiro
 
 No título ou na pausa, a tecla T abre o campo de tiro, com munição à vontade.
@@ -74,8 +85,12 @@ Com o executável de console do Godot, nesta pasta. Acrescente `--audio-driver D
 - Quedas e movimentação, quadro a quadro: `--path . res://tests/quedas.tscn` e `--path . res://tests/andar.tscn` (a queda está em `scripts/ragdoll.gd`)
 - Braços e mãos nas armas, de quatro lados: `--path . res://tests/maos.tscn` (com `-- lider perto`, só as mãos do Líder; em `scripts/rig.gd`, `FRONT` afasta o pulso do colete e `ELBOWS` abre os cotovelos)
 - Recarga de cada arma, quadro a quadro: `--path . res://tests/recarga.tscn` (com `-- fuzil glock`, só essas; o gesto está em `scripts/reload.gd`)
+- Troca de armas, quadro a quadro: `--path . res://tests/saque.tscn -- lider batedora pesado` (com `parado`, sem mirar; com `posturas`, a outra arma no corpo correndo, agachado e caído). O gesto, a bandoleira e o coldre estão em `scripts/carry.gd`
+- Tiro de joelho no chão: `--path . res://tests/joelho.tscn -- lider russo` (com `maos`, as mãos na pistola de perto)
+- Personagens na sombra e ao sol: `--path . res://tests/luz.tscn` (com `-- variantes`, compara tons). A luz do corpo está em `shaders/corpo.gdshader`: `tone` escurece ou clareia, `wash` tira cor
 - Campo de tiro: fotos com `--path . res://tests/campo.tscn`; troca de fase com teclas reais e FPS com `--path . res://tests/troca.tscn`
 - Cenário quebrando, quadro a quadro: `--path . res://tests/quebra.tscn` (com `-- arvore caixa`, só essas coisas)
+- Correr, frear, erguer a arma, rajada e guarda, quadro a quadro: `--path . res://tests/tiro.tscn` (com `-- russo pesado`, só esses). Em `scripts/rig.gd`, `stride()` e `duty_at()` definem a passada, `shot()` e `_spring()` o coice, e `_tuck` a arma no peito durante a corrida
 - Poses de tiro e passada, quadro a quadro: `--path . res://tests/poses.tscn`
 - Todos os personagens, parados, mirando, correndo e agachados: `--path . res://tests/elenco.tscn` (com `-- russo lider`, só esses)
 - Personagens de perto: `--path . res://tests/armas.tscn`

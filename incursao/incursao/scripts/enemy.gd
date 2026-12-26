@@ -28,6 +28,7 @@ var _search_t := 0.0
 var _burst := 0
 var _cover := Vector3.INF
 var _cover_t := 0.0
+var _dash := false ## correndo de uma cobertura a outra, sem atirar
 var _goal := Vector3.INF
 var _base_yaw := 0.0
 var _sway := randf() * 50.0
@@ -240,7 +241,7 @@ func _start_investigate(pos: Vector3) -> void:
 
 
 func _investigate(delta: float) -> void:
-	aiming = true
+	aiming = _wait > 0.0 or Game.flat_dist(_goal, global_position) < 8.0 # vai em guarda e só ergue a arma ao chegar
 	aim_point = _goal + Vector3.UP * 1.2
 	_wait -= delta
 	if _wait > 0.0:
@@ -258,7 +259,7 @@ func _investigate(delta: float) -> void:
 
 
 func _search(delta: float) -> void:
-	aiming = true
+	aiming = _wait > 2.9 # aponta para o lado novo e segue com o cano baixo
 	crouching = false
 	_search_t += delta
 	if _search_t > 14.0 and not hunter:
@@ -281,7 +282,7 @@ func _search(delta: float) -> void:
 
 
 func _combat(delta: float) -> void:
-	aiming = true
+	aiming = not _dash
 	# só quem está vendo a equipe avisa os outros e dispara o alarme
 	if target:
 		_combat_t += delta
@@ -311,6 +312,20 @@ func _combat(delta: float) -> void:
 	var dir := Vector3.ZERO
 	if goal != Vector3.INF and Game.flat_dist(goal, global_position) > 0.9:
 		dir = _nav_dir(goal)
+	# até a cobertura longe, abaixa a arma e corre; perto dela freia, ergue a arma e atira
+	var gap := Game.flat_dist(goal, global_position) if dir != Vector3.ZERO else 0.0
+	if _dash:
+		if gap < 1.6 or reload_left > 0.0:
+			_dash = false
+			cooldown = maxf(cooldown, 0.40)
+	elif gap > 4.5 and suppressed < 0.5 and reload_left <= 0.0 and Game.flat_dist(aim_point, global_position) > 12.0:
+		_dash = true
+	if _dash:
+		aiming = false
+		crouching = false
+		_move((dir + _separation(Game.enemies)).limit_length(1.0), 5.3, delta)
+		_face(dir, delta, 9.0)
+		return
 	crouching = dir == Vector3.ZERO and (suppressed > 0.3 or reload_left > 0.0)
 	_move((dir + _separation(Game.enemies)).limit_length(1.0), 4.2 * (1.0 - 0.6 * suppressed), delta)
 	_face(aim_point - global_position, delta, 8.0)

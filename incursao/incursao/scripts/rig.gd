@@ -34,7 +34,8 @@ var port := Vector3.ZERO
 var shell := "rifle"
 var reach := 0.29
 var fire_size := 0.3
-var swap_t := 0.0
+var duo: Carry ## a outra arma no corpo; só a equipe leva duas
+var _short := 0.0 ## 1 com pistola na mão: muda a base e o pescoço
 var phase := 0.0
 var crouch_t := 0.0
 var kneel_t := 0.0
@@ -67,7 +68,13 @@ var _stepping := -1
 var _step_t := 0.0
 var _step_from := Vector3.ZERO
 var _step_yaw := 0.0
-var recoil := 0.0
+var recoil := 0.0 ## quanto a arma está recuada agora, em metros
+var _kick := 0.0 ## coice: uma mola que empurra arma, ombro e cabeça; 1 é o pico de um tiro de fuzil
+var _kick_v := 0.0
+var _kick_side := 0.0
+var _load := 0.0 ## rajada: o corpo se joga à frente para segurar a arma
+var _tuck := 0.0 ## arma colada ao peito, da corrida
+var _brake := 0.0 ## freando: o quadril afunda
 var on_guard := false ## recarregando ou em alerta: duas mãos na arma, cano baixo
 var ready_t := 0.0
 var model := ""
@@ -76,6 +83,7 @@ var reload_dry := false ## acabou a última bala: precisa puxar o ferrolho
 var reload_missing := 0
 var reload: Reload
 var _trigger := -1.0
+var _fist := -1.0 ## mão esquerda: 0 na arma, 1 livre e fechada
 var _parts := {}
 # medidas tiradas do esqueleto, em metros
 var pivot := 0.93
@@ -84,6 +92,7 @@ var len_leg := [0.44, 0.44]
 var len_arm := [0.30, 0.28]
 var hips: Array[Vector3] = []
 var shoulders: Array[Vector3] = []
+var square := 0.0 ## giro que deixa os dois ombros de frente: há modelo com um mais atrás que o outro
 # corpo com esqueleto
 var sk: Skeleton3D
 var body: Node3D
@@ -105,6 +114,7 @@ func setup(k: String) -> void:
 	gun.add_child(gun_mesh)
 	reload = Reload.new(self)
 	_build_body(k)
+	duo = Carry.new(self)
 
 
 ## Corpo com esqueleto: mede os ossos e fecha as mãos.
@@ -114,15 +124,14 @@ func _build_body(k: String) -> void:
 	sk = body.find_children("*", "Skeleton3D", true, false)[0]
 	var mesh: MeshInstance3D = body.find_children("*", "MeshInstance3D", true, false)[0]
 	mesh.extra_cull_margin = 1.0
-	# pele e tecido são foscos: dispensa ler o mapa de metal e rugosidade
-	var mat: StandardMaterial3D = mesh.mesh.surface_get_material(0)
-	mat.metallic = 0.0
-	mat.roughness = 0.85
-	mat.rim_enabled = true # contorno de luz: destaca o corpo do fundo da mata
-	mat.rim = 0.12
-	mat.rim_tint = 0.3
-	mat.metallic_texture = null
-	mat.roughness_texture = null
+	if mesh.mesh.surface_get_material(0) is StandardMaterial3D: # o arquivo é um só: troca na primeira vez
+		var was: StandardMaterial3D = mesh.mesh.surface_get_material(0)
+		var mat := ShaderMaterial.new()
+		mat.shader = load("res://shaders/corpo.gdshader")
+		mat.set_shader_parameter("skin", was.albedo_texture)
+		if was.normal_texture:
+			mat.set_shader_parameter("bump", was.normal_texture)
+		mesh.mesh.surface_set_material(0, mat)
 	# o modelo olha para +Z; o jogo, para -Z
 	body.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * HEIGHTS[k] / mesh.mesh.get_aabb().size.y), Vector3.ZERO)
 	for i in sk.get_bone_count():
@@ -136,6 +145,7 @@ func _build_body(k: String) -> void:
 	var base := Vector3(0, pivot, 0)
 	hips = [_at("LeftUpLeg") - base, _at("RightUpLeg") - base]
 	shoulders = [_at("LeftArm") - base, _at("RightArm") - base]
+	square = clampf(atan2(shoulders[0].z - shoulders[1].z, shoulders[1].x - shoulders[0].x), -0.05, 0.35)
 	len_leg = [_at("LeftUpLeg").distance_to(_at("LeftLeg")), _at("LeftLeg").distance_to(_at("LeftFoot"))]
 	len_arm = [_at("LeftArm").distance_to(_at("LeftForeArm")), _at("LeftForeArm").distance_to(_at("LeftHand"))]
 	head_gear = Node3D.new()
@@ -166,6 +176,7 @@ func _close_hands(sidearm: bool) -> void:
 			for j in 3:
 				_curl(side + "Hand" + f + str(j + 1), (ahead if j == 0 else Basis.IDENTITY) * Basis(axis, deg_to_rad(bend[j])))
 	_trigger = -1.0
+	_fist = -1.0
 	_trigger_finger(aim_t)
 
 
@@ -186,6 +197,20 @@ func _trigger_finger(k: float) -> void:
 	var axis := out.cross(Vector3.DOWN).normalized()
 	for j in 3:
 		_curl("RightHandIndex" + str(j + 1), Basis(axis, deg_to_rad(lerpf([14.0, 18.0, 10.0][j], [25.0, 45.0, 25.0][j], k))))
+
+
+## Mão esquerda solta: dedos dobrados, como quem corre, em vez da palma aberta de quem segura a arma.
+func _free_hand(k: float) -> void:
+	if absf(k - _fist) < 0.08:
+		return
+	_fist = k
+	var out: Vector3 = _rest["LeftHandMiddle1"][1].origin - _rest["LeftHand"][1].origin
+	var axis := out.cross(Vector3.DOWN).normalized()
+	var whole := _rest.has("LeftHandIndex1")
+	for f: String in ["Index", "Middle", "Ring", "Pinky"]:
+		for j in 3:
+			var held: float = ([55.0, 60.0, 35.0] if whole else [35.0, 40.0, 25.0])[j]
+			_curl("LeftHand" + f + str(j + 1), Basis(axis, deg_to_rad(lerpf(held, ([68.0, 82.0, 45.0] if whole else [62.0, 78.0, 45.0])[j], k))))
 
 
 ## Posição de um osso em repouso, no espaço do personagem.
@@ -248,9 +273,12 @@ const WEAPONS := {
 }
 
 
-## Põe uma arma nas mãos; `quick` pula o movimento de baixar e levantar.
-func set_weapon(model: String, quick := false) -> void:
+## Põe uma arma nas mãos; `quick` pula o gesto da troca. `other` é a que fica no corpo, e
+## `is_side` diz se a das mãos é a secundária.
+func set_weapon(model: String, quick := false, other := "", is_side := false) -> void:
 	reload.stop()
+	if other != "":
+		duo.set_pair(model, other, is_side, quick)
 	self.model = model
 	var w: Dictionary = WEAPONS[model]
 	gun_mesh.mesh = _merged(model, [[model, Vector3.ZERO, Vector3.ZERO]])
@@ -262,8 +290,39 @@ func set_weapon(model: String, quick := false) -> void:
 	fire_size = w.flash
 	sight = w.sight
 	lift = w.get("lift", 0.0)
-	_close_hands(reach > 0.4)
-	swap_t = 0.0 if quick else 1.0
+	if duo.u < 0.0:
+		_close_hands(reach > 0.4)
+	if quick:
+		_short = 1.0 if reach > 0.4 else 0.0
+
+
+## Um tiro saiu. `power` é a força do coice; 1 é a de um fuzil comum.
+func shot(power := 1.0) -> void:
+	_kick_v += 42.0 * power
+	_kick_side = randf_range(-1.0, 1.0)
+	_load = minf(1.0, _load + 0.22)
+
+
+## Mola amortecida, em passos curtos para não explodir quando o esqueleto é atualizado raramente.
+func _spring(delta: float) -> void:
+	var n := ceili(delta / 0.008)
+	for i in n:
+		var h := delta / n
+		_kick_v += (-430.0 * _kick - 27.0 * _kick_v) * h
+		_kick += _kick_v * h
+	_kick = clampf(_kick, -0.5, 2.6)
+	_load = move_toward(_load, 0.0, delta * 0.9)
+	recoil = 0.034 * _kick
+
+
+## Distância de um ciclo (dois passos) e parte dele com cada pé no chão. Correndo, a passada
+## alonga em vez de acelerar, e entre um pé e outro o corpo fica no ar.
+static func stride(speed: float) -> float:
+	return 0.55 + 0.385 * speed + 0.045 * pow(maxf(0.0, speed - 2.4), 2.0)
+
+
+static func duty_at(speed: float) -> float:
+	return lerpf(0.6, 0.28, clampf((speed - 2.0) / 4.1, 0.0, 1.0))
 
 
 func flash() -> void:
@@ -368,9 +427,14 @@ const GRIP_F := Vector3(-0.12, -0.25, -0.96)
 const GRIP_P := Vector3(-1, 0, 0.1)
 
 
+## Na pistola a mão fica quase reta com o antebraço; no fuzil, cai um pouco.
+static func grip_fingers(sidearm: bool) -> Vector3:
+	return (Vector3(-0.12, -0.06, -0.99) if sidearm else GRIP_F).normalized()
+
+
 ## Pulso direito no espaço da arma. Na pistola a mão vai o mais alto possível no cabo.
 func _wrist_in_gun(sidearm: bool) -> Vector3:
-	return Vector3(0.018, -0.034 if sidearm else -0.06, 0.03) - GRIP_F.normalized() * 0.085 - GRIP_P.normalized() * 0.028
+	return Vector3(0.018, -0.034 if sidearm else -0.06, 0.03) - grip_fingers(sidearm) * 0.085 - GRIP_P.normalized() * 0.028
 
 
 func _vel_local() -> Vector3:
@@ -381,7 +445,9 @@ func _vel_local() -> Vector3:
 func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch: float, fallen: bool) -> void:
 	if fallen:
 		reload.stop()
+		duo.finish()
 		_fall(delta)
+		duo.settle()
 		return
 	if rag: # reanimado: passa pelo joelho no chão antes de ficar em pé
 		_save_pose()
@@ -400,20 +466,24 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 			reload.start(model, reload_dry, reload_missing)
 			ready_t = maxf(ready_t, aim_t) # quem estava mirando não larga a arma
 		reload.advance(reload_u)
-		aiming = false
+		aiming = aiming and reload_u > reload.done_at # a mão ainda volta e a arma já vai ao ombro
 	elif reload.on:
 		reload.stop()
-	reload.weight = move_toward(reload.weight, 1.0 if reload.on and reload_u < 0.93 else 0.0, delta * 5.0)
+	reload.weight = move_toward(reload.weight, 1.0 if reload.on and reload_u < reload.done_at else 0.0, delta * 5.0)
 	var speed := Vector2(vel_local.x, vel_local.z).length()
 	crouch_t = move_toward(lerpf(crouch_t, 1.0 if crouch else 0.0, 1.0 - exp(-delta * 6.5)), 1.0 if crouch else 0.0, delta * 0.4)
-	aim_t = move_toward(aim_t, 1.0 if aiming else 0.0, delta * 6.0)
+	# a arma sobe em um quarto de segundo, mais depressa se já está atirando, e desce sem pressa
+	aim_t = move_toward(aim_t, 1.0 if aiming else 0.0, delta * ((9.0 if _load > 0.0 else 4.2) if aiming else 2.8))
 	hit_t = move_toward(hit_t, 0.0, delta * 3.2)
-	recoil = move_toward(recoil, 0.0, delta * 0.6)
-	swap_t = move_toward(swap_t, 0.0, delta * 2.6)
+	_spring(delta)
+	_short = move_toward(_short, 1.0 if reach > 0.4 else 0.0, delta * 3.0)
 	_clock += delta
 	var moving := clampf(speed / 0.9, 0.0, 1.0)
-	var run := clampf((speed - 3.9) / 1.8, 0.0, 1.0)
 	var a := smoothstep(0.0, 1.0, aim_t)
+	# em etapas: a mão esquerda chega primeiro ao guarda-mão, a arma sobe e só então o rosto encosta
+	var grab := smoothstep(0.15, 0.60, aim_t)
+	var cheek := smoothstep(0.35, 1.0, aim_t)
+	var run := clampf((speed - 2.6) / 2.4, 0.0, 1.0) * (1.0 - 0.7 * a) # acima do passo, já é trote
 	ready_t = move_toward(ready_t, 1.0 if on_guard else 0.0, delta * 4.5)
 	var b := smoothstep(0.0, 1.0, ready_t)
 	kneel_t = move_toward(kneel_t, 1.0 if crouch and speed < 0.3 else 0.0, delta * 3.5)
@@ -431,11 +501,13 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 	var heading := atan2(-dir.x, -dir.z) if speed > 0.3 else 0.0
 	if absf(heading) > 1.9:
 		heading = wrapf(heading + PI, -PI, PI)
+	var slowing := clampf(-acc.dot(dir) / 13.0, 0.0, 1.0) if speed > 0.15 else 0.0
+	_brake = lerpf(_brake, slowing, 1.0 - exp(-delta * (12.0 if slowing > _brake else 5.0)))
 	leg_yaw = lerpf(leg_yaw, clampf(heading, -1.15, 1.15), 1.0 - exp(-delta * 9.0))
 
 	# passada: distância de um ciclo (dois passos) e parte dele com o pé no chão
-	var cycle := (0.55 + 0.385 * speed) * lerpf(1.0, 0.86, a) * lerpf(1.0, 0.8, crouch_t)
-	var duty := lerpf(0.6, 0.36, clampf((speed - 2.0) / 3.5, 0.0, 1.0))
+	var cycle := stride(speed) * lerpf(1.0, 0.86, a) * lerpf(1.0, 0.8, crouch_t)
+	var duty := duty_at(speed)
 	phase = fposmod(phase + speed * delta / cycle, 1.0)
 	var feet: Array[Dictionary] = []
 	for i in 2:
@@ -445,12 +517,12 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 			var spot := global_transform * (f.ankle as Vector3)
 			f.ankle.y += clampf(Ragdoll.ground(spot) - global_position.y, -0.3, 0.3)
 	if _step_t > 0.0:
-		_step_t = maxf(0.0, _step_t - delta / 0.27)
+		_step_t = maxf(0.0, _step_t - delta / lerpf(0.27, 0.17, a)) # mirando, a base abre depressa
 		if _step_t == 0.0:
 			_stepping = -1
 
 	# quadril: base flexionada ao mirar; nunca mais alto do que a perna de apoio alcança
-	var bend := 0.02 + 0.065 * a + 0.03 * moving + 0.03 * run
+	var bend := 0.02 + 0.095 * a + 0.03 * moving + 0.045 * run + 0.10 * _brake * (1.0 - crouch_t)
 	var hip_y := lerpf(pivot - bend, pivot * 0.64, crouch_t)
 	hip_y = lerpf(hip_y, pivot * 0.545, kneel)
 	var reach_leg: float = (len_leg[0] + len_leg[1]) * 0.985
@@ -458,14 +530,15 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 		if f.down:
 			var flat := Vector2(f.ankle.x - f.side * absf(hips[0].x), f.ankle.z).length()
 			hip_y = minf(hip_y, f.ankle.y + sqrt(maxf(0.05, reach_leg * reach_leg - flat * flat)) - hips[0].y)
-	hip_y += run * 0.035 * absf(sin(phase * TAU))
+	hip_y -= run * 0.030 * cos((phase - duty * 0.5) * 2.0 * TAU) # mais baixo com o pé no chão, mais alto no ar
 	hip_drop = hip_y if _clock < 0.1 else lerpf(hip_drop, hip_y, 1.0 - exp(-delta * 22.0))
 	var step := sin(phase * TAU) * moving
 	var breath := sin(_clock * 1.7) * 0.006 * (1.0 - moving)
-	var lean := 0.03 + 0.14 * a * (1.0 - 0.4 * kneel) + 0.23 * run + 0.22 * crouch_t * (1.0 - moving * 0.2) * (1.0 - 0.75 * kneel) + breath
+	var pack: float = PACK.get(kind, 0.0) # peso nas costas puxa o tronco para a frente
+	var lean := 0.03 + (0.21 + 0.06 * _load) * a * (1.0 - lerpf(0.4, 0.75, _short) * kneel) + 0.20 * run + 0.45 * pack * moving * (1.0 - a) + 0.22 * crouch_t * (1.0 - moving * 0.2) * (1.0 - 0.75 * kneel) + breath
 	lean -= 0.05 * moving * a * maxf(0.0, dir.z) # recuando, não se joga para a frente
 	var sidearm := reach > 0.4
-	var blade := 0.06 if sidearm else 0.32 # quase de frente para o alvo
+	var blade := lerpf(0.32, 0.12 + square, smoothstep(0.0, 1.0, _short)) # quase de frente para o alvo
 	# peso: o quadril vai para cima do pé de apoio e cai um pouco do lado da perna que avança
 	var over := -cos((phase - duty * 0.5) * TAU) * moving
 	var shift := over * lerpf(0.026, 0.012, run) * (1.0 - 0.5 * a) + sin(_clock * 0.55) * 0.012 * (1.0 - moving) * (1.0 - a)
@@ -476,16 +549,21 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 	var hip_yaw := leg_yaw * 0.45 * moving + clampf(feet_yaw, -0.6, 0.6) * 0.55 - cos(phase * TAU) * moving * lerpf(0.09, 0.15, run) * (1.0 - 0.6 * a)
 	torso.position = Vector3(shift, hip_drop, 0.05 * crouch_t - 0.03 * a)
 	torso.rotation = Vector3(-lean, cos(phase * TAU) * moving * lerpf(0.07, 0.16, run) * (1.0 - a) - blade * maxf(a, b), tilt + over * 0.018)
+	if absf(_kick) > 0.01: # coice: o ombro direito vai para trás e leva o tronco junto
+		torso.rotation += Vector3(0.030, -0.050, 0.0) * _kick * (0.5 if sidearm else 1.0)
+		torso.position.z += 0.010 * _kick
 	if hit_t > 0.0: # tranco do tiro
 		var jolt := hit_t * hit_t * sin(minf(1.0, (1.0 - hit_t) * 5.0 + 0.25) * PI * 0.5)
 		torso.rotation += Vector3(hit_dir.z * 0.30, hit_dir.x * 0.28, -hit_dir.x * 0.20) * jolt
 		torso.position += hit_dir * 0.05 * jolt
 	var tt := torso.transform
 	var pelvis := Transform3D(Basis(Vector3.UP, hip_yaw) * Basis(Vector3.RIGHT, -lean * 0.4) * Basis(Vector3.BACK, tilt * 0.5 - over * 0.05), torso.position)
-	if reload.on and reload_u < 0.9: # olha para o que as mãos fazem
-		gaze = Vector2(0.12, -0.42)
+	if reload.on and reload_u < 0.9:
+		gaze = Vector2(0.12, -0.42) # olha para o que as mãos fazem
+		if reload.style in ["pente", "pistola"]: # rosto no alvo; só um relance quando o carregador entra
+			gaze = Vector2(0.06, -0.34 if absf(reload_u - reload._seat) < 0.11 else -0.10)
 	_gaze = _gaze.lerp(gaze, 1.0 - exp(-delta * 5.5))
-	_pose_trunk(pelvis, pitch * a, a, sidearm)
+	_pose_trunk(pelvis, pitch * a + 0.012 * _kick, cheek, smoothstep(0.0, 1.0, _short))
 	var legs := PackedVector3Array()
 	for i in 2:
 		var f: Dictionary = feet[i]
@@ -502,17 +580,21 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 	var sway := Vector3(step * 0.004, sin(phase * TAU * 2.0) * 0.003 * moving, 0)
 	var high := Vector3(eye.x, eye.y - sight, torso.position.z - 0.045 - reach + recoil) + sway
 	var wrist_at := _wrist_in_gun(sidearm)
+	# com a pistola, os ombros sobem e avançam junto com os braços
+	var shrug := Vector3(0.0, 0.046, -0.050) * a * smoothstep(0.0, 1.0, _short)
+	var joint: Array[Vector3] = [tt * (shoulders[0] + shrug + Vector3(0.012, 0, 0) * a * _short), tt * (shoulders[1] + shrug - Vector3(0.012, 0, 0) * a * _short)]
 	if sidearm: # braços quase esticados, em triângulo
-		var arm_len: float = (len_arm[0] + len_arm[1]) * 0.93
+		var arm_len: float = (len_arm[0] + len_arm[1]) * 0.978
 		for i in 2:
-			var d := high + wrist_at - tt * shoulders[i]
-			var z := (tt * shoulders[i]).z - sqrt(maxf(0.01, arm_len * arm_len - d.x * d.x - d.y * d.y)) - wrist_at.z + recoil
+			var d := high + wrist_at - joint[i]
+			var z := joint[i].z - sqrt(maxf(0.01, arm_len * arm_len - d.x * d.x - d.y * d.y)) - wrist_at.z + recoil
 			high.z = z if i == 0 else maxf(high.z, z)
 	if not sidearm: # coronha na cavidade do ombro; a mira pode ficar um dedo abaixo do olho
 		var pocket := tt * shoulders[1]
 		high = Vector3(eye.x + 0.028, minf(high.y, pocket.y + 0.055 + lift), pocket.z - 0.075 - reach + recoil) + sway
 	high += Vector3(0, sin(pitch) * 0.12, (1.0 - cos(pitch)) * 0.2) * a
-	var aimed := Transform3D(Basis(Vector3.RIGHT, pitch), high)
+	var rise := (0.085 if sidearm else 0.020) * _kick # o cano pula
+	var aimed := Transform3D(Basis.from_euler(Vector3(pitch + rise, 0.006 * _kick * _kick_side, 0)), high)
 
 	# sem atirar: arma na mão direita, ao lado do corpo, apontada para o chão;
 	# os braços balançam ao contrário das pernas
@@ -527,6 +609,16 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 		drop = lerpf(lerpf(-1.25, -0.75, run), -0.8, low)
 	var carried := tt * Transform3D(Basis.from_euler(Vector3(drop + lean - swing * 0.07 + breath, 0.07, 0)), side)
 
+	# correndo: arma colada ao peito, coronha no ombro e cano para baixo, cruzando o corpo;
+	# só a mão direita segura, e o braço esquerdo bombeia
+	# ao parar, ela ainda fica um instante no peito, de onde sobe direto para o ombro
+	var chest_high := smoothstep(0.12, 0.72, clampf((speed - 2.6) / 2.4, 0.0, 1.0))
+	_tuck = move_toward(_tuck, chest_high, delta * (5.0 if chest_high > _tuck else (0.3 if aiming else 1.3)))
+	var tuck := 0.0 if sidearm else smoothstep(0.0, 1.0, _tuck) * (1.0 - low)
+	if tuck > 0.0:
+		var slung := Basis.from_euler(Vector3(-0.60 + swing * 0.05, 0.42 + swing * 0.03, 0.0))
+		carried = carried.interpolate_with(tt * Transform3D(slung, shoulders[1] + Vector3(0.03 if kind == "pesado" else 0.0, -0.075 + 0.012 * absf(swing), -0.095) - slung * Vector3(0, -0.02, reach)), tuck)
+
 	# recarregando ou em alerta: coronha no ombro e cano baixo, com as duas mãos
 	var chest := Transform3D(Basis(Vector3.RIGHT, -0.42), high + Vector3(0, -0.24 if sidearm else -0.12, 0.05))
 	if not sidearm: # em guarda, a coronha continua no ombro e só o cano desce, cruzando o corpo
@@ -536,26 +628,34 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 	if reload.weight > 0.0:
 		gun.transform = gun.transform.interpolate_with(reload.gun_pose(high), smoothstep(0.0, 1.0, reload.weight))
 	# o pulso direito fica à frente do colete; mirando, a arma já passa por cima dele
-	var over_vest := maxf(a, b)
+	var over_vest := maxf(maxf(a, b), tuck)
 	if over_vest > 0.0:
 		var w := tt.affine_inverse() * (gun.transform * wrist_at)
 		var round_ := sqrt(1.0 - pow(clampf(w.x / (shoulders[1].x + 0.08), -0.85, 0.85), 2.0)) # o colete é redondo
 		var deep := (w.z + float(FRONT[kind]) * round_) * (1.0 - smoothstep(0.47, 0.54, w.y) * a)
+		deep += 0.02 * reload.weight # recarregando, a arma sobe e o antebraço passa rente aos bolsos
 		if deep > 0.0:
 			gun.position += tt.basis * Vector3(0, 0, -deep * over_vest)
-	if swap_t > 0.0: # troca de arma: sobe da altura do cinto
-		var dip := swap_t * swap_t
-		gun.transform = gun.transform * Transform3D(Basis(Vector3.RIGHT, -0.9 * dip * maxf(a, b)), Vector3.ZERO)
-		gun.position += Vector3(0.02, -0.30 * maxf(a, b) - 0.05, 0.08) * dip
 
 	# mão direita sempre no punho; a esquerda só segura a arma quando é preciso
-	var hold := maxf(a, b)
+	var hold := maxf(grab, b)
+	gun.transform = duo.advance(delta, gun.transform, hold)
+	var guide := duo.left() if duo.u >= 0.0 else 0.0 # na troca, a esquerda conduz a arma principal
 	var g := gun.transform
-	var fingers := g.basis * GRIP_F.normalized()
+	var fingers := g.basis * grip_fingers(sidearm)
 	var palm := g.basis * GRIP_P.normalized()
 	var open: float = ELBOWS.get(kind, 1.05) * (1.0 - 0.5 * a if sidearm else 1.0) # com a pistola estendida, cotovelos quase embaixo
 	_trigger_finger(aim_t)
-	var right := _pose_arm(1, tt * shoulders[1], g * wrist_at, fingers, palm, Vector3(0.25, -0.15, 1.0).lerp(Vector3(open, -0.85, 0.2), hold))
+	if not sidearm or hold < 0.5 or duo.u >= 0.0:
+		_free_hand(1.0 - maxf(hold, guide))
+	elif _fist > 0.0: # volta a abraçar a pistola
+		_close_hands(true)
+	var bent := Vector3(0.25, -0.15, 1.0).lerp(Vector3(maxf(open, 1.0), -0.55, 0.35), tuck).lerp(Vector3(open, -0.85, 0.2), hold)
+	var firm := [g * wrist_at, fingers, palm]
+	if duo.u >= 0.0:
+		firm = duo.right_hand(firm[0], fingers, palm)
+		bent = bent.lerp(duo.elbow(), duo.low())
+	var right := _pose_arm(1, joint[1], firm[0], firm[1], firm[2], bent)
 	fingers = g.basis * Vector3(0.75, 0.15, -0.65).normalized()
 	palm = g.basis * Vector3(0.1, 1, 0).normalized()
 	# braço curto: a mão recua pelo guarda-mão até alcançar
@@ -568,7 +668,7 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 	if sidearm: # palma no lado livre do cabo, punho torcido para baixo, dedos por cima dos da direita
 		fingers = g.basis * Vector3(0.42, -0.24, -0.87).normalized()
 		palm = g.basis * Vector3(0.90, 0.10, 0.42).normalized()
-		grip = [g * Vector3(-0.022, -0.036, -0.022), fingers, palm]
+		grip = [g * Vector3(-0.024, -0.046, -0.002), fingers, palm]
 	if reload.on:
 		reload.grip_now()
 		grip = reload.hand(grip)
@@ -580,8 +680,8 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 		elbow = Vector3(-0.9, -0.8, 0.0)
 	var held: Vector3 = grip[0] - fingers * 0.085 - palm * 0.028
 	var arm: float = len_arm[0] + len_arm[1]
-	var loose := shoulders[0] + Vector3(-0.075, -arm * lerpf(0.965, 0.70, run), lerpf(-0.05, -0.17, run) + swing * lerpf(0.13, 0.20, run))
-	loose.y += absf(swing) * 0.03 * (1.0 - run) + maxf(0.0, -swing) * 0.10 * run
+	var loose := shoulders[0] + Vector3(-0.075, -arm * lerpf(0.965, 0.70, run), lerpf(-0.05, -0.17, run) + swing * lerpf(0.13, 0.24, run))
+	loose.y += absf(swing) * 0.03 * (1.0 - run) + maxf(0.0, -swing) * 0.17 * run
 	loose = tt * loose
 	var loose_f := (Vector3(0.05, -1, -0.22).lerp(Vector3(0.1, -0.35, -1), run)).normalized()
 	var loose_p := Vector3(1, 0, -0.15).normalized()
@@ -590,11 +690,22 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 		loose = loose.lerp(knee, low)
 		loose_f = loose_f.lerp(Vector3(0.25, -0.45, -0.9), low).normalized()
 		loose_p = loose_p.lerp(Vector3(0.25, -0.95, 0.3), low).normalized()
-	var left := _pose_arm(0, tt * shoulders[0], loose.lerp(held, hold), loose_f.slerp(fingers, hold), loose_p.lerp(palm, hold), Vector3(-0.25, -0.15, 1.0).lerp(elbow, hold))
+	loose = loose.lerp(held, hold)
+	loose_f = loose_f.slerp(fingers, hold)
+	loose_p = loose_p.lerp(palm, hold)
+	if guide > 0.0:
+		var m := duo.main_gun()
+		fingers = (m.basis * Vector3(0.75, 0.15, -0.65)).normalized()
+		palm = m.basis * Vector3(0.1, 1, 0).normalized()
+		loose = loose.lerp(m * duo.main_grip() - fingers * 0.085 - palm * 0.028, guide)
+		loose_f = loose_f.slerp(fingers, guide).normalized()
+		loose_p = loose_p.lerp(palm, guide)
+	var left := _pose_arm(0, joint[0], loose, loose_f, loose_p, Vector3(-0.25, -0.15, 1.0).lerp(elbow, maxf(hold, guide)))
 	_joints = PackedVector3Array([tt * shoulders[0], tt * shoulders[1], legs[0], legs[3], head_gear.transform * _crown(), left[0], right[0], left[1], right[1], legs[1], legs[4], legs[2], legs[5]])
 	if _snap_t > 0.0:
 		_snap_t = maxf(0.0, _snap_t - delta / 0.9)
 		_mix_pose(smoothstep(0.0, 1.0, 1.0 - _snap_t))
+	duo.settle()
 
 
 # --- queda e reanimação --------------------------------------------------------------
@@ -751,12 +862,12 @@ func _foot(i: int, t: float, dir: Vector3, cycle: float, duty: float, moving: fl
 	var side := -1.0 if i == 0 else 1.0
 	var facing := leg_yaw * moving
 	# parado: base na largura dos ombros; mirando, pé esquerdo à frente e direito atrás
-	var width := lerpf(lerpf(0.115, 0.15, a), 0.15, crouch_t) * wide
-	var ahead := lerpf(-0.04 if i == 0 else 0.05, -0.19 if i == 0 else 0.17, a)
+	var width := lerpf(lerpf(0.115, 0.165, a), 0.15, crouch_t) * wide
+	var ahead := lerpf(-0.04 if i == 0 else 0.05, -0.27 if i == 0 else 0.25, a)
 	ahead = lerpf(ahead, -0.2 if i == 0 else 0.22, crouch_t)
 	var still := Vector3(side * width, ankle_h, ahead)
 	var still_yaw := (0.10 if i == 0 else -0.32) * lerpf(0.6, 1.0, a)
-	still = still.lerp(Vector3(side * 0.15 * wide, ankle_h + (0.0 if i == 0 else 0.03), -0.34 if i == 0 else 0.44), kneel)
+	still = still.lerp(Vector3(side * (0.19 if i == 0 else 0.16) * wide, ankle_h + (0.0 if i == 0 else 0.03), -0.39 if i == 0 else 0.44), kneel)
 	var place := _planted(i, still, still_yaw, kneel, moving, delta)
 	still = place[0]
 	still_yaw = place[1]
@@ -777,7 +888,8 @@ func _foot(i: int, t: float, dir: Vector3, cycle: float, duty: float, moving: fl
 		var k := (t - duty) / (1.0 - duty)
 		var e := k * k * (3.0 - 2.0 * k)
 		along = lerpf(-half, half, e)
-		lift = sin(PI * minf(1.0, k * 1.08)) * lerpf(lerpf(0.10, 0.07, a), 0.26, run)
+		# correndo, o calcanhar sobe cedo, quase até o joelho, e a perna passa dobrada
+		lift = sin(PI * pow(minf(1.0, k * 1.08), lerpf(1.0, 0.62, run))) * lerpf(lerpf(0.10, 0.07, a), 0.36, run)
 		tilt = lerpf(0.22, -0.35, k) if back else lerpf(-0.62 - 0.4 * run, 0.30 * (1.0 - 0.6 * run), smoothstep(0.0, 0.85, k))
 	# ao rolar na ponta ou no calcanhar, o tornozelo sobe e avança
 	var ball := 0.13 if tilt < 0.0 else -0.05
@@ -807,7 +919,7 @@ func _planted(i: int, home: Vector3, yaw: float, kneel: float, moving: float, de
 		_plant_yaw[i] = turn + yaw
 		return [home, yaw, 0.0]
 	var off := absf(wrapf(_plant_yaw[i] - turn - yaw, -PI, PI))
-	if _stepping < 0 and moving < 0.35 and (far > 0.10 or off > 0.42):
+	if _stepping < 0 and moving < (0.65 if aim_t > 0.3 else 0.35) and (far > 0.10 or off > 0.42):
 		_stepping = i
 		_step_t = 1.0
 		_step_from = _plant[i]
@@ -844,19 +956,19 @@ func _set_bone(bone: String, turn: Basis, at: Vector3) -> void:
 	_turns[bone] = turn
 
 
-func _pose_trunk(pelvis: Transform3D, look_pitch: float, a: float, sidearm: bool) -> void:
+func _pose_trunk(pelvis: Transform3D, look_pitch: float, a: float, short: float) -> void:
 	var base := Vector3(0, pivot, 0)
 	var tt := torso.transform
 	_set_bone("Hips", pelvis.basis, pelvis * (_at("Hips") - base))
 	_set_bone("Spine", tt.basis, tt * (_at("Spine") - base))
 	# pescoço: ao mirar, a cabeça desce e avança até a coronha, em vez de a arma vir até ela
-	var flex := (0.16 if sidearm else 0.62) * a
-	var root := tt * (_at("Neck") - base) + Vector3(0.012, -0.018, -0.01) * (0.0 if sidearm else a)
+	var flex := lerpf(0.62, 0.42, short) * a
+	var root := tt * (_at("Neck") - base) + Vector3(0.012, -0.018, -0.01).lerp(Vector3(0.006, -0.034, -0.020), short) * a
 	var turn := _gaze * (1.0 - a)
-	var bend := tt.basis * Basis(Vector3.UP, turn.x * 0.35) * Basis(Vector3.RIGHT, -flex) * Basis(Vector3.BACK, (0.0 if sidearm else -0.16) * a)
+	var bend := tt.basis * Basis(Vector3.UP, turn.x * 0.35) * Basis(Vector3.RIGHT, -flex) * Basis(Vector3.BACK, -0.16 * (1.0 - short) * a)
 	_set_bone("Neck", bend, root)
 	var neck := root + bend * (_at("Head") - _at("Neck"))
-	var look := Basis.from_euler(Vector3(look_pitch * 0.9 - 0.05 + turn.y * 0.7, turn.x, (0.0 if sidearm else -0.17) * a))
+	var look := Basis.from_euler(Vector3(look_pitch * 0.9 - 0.05 + turn.y * 0.7, turn.x, -0.17 * (1.0 - short) * a))
 	_set_bone("Head", look, neck)
 	head_gear.transform = Transform3D(look, neck) * Transform3D(Basis.IDENTITY, _at("Head") - base).affine_inverse()
 	eye = neck + look * Vector3(0.032, HEIGHTS[kind] * EYES.get(kind, 0.932) - _at("Head").y, -0.10)

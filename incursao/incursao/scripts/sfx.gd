@@ -9,6 +9,10 @@ const RECORDED := {
 	# impactos e quebras, por material
 	"madeira": -7.0, "pedra": -8.0, "terra": -12.0, "metal": -9.0, "aco": -4.0, "vidro": -3.0, "lata": -6.0,
 	"borracha": -8.0, "palha": -8.0, "barro": -3.0, "fruta": -3.0, "lasca": -17.0,
+	# bichos (o volume de cada um está em scripts/bicho.gd)
+	"sapo": 0.0, "esquilo": 0.0, "saira": 0.0, "sagui": 0.0, "jaguatirica": 0.0, "quati": 0.0, "tatu": 0.0, "paca": 0.0,
+	"arara": 0.0, "tucano": 0.0, "galo": 0.0, "harpia": 0.0, "mico": 0.0, "prego": 0.0, "cheiro": 0.0, "bugio": 0.0,
+	"asas": 0.0, "asas_grandes": 0.0, "folhagem": 0.0,
 	"estalo": 1.0, "quebra": 0.0, "queda": 5.0, "racha": 1.0, "pano": -3.0,
 }
 const RATE := 22050
@@ -27,22 +31,45 @@ func _ready() -> void:
 	bank.click = _make(0.06, func(t: float) -> float: return _n() * exp(-t * 120.0) * 0.5 + sin(TAU * 700.0 * t) * exp(-t * 90.0) * 0.3)
 	bank.radio = _make(0.35, func(t: float) -> float: return (_n() * 0.25 + sin(TAU * 1100.0 * t) * 0.2) * (1.0 if fmod(t, 0.14) < 0.09 else 0.0))
 	bank.alarm = _make(4.0, func(t: float) -> float: return sin(TAU * (520.0 * t + 40.0 * sin(TAU * 0.75 * t))) * 0.45 * minf(1.0, (4.0 - t)))
-	var amb := _make(6.0, func(t: float) -> float: return _wind() * 0.5 + sin(TAU * 4200.0 * t) * 0.012 * maxf(0.0, sin(TAU * 11.0 * t)) * maxf(0.0, sin(TAU * t / 3.0)))
-	amb.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	amb.loop_end = int(6.0 * RATE)
-	var p := AudioStreamPlayer.new()
-	p.stream = amb
-	p.volume_db = -14.0
+	_jungle = AudioStreamPlayer.new() # insetos e aves ao longe, sem parar
+	_jungle.stream = load("res://sons/mata_1.ogg")
+	_jungle.stream.loop = true
+	_jungle.volume_db = JUNGLE
+	add_child(_jungle)
+	_jungle.play()
+
+
+const JUNGLE := -19.0
+var _jungle: AudioStreamPlayer
+
+
+## A mata se cala depois de um tiro e volta aos poucos.
+func jungle(hush: float) -> void:
+	_jungle.volume_db = lerpf(_jungle.volume_db, JUNGLE - 14.0 * smoothstep(0.0, 6.0, hush), 0.04)
+
+
+## Voz de bicho: `unit` é o alcance; o rugido do bugio atravessa o mapa.
+func voice(id: String, pos: Vector3, db: float, unit: float, pitch := 1.0) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or cam.global_position.distance_to(pos) > unit * 7.0 or _voices > 9:
+		return
+	var p := AudioStreamPlayer3D.new()
+	p.stream = _pick(id)
+	p.volume_db = db
+	p.unit_size = unit
+	p.max_distance = unit * 7.0
+	p.pitch_scale = pitch
+	p.attenuation_filter_cutoff_hz = 9000.0
 	add_child(p)
+	p.global_position = pos
+	_voices += 1
+	p.finished.connect(func() -> void:
+		_voices -= 1
+		p.queue_free())
 	p.play()
 
 
-var _w := 0.0
-func _wind() -> float:
-	_w = lerpf(_w, _n(), 0.03)
-	return _w
-
-
+var _voices := 0
 func _n() -> float:
 	return randf_range(-1.0, 1.0)
 

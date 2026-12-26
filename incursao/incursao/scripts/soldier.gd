@@ -24,6 +24,7 @@ var _path_i := 0
 var _path_to := Vector3.INF
 var _path_age := 0.0
 var _stuck := 0.0
+var _shot_ago := 99.0
 var _anim_dt := 0.0
 var _anim_skip := 0
 var _shape: CapsuleShape3D
@@ -75,6 +76,7 @@ func active() -> bool:
 
 func _tick(delta: float) -> void:
 	cooldown = maxf(0.0, cooldown - delta)
+	_shot_ago += delta
 	if reload_left > 0.0:
 		reload_left -= delta
 		if reload_left <= 0.0:
@@ -213,7 +215,8 @@ func can_fire() -> bool:
 func _shoot(point: Vector3, spread_deg: float) -> Soldier:
 	ammo -= 1
 	cooldown = weapon.rate
-	rig.recoil = 0.05
+	rig.shot(clampf(weapon.get("kick", 0.35) / 0.35, 0.5, 2.0))
+	_shot_ago = 0.0
 	var from := chest()
 	var aim := (point - from).normalized()
 	var side := aim.cross(Vector3.UP).normalized()

@@ -1,0 +1,26 @@
+shader_type spatial;
+render_mode ambient_light_disabled;
+#include "res://shaders/ambiente.gdshaderinc"
+// Pele e roupa dos personagens, com a mesma luz ambiente da mata. Com a do céu aberto, que
+// é quase branca, o corpo parecia aceso no meio das folhas.
+uniform sampler2D skin : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D bump : hint_normal, filter_linear_mipmap;
+uniform float tone = 0.69; // as texturas já vêm com luz pintada: sem isto, estouram ao sol
+uniform float wash = 0.18; // tira cor: o tecido dos modelos é mais alaranjado que o chão e as folhas
+varying float high; // altura acima dos pés
+
+void vertex() {
+	high = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y - (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).y;
+}
+
+void fragment() {
+	vec3 c = texture(skin, UV).rgb;
+	c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * vec3(0.98, 1.0, 0.93), wash) * tone;
+	ALBEDO = c;
+	NORMAL_MAP = texture(bump, UV).rgb;
+	ROUGHNESS = 0.92;
+	SPECULAR = 0.22;
+	// perto do chão, o mato em volta tapa parte da claridade
+	float open = mix(0.55, 1.0, smoothstep(0.0, 1.1, high));
+	EMISSION = mata_ambiente(c, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y) * open;
+}

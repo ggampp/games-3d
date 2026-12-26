@@ -37,6 +37,7 @@ var _guns: Array = [] ## monte de armas dos inimigos
 var _looks: Array = [] ## monte de aparências dos inimigos
 var grass: Grass
 var forest: Forest
+var fauna: Fauna
 var rope_posts: Array[Node] = []
 var _mats := {}
 var _lods := [] ## [MultiMesh, malha de perto, malha de longe, centro do bloco]
@@ -88,6 +89,9 @@ func build() -> void:
 	_sun_shafts()
 	_extraction()
 	_bake_navigation()
+	fauna = Fauna.new()
+	add_child(fauna)
+	fauna.setup(forest)
 
 
 # --- utilidades ---------------------------------------------------------------
