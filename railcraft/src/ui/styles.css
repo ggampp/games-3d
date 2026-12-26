@@ -1366,3 +1366,37 @@ dialog::backdrop {
     transition: none !important;
   }
 }
+
+/* Preserva o freio de emergência ao lado dos demais comandos. */
+@media (min-width: 881px) and (max-width: 1399px) {
+  .train-chip span { display: none; }
+  .train-chip { padding: 0 7px; }
+  .tp-group { padding-inline: 5px; }
+  .play-btn { min-width: 100px; }
+}
+@media (min-width: 881px) and (max-width: 1149px) {
+  .tp-grow { order: 9; flex-basis: 100%; }
+  .levers { max-width: 660px; margin: auto; }
+}
+
+@media (max-width: 600px) {
+  #coach { width: calc(100vw - 26px); bottom: calc(var(--tp-h, 180px) + 15px); }
+  .coach-body { display: flex; align-items: center; gap: 8px; padding: 6px 10px; }
+  .coach-body p { font-size: 13px; line-height: 1.25; margin: 0; }
+  .coach-actions { gap: 6px; flex-shrink: 0; }
+  .coach-actions .linkish { font-size: 12px; }
+  #transport { padding: 6px 4px; }
+  #transport .tp-group { padding: 0 1px; gap: 2px; }
+  #transport .play-btn { padding-inline: 7px; font-size: 13px; gap: 3px; }
+  #transport .seg button { min-width: 30px; padding-inline: 4px; }
+  #transport .train-chip { padding-inline: 4px; }
+  #transport .gauge { width: 45px; }
+  #transport .cab-btn { width: clamp(40px, 12vw, 48px); }
+  #transport .cab-btn.stop { width: 66px; }
+}
+@media (max-width: 374px) {
+  #plate .brand-mark, #transport .play-btn svg { display: none; }
+  #transport .seg button { min-width: 26px; }
+  #transport .cab-btn { width: 40px; }
+  .coach-body { flex-wrap: wrap; }
+}

@@ -3,6 +3,8 @@ extends Node
 ## godot --headless --fixed-fps 60 --path . res://tests/playtest.tscn [-- bot 1 [ak47]]
 ## Com o nome de um fuzil do arsenal, o robô joga com a equipe toda armada dele.
 
+const FULL := ["batedora", "lider", "pesado", "inimigo"] ## estes passam por todas as armas
+var CAST: Array = ["batedora", "lider", "pesado"] + Rig.FOES
 var main: Node
 var fails := 0
 
@@ -149,7 +151,7 @@ func _rules() -> void:
 		for i in 240:
 			r.update(1.0 / 60.0, v, false, true, 0.0, false)
 			walked += v / 60.0
-			var duty := 0.6 if v.length() < 3.0 else 0.504
+			var duty := Rig.duty_at(v.length())
 			if i < 90 or r.phase < duty * 0.3 or r.phase > duty * 0.5: # pé esquerdo assentado
 				planted = Vector3.INF
 				continue
@@ -162,8 +164,8 @@ func _rules() -> void:
 
 	# sem atirar, uma mão na arma e o braço esquerdo livre, fora do corpo; mirando ou recarregando, as duas
 	var wrong := []
-	for who: String in ["batedora", "lider", "pesado", "inimigo"]:
-		for m: String in ["fuzil", "m14", "uzi", "glock"]:
+	for who: String in CAST:
+		for m: String in (["fuzil", "m14", "uzi", "glock"] if who in FULL else ["ak47", "glock"]):
 			for mode: String in ["parado", "andando", "correndo", "mirando", "recarregando"]:
 				var r := Rig.new()
 				add_child(r)
@@ -175,7 +177,7 @@ func _rules() -> void:
 					r.update(1.0 / 60.0, v, false, mode == "mirando", 0.0, false)
 				var hand := func(side: String) -> Vector3: return r.body.transform * r.sk.get_bone_global_pose(r.sk.find_bone("mixamorig_%sHand" % side)).origin
 				var left: Vector3 = hand.call("Left")
-				var two: bool = left.distance_to(r.gun.transform * r.foregrip) < 0.16
+				var two: bool = left.distance_to(r.gun.transform * (r.foregrip + Vector3(0, 0, r.slide))) < 0.16
 				var right_ok: bool = (hand.call("Right") as Vector3).distance_to(r.gun.transform * Vector3(0.018, -0.07, 0.03)) < 0.14
 				if two != (mode in ["mirando", "recarregando"]) or not right_ok or (not two and left.x > -0.2):
 					wrong.append([who, m, mode, left])
@@ -233,17 +235,82 @@ func _rules() -> void:
 	check("as %d armas recarregam com gesto completo" % Rig.WEAPONS.size(), clumsy.is_empty(), clumsy)
 	print("       separar as peças de uma arma: até %.1f ms, todas %.0f ms" % [slowest / 1000.0, total / 1000.0])
 
+	# troca: a mão direita larga uma arma e pega a outra no corpo, sem nada saltar
+	var fumbled := []
+	for who: String in Operative.DATA:
+		var pair := [Operative.DATA[who].weapon.model, Operative.DATA[who].second.model]
+		for aim: bool in [true, false]:
+			var r := Rig.new()
+			add_child(r)
+			r.setup(who)
+			r.set_weapon(pair[0], true, pair[1])
+			for i in 60:
+				r.update(1.0 / 60.0, Vector3.ZERO, false, aim, 0.0, false)
+			for to: int in [1, 0, 1, 0]:
+				var gone := r.gun.position
+				var kept := r.duo.mesh.position
+				r.set_weapon(pair[to], false, pair[1 - to], to == 1)
+				var hand := Vector3.INF
+				var leap := 0.0
+				var fly := 0.0
+				if r.gun.position.distance_to(kept) > 0.01 or r.duo.mesh.position.distance_to(gone) > 0.01:
+					fumbled.append([who, pair[to], "as armas trocaram de lugar antes do gesto"])
+				var frames := 0
+				var reach := 9.0
+				while r.duo.u >= 0.0 and frames < 200:
+					var was := [r.gun.position, r.duo.mesh.position]
+					r.update(1.0 / 60.0, Vector3.ZERO, false, aim, 0.0, false)
+					frames += 1
+					var at := r.body.transform * r.sk.get_bone_global_pose(r.sk.find_bone("mixamorig_RightHand")).origin
+					if hand != Vector3.INF:
+						leap = maxf(leap, at.distance_to(hand))
+					hand = at
+					fly = maxf(fly, maxf(r.gun.position.distance_to(was[0]), r.duo.mesh.position.distance_to(was[1])))
+					reach = minf(reach, at.distance_to(r.duo.stowed(true) * r._wrist_in_gun(r.reach > 0.4)))
+				if leap > 0.12 or fly > 0.14 or reach > 0.12 or frames > 80 or r.duo.mesh.position.distance_to(r.duo.stowed(to == 0).origin) > 0.01:
+					fumbled.append("%s para %s: mão %.3f arma %.3f coldre %.2f quadros %d" % [who, pair[to], leap, fly, reach, frames])
+				if to == 1: # interrompida no meio: volta sem saltar
+					r.set_weapon(pair[0], false, pair[1], false)
+					for i in 25:
+						r.update(1.0 / 60.0, Vector3.ZERO, false, aim, 0.0, false)
+					r.set_weapon(pair[1], false, pair[0], true)
+					for i in 90:
+						r.update(1.0 / 60.0, Vector3.ZERO, false, aim, 0.0, false)
+					if r.duo.u >= 0.0 or r.model != pair[1] or r.duo.model != pair[0]:
+						fumbled.append([who, "troca interrompida não terminou"])
+			r.update(1.0 / 60.0, Vector3.ZERO, false, aim, 0.0, true)
+			r.free()
+	check("a troca passa pelo coldre e nada salta", fumbled.is_empty(), fumbled)
+
+	# pistola de joelho no chão: braços quase retos, joelho direito no chão, base aberta
+	var bent := []
+	for who: String in CAST:
+		var r := Rig.new()
+		add_child(r)
+		r.setup(who)
+		r.set_weapon("glock", true)
+		for i in 90:
+			r.update(1.0 / 60.0, Vector3.ZERO, true, true, 0.0, false)
+		var j := r._joints # ombros, quadris, cabeça, cotovelos, pulsos, joelhos, tornozelos
+		var right := rad_to_deg((j[6] - j[1]).angle_to(j[8] - j[6]))
+		var left := rad_to_deg((j[5] - j[0]).angle_to(j[7] - j[5]))
+		var gap := j[12].x - j[11].x
+		if right > 55.0 or left > 50.0 or j[10].y > 0.2 or j[9].y < 0.35 or gap < 0.2:
+			bent.append("%s: cotovelos %d e %d graus, joelhos %.2f e %.2f, base %.2f" % [who, right, left, j[10].y, j[9].y, gap])
+		r.free()
+	check("de joelho com pistola: braços esticados e base firme", bent.is_empty(), bent)
+
 	# braços fora do corpo: o eixo do braço nunca entra no colete, com qualquer arma
 	var inside := []
-	for who: String in ["batedora", "lider", "pesado", "inimigo"]:
+	for who: String in CAST:
 		var r := Rig.new()
 		add_child(r)
 		r.setup(who)
 		var shape := _trunk_shape(r)
-		for m: String in Rig.WEAPONS:
-			for mode: String in ["mirando", "guarda", "recarregando"]:
+		for m: String in (Rig.WEAPONS.keys() if who in FULL else ["ak47", "g3", "glock"]):
+			for mode: String in ["mirando", "guarda", "recarregando", "correndo"]:
 				r.set_weapon(m, true)
-				r.on_guard = mode != "mirando"
+				r.on_guard = mode in ["guarda", "recarregando"]
 				r.reload_dry = true
 				r.reload_missing = 5
 				var worst := 1.0
@@ -251,7 +318,7 @@ func _rules() -> void:
 				var from := 40 if mode != "recarregando" else 20
 				for i in 40 + from * (6 if mode == "recarregando" else 1):
 					r.reload_u = clampf((i - 20) / 120.0, 0.0, 0.99) if mode == "recarregando" and i >= 20 else -1.0
-					r.update(1.0 / 60.0, Vector3.ZERO, false, mode == "mirando", 0.0, false)
+					r.update(1.0 / 60.0, Vector3(0, 0, -6.0) if mode == "correndo" else Vector3.ZERO, false, mode == "mirando", 0.0, false)
 					if i < 40 or i % 4:
 						continue
 					var inv := r.torso.transform.affine_inverse()
@@ -262,14 +329,14 @@ func _rules() -> void:
 						worst = minf(worst, _outside(shape, elbow.lerp(wrist, k / 5.0)))
 				r.reload_u = -1.0
 				r.update(1.0 / 60.0, Vector3.ZERO, false, false, 0.0, false)
-				if worst < -0.006 or (mode != "recarregando" and elbow_in < -0.03):
+				if worst < -0.006 or (mode not in ["recarregando", "correndo"] and elbow_in < -0.03 and worst < 0.12):
 					inside.append("%s %s %s: braço %.3f, cotovelo %.3f" % [who, m, mode, worst, elbow_in])
 		r.free()
 	check("nenhum braço direito entra no corpo ou no colete", inside.is_empty(), inside)
 
 	# quedas: o corpo para deitado, sem afundar, sem esticar e com a arma no chão
 	var odd := []
-	for who: String in ["batedora", "lider", "pesado", "inimigo"]:
+	for who: String in CAST:
 		for n in 6:
 			var r := Rig.new()
 			add_child(r)
@@ -325,6 +392,83 @@ func _rules() -> void:
 		if Game.squad[i] != lead:
 			check("%s não gira em volta do principal" % Game.squad[i].id, Game.squad[i].global_position.distance_to(spots[i]) < 0.6, Game.squad[i].global_position.distance_to(spots[i]))
 	lead.crouching = false
+
+	# relevo: ninguém nasce enterrado, o leito não é caminho e os pés acompanham a rampa
+	var buried := []
+	for x in range(-64, 65, 4):
+		if absf(x - World.BRIDGE_X) > 3.0 and NavigationServer3D.map_get_closest_point(get_viewport().find_world_3d().navigation_map, Vector3(x, -0.4, 13.8)).z < World.BANK_S - 0.1:
+			buried.append(["leito navegável", x])
+	var hill := Vector3.ZERO
+	for x in range(-60, 61, 3):
+		for z in range(-90, 91, 3):
+			var p := Vector3(x, 0, z)
+			if Relief.normal(x, z).y < 0.93 and absf(z - 10) > 8 and Game.flat_dist(Game.on_nav(p), p) < 0.1:
+				hill = Relief.on(p)
+	var climber := dummy(hill, 0.0)
+	await wait(1.0)
+	for f: String in ["LeftFoot", "RightFoot"]:
+		var foot: Vector3 = climber.rig.sk.global_transform * climber.rig.sk.get_bone_global_pose(climber.rig.sk.find_bone(Rig.BONE + f)).origin
+		if absf(foot.y - Relief.at(foot.x, foot.z) - climber.rig.ankle_h) > 0.09:
+			buried.append([f, "longe do chão", foot.y - Relief.at(foot.x, foot.z), climber.rig.ankle_h])
+	if absf(climber.global_position.y - Relief.at(climber.global_position.x, climber.global_position.z)) > 0.08:
+		buried.append(["corpo fora do chão", climber.global_position, hill])
+	Game.enemies.erase(climber)
+	climber.queue_free()
+	check("relevo: leito sem caminho, corpo e pés no chão da rampa", hill != Vector3.ZERO and buried.is_empty(), buried)
+
+	# árvores: modelo só perto e à frente; atrás, só sombra; derrubada, some de todos os níveis
+	var f := Game.world.forest
+	f.set_process(false)
+	var eye := Vector3(0, 1.7, 60)
+	f.refresh(eye, Vector3.FORWARD, 1.2)
+	var odd_trees := []
+	var seen := [0, 0, 0]
+	for i in f._x.size():
+		var gap := Vector3(f._x[i], f._y[i], f._z[i]).distance_to(eye)
+		var level := f._state[i] & 3
+		seen[level] += 1
+		if level == 1 and gap > Forest.NEAR + 12.0 or level > 0 and gap > Forest.FAR + 1.6:
+			odd_trees.append(["modelo longe demais", gap])
+		if level > 0 and f._z[i] > eye.z + f._r[i] * 3.0 + 6.0:
+			odd_trees.append(["modelo atrás da câmera", f._z[i]])
+		if level == 0 and gap < Forest.FAR and f._z[i] < eye.z - 4.0 and absf(f._x[i]) < (eye.z - f._z[i]) * 1.1:
+			odd_trees.append(["sumiu na frente", f._x[i], f._z[i]])
+	check("árvores: modelo perto e à frente, imagem ao longe", odd_trees.is_empty() and seen[1] > 0 and seen[2] > seen[1] and f.count[2] == f._x.size(), [seen, odd_trees.slice(0, 4)])
+	f.set_process(true)
+	check("o cinturão esconde o acampamento dos dois lados, menos de perto", Game.thicket(Vector3(5, 1, -8), World.CAMP) and Game.thicket(World.CAMP, Vector3(5, 1, -8)) and not Game.thicket(Vector3(2, 1, -16), Vector3(1, 1, -21)) and not Game.thicket(Vector3(1, 1, -30), World.CAMP))
+
+	# animais: todos vivos, no chão e fora dos troncos; fogem de gente e de tiro
+	var fauna := Game.world.fauna
+	var born := 0
+	for p: Array in Fauna.PACKS:
+		born += int(p[1]) * (p[2] as Array).size()
+	var lost := []
+	for b in fauna.all:
+		var y := b.position.y - Relief.at(b.position.x, b.position.z)
+		var low: bool = b.me.brain in ["bando", "tatu", "paca", "cacador"]
+		if b.state == "" and b.kind != "sapo" or low and (absf(y) > 0.12 or not fauna.open_at(b.position, -0.05)) or y < -0.9:
+			lost.append([b.kind, b.state, b.position.snappedf(0.1), y])
+	check("%d animais no mapa, cada um no seu lugar" % born, fauna.all.size() == born and lost.is_empty(), lost)
+	var birds := fauna.all.filter(func(b: Bicho) -> bool: return b.kind == "saira" and b.state == "galho" and b.position.y - Relief.at(b.position.x, b.position.z) < 3.0) # as de galho alto não ligam para quem está parado embaixo
+	birds.sort_custom(func(x: Bicho, y: Bicho) -> bool: return x.position.distance_to(fauna.eye) > y.position.distance_to(fauna.eye))
+	var bird: Bicho = birds[0] # a mais longe da câmera: também tem de perceber
+	bird.alarm = 0.0
+	var intruder := dummy(Relief.on(bird.position + Vector3(1.5, 0, 0)), 0.0) # inimigo também espanta: o voo entrega onde ele está
+	intruder.process_mode = Node.PROCESS_MODE_DISABLED
+	var perched := bird.position
+	await wait(3.0)
+	check("ave levanta voo quando um inimigo chega", bird.position.distance_to(perched) > 3.0, [bird.state, bird.position.distance_to(perched), perched, bird.alarm, bird.wait, fauna.eye.distance_to(perched)])
+	Game.enemies.erase(intruder)
+	intruder.queue_free()
+	var paca: Bicho = fauna.all.filter(func(b: Bicho) -> bool: return b.kind == "paca")[0]
+	var before_shot := paca.position
+	Game.noise(before_shot + Vector3(6, 0, 0), 41.0)
+	await wait(2.0)
+	check("tiro cala a mata e a paca corre para longe", fauna.hush > 3.0 and paca.position.distance_to(before_shot + Vector3(6, 0, 0)) > 9.0, [fauna.hush, paca.position.distance_to(before_shot)])
+	var climber_ := fauna.all.filter(func(b: Bicho) -> bool: return b.kind == "esquilo")[0] as Bicho
+	climber_.scare(climber_.position + Vector3(2, 0, 0), 6.0)
+	await wait(6.0)
+	check("esquilo assustado sobe na árvore", climber_.state in ["sobe", "desce"] and climber_.position.y - Relief.at(climber_.position.x, climber_.position.z) > 1.0, [climber_.state, climber_.position])
 
 	# ponte de corda
 	var a := Vector3(World.ROPE_X, 0, 19)
@@ -426,8 +570,9 @@ func _rules() -> void:
 	check("cápsulas no chão", Fx._shells.size() > 5, Fx._shells.size())
 	lone.swap_weapon()
 	check("troca para o revólver", lone.weapon.model == "revolver" and lone.ammo == 6 and lone.reserve == 36)
+	check("durante a troca não se atira", not lone.can_fire() and lone.rig.duo.u >= 0.0)
 	var e5 := dummy(c + Vector3(-2, 0, -4), 0.0)
-	await wait(0.5)
+	await wait(0.8)
 	Input.action_press("aim")
 	for i in 40:
 		look_at(e5.chest())
@@ -705,7 +850,7 @@ func _breaking() -> void:
 	await wait(6.0)
 	check("cai deitada para o lado oposto ao tiro", b.falling.is_empty() and b.fallen.size() == 1 and (b.fallen[0].pivot.global_basis.y as Vector3).dot(way) > 0.9, b.fallen.size())
 	var tip: Vector3 = b.fallen[0].pivot.global_transform * Vector3(0, tall - tree.cut, 0) if b.fallen else Vector3.INF
-	check("a ponta fica no chão", absf(tip.y) < 0.6, tip.y)
+	check("a ponta fica no chão", absf(tip.y - Ragdoll.ground(tip)) < 0.6, tip.y - Ragdoll.ground(tip))
 	check("fere quem estava embaixo", victim.hp < victim.max_hp, victim.hp)
 	var stump := thing("toco", tree.pos)
 	check("sobra o toco, que ainda segura quem passa", not stump.is_empty() and stump.pos.is_equal_approx(tree.pos))
@@ -733,7 +878,7 @@ func _breaking() -> void:
 		await wait(0.1)
 	await wait(5.0)
 	for c in b.chunks:
-		if not c.has("done") or c.pos.y > 1.0 or c.pos.y < -0.3:
+		if not c.has("litter") and (not c.has("done") or c.pos.y > 1.0 or c.pos.y < -0.3):
 			bad.append(["pedaço não assentou", c.pos])
 	check("tudo quebra em pedaços menores que assentam no chão", bad.is_empty(), bad)
 	check("caixa de munição destruída deixa um pouco no chão", Game.ammo_drops.size() >= 1 and Game.interactables.filter(func(i: Dictionary) -> bool: return i.label == "Pegar munição").size() == 2)

@@ -7,7 +7,7 @@ import { Train, createTrain, headNetPos, placeTrain } from '../sim/train';
 import type { Project } from './project';
 
 export function buildSim(project: Project): Sim {
-  const net = buildNetwork(project.rail);
+  const net = buildNetwork(project.rail, new Map(project.diverted?.map(id => [id, 1 as const])));
   const sim = new Sim(net);
   sim.setStops(project.stops);
   for (const def of project.trains) {

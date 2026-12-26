@@ -24,10 +24,13 @@ var _path_i := 0
 var _path_to := Vector3.INF
 var _path_age := 0.0
 var _stuck := 0.0
+var _shot_ago := 99.0
 var _anim_dt := 0.0
 var _anim_skip := 0
 var _shape: CapsuleShape3D
 var _col: CollisionShape3D
+var _spot: MeshInstance3D
+static var _contact: PlaneMesh ## sombra sob os pés
 
 
 func _setup(kind: String, layer: int) -> void:
@@ -40,6 +43,18 @@ func _setup(kind: String, layer: int) -> void:
 	_col.shape = _shape
 	_col.position.y = 0.875
 	add_child(_col)
+	if _contact == null: # uma só para todos: criar por soldado engasga quando o inimigo aparece
+		_contact = PlaneMesh.new()
+		_contact.size = Vector2(1.3, 1.3)
+		_contact.material = ShaderMaterial.new()
+		_contact.material.shader = load("res://shaders/contact.gdshader")
+	var spot := MeshInstance3D.new()
+	spot.mesh = _contact
+	spot.position.y = 0.03
+	spot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	spot.visibility_range_end = 30.0
+	add_child(spot)
+	_spot = spot
 	rig = Rig.new()
 	add_child(rig)
 	rig.setup(kind)
@@ -61,6 +76,7 @@ func active() -> bool:
 
 func _tick(delta: float) -> void:
 	cooldown = maxf(0.0, cooldown - delta)
+	_shot_ago += delta
 	if reload_left > 0.0:
 		reload_left -= delta
 		if reload_left <= 0.0:
@@ -93,6 +109,9 @@ func _animate(delta: float) -> void:
 	delta = _anim_dt
 	_anim_dt = 0.0
 	_anim_skip = _anim_every()
+	if _spot.visible and Relief.grid:
+		var river := global_position.z > World.BANK_N and global_position.z < World.BANK_S
+		_spot.global_basis = Basis.IDENTITY if river else Relief.lean(global_position)
 	rig.on_guard = active() and _hands_on()
 	rig.reload_u = 1.0 - reload_left / float(weapon.reload) if active() and reload_left > 0.0 else -1.0
 	rig.gaze = _gaze() if active() else Vector2.ZERO
@@ -145,6 +164,7 @@ func _face(dir: Vector3, delta: float, rate := 9.0) -> void:
 ## Direção para chegar ao destino pela malha de navegação.
 ## As distâncias são medidas no plano, porque a malha fica um pouco acima do chão.
 func _nav_dir(target: Vector3) -> Vector3:
+	target.y = Ragdoll.ground(target)
 	var dt := get_physics_process_delta_time()
 	_path_age += dt
 	_stuck = _stuck + dt if get_real_velocity().length() < 0.4 else 0.0
@@ -195,7 +215,8 @@ func can_fire() -> bool:
 func _shoot(point: Vector3, spread_deg: float) -> Soldier:
 	ammo -= 1
 	cooldown = weapon.rate
-	rig.recoil = 0.05
+	rig.shot(clampf(weapon.get("kick", 0.35) / 0.35, 0.5, 2.0))
+	_shot_ago = 0.0
 	var from := chest()
 	var aim := (point - from).normalized()
 	var side := aim.cross(Vector3.UP).normalized()

@@ -1,6 +1,8 @@
 // Validação de arquivos importados e de salvamentos. Nada é instanciado antes de
 // conferir tamanho, versão, números finitos, limites de entidades e referências.
 
+import { buildSim } from './runtime';
+import { BlockTable } from '../sim/blocks';
 import type { Vec3 } from '../core/math';
 import { BENCH_LIMITS, Bench, RailLayout, TrackLine, Turnout } from '../rail/layout';
 import { validateLayout } from '../rail/validate';
@@ -160,15 +162,15 @@ export function validateProjectData(input: unknown): ParseResult {
       };
     });
 
-    const trains: TrainDef[] = arr(data.trains ?? [], 'Trens', 0, 4).map((t, i) => {
+    const trains: TrainDef[] = arr(data.trains ?? [], 'Trens', 1, 4).map((t, i) => {
       if (!isObj(t)) return fail('Trem inválido.');
       const what = `Trem ${i + 1}`;
       const c = isObj(t.consist) ? t.consist : fail(`${what}: composição ausente.`);
       const loco = str(c.loco, what, 40);
-      if (!LOCOS[loco]) fail(`${what}: locomotiva desconhecida.`);
+      if (!Object.hasOwn(LOCOS, loco)) fail(`${what}: locomotiva desconhecida.`);
       const cars = arr(c.cars, `${what}: carros`, 0, MAX_CARS).map((id) => {
         const car = str(id, what, 40);
-        if (!CARS[car]) fail(`${what}: carro desconhecido.`);
+        if (!Object.hasOwn(CARS, car)) fail(`${what}: carro desconhecido.`);
         return car;
       });
       const livery = str(c.livery, what, 40);
@@ -179,8 +181,20 @@ export function validateProjectData(input: unknown): ParseResult {
       if (typeof t.routeId === 'string' && routeIds.has(t.routeId)) out.routeId = t.routeId;
       return out;
     });
-    if (new Set(trains.map((t) => t.lineId)).size !== trains.length) fail('Há mais de um trem no mesmo circuito.');
+    for (const group of [lines, turnouts, stops, routes, objects, trains]) {
+      const ids = group.map(item => item.id);
+      if (new Set(ids).size !== ids.length) fail('Identificador repetido.');
+      if (ids.some(id => !/^[a-zA-Z0-9_-]+$/.test(id) || id in Object.prototype)) fail('Identificador inválido.');
+    }
+    const lineOf = (track: string) => turnouts.find(t => t.id === track)?.lineId ?? track;
+    for (const tr of trains) {
+      if (lineOf(tr.anchor.track) !== tr.lineId) fail('Posição fora do circuito do trem.');
+      const route = routes.find(r => r.id === tr.routeId);
+      if (route?.stops.some(id => lineOf(stops.find(s => s.id === id)!.anchor.track) !== tr.lineId))
+        fail('Rota fora do circuito do trem.');
+    }
 
+    const diverted = arr(data.diverted ?? [], 'Agulhas', 0, 32).map(id => str(id, 'Agulha', 100));
     const terrainIn = isObj(data.terrain) ? data.terrain : fail('Relevo ausente.');
     const cols = num(terrainIn.cols, 'Relevo', hw + 1, hw + 1);
     const rows = num(terrainIn.rows, 'Relevo', hd + 1, hd + 1);
@@ -196,16 +210,22 @@ export function validateProjectData(input: unknown): ParseResult {
       version: FORMAT_VERSION,
       id: str(data.id, 'Identificador', 60),
       name: str(data.name, 'Nome'),
-      region: 'serra-do-cafe',
+      region: data.region === 'porto' || data.region === 'chapada' ? data.region : 'serra-do-cafe',
       seed: num(data.seed, 'Semente', 0, 2 ** 31),
       bench,
       rail,
       stops,
       routes,
+      ...(diverted.length ? { diverted } : {}),
       objects,
       trains,
       forest: { density: forest.density === undefined ? 0.7 : num(forest.density, 'Densidade da mata', 0, 1) },
-      env: { time: env.time === 'entardecer' ? 'entardecer' : 'dia' },
+      env: {
+        time: env.time === 'entardecer' || env.time === 'noite' ? env.time : 'dia',
+        ...(env.weather === 'chuva' || env.weather === 'neblina' || env.weather === 'limpo' ? { weather: env.weather } : {}),
+        ...(typeof env.cycle === 'boolean' ? { cycle: env.cycle } : {}),
+        ...(typeof env.wires === 'boolean' ? { wires: env.wires } : {}),
+      },
       terrain: { cols, rows, cell, heights },
       updatedAt: typeof data.updatedAt === 'number' && Number.isFinite(data.updatedAt) ? data.updatedAt : Date.now(),
     };
@@ -215,6 +235,9 @@ export function validateProjectData(input: unknown): ParseResult {
     const issues = validateLayout(rail, bench);
     const fatal = issues.find((i) => i.code === 'pontos');
     if (fatal) fail(fatal.message);
+    const sim = buildSim(project);
+    if (sim.trains.some(t => t.length + 20 > sim.net.lines.get(t.lineId)!.length)) fail('Via curta para a composição.');
+    if (!new BlockTable().reset(sim.net, sim.trains)) fail('Trens ocupam o mesmo bloco.');
     return { ok: true, project, warnings: issues.map((i) => i.message) };
   } catch (e) {
     if (e instanceof Invalid) return { ok: false, error: e.message };

@@ -361,8 +361,6 @@ export class Hud {
     const a = state.ammo;
     if (a.kind === 'beam') {
       this.ammoEl.innerHTML = `<span class="gauge"><i style="width:${Math.round(a.gauge * 100)}%;background:${a.gauge > 0.85 ? '#ff5a3a' : '#4ec4ff'}"></i></span><small>calor</small>`;
-    } else if (a.kind === 'water') {
-      this.ammoEl.innerHTML = `<span class="gauge"><i style="width:${Math.round(a.gauge * 100)}%;background:#4ea8ff"></i></span><small>${a.gauge <= 0 ? 'encha no poço (E)' : 'tanque'}</small>`;
     } else if (a.infinite) {
       this.ammoEl.innerHTML = '<b>∞</b>';
     } else {

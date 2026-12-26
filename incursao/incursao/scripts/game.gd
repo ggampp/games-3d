@@ -68,7 +68,7 @@ func _physics_process(delta: float) -> void:
 	player_shot_ago += delta
 	hit_flash = maxf(0.0, hit_flash - delta * 5.0)
 	_collect_ammo()
-	if phase == Phase.LOCATE and flat_dist(player.global_position, World.CAMP) < 34.0:
+	if phase == Phase.LOCATE and flat_dist(player.global_position, World.CAMP) < World.THICKET_R + 3.0:
 		locate_camp()
 	if phase == Phase.EXTRACT:
 		_update_extraction(delta)
@@ -158,6 +158,8 @@ func raise_alarm() -> void:
 
 ## Um som se espalha: quem estiver dentro do raio vai investigar.
 func noise(pos: Vector3, radius: float) -> void:
+	if radius > 19.0 and world and world.fauna:
+		world.fauna.startle(pos, radius)
 	for e in enemies:
 		if not e.dead and e.global_position.distance_to(pos) < radius:
 			e.hear(pos)
@@ -195,7 +197,21 @@ func in_bush(pos: Vector3) -> bool:
 	return false
 
 
-func can_see(from: Vector3, to: Vector3) -> bool:
+## O cinturão de mato alto do acampamento barra a visão dos dois lados, a não ser de perto.
+func thicket(from: Vector3, to: Vector3) -> bool:
+	if phase == Phase.RANGE or from.distance_to(to) < 9.0:
+		return false
+	var a := flat_dist(from, World.CAMP) < World.THICKET_R
+	var b := flat_dist(to, World.CAMP) < World.THICKET_R
+	if a or b:
+		return a != b
+	var c := Vector2(World.CAMP.x, World.CAMP.z)
+	return Geometry2D.get_closest_point_to_segment(c, Vector2(from.x, from.z), Vector2(to.x, to.z)).distance_to(c) < World.THICKET_R
+
+
+func can_see(from: Vector3, to: Vector3, through_leaves := false) -> bool:
+	if not through_leaves and thicket(from, to):
+		return false
 	var q := PhysicsRayQueryParameters3D.create(from, to, L_WORLD)
 	return get_viewport().find_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
@@ -203,6 +219,7 @@ func can_see(from: Vector3, to: Vector3) -> bool:
 ## Ponto caminhável mais próximo.
 func on_nav(pos: Vector3) -> Vector3:
 	var map := get_viewport().find_world_3d().navigation_map
+	pos.y = Ragdoll.ground(pos)
 	return NavigationServer3D.map_get_closest_point(map, pos) if NavigationServer3D.map_get_iteration_id(map) > 0 else pos
 
 

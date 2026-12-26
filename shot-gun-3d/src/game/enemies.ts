@@ -44,7 +44,7 @@ const KINDS: Record<BanditKind, KindDef> = {
 
 /** Dano dos tiros do jogador nos bandidos, por pellet. */
 export const ENEMY_DAMAGE: Record<string, number> = {
-  bullet: 45, shotgun: 18, rifle: 95, laser: 3.5, hook: 15, water: 0,
+  bullet: 45, shotgun: 18, rifle: 95, laser: 3.5, hook: 15, machinegun: 22,
 };
 
 const GRAVITY = 18;
@@ -56,10 +56,18 @@ interface Parts {
   torso: THREE.Group;
   head: THREE.Group;
   hat: THREE.Group;
+  /** Pontas da bandana atrás da cabeça (balançam ao andar). */
+  tail: THREE.Group;
   armL: THREE.Group;
   armR: THREE.Group;
+  /** Cotovelos. */
+  foreL: THREE.Group;
+  foreR: THREE.Group;
   legL: THREE.Group;
   legR: THREE.Group;
+  /** Joelhos. */
+  shinL: THREE.Group;
+  shinR: THREE.Group;
   prop: THREE.Object3D;
   flash: THREE.Mesh;
   burn: THREE.Mesh;
@@ -84,6 +92,14 @@ export interface Enemy {
   los: boolean;
   losT: number;
   walk: number;
+  /** Relógio de animação (respiração, pânico, bandana). */
+  animT: number;
+  /** 0..1: quanto a pose de mira está assumida. */
+  aimBlend: number;
+  /** 0..1: quanto o ciclo de marcha está assumido. */
+  moveBlend: number;
+  /** 0..1: coice/armesso recém-disparado (decai sozinho). */
+  recoil: number;
   flinch: number;
   burning: number;
   push: Vec;
@@ -123,6 +139,14 @@ function part(parent: THREE.Object3D, w: number, h: number, d: number, x: number
   return m;
 }
 
+function cyl(parent: THREE.Object3D, rTop: number, rBot: number, h: number, x: number, y: number, z: number, mat: THREE.Material, seg = 10): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  parent.add(m);
+  return m;
+}
+
 function mat(color: number, rough = 0.85, metal = 0): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, flatShading: true });
 }
@@ -138,7 +162,13 @@ const DYNAMITE = mat(0xc0281e, 0.7);
 const FLASH = new THREE.MeshBasicMaterial({ color: 0xffd070, transparent: true, opacity: 0, depthWrite: false });
 const BURN = new THREE.MeshBasicMaterial({ color: 0xff6a10, transparent: true, opacity: 0, depthWrite: false });
 
-/** Bandido low-poly montado em caixas, de frente para +Z, pés em y = 0. */
+/**
+ * Bandido low-poly articulado, de frente para +Z, pés em y = 0.
+ * Quadril → coxa → joelho → canela/bota e ombro → braço → cotovelo →
+ * antebraço/mão, para o ciclo de marcha dobrar joelhos e cotovelos.
+ * A arma vai na mão direita apontando para −Y local do antebraço: com o
+ * ombro a −90° (pose de mira) ela fica horizontal para a frente.
+ */
 function makeBandit(kind: BanditKind): Parts {
   const c = KINDS[kind].colors;
   const shirt = mat(c.shirt);
@@ -152,73 +182,109 @@ function makeBandit(kind: BanditKind): Parts {
   root.add(body);
 
   const leg = (x: number) => {
-    const g = new THREE.Group();
-    g.position.set(x, 0.86, 0);
-    part(g, 0.15, 0.62, 0.17, 0, -0.33, 0, pants);
-    part(g, 0.16, 0.22, 0.24, 0, -0.75, 0.03, BOOT);
-    body.add(g);
-    return g;
+    const hip = new THREE.Group();
+    hip.position.set(x, 0.88, 0);
+    part(hip, 0.155, 0.44, 0.175, 0, -0.21, 0, pants); // coxa
+    const shin = new THREE.Group();
+    shin.position.set(0, -0.44, 0);
+    hip.add(shin);
+    part(shin, 0.13, 0.36, 0.15, 0, -0.17, 0, pants); // canela
+    part(shin, 0.15, 0.1, 0.26, 0, -0.4, 0.04, BOOT); // bota
+    part(shin, 0.13, 0.07, 0.09, 0, -0.415, 0.19, BOOT); // bico da bota
+    part(shin, 0.14, 0.05, 0.06, 0, -0.43, -0.09, BOOT); // salto
+    body.add(hip);
+    return { hip, shin };
   };
-  const legL = leg(-0.11);
-  const legR = leg(0.11);
+  const { hip: legL, shin: shinL } = leg(-0.11);
+  const { hip: legR, shin: shinR } = leg(0.11);
 
   const torso = new THREE.Group();
-  torso.position.set(0, 0.86, 0);
+  torso.position.set(0, 0.88, 0);
   body.add(torso);
-  part(torso, 0.42, 0.6, 0.24, 0, 0.3, 0, shirt);
-  part(torso, 0.14, 0.5, 0.02, -0.13, 0.33, 0.125, vest);
-  part(torso, 0.14, 0.5, 0.02, 0.13, 0.33, 0.125, vest);
-  part(torso, 0.44, 0.5, 0.2, 0, 0.33, -0.03, vest).scale.set(1, 1, 1);
-  part(torso, 0.45, 0.07, 0.26, 0, 0.04, 0, BELT);
-  part(torso, 0.08, 0.06, 0.02, 0, 0.04, 0.135, BUCKLE);
+  part(torso, 0.4, 0.18, 0.24, 0, 0.05, 0, pants); // quadril
+  part(torso, 0.44, 0.48, 0.25, 0, 0.38, 0, shirt); // peito
+  part(torso, 0.15, 0.44, 0.02, -0.135, 0.4, 0.13, vest);
+  part(torso, 0.15, 0.44, 0.02, 0.135, 0.4, 0.13, vest);
+  part(torso, 0.45, 0.46, 0.02, 0, 0.4, -0.13, vest); // costas do colete
+  part(torso, 0.1, 0.12, 0.02, -0.135, 0.24, 0.145, BELT); // bolso do colete
+  part(torso, 0.45, 0.07, 0.26, 0, 0.15, 0, BELT);
+  part(torso, 0.08, 0.06, 0.02, 0, 0.15, 0.135, BUCKLE);
+  part(torso, 0.09, 0.16, 0.05, -0.2, 0.05, 0.1, GRIP); // coldre vazio no quadril
+  part(torso, 0.17, 0.09, 0.2, -0.27, 0.6, 0, shirt); // ombreiras
+  part(torso, 0.17, 0.09, 0.2, 0.27, 0.6, 0, shirt);
 
   const head = new THREE.Group();
   head.position.set(0, 0.66, 0);
   torso.add(head);
-  part(head, 0.1, 0.06, 0.1, 0, 0.02, 0, SKIN);
-  part(head, 0.24, 0.24, 0.24, 0, 0.16, 0, SKIN);
-  part(head, 0.25, 0.11, 0.25, 0, 0.09, 0.005, band);
-  part(head, 0.045, 0.03, 0.01, -0.055, 0.19, 0.122, EYES);
-  part(head, 0.045, 0.03, 0.01, 0.055, 0.19, 0.122, EYES);
+  part(head, 0.1, 0.08, 0.1, 0, 0.02, 0, SKIN); // pescoço
+  part(head, 0.24, 0.26, 0.24, 0, 0.17, 0, SKIN); // crânio
+  part(head, 0.19, 0.09, 0.05, 0, 0.055, 0.105, BELT); // barba
+  part(head, 0.05, 0.07, 0.04, 0, 0.14, 0.13, SKIN); // nariz
+  part(head, 0.25, 0.1, 0.25, 0, 0.115, 0.005, band); // bandana sobre os olhos
+  part(head, 0.045, 0.03, 0.01, -0.055, 0.2, 0.122, EYES);
+  part(head, 0.045, 0.03, 0.01, 0.055, 0.2, 0.122, EYES);
+  const tail = new THREE.Group();
+  tail.position.set(0.05, 0.14, -0.13);
+  head.add(tail);
+  part(tail, 0.07, 0.2, 0.02, -0.03, -0.1, -0.02, band); // pontas da bandana
+  part(tail, 0.06, 0.16, 0.02, 0.045, -0.08, -0.03, band);
   const hat = new THREE.Group();
-  hat.position.set(0, 0.28, 0);
+  hat.position.set(0, 0.3, 0);
   head.add(hat);
-  part(hat, 0.46, 0.03, 0.42, 0, 0, 0, hatM);
-  part(hat, 0.27, 0.15, 0.25, 0, 0.08, 0, hatM);
-  part(hat, 0.28, 0.03, 0.26, 0, 0.03, 0, BELT);
+  cyl(hat, 0.24, 0.25, 0.025, 0, 0, 0, hatM, 12); // aba
+  cyl(hat, 0.125, 0.145, 0.15, 0, 0.085, 0, hatM, 10); // copa
+  cyl(hat, 0.15, 0.155, 0.035, 0, 0.03, 0, BELT, 10); // faixa
 
   const arm = (x: number) => {
-    const g = new THREE.Group();
-    g.position.set(x, 0.56, 0);
-    part(g, 0.12, 0.42, 0.13, 0, -0.2, 0, shirt);
-    part(g, 0.11, 0.12, 0.12, 0, -0.47, 0, SKIN);
-    torso.add(g);
-    return g;
+    const shoulder = new THREE.Group();
+    shoulder.position.set(x, 0.58, 0);
+    part(shoulder, 0.12, 0.34, 0.13, 0, -0.16, 0, shirt); // braço
+    const fore = new THREE.Group();
+    fore.position.set(0, -0.34, 0);
+    shoulder.add(fore);
+    part(fore, 0.11, 0.17, 0.12, 0, -0.08, 0, shirt); // manga do antebraço
+    part(fore, 0.1, 0.16, 0.11, 0, -0.235, 0, SKIN); // antebraço
+    const hand = new THREE.Group();
+    hand.position.set(0, -0.33, 0);
+    fore.add(hand);
+    part(hand, 0.1, 0.11, 0.11, 0, -0.04, 0, SKIN); // mão
+    torso.add(shoulder);
+    return { shoulder, fore, hand };
   };
-  const armL = arm(-0.28);
-  const armR = arm(0.28);
+  const { shoulder: armL, fore: foreL } = arm(-0.29);
+  const { shoulder: armR, fore: foreR, hand: handR } = arm(0.29);
 
-  let prop: THREE.Object3D;
+  // Arma na mão direita, cano ao longo de −Y da mão (para frente na mira).
+  const prop = new THREE.Group();
+  prop.name = `prop:${kind}`;
+  handR.add(prop);
+  let muzzleY = -0.32;
   if (kind === 'dynamiter') {
-    const g = new THREE.Group();
-    part(g, 0.06, 0.2, 0.06, 0, -0.5, 0.04, DYNAMITE);
-    part(g, 0.015, 0.06, 0.015, 0, -0.38, 0.04, BELT);
-    armR.add(g);
-    // cinto de bananas no peito
-    for (let i = 0; i < 4; i++) part(torso, 0.05, 0.16, 0.05, -0.12 + i * 0.08, 0.36, 0.14, DYNAMITE);
-    prop = g;
+    part(prop, 0.06, 0.2, 0.06, 0, -0.12, 0, DYNAMITE);
+    part(prop, 0.02, 0.07, 0.02, 0, 0.01, 0, BELT); // pavio
+    muzzleY = -0.24;
+    // bandoleira de bananas cruzada no peito
+    for (let i = 0; i < 4; i++) {
+      const s = part(torso, 0.05, 0.17, 0.05, -0.13 + i * 0.085, 0.42 - i * 0.045, 0.14, DYNAMITE);
+      s.rotation.z = 0.5;
+    }
+    part(torso, 0.5, 0.06, 0.02, 0, 0.38, 0.135, BELT).rotation.z = 0.5;
+  } else if (kind === 'brute') {
+    // Escopeta: cano, telha de madeira e coronha voltando para o ombro (+Y).
+    part(prop, 0.055, 0.58, 0.06, 0, -0.33, 0, GUNMETAL);
+    part(prop, 0.07, 0.18, 0.075, 0, -0.36, 0, GRIP);
+    part(prop, 0.06, 0.1, 0.07, 0, -0.02, 0, GUNMETAL);
+    part(prop, 0.055, 0.22, 0.085, 0, 0.14, -0.01, GRIP);
+    muzzleY = -0.65;
   } else {
-    const g = new THREE.Group();
-    const long = kind === 'brute';
-    part(g, 0.05, 0.07, long ? 0.5 : 0.22, 0, -0.5, long ? 0.22 : 0.1, GUNMETAL);
-    part(g, 0.045, 0.12, 0.06, 0, -0.56, 0.0, GRIP);
-    if (long) part(g, 0.06, 0.08, 0.2, 0, -0.52, -0.08, GRIP);
-    armR.add(g);
-    prop = g;
+    // Revólver: cano, tambor e cabo dentro da mão.
+    part(prop, 0.045, 0.26, 0.05, 0, -0.18, 0, GUNMETAL);
+    cyl(prop, 0.035, 0.035, 0.05, 0, -0.05, 0, GUNMETAL, 8).rotation.x = Math.PI / 2;
+    part(prop, 0.045, 0.12, 0.055, 0, 0.03, -0.01, GRIP);
   }
   const flash = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), FLASH.clone());
-  flash.position.set(0, -0.5, kind === 'brute' ? 0.5 : 0.24);
-  armR.add(flash);
+  flash.position.set(0, muzzleY, 0);
+  prop.add(flash);
   const burn = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), BURN.clone());
   burn.position.set(0, 0.9, 0);
   burn.scale.set(0.9, 1.6, 0.9);
@@ -226,7 +292,41 @@ function makeBandit(kind: BanditKind): Parts {
 
   const s = KINDS[kind].scale;
   root.scale.setScalar(s);
-  return { root, body, torso, head, hat, armL, armR, legL, legR, prop, flash, burn };
+  return { root, body, torso, head, hat, tail, armL, armR, foreL, foreR, legL, legR, shinL, shinR, prop, flash, burn };
+}
+
+/** Pose do ciclo de marcha numa fase: rotações prontas para aplicar. */
+export interface GaitPose {
+  thighL: number;
+  thighR: number;
+  /** Joelhos: sempre ≥ 0 (a canela dobra para trás no balanço). */
+  kneeL: number;
+  kneeR: number;
+  armL: number;
+  armR: number;
+  /** Cotovelos: sempre ≤ 0 (o antebraço dobra para a frente). */
+  elbowL: number;
+  elbowR: number;
+  bob: number;
+  sway: number;
+}
+
+export function gaitPose(phase: number, stride: number): GaitPose {
+  const s = Math.sin(phase);
+  const c = Math.cos(phase);
+  const amp = Math.max(0, stride);
+  return {
+    thighL: s * amp,
+    thighR: -s * amp,
+    kneeL: Math.max(0, -c) * amp * 1.25 + amp * 0.06,
+    kneeR: Math.max(0, c) * amp * 1.25 + amp * 0.06,
+    armL: -s * amp * 0.75,
+    armR: s * amp * 0.75,
+    elbowL: -0.25 - (0.5 - 0.5 * s) * amp * 0.45,
+    elbowR: -0.25 - (0.5 + 0.5 * s) * amp * 0.45,
+    bob: Math.abs(c) * 0.035 * (amp / 0.7 || 0),
+    sway: s * 0.055 * (amp / 0.7 || 0),
+  };
 }
 
 /** Raio vs cilindro vertical finito (só a parede lateral). */
@@ -428,6 +528,7 @@ export class Enemies {
         id: this.nextId++, kind, def, hp: def.hp, agent, parts, vy: 0, yaw: Math.atan2(pl.x - x, pl.z - z),
         state: 'move', stateT: 0, cooldown: 1 + Math.random() * 1.5, side: Math.random() < 0.5 ? -1 : 1, sideT: 2,
         stuckT: 0, lastPos: { x, y: 0, z }, los: false, losT: Math.random() * 0.3, walk: Math.random() * 6,
+        animT: Math.random() * 10, aimBlend: 0, moveBlend: 0, recoil: 0,
         flinch: 0, burning: 0, push: { x: 0, y: 0, z: 0 }, dead: false,
       };
       this.list.push(e);
@@ -489,6 +590,8 @@ export class Enemies {
       e.los = pl.alive && dist < def.range + 6 && this.hasLos(e, pl.eye);
     }
     e.cooldown -= dt;
+    e.animT += dt;
+    e.recoil = Math.max(0, e.recoil - dt * 5);
     e.flinch = Math.max(0, e.flinch - dt * 4);
     e.sideT -= dt;
     if (e.sideT <= 0) { e.sideT = 1.5 + Math.random() * 2.5; if (Math.random() < 0.4) e.side = -e.side; }
@@ -555,36 +658,97 @@ export class Enemies {
     } else e.stuckT = 0;
     if (f.y < -3) { e.dead = true; return; }
 
-    this.animate(e, dt, moved, dist, pl.eye.y - (f.y + 1.4 * def.scale));
+    const invDt = 1 / Math.max(dt, 1e-4);
+    this.animate(e, dt, { x: res.moved.x * invDt, z: res.moved.z * invDt }, dist, pl.eye.y - (f.y + 1.4 * def.scale));
   }
 
-  private animate(e: Enemy, dt: number, speed: number, dist: number, dy: number): void {
+  private animate(e: Enemy, dt: number, vel: { x: number; z: number }, dist: number, dy: number): void {
     const p = e.parts;
     const f = this.feet(e);
     p.root.position.set(f.x, f.y, f.z);
     p.root.rotation.y = e.yaw;
-    e.walk += dt * (3 + speed * 2.4) * (speed > 0.3 ? 1 : 0);
-    const sw = speed > 0.3 ? Math.sin(e.walk) * Math.min(0.7, speed * 0.25) : 0;
-    p.legL.rotation.x = sw;
-    p.legR.rotation.x = -sw;
-    p.body.position.y = Math.abs(Math.cos(e.walk)) * 0.03 * Math.min(1, speed / 2);
-    p.armL.rotation.x = -sw * 0.8;
-    const aiming = e.state === 'aim' || e.los;
+
+    // Velocidade no referencial do bandido (frente/lado), para a marcha
+    // acompanhar o rumo real — inclusive andando de lado ou para trás.
+    const fx = Math.sin(e.yaw), fz = Math.cos(e.yaw);
+    const fwd = vel.x * fx + vel.z * fz;
+    const side = vel.x * fz - vel.z * fx;
+    const speed = Math.hypot(vel.x, vel.z);
+    const panic = e.burning > 0 ? 1 : 0;
+    e.moveBlend += ((speed > 0.3 ? 1 : 0) - e.moveBlend) * Math.min(1, dt * 7);
+    e.walk += dt * speed * (3.6 + panic * 6) * (fwd < -0.2 ? -1 : 1);
+    const stride = Math.min(0.75, speed * 0.26) * e.moveBlend * (1 + panic * 0.5);
+    const gait = gaitPose(e.walk, stride);
+
+    const aiming = e.state === 'aim' || (e.los && !panic);
+    e.aimBlend += ((aiming ? 1 : 0) - e.aimBlend) * Math.min(1, dt * 8);
+    const ab = e.aimBlend;
     const pitch = Math.atan2(dy, Math.max(dist, 0.5));
-    if (e.kind === 'dynamiter' && e.state === 'aim') {
-      // braço sobe para trás e arremessa
+    const breathe = Math.sin(e.animT * 1.9 + e.id * 1.7);
+    const lerp = (cur: number, target: number, rate = 12) => cur + (target - cur) * Math.min(1, dt * rate);
+
+    // Pernas: marcha com joelho, passo lateral e base aberta ao mirar.
+    const sideStep = THREE.MathUtils.clamp(side / Math.max(e.def.speed, 0.1), -1, 1) * Math.sin(e.walk) * 0.16 * e.moveBlend;
+    p.legL.rotation.x = gait.thighL;
+    p.legR.rotation.x = gait.thighR;
+    p.legL.rotation.z = 0.05 + ab * 0.09 + sideStep;
+    p.legR.rotation.z = -0.05 - ab * 0.09 + sideStep;
+    p.shinL.rotation.x = gait.kneeL + ab * 0.18;
+    p.shinR.rotation.x = gait.kneeR + ab * 0.18;
+    p.body.position.y = gait.bob - ab * 0.045;
+
+    // Tronco e cabeça: balanço, respiração, inclinação, coice e susto.
+    p.torso.rotation.z = gait.sway + breathe * 0.012;
+    p.torso.rotation.x = speed * 0.03 * e.moveBlend - e.flinch * 0.5 - e.recoil * 0.14 + panic * Math.sin(e.animT * 13) * 0.08;
+    p.torso.rotation.y = -ab * 0.16 + e.flinch * 0.3;
+    p.torso.position.y = 0.88 + breathe * 0.008 * (1 - e.moveBlend);
+    p.head.rotation.x = -pitch * 0.55 * ab - e.flinch * 0.45 + Math.sin(e.walk * 2) * 0.03 * e.moveBlend;
+    p.head.rotation.y = e.los ? 0 : Math.sin(e.animT * 0.7 + e.id * 2.3) * 0.35;
+    p.head.rotation.z = panic * Math.sin(e.animT * 15) * 0.18;
+    p.hat.rotation.z = gait.sway * 0.6;
+    p.tail.rotation.x = 0.25 + Math.sin(e.animT * 3 + e.walk) * 0.22 * (0.4 + e.moveBlend) + speed * 0.08;
+    p.tail.rotation.z = Math.sin(e.animT * 2.3 + e.walk * 0.5) * 0.15;
+
+    // Braço direito (da arma).
+    let shoulderR: number;
+    let foreR: number;
+    if (panic) {
+      shoulderR = -2.7 + Math.sin(e.animT * 16) * 0.45; // braços para cima, sacudindo
+      foreR = -0.7 + Math.cos(e.animT * 19) * 0.4;
+    } else if (e.kind === 'dynamiter' && e.state === 'aim') {
+      // Levanta a banana para trás da cabeça; o arremesso sai no fire().
       const k = 1 - Math.max(0, e.stateT) / e.def.aim;
-      p.armR.rotation.x = -Math.PI * (0.6 + k * 0.5);
+      shoulderR = -0.7 - k * 1.9;
+      foreR = -0.4 - k * 0.9;
+      p.torso.rotation.y = -0.35 * k;
+    } else if (e.kind === 'dynamiter' && e.recoil > 0.05) {
+      shoulderR = -2.6 + e.recoil * 1.6; // embalo do arremesso, voltando
+      foreR = -0.2;
     } else {
-      const target = aiming ? -Math.PI / 2 - pitch : sw * 0.8;
-      p.armR.rotation.x += (target - p.armR.rotation.x) * Math.min(1, dt * 12);
+      const aimPose = -Math.PI / 2 - pitch - e.recoil * 0.35;
+      const carryPose = gait.armR - 0.38; // arma baixa, pronta
+      shoulderR = carryPose + (aimPose - carryPose) * ab + e.flinch * 0.35;
+      foreR = gait.elbowR - 0.35 + (ab * 0.55) + e.recoil * 0.3;
     }
-    if (e.kind === 'brute' && aiming) {
-      p.armL.rotation.x = -Math.PI / 2.4 - pitch;
-      p.armL.rotation.z = -0.5;
-    } else p.armL.rotation.z = 0;
-    p.torso.rotation.x = -e.flinch * 0.5;
-    p.head.rotation.x = -pitch * 0.5;
+    p.armR.rotation.x = lerp(p.armR.rotation.x, shoulderR);
+    p.foreR.rotation.x = lerp(p.foreR.rotation.x, foreR);
+
+    // Braço esquerdo: balança na marcha; o grandalhão apoia a escopeta.
+    let shoulderL = gait.armL;
+    let foreL = gait.elbowL;
+    let inL = 0;
+    if (panic) {
+      shoulderL = -2.7 + Math.cos(e.animT * 17) * 0.45;
+      foreL = -0.7 + Math.sin(e.animT * 18) * 0.4;
+    } else if (e.kind === 'brute' && ab > 0.05) {
+      shoulderL = gait.armL + (-Math.PI / 2 - pitch + 0.3 - gait.armL) * ab;
+      foreL = gait.elbowL + (-0.55 - gait.elbowL) * ab;
+      inL = 0.42 * ab; // mão esquerda vai para a telha
+    }
+    p.armL.rotation.x = lerp(p.armL.rotation.x, shoulderL);
+    p.foreL.rotation.x = lerp(p.foreL.rotation.x, foreL);
+    p.armL.rotation.z = lerp(p.armL.rotation.z, inL);
+
     const bm = p.burn.material as THREE.MeshBasicMaterial;
     bm.opacity = e.burning > 0 ? 0.25 + Math.random() * 0.2 : 0;
   }
@@ -595,6 +759,7 @@ export class Enemies {
   }
 
   private fire(e: Enemy, pl: ReturnType<EnemyHost['player']>): void {
+    e.recoil = 1; // coice no braço/tronco (no dinamiteiro, o embalo do arremesso)
     const o = this.muzzle(e);
     if (e.kind === 'dynamiter') {
       const tx = pl.eye.x + (Math.random() - 0.5) * 1.6;

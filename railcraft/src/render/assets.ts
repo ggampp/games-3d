@@ -39,7 +39,7 @@ export interface Assets {
   /** Modelo de cenário normalizado (clonar antes de usar). */
   object(type: string): THREE.Object3D;
   /** Versão leve para a mata instanciada. */
-  objectLod(type: string): THREE.Object3D;
+  objectLod(type: string, simple?: boolean): THREE.Object3D;
   /** Carroceria gerada do veículo, ou null para usar a procedural. */
   vehicle(spec: VehicleSpec): THREE.Object3D | null;
   loaded: string[];
@@ -109,6 +109,73 @@ function building(w: number, d: number, wallH: number, roofH: number, wall: THRE
 function proceduralObject(type: string): THREE.Object3D {
   const g = new THREE.Group();
   switch (type) {
+    case 'capela':
+      g.add(building(10, 6, 5, 2, PALETTE.cream, PALETTE.wood), building(3, 3, 10, 2, PALETTE.cream, PALETTE.teal).translateX(3));
+      break;
+    case 'galpao': g.add(building(16, 8, 5, 2, PALETTE.brick, PALETTE.iron)); break;
+    case 'guarita': g.add(building(4, 3, 3, 1, PALETTE.teal, PALETTE.cream)); break;
+    case 'chale': g.add(building(8, 6, 3, 3, PALETTE.wood, PALETTE.cream)); break;
+    case 'farol':
+      for (let i = 0; i < 5; i++) g.add(mesh(new THREE.CylinderGeometry(2.3 - i * 0.22, 2.52 - i * 0.22, 2.8, 16), i % 2 ? PALETTE.tile : PALETTE.cream, 0, i * 2.8 + 1.4));
+      g.add(mesh(new THREE.CylinderGeometry(1.65, 1.65, 1.9, 12), mat(0xffdd84), 0, 14.95),
+        mesh(new THREE.ConeGeometry(2.1, 1.2, 12), PALETTE.wine, 0, 16.5));
+      break;
+    case 'silo':
+      g.add(mesh(new THREE.CylinderGeometry(3.5, 3.5, 10, 24), PALETTE.stone, 0, 5),
+        mesh(new THREE.ConeGeometry(3.6, 2, 24), PALETTE.teal, 0, 11));
+      break;
+    case 'ipe':
+    case 'pinheiro':
+    case 'moita': {
+      const pine = type === 'pinheiro';
+      const low = type === 'moita';
+      if (!low) g.add(mesh(new THREE.CylinderGeometry(0.2, 0.45, 7, 8), PALETTE.trunk, 0, 3.5));
+      if (pine) {
+        for (let i = 0; i < 3; i++) g.add(mesh(new THREE.ConeGeometry(2.5 - i * 0.4, 5, 9), PALETTE.leafDark, 0, 5.5 + i * 2));
+      } else {
+        const leaves = low ? PALETTE.leafLight : mat(0xeaba26);
+        for (let i = -1; i <= 1; i++) g.add(mesh(new THREE.DodecahedronGeometry(low ? 0.88 : 2.22), leaves, i * (low ? 0.68 : 1.55), (low ? 1 : 7) - Math.abs(i) * 0.45));
+      }
+      break;
+    }
+    case 'cacto':
+      g.add(box(0.5, 4, 0.5, PALETTE.leaf, 0, 0));
+      for (const x of [-0.8, 0.8]) g.add(box(0.8, 0.35, 0.35, PALETTE.leaf, x / 2, 1.6 + x / 2), box(0.35, 1.4, 0.35, PALETTE.leaf, x, 1.6 + x / 2));
+      break;
+    case 'barril':
+      g.add(mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.3, 12), PALETTE.wood, 0, 0.65));
+      for (const y of [0.2, 1.1]) g.add(mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.1, 12), PALETTE.iron, 0, y));
+      break;
+    case 'caixote':
+    case 'conteiner': {
+      const large = type === 'conteiner';
+      const w = large ? 6 : 1.6, h = large ? 2.6 : 1.5, d = large ? 2.4 : 1.5;
+      g.add(box(w, h, d, large ? PALETTE.teal : PALETTE.wood, 0, 0));
+      for (let x = 0.12; x < w; x += 0.45) g.add(box(0.09, h, d + 0.1, large ? PALETTE.iron : PALETTE.darkWood, x - w / 2, 0));
+      break;
+    }
+    case 'pallet':
+      for (const z of [-0.6, 0.6]) g.add(box(2, 0.2, 0.18, PALETTE.darkWood, 0, 0, z));
+      for (let i = -3; i <= 3; i++) g.add(box(0.23, 0.1, 1.5, PALETTE.wood, i * 0.28, 0.2));
+      break;
+    case 'lenha':
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3 - i; j++)
+        g.add(mesh(new THREE.CylinderGeometry(0.26, 0.26, 3, 9).rotateZ(Math.PI / 2), PALETTE.trunk, 0, 0.26 + i * 0.46, (j - 1 + i / 2) * 0.52));
+      break;
+    case 'muro':
+      g.add(box(5, 1.4, 0.45, PALETTE.stone, 0, 0), box(5, 0.12, 0.56, PALETTE.cream, 0, 1.4)); break;
+    case 'floreira':
+      g.add(box(2, 0.5, 0.65, PALETTE.tile, 0, 0));
+      for (const x of [-0.7, 0, 0.7]) g.add(mesh(new THREE.DodecahedronGeometry(0.36), PALETTE.leaf, x, 0.63), mesh(new THREE.SphereGeometry(0.17, 6, 4), PALETTE.cherry, x, 0.92));
+      break;
+    case 'mesa':
+      g.add(box(2.6, 0.12, 1, PALETTE.wood, 0, 0.88));
+      for (const x of [-1, 1]) g.add(box(0.16, 0.9, 0.8, PALETTE.darkWood, x, 0), box(2.6, 0.14, 0.45, PALETTE.wood, 0, 0.46, x));
+      break;
+    case 'poco':
+      g.add(mesh(new THREE.CylinderGeometry(1, 1, 1, 12), PALETTE.stone, 0, 0.5), gableRoof(2.1, 2, 0.6, PALETTE.tile, 2));
+      for (const x of [-0.85, 0.85]) g.add(box(0.13, 1.1, 0.14, PALETTE.wood, x, 0.95));
+      break;
     case 'estacao': {
       g.add(building(22, 7, 4.2, 2.6, PALETTE.cream, PALETTE.teal));
       // Alpendre da plataforma, do lado +Z.
@@ -308,12 +375,14 @@ export async function loadAssets(onProgress: (done: number, total: number) => vo
   const vehicleSpecs: VehicleSpec[] = [...Object.values(LOCOS), ...Object.values(CARS)];
   const jobs: { id: string; run: (root: THREE.Object3D) => void }[] = [];
   for (const t of OBJECT_TYPES) {
+    if (!t.model) continue;
     jobs.push({ id: t.model, run: (root) => objects.set(t.id, normalize(root, OBJECT_FIT[t.id])) });
   }
   for (const id of ['arvore', 'araucaria', 'arbusto', 'rocha']) {
     jobs.push({ id: `${id}_lod`, run: (root) => lods.set(id, normalize(root, OBJECT_FIT[id])) });
   }
   for (const spec of vehicleSpecs) {
+    if (!spec.model) continue;
     jobs.push({ id: spec.model, run: (root) => vehicles.set(spec.model, normalizeVehicle(root, spec)) });
   }
 
@@ -357,8 +426,8 @@ export async function loadAssets(onProgress: (done: number, total: number) => vo
       }
       return fb;
     },
-    objectLod(type) {
-      const found = lods.get(type);
+    objectLod(type, simple) {
+      const found = !simple && lods.get(type);
       if (found) return found;
       let fb = fallbackLods.get(type);
       if (!fb) {

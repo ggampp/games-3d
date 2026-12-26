@@ -151,12 +151,17 @@ func explosion(pos: Vector3, radius: float) -> void:
 
 
 func ring(pos: Vector3, radius: float, c: Color, life: float) -> void:
-	var t := TorusMesh.new()
-	t.inner_radius = radius - 0.12
-	t.outer_radius = radius
-	t.rings = 40
-	t.ring_segments = 4
-	_spawn(t, _glow(c), Transform3D(Basis.IDENTITY, pos + Vector3.UP * 0.12), life)
+	var st := SurfaceTool.new() # fita que acompanha o relevo
+	st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in 65:
+		var out := Vector3(cos(TAU * i / 64.0), 0, sin(TAU * i / 64.0))
+		for r: float in [radius, radius - 0.14]:
+			var p := out * r
+			p.y = maxf(Ragdoll.ground(pos + p), Relief.WATER) + 0.12 - pos.y
+			st.add_vertex(p)
+	var m := _glow(c)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_spawn(st.commit(), m, Transform3D(Basis.IDENTITY, pos), life)
 
 
 # --- cápsulas ejetadas ------------------------------------------------------------
@@ -233,8 +238,8 @@ func _physics_process(delta: float) -> void:
 		s.vel.y -= 9.8 * delta
 		n.global_position += s.vel * delta
 		n.global_basis = Basis.from_euler(s.spin * delta) * n.global_basis
-		var over_river := n.global_position.z > World.BANK_N and n.global_position.z < World.BANK_S and absf(n.global_position.x - World.BRIDGE_X) > 1.8 and absf(n.global_position.x - World.ROPE_X) > 1.0
-		var floor_y: float = (-1.1 if over_river else 0.06 if n.global_position.z > World.BANK_N and n.global_position.z < World.BANK_S else 0.0) + s.r
+		var floor_y: float = Ragdoll.ground(n.global_position) + s.r
+		var over_river := floor_y < Relief.WATER
 		if n.global_position.y < floor_y and s.vel.y < 0.0:
 			if over_river: # some na água
 				s.left = 0.0

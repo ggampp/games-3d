@@ -18,6 +18,14 @@ describe('armas', () => {
     expect(weaponBySlot(4)?.id).toBe('bomb');
   });
 
+  it('slot 6 é a metralhadora automática, com pente grande', () => {
+    const mg = weaponBySlot(6)!;
+    expect(mg.id).toBe('machinegun');
+    expect(mg.kind).toBe('gun');
+    expect(mg.cooldown).toBeLessThan(0.15);
+    expect(mg.mag).toBeGreaterThanOrEqual(40);
+  });
+
   it('spread unitário continua unitário', () => {
     const d = spreadDirection({ x: 0, y: 0, z: -1 }, 0.1, () => 0.25);
     const len = Math.hypot(d.x, d.y, d.z);

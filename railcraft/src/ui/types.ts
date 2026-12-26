@@ -30,6 +30,7 @@ export interface TrainInfo {
   bell: boolean;
   assist: boolean;
   assistText: string;
+  signal?: string;
   laps: number;
   odometer: number;
   lineDist: number;
@@ -102,7 +103,8 @@ export interface ViewState {
   next: { label: string; dist: number } | null;
   card: CardInfo;
   camera: CameraMode;
-  time: 'dia' | 'entardecer';
+  time: 'dia' | 'entardecer' | 'noite';
+  environment: import('../project/project').Project['env'];
   muted: boolean;
   units: Units;
   save: { state: 'salvo' | 'salvando' | 'falha' | 'pendente'; text: string };
@@ -168,6 +170,8 @@ export interface Actions {
   renameStop(id: string): void;
   resizeBench(width: number, depth: number): void;
   // Frota
+  addTrain(lineId: string): void;
+  removeTrain(id: string): void;
   setLoco(trainId: string, loco: string): void;
   addCar(trainId: string, car: string): void;
   removeCar(trainId: string): void;
@@ -177,11 +181,12 @@ export interface Actions {
   rename(): void;
   newProject(): void;
   duplicateProject(): void;
+  region(id: 'porto' | 'chapada'): void;
   restoreInitial(): void;
   exportProject(): void;
   importProject(): void;
   openBackups(): void;
   // Preferências
-  setSetting(key: 'quality' | 'dof' | 'shadows' | 'reducedMotion' | 'perf' | 'units' | 'derail', value: string | boolean): void;
+  setSetting(key: 'quality' | 'dof' | 'shadows' | 'reducedMotion' | 'perf' | 'units' | 'derail' | 'cycle' | 'weather' | 'wires', value: string | boolean): void;
   openSettings(): void;
 }

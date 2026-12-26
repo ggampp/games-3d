@@ -1,6 +1,7 @@
 // Operações reversíveis da oficina, sem dependência de renderização.
 // Editar uma linha ocupada reprojeta trens e estações; nenhuma composição some em silêncio.
 
+import { BlockTable } from '../sim/blocks';
 import { cloneProject, Project, StopData, TrainDef } from '../project/project';
 import { rebuildNetwork, resetMotion } from '../project/runtime';
 import { maxGrade, minRadius, sampleClosed } from '../rail/curve';
@@ -70,6 +71,10 @@ export interface RailCheck {
 /** Confere um traçado candidato: geometria, composições que precisam caber e vãos sobre água. */
 export function checkRail(sim: Sim, rail: RailLayout, terrain?: Terrain): RailCheck {
   const issues = validateLayout(rail, terrain ? { width: terrain.halfW * 2, depth: terrain.halfD * 2 } : undefined);
+  if (rail.lines.length > 8 || rail.turnouts.length > 16 ||
+      rail.lines.some(line => line.points.length > 64) || rail.turnouts.some(t => (t.points?.length ?? 0) > 12)) {
+    issues.push({ code: 'limite', message: 'Limites da maquete: 8 circuitos de 64 pontos e 16 desvios de até 12 pontos.' });
+  }
   for (const tr of sim.trains) {
     const line = rail.lines.find((l) => l.id === tr.lineId);
     if (!line) {
@@ -85,6 +90,18 @@ export function checkRail(sim: Sim, rail: RailLayout, terrain?: Terrain): RailCh
         message: `Via curta para ${tr.name}: a composição precisa de ${need.toFixed(0)} m e a linha ficaria com ${len.toFixed(0)} m.`,
         track: line.id,
       });
+    }
+  }
+  if (!issues.length && new Set(sim.trains.map(t => t.lineId)).size < sim.trains.length) {
+    const preview = buildNetwork(rail, new Map(sim.net.switches.map(sw => [sw.id, sw.state])));
+    const projected = sim.trains.map(tr => {
+      const copy = { ...tr };
+      const pos = resolveAnchor(preview, anchorFor(sim.net, headNetPos(sim.net, tr)));
+      placeTrain(preview, copy, pos ?? { seg: preview.lines.get(tr.lineId)!.mainSegs[0], s: 0 });
+      return copy;
+    });
+    if (!new BlockTable().reset(preview, projected)) {
+      issues.push({ code: 'comprimento', message: 'A edição colocaria dois trens no mesmo bloco.' });
     }
   }
   if (terrain && issues.length === 0) {
@@ -160,6 +177,9 @@ export function longestBridge(terrain: Terrain, sim: Sim): number {
 
 /** Grava no projeto a posição atual de cada trem, para que a recarga os devolva ao lugar. */
 export function syncTrainDefs(project: Project, sim: Sim): void {
+  const diverted = sim.net.switches.filter(sw => sw.state === 1).map(sw => sw.id);
+  if (diverted.length) project.diverted = diverted;
+  else delete project.diverted;
   const anchors = trainAnchors(sim);
   project.trains = sim.trains.map((tr) => {
     const prev = project.trains.find((t) => t.id === tr.id);

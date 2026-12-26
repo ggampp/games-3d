@@ -1,6 +1,7 @@
 // Simulação determinística, independente de renderização.
 // Ordem por passo: comandos → rotas → limites e freios → avanço → paradas e voltas → eventos.
 
+import { BlockTable } from './blocks';
 import { STEP } from '../core/clock';
 import { Emitter } from '../core/events';
 import { clamp, rng } from '../core/math';
@@ -94,6 +95,8 @@ export class Sim {
   readonly events = new Emitter<SimEvents>();
   time = 0;
   steps = 0;
+  private blocks = new BlockTable();
+  readonly waitingFor = new Map<string, string>();
   /** Descarrilar ao entrar rápido demais nas curvas. */
   derailEnabled = true;
   /** Passageiros esperando em cada estação. */
@@ -120,8 +123,10 @@ export class Sim {
     for (const list of this.waiting.values()) {
       for (let i = list.length - 1; i >= 0; i -= 1) if (!alive.has(list[i].dest)) list.splice(i, 1);
     }
+    const destinations = new Map(this.stops.map(st => [st.id, this.lineOf(st)]));
     for (const tr of this.trains) {
-      tr.riders = tr.riders.filter((p) => alive.has(p.dest));
+      tr.riders = tr.riders.filter((p) => alive.has(p.dest) && destinations.get(p.dest) === tr.lineId);
+      if (tr.route?.stops.some(id => alive.has(id) && destinations.get(id) !== tr.lineId)) tr.route = null;
       if (tr.route) {
         const current = tr.route.stops[tr.route.index];
         tr.route.stops = tr.route.stops.filter((id) => alive.has(id));
@@ -332,6 +337,14 @@ export class Sim {
   step(): void {
     this.flush();
     const dt = STEP;
+    this.waitingFor.clear();
+    if (!this.blocks.reset(this.net, this.trains)) {
+      for (const tr of this.trains) {
+        tr.v = tr.lastDs = 0;
+        this.waitingFor.set(tr.id, 'Conflito de posição. Reatribua a via na Oficina.');
+      }
+      return;
+    }
     for (const tr of this.trains) this.stepTrain(tr, dt);
     this.stepPassengers(dt);
     this.time += dt;
@@ -526,6 +539,17 @@ export class Sim {
             }
           }
         }
+      }
+    }
+
+    if (v && this.trains.some((other) => other !== tr && other.lineId === tr.lineId)) {
+      const conflict = this.blocks.reserve(net, tr, route.spans, v * v / (2 * profileA) + 8);
+      if (conflict) {
+        const free = Math.max(0, conflict.distance - 2);
+        capTo(limit(free));
+        // Uma agulha pode mudar durante a aproximação. Nunca ultrapasse o sinal.
+        v = Math.sign(v) * Math.min(Math.abs(v), free / dt);
+        this.waitingFor.set(tr.id, 'Aguardando ' + conflict.owner.name);
       }
     }
 

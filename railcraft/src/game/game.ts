@@ -7,7 +7,8 @@ import { leftOf, newId } from '../core/math';
 import { History } from '../editor/history';
 import { TRAIN_FIT_MARGIN, benchIssue, pruneRoutes, syncTrainDefs } from '../editor/ops';
 import { EditorTools } from '../editor/tools';
-import { Project, StopData, cloneProject, createBlankProject, createDefaultProject } from '../project/project';
+import { Project, StopData, cloneProject, createRegion, createBlankProject, createDefaultProject } from '../project/project';
+import { BlockTable } from '../sim/blocks';
 import { buildSim, resetMotion } from '../project/runtime';
 import { exportProject, parseProject } from '../project/validate';
 import type { TrackAnchor } from '../rail/layout';
@@ -17,7 +18,7 @@ import { CAMERA_ORDER, CameraMode, CameraRig, CameraState, Subject } from '../re
 import { PersonSpot, Quality, Stage } from '../render/stage';
 import { CARS, LOCOS, MAX_CARS, consistLength } from '../sim/catalog';
 import { DERAIL_LATERAL, Sim } from '../sim/sim';
-import { Train, headNetPos, placeTrain, seats, setConsist } from '../sim/train';
+import { Train, createTrain, headNetPos, placeTrain, seats, setConsist } from '../sim/train';
 import { IndexedKV, MemoryKV, ProjectStore } from '../storage/store';
 import type { MapDynamic } from '../ui/map';
 import type { Actions, Mode, Tool, Units, ViewState } from '../ui/types';
@@ -44,6 +45,7 @@ interface Session {
   camera: CameraState;
   scale: number;
   activeId: string;
+  diverted?: string[];
   trains: { id: string; anchor: TrackAnchor; reverser: 1 | -1; lights: boolean; laps: number; delivered?: number }[];
   delivered?: number;
 }
@@ -51,7 +53,7 @@ interface Session {
 const PREFS_KEY = 'linha-da-serra:preferencias';
 
 const COACH = {
-  inicio: 'A maquete está parada. Aperte <b>Iniciar</b> (ou <kbd>Espaço</kbd>): o regulador já está em 25%.',
+  inicio: 'Toque em <b>Iniciar</b> para partir com 25% de potência.',
   conduzir: '<kbd>W</kbd> aumenta a tração e <kbd>S</kbd> reduz. Toque o apito com <kbd>H</kbd> e mude a câmera com <kbd>C</kbd> — experimente a cabine.',
   assistida: 'A próxima estação aparece em <b>A seguir</b> e no mapa (<kbd>V</kbd>). Ligue a <b>Parada assistida</b> (<kbd>P</kbd>) para o trem frear sozinho na plataforma.',
   ramal: 'Agora o armazém: em <b>Desvios</b>, mude o <b>Ramal do Armazém</b> para desviada. O mapa destaca o caminho e a distância até o batente.',
@@ -87,6 +89,7 @@ export class Game {
   private prefs: Prefs = { quality: 'equilibrada', dof: true, shadows: true, reducedMotion: false, perf: false, units: 'kmh', muted: false, coachDone: false, derail: true };
   private save: ViewState['save'] = { state: 'salvo', text: 'Sem alterações' };
   private saveTimer = 0;
+  private revision = 0;
   private saveFailedOnce = false;
   private forestTimer = 0;
   private uiTimer = 0;
@@ -180,7 +183,7 @@ export class Game {
     };
     this.card.onProgress = (step, done) => {
       this.audio.ui('confirma');
-      this.ui.toast(done ? 'Cartão concluído: manobra no armazém.' : `Etapa ${step} de 3 concluída.`, 'ok');
+      this.ui.toast(done ? 'Cartão de operação concluído!' : `Etapa ${step} de 3 concluída.`, 'ok');
       if (done) this.showCoach('oficina');
     };
     window.addEventListener('resize', () => this.resize());
@@ -188,7 +191,10 @@ export class Game {
       // Aba oculta: nenhum avanço escondido. O intervalo é descartado na volta.
       this.clock.discard();
       this.lastTime = performance.now();
-      if (document.hidden) void this.saveSession();
+      if (document.hidden) {
+        if (this.save.state === 'pendente') void this.saveNow();
+        void this.saveSession();
+      }
     });
     window.addEventListener('beforeunload', () => {
       void this.saveSession();
@@ -211,29 +217,46 @@ export class Game {
     this.rig.bounds = { halfW: this.terrain.halfW, halfD: this.terrain.halfD };
     this.stopsKey = JSON.stringify(project.stops);
     this.sim = buildSim(project);
+    this.ui.coach(null);
+    this.coachDelay = 0;
     this.sim.derailEnabled = this.prefs.derail;
     this.routeDraft = null;
     this.peopleKey = '';
     this.wireSim();
     this.terrain.conform(this.sim.net);
-    this.stage.setTerrain(this.terrain);
+    this.stage.setTerrain(this.terrain, this.project.region);
+    this.stage.track.wires = !!project.env.wires;
     this.stage.setTime(project.env.time);
+    this.cycleSeconds = 0;
     this.history.clear();
-    this.card.reset();
+    this.frames.length = 0;
+    this.card.reset(project.region !== 'serra-do-cafe');
     this.clock.paused = true;
     this.clock.scale = 1;
     this.everStarted = false;
     this.activeId = this.sim.trains[0]?.id ?? '';
-    if (session && session.projectId === project.id) {
+    if (session && session.projectId === project.id && Array.isArray(session.trains)) {
+      if (Array.isArray(session.diverted)) {
+        for (const sw of this.sim.net.switches) sw.state = session.diverted.includes(sw.id) ? 1 : 0;
+      }
       for (const st of session.trains) {
+        if (!st?.anchor || !Number.isFinite(st.anchor.at)) continue;
         const tr = this.sim.train(st.id);
         const pos = tr && resolveAnchor(this.sim.net, st.anchor);
-        if (tr && pos) {
+        if (tr && pos && this.sim.net.segments.get(pos.seg)?.lineId === tr.lineId) {
           placeTrain(this.sim.net, tr, pos, 1);
           tr.reverser = st.reverser === -1 ? -1 : 1;
           tr.lights = !!st.lights;
           tr.laps = Number(st.laps) || 0;
           tr.delivered = Number(st.delivered) || 0;
+        }
+      }
+      if (!new BlockTable().reset(this.sim.net, this.sim.trains)) {
+        for (const sw of this.sim.net.switches) sw.state = project.diverted?.includes(sw.id) ? 1 : 0;
+        for (const def of project.trains) {
+          const tr = this.sim.train(def.id);
+          const pos = resolveAnchor(this.sim.net, def.anchor);
+          if (tr && pos) placeTrain(this.sim.net, tr, pos);
         }
       }
       if (this.sim.train(session.activeId)) this.activeId = session.activeId;
@@ -243,6 +266,7 @@ export class Game {
     // O regulador começa em 25% para o primeiro movimento ser imediato.
     const active = this.active;
     if (active) active.throttle = 0.25;
+    if (!session && project.env.time !== 'dia') for (const tr of this.sim.trains) tr.lights = true;
     this.rebuildWorld();
     for (const view of this.stage.trains.values()) view.update(this.sim.net, 1);
     if (session && session.projectId === project.id && session.camera) {
@@ -258,8 +282,8 @@ export class Game {
     if (view) {
       this.rig.setMode('orbita');
       this.rig.lookAt(view.locoPos);
-      this.rig.yaw = Math.atan2(view.locoDir.x, view.locoDir.z) + 0.65;
-      this.rig.pitch = 0.24;
+      this.rig.yaw = Math.atan2(view.locoDir.x, view.locoDir.z) - 0.96;
+      this.rig.pitch = 0.33;
       this.rig.dist = 46;
     }
   }
@@ -340,6 +364,7 @@ export class Game {
   // --- Salvamento ----------------------------------------------------------------
 
   private markDirty(): void {
+    this.revision++;
     this.save = { state: 'pendente', text: 'Alterações por salvar' };
     clearTimeout(this.saveTimer);
     // Grava 1 s depois do último comando confirmado.
@@ -355,14 +380,17 @@ export class Game {
 
   private async saveNow(): Promise<boolean> {
     clearTimeout(this.saveTimer);
+    const revision = ++this.revision;
     this.save = { state: 'salvando', text: 'Salvando…' };
     try {
       await this.store.save(this.snapshotProject());
+      if (revision !== this.revision) return true;
       const now = new Date();
       this.save = { state: 'salvo', text: `Salvo às ${now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` };
       this.saveFailedOnce = false;
       return true;
     } catch {
+      if (revision !== this.revision) return false;
       this.save = { state: 'falha', text: 'Falha ao salvar' };
       if (!this.saveFailedOnce) {
         this.saveFailedOnce = true;
@@ -376,6 +404,7 @@ export class Game {
     if (!this.sim) return;
     const session: Session = {
       projectId: this.project.id,
+      diverted: this.sim.net.switches.filter(sw => sw.state === 1).map(sw => sw.id),
       camera: this.mode === 'oficina' && this.cameraBeforeBuild ? this.cameraBeforeBuild : this.rig.state,
       scale: this.clock.scale,
       activeId: this.activeId,
@@ -523,11 +552,15 @@ export class Game {
 
   // --- Laço principal --------------------------------------------------------------
 
+  private cycleSeconds = 0;
+
   private frame(now: number): void {
     requestAnimationFrame((t) => this.frame(t));
-    const realDt = Math.min(0.5, Math.max(0, (now - this.lastTime) / 1000));
+    if (document.hidden) { this.lastTime = now; return; }
+    const elapsed = Math.max(0, now - this.lastTime);
+    const realDt = Math.min(0.5, elapsed / 1000);
     this.lastTime = now;
-    this.frames.push(realDt * 1000);
+    this.frames.push(elapsed);
     if (this.frames.length > 300) this.frames.shift();
 
     const steps = this.clock.advance(realDt);
@@ -550,6 +583,11 @@ export class Game {
     this.stage.track.setArrowsVisible(this.rig.mode !== 'cabine' || this.mode === 'oficina');
     const dofOk = this.mode !== 'oficina' && this.rig.mode !== 'cabine' && this.rig.mode !== 'bancada';
     // Com o mapa em tela cheia a cena 3D fica coberta: não há o que desenhar.
+    if (this.project.env.cycle && (this.cycleSeconds += steps / 60) >= 120) {
+      this.cycleSeconds = 0;
+      this.actions().toggleTime();
+    }
+    this.stage.updateWeather(this.project.env.weather ?? 'limpo', this.prefs.reducedMotion ? 0 : steps / 60, this.rig.focus, this.editing);
     if (!this.ui.mapCovers) this.stage.render(this.rig.active, this.rig.focus, dofOk);
     this.audio.update(realDt, this.sim.trains, (t) => this.proximity(t), this.clock.paused, this.rig.mode === 'cabine');
 
@@ -674,6 +712,7 @@ export class Game {
         bell: tr.bell,
         assist: as.enabled,
         assistText,
+        signal: sim.waitingFor.get(tr.id),
         laps: tr.laps,
         odometer: tr.odometer,
         lineDist: pos ? lineDistance(net, pos) : 0,
@@ -703,6 +742,7 @@ export class Game {
       card: this.card.info(this.project.rail.turnouts.some((t) => t.kind === 'ramal')),
       camera: this.rig.mode,
       time: this.stage.time,
+      environment: this.project.env,
       muted: this.audio.muted,
       units: this.prefs.units,
       save: this.save,
@@ -715,7 +755,7 @@ export class Game {
           id: l.id,
           name: l.name,
           length: net.lines.get(l.id)?.length ?? 0,
-          train: sim.trains.find((t) => t.lineId === l.id)?.name ?? null,
+          train: sim.trains.filter((t) => t.lineId === l.id).map(t => t.name).join(', ') || null,
         })),
         turnouts: this.project.rail.turnouts.map((t) => ({ id: t.id, name: t.name, kind: t.kind })),
         forest: this.project.forest.density,
@@ -951,7 +991,7 @@ export class Game {
       toggleLights: () =>
         withTrain((tr) => {
           cmd({ type: 'lights', train: tr.id, value: !tr.lights });
-          this.stage.trains.get(tr.id)?.setLights(!tr.lights, this.stage.time === 'entardecer');
+          this.stage.trains.get(tr.id)?.setLights(!tr.lights, this.stage.time !== 'dia');
         }),
       toggleAssist: () =>
         withTrain((tr) => {
@@ -967,10 +1007,10 @@ export class Game {
       },
       toggleSwitch: (id) => cmd({ type: 'switch', node: id }),
       toggleTime: () => {
-        this.stage.setTime(this.stage.time === 'dia' ? 'entardecer' : 'dia');
+        this.stage.setTime(this.stage.time === 'dia' ? 'entardecer' : this.stage.time === 'entardecer' ? 'noite' : 'dia');
         // Ao entardecer as luzes dos trens acendem sozinhas.
         for (const tr of this.sim.trains) {
-          tr.lights = this.stage.time === 'entardecer';
+          tr.lights = this.stage.time !== 'dia';
           this.stage.trains.get(tr.id)?.setLights(tr.lights, tr.lights);
         }
         this.project.env.time = this.stage.time;
@@ -1133,6 +1173,32 @@ export class Game {
         this.scheduleForest();
         this.markDirty();
       },
+      addTrain: (lineId) => {
+        if (this.sim.trains.length >= 4 || !this.sim.net.lines.has(lineId)) return;
+        const names = new Set(this.sim.trains.map(tr => tr.name));
+        let i = 1;
+        while (names.has('Trem ' + i)) i++;
+        const tr = createTrain(newId('trem'), 'Trem ' + i, { loco: 'cais', cars: ['passageiros'], livery: 'ocre' }, '');
+        this.sim.trains.push(tr);
+        this.assignLine(tr.id, lineId);
+        if (!tr.path.length) { this.sim.trains.pop(); return; }
+        this.stage.syncTrains(this.sim.trains);
+        this.stage.trains.get(tr.id)?.update(this.sim.net, 1);
+        this.selectTrain(tr.id);
+      },
+      removeTrain: (id) => {
+        const tr = this.sim.train(id);
+        if (!tr || this.sim.trains.length < 2) return;
+        void this.ui.confirm('Retirar trem', `Retirar ${tr.name} e seus carros desta maquete?`, 'Retirar', true).then(ok => {
+          if (!ok || this.sim.train(id) !== tr || this.sim.trains.length < 2) return;
+          this.sim.trains = this.sim.trains.filter(t => t !== tr);
+          this.stage.syncTrains(this.sim.trains);
+          if (this.activeId === id) this.selectTrain(this.sim.trains[0].id);
+          this.card.reset();
+          this.markDirty();
+          this.uiTimer = 0;
+        });
+      },
       setLoco: (trainId, loco) => this.changeConsist(trainId, (def) => ({ ...def, loco })),
       addCar: (trainId, car) => this.changeConsist(trainId, (def) => (def.cars.length >= MAX_CARS || !CARS[car] ? def : { ...def, cars: [...def.cars, car] })),
       removeCar: (trainId) => this.changeConsist(trainId, (def) => ({ ...def, cars: def.cars.slice(0, -1) })),
@@ -1146,6 +1212,8 @@ export class Game {
         });
       },
       newProject: () => void this.replaceProject('Nova maquete', 'Começar uma bancada quase vazia? A maquete atual fica guardada em Cópias guardadas.', 'Antes de nova maquete', () => createBlankProject()),
+      region: (id) => void this.replaceProject(id === 'porto' ? 'Porto das Marés' : 'Chapada de Pedra',
+        'Abrir a região? A maquete atual será guardada em Cópias guardadas.', 'Antes de trocar de região', () => createRegion(id)),
       restoreInitial: () =>
         void this.replaceProject('Restaurar a maquete inicial', 'Voltar à Serra do Café original? O trabalho atual fica guardado em Cópias guardadas.', 'Antes de restaurar', () => createDefaultProject()),
       duplicateProject: () => void this.duplicateProject(),
@@ -1153,15 +1221,29 @@ export class Game {
       importProject: () => this.importFile(),
       openBackups: () => void this.openBackups(),
       setSetting: (key, value) => {
+        if (key === 'weather' || key === 'cycle' || key === 'wires') {
+          if (key === 'weather') this.project.env.weather = value === 'chuva' || value === 'neblina' ? value : 'limpo';
+          else if (key === 'cycle') { this.project.env.cycle = !!value; this.cycleSeconds = 0; }
+          else {
+            this.stage.track.wires = this.project.env.wires = !!value;
+            this.stage.rebuildTrack(this.sim.net, this.terrain, this.project.stops);
+          }
+          this.markDirty();
+          return;
+        }
         if (key === 'units') this.prefs.units = value === 'mph' ? 'mph' : 'kmh';
         else if (key === 'derail') {
           this.prefs.derail = !!value;
           this.sim.derailEnabled = this.prefs.derail;
         }
-        else if (key === 'quality') this.prefs.quality = value as Quality;
+        else if (key === 'quality') {
+          this.prefs.quality = value as Quality;
+          this.frames.length = 0;
+        }
         else (this.prefs[key] as boolean) = !!value;
         this.rig.reducedMotion = this.prefs.reducedMotion;
         this.stage.applySettings({ quality: this.prefs.quality, dof: this.prefs.dof, shadows: this.prefs.shadows });
+        if (key === 'quality') this.rebuildForest();
         this.resize();
         this.savePrefs();
         this.uiTimer = 0;
@@ -1278,6 +1360,19 @@ export class Game {
       return;
     }
     const anchor = tr.path.length ? anchorFor(this.sim.net, headNetPos(this.sim.net, tr)) : null;
+    if (anchor) {
+      const candidate = { ...tr };
+      setConsist(candidate, next);
+      placeTrain(this.sim.net, candidate, headNetPos(this.sim.net, tr));
+      if (!new BlockTable().reset(this.sim.net, this.sim.trains.map(t => t === tr ? candidate : t))) {
+        this.ui.toast('Sem espaço livre para engatar. Afaste o outro trem.', 'aviso');
+        return;
+      }
+    }
+    if (tr.riders.length > seats({ ...tr, def: next })) {
+      this.ui.toast('Há passageiros a bordo. Aguarde o desembarque antes de retirar o carro.', 'aviso');
+      return;
+    }
     setConsist(tr, next);
     const pos = anchor && resolveAnchor(this.sim.net, anchor);
     if (pos) {
@@ -1294,19 +1389,37 @@ export class Game {
     const tr = this.sim.train(trainId);
     const line = this.sim.net.lines.get(lineId);
     if (!tr || !line || tr.lineId === lineId) return;
-    if (this.sim.trains.some((t) => t.id !== trainId && t.lineId === lineId)) {
-      this.ui.toast('Nesta versão cada circuito recebe um trem.', 'aviso');
+    if (tr.riders.length) {
+      this.ui.toast('Aguarde o desembarque antes de mudar de circuito.', 'aviso');
       return;
     }
     if (line.length < tr.length + TRAIN_FIT_MARGIN) {
       this.ui.toast(`Via curta: ${line.name} tem ${Math.round(line.length)} m e ${tr.name} precisa de ${Math.round(tr.length + TRAIN_FIT_MARGIN)} m.`, 'aviso', 6000);
       return;
     }
+    const candidate = { ...tr, lineId };
+    const others = this.sim.trains.filter(t => t !== tr);
+    const available = new BlockTable();
+    const table = [candidate, ...others];
+    const net = this.sim.net;
+    let free = false;
+    for (let i = 0; i < 100; i++) {
+      const pos = resolveAnchor(net, { track: lineId, at: (0.65 + i / 100) % 1 });
+      if (!pos || pos.s < tr.length + 2) continue;
+      placeTrain(net, candidate, pos);
+      if (available.reset(net, table)) { free = true; break; }
+    }
+    if (!free) {
+      this.ui.toast('Nenhum trecho livre para esta composição.', 'aviso');
+      return;
+    }
+    tr.route = null;
+    tr.riders = [];
     tr.lineId = lineId;
     resetMotion(tr);
     tr.laps = 0;
     tr.lapArmed = false;
-    placeTrain(this.sim.net, tr, { seg: line.mainSegs[0], s: Math.min(tr.length + 5, this.sim.net.segments.get(line.mainSegs[0])!.length) }, 1);
+    placeTrain(net, tr, headNetPos(net, candidate));
     this.ui.toast(`${tr.name} agora circula em ${line.name}.`, 'ok');
     this.markDirty();
     this.uiTimer = 0;
@@ -1319,7 +1432,8 @@ export class Game {
     try {
       await this.store.backup(cloneProject(this.snapshotProject()), label);
     } catch {
-      if (!(await this.ui.confirm('Sem espaço para a cópia', 'Não foi possível guardar uma cópia do trabalho atual. Exporte o JSON antes, ou continue mesmo assim.', 'Continuar sem cópia', true))) return;
+      this.ui.toast('Sem espaço para guardar a maquete atual. Exporte o JSON antes de continuar.', 'erro');
+      return;
     }
     this.openProject(make());
     this.ui.toast('Maquete aberta. A anterior está em Cópias guardadas.', 'ok');
@@ -1360,14 +1474,15 @@ export class Game {
     try {
       await this.store.backup(cloneProject(this.snapshotProject()), 'Antes de mudar o tamanho');
     } catch {
-      // Sem espaço para a cópia: a mudança segue e pode ser revertida escolhendo o tamanho anterior.
+      this.ui.toast('Sem espaço para a cópia. Tamanho preservado.', 'erro');
+      return;
     }
     this.terrain = resizeTerrain(this.terrain, width, depth, this.project.seed);
     this.project.bench = { width, depth };
     this.project.terrain = this.terrain.serialize();
     this.rig.bounds = { halfW: this.terrain.halfW, halfD: this.terrain.halfD };
     this.terrain.conform(this.sim.net);
-    this.stage.setTerrain(this.terrain);
+    this.stage.setTerrain(this.terrain, this.project.region);
     this.history.clear();
     this.rebuildWorld();
     this.editor.refresh();
@@ -1416,7 +1531,8 @@ export class Game {
       try {
         await this.store.backup(cloneProject(this.snapshotProject()), 'Antes de importar');
       } catch {
-        // Sem espaço para a cópia: a importação segue, o salvamento atual só é trocado se a gravação der certo.
+        this.ui.toast('Sem espaço para guardar o trabalho atual. Importação cancelada.', 'erro');
+        return;
       }
       // Abre pausada, numa nova cópia.
       const project = res.project;
@@ -1434,7 +1550,7 @@ export class Game {
     const key = await this.ui.choose(
       'Cópias guardadas',
       'Cópias feitas antes de restaurar, importar ou começar outra maquete. Ficam as seis mais recentes.',
-      list.map((b) => ({ key: b.key, label: b.name, detail: `${b.label} · ${fmt(b.savedAt)}` })),
+      list.map((b) => ({ key: b.key, preview: b.preview, label: b.name, detail: `${b.label} · ${fmt(b.savedAt)}` })),
     );
     if (!key) return;
     const project = await this.store.loadBackup(key);
@@ -1445,7 +1561,8 @@ export class Game {
     try {
       await this.store.backup(cloneProject(this.snapshotProject()), 'Antes de abrir uma cópia');
     } catch {
-      // segue sem a cópia extra
+      this.ui.toast('Não foi possível guardar a maquete atual. Exporte o JSON antes de continuar.', 'erro');
+      return;
     }
     this.openProject(project);
     this.ui.toast(`${project.name} aberta.`, 'ok');

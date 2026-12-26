@@ -8,6 +8,7 @@ const HALF_Z := 110.0
 const START := Vector3(0, 0, 98)
 const CAMP := Vector3(0, 0, -45)
 const CAMP_R := 23.0
+const THICKET_R := 26.5 ## raio do cinturão de mato alto que esconde o acampamento
 const DATA_POS := Vector3(-3, 0, -54)
 const EXTRACTION := Vector3(48, 0, -92)
 const EXTRACTION_R := 9.0
@@ -15,9 +16,10 @@ const BANK_S := 15.0
 const BANK_N := 5.0
 const BRIDGE_X := 14.0
 const ROPE_X := -48.0
+const LOD_AT := 18.0 ## distância em que a mata troca para a malha simples
 const MASK_SIZE := Vector2(180, 260)
 
-## Trilhas de lama; também mantêm o caminho livre de árvores.
+## Rastros quase apagados no mato. Não há árvore neles: é por onde a equipe e os inimigos passam.
 const PATHS := [
 	[Vector2(0, 108), Vector2(0, 90), Vector2(8, 72), Vector2(-4, 54), Vector2(6, 36), Vector2(14, 20), Vector2(14, 0), Vector2(8, -14), Vector2(0, -26), Vector2(0, -45)],
 	[Vector2(-4, 54), Vector2(-26, 42), Vector2(-44, 28), Vector2(-48, 14), Vector2(-48, 4), Vector2(-42, -14), Vector2(-30, -34), Vector2(-18, -45)],
@@ -32,20 +34,31 @@ var rope_barriers: Array[Node] = []
 var rope_link: NavigationLink3D
 var rope_deployed := false
 var _guns: Array = [] ## monte de armas dos inimigos
+var _looks: Array = [] ## monte de aparências dos inimigos
 var grass: Grass
-var tree_nodes: Array[Node] = [] ## para medir o custo em tests/custo.gd
+var forest: Forest
+var fauna: Fauna
 var rope_posts: Array[Node] = []
 var _mats := {}
+var _lods := [] ## [MultiMesh, malha de perto, malha de longe, centro do bloco]
+var _lod_i := 0
 var _last_prop: Node3D
 var breaks: Breakables
 var env: Environment
+var wet := 1.0 ## poças na trilha
 var _mask_img: Image
 var _mask_tex: ImageTexture
+var _hill := FastNoiseLite.new()
+var _stones: Array[Vector3] = [] ## pedras no rio: x, raio, z
 
 
 ## Ruído, navegação e o sistema de quebra, comuns a todas as fases.
 func _begin() -> void:
 	rng.seed = 20
+	Relief.clear()
+	_hill.seed = 7
+	_hill.frequency = 0.022
+	_hill.fractal_octaves = 3
 	var noise := FastNoiseLite.new()
 	noise.frequency = 0.02
 	noise.fractal_octaves = 4
@@ -70,11 +83,15 @@ func build() -> void:
 	_trees()
 	_landmarks()
 	_undergrowth()
+	_riverside()
 	_backdrop()
 	_hiding_spots()
 	_sun_shafts()
 	_extraction()
 	_bake_navigation()
+	fauna = Fauna.new()
+	add_child(fauna)
+	fauna.setup(forest)
 
 
 # --- utilidades ---------------------------------------------------------------
@@ -169,34 +186,37 @@ func _is_clear(x: float, z: float, path_gap: float, extra := 0.0) -> bool:
 func _light() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-38, 152, 0)
-	sun.light_color = Color(1.0, 0.83, 0.56)
-	sun.light_energy = 2.1
+	sun.light_color = Color(1.0, 0.90, 0.74)
+	sun.light_energy = 3.4
 	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 60.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL # um mapa só: dois custam 1 ms a mais
+	sun.directional_shadow_max_distance = 44.0
 	sun.shadow_blur = 1.5
 	sun.shadow_normal_bias = 2.5
 	add_child(sun)
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.36, 0.47, 0.42)
-	sky_mat.sky_horizon_color = Color(0.9, 0.78, 0.5)
-	sky_mat.ground_horizon_color = Color(0.9, 0.78, 0.5)
-	sky_mat.ground_bottom_color = Color(0.5, 0.48, 0.3)
+	sky_mat.sky_top_color = Color(0.40, 0.54, 0.66)
+	sky_mat.sky_horizon_color = Color(0.88, 0.87, 0.80)
+	sky_mat.ground_horizon_color = Color(0.88, 0.87, 0.80)
+	sky_mat.ground_bottom_color = Color(0.36, 0.33, 0.24)
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.6, 0.7, 0.5)
-	env.ambient_light_energy = 0.62
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY # a mata não usa: ver shaders/ambiente.gdshaderinc
+	env.ambient_light_energy = 1.5
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = 1.15
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.45, 0.50, 0.33)
-	env.fog_light_energy = 0.8
-	env.fog_sun_scatter = 0.18
-	env.fog_density = 0.012
-	env.fog_sky_affect = 0.9
+	env.fog_light_color = Color(0.65, 0.67, 0.58)
+	env.fog_light_energy = 0.75
+	env.fog_sun_scatter = 0.25
+	env.fog_density = 0.013
+	env.fog_sky_affect = 0.75
+	env.adjustment_enabled = true # o AgX tira cor; isto devolve um pouco
+	env.adjustment_saturation = 1.15
+	env.adjustment_contrast = 1.06
 	env.glow_enabled = true
 	env.glow_intensity = 0.35
 	var we := WorldEnvironment.new()
@@ -204,17 +224,44 @@ func _light() -> void:
 	add_child(we)
 
 
-## Quanto o chão é de terra batida em um ponto: 0 mata, 1 trilha.
+## Quanto o chão é de terra batida em um ponto: 0 mata, 1 pisado.
 func _mask_at(p: Vector2) -> float:
-	var v := 1.0 - smoothstep(1.2, 4.0, path_dist(p))
-	v = maxf(v, 0.8 * (1.0 - smoothstep(12.0, CAMP_R, p.distance_to(Vector2(CAMP.x, CAMP.z)))))
+	# rastro estreito, que some e volta
+	var v := 0.62 * (1.0 - smoothstep(0.3, 1.4, path_dist(p))) * smoothstep(-0.30, 0.12, _hill.get_noise_2d(p.x * 5.0 + 90.0, p.y * 5.0))
+	v = maxf(v, 0.8 * (1.0 - smoothstep(9.0, 19.0, p.distance_to(Vector2(CAMP.x, CAMP.z)))))
 	v = maxf(v, 0.7 * (1.0 - smoothstep(4.0, 10.0, p.distance_to(Vector2(EXTRACTION.x, EXTRACTION.z)))))
-	return maxf(v, 1.0 - smoothstep(0.5, 3.0, absf(p.y - 10.0) - 5.0))
+	return maxf(v, 1.0 - smoothstep(-0.9, 1.1, absf(p.y - 10.0) - 5.0 + _hill.get_noise_2d(p.x * 5.0, p.y * 5.0)))
 
 
-## Faixas de chão, de z a z; entre elas passa o rio.
-func _slabs() -> Array:
-	return [Vector2(BANK_S, 130.0), Vector2(-130.0, BANK_N)]
+## Altura do terreno. Trilhas, acampamento, clareira e cabeceiras das pontes ficam em zero;
+## a mata sobe em volta, ora em rampa, ora em barranco, e o rio corre em um leito cavado.
+func _rise(p: Vector2) -> float:
+	var off := absf(p.y - 10.0)
+	var h := 0.0
+	if off > 5.5:
+		var d := path_dist(p)
+		if d > 2.2:
+			var bank := smoothstep(-0.35, 0.35, _hill.get_noise_2d(p.x + 300.0, p.y)) # 0 barranco, 1 rampa
+			var k := smoothstep(2.2, lerpf(5.0, 10.0, bank), d) * smoothstep(5.5, 13.0, off)
+			k *= smoothstep(CAMP_R - 1.0, CAMP_R + 9.0, p.distance_to(Vector2(CAMP.x, CAMP.z)))
+			k *= smoothstep(6.0, 14.0, p.distance_to(Vector2(START.x, START.z)))
+			k *= smoothstep(EXTRACTION_R + 1.0, EXTRACTION_R + 10.0, p.distance_to(Vector2(EXTRACTION.x, EXTRACTION.z)))
+			if k > 0.0:
+				h = 0.50 + 3.0 * maxf(0.0, _hill.get_noise_2d(p.x, p.y) + 0.10) + 0.30 * _hill.get_noise_2d(p.x * 5.0, p.y * 5.0)
+				h += 2.4 * smoothstep(54.0, 84.0, absf(p.x)) + 2.4 * smoothstep(94.0, 124.0, absf(p.y)) # fecha o horizonte
+				h *= k
+	return h - _bed(p.x, p.y - 10.0)
+
+
+## Quanto o leito do rio desce, a `dz` metros do meio dele. A beira serpenteia, menos nas pontes.
+func _bed(x: float, dz: float) -> float:
+	var off := absf(dz)
+	var side := signf(dz)
+	if off > 6.0:
+		return 0.0
+	var free := smoothstep(2.4, 5.0, minf(absf(x - BRIDGE_X), absf(x - ROPE_X)))
+	var edge := lerpf(-0.3, clampf(3.2 * _hill.get_noise_2d(x * 2.6, 700.0 if side > 0.0 else 900.0) - 0.2, -1.5, 0.65), free)
+	return 1.95 * smoothstep(-0.3, 2.9, 5.0 - off + edge)
 
 
 func _ground() -> void:
@@ -230,13 +277,11 @@ func _ground() -> void:
 	gm.set_shader_parameter("path_mask", mask)
 	gm.set_shader_parameter("noise_tex", noise_tex)
 	gm.set_shader_parameter("map_size", MASK_SIZE)
-	for r: Vector2 in _slabs():
-		var size := Vector3(180, 4, r.y - r.x)
-		var pos := Vector3(0, -2, (r.x + r.y) * 0.5)
-		_mesh(_box_mesh(size), gm, pos)
-		var s := BoxShape3D.new()
-		s.size = Vector3(HALF_X * 2, 4, size.z)
-		_collider(s, pos)
+	gm.set_shader_parameter("wet", wet)
+	for id: String in ["folhico", "musgo", "lama"]:
+		gm.set_shader_parameter(id, load("res://art/mata/%s.png" % id))
+		gm.set_shader_parameter(id + "_n", load("res://art/mata/%s_n.png" % id))
+	_lay(gm)
 	grass = Grass.new()
 	add_child(grass)
 	grass.setup(mask, noise_tex, MASK_SIZE)
@@ -244,6 +289,16 @@ func _ground() -> void:
 	for sx: float in [-1.0, 1.0]:
 		_barrier(Vector3(2, 12, 260), Vector3(sx * (HALF_X - 1), 5, 0))
 		_barrier(Vector3(180, 12, 2), Vector3(0, 5, sx * (HALF_Z - 1)))
+
+
+## Põe o chão no lugar: malha em blocos e uma colisão só.
+func _lay(gm: Material) -> void:
+	Relief.fill(_rise)
+	for x in range(-90, 90, 30):
+		for z in range(-130, 130, 20):
+			var n := _mesh(Relief.tile(x, x + 30, z, z + 20, _rise), gm, Vector3.ZERO)
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # as rampas são suaves: quase não haveria sombra
+	_collider(Relief.shape(), Vector3(Relief.X0 + (Relief.NX - 1) * 0.5, 0, Relief.Z0 + (Relief.NZ - 1) * 0.5))
 
 
 ## Terra revirada pela explosão: o mapa da trilha ganha uma mancha, e a grama dali some.
@@ -262,9 +317,28 @@ func _river() -> void:
 	var wm := ShaderMaterial.new()
 	wm.shader = load("res://shaders/water.gdshader")
 	wm.set_shader_parameter("noise_tex", noise_tex)
+	var ripple := FastNoiseLite.new()
+	ripple.frequency = 0.022
+	ripple.fractal_octaves = 3
+	var waves := NoiseTexture2D.new()
+	waves.width = 256
+	waves.height = 256
+	waves.seamless = true
+	waves.generate_mipmaps = true
+	waves.as_normal_map = true
+	waves.bump_strength = 6.0
+	waves.noise = ripple
+	wm.set_shader_parameter("ondas", waves)
+	_river_stones()
+	wm.set_shader_parameter("leito", _bed_map())
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(180, 10.4)
-	_mesh(plane, wm, Vector3(0, -1.1, 10))
+	plane.size = Vector2(180, 11.6)
+	_mesh(plane, wm, Vector3(0, Relief.WATER, 10)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# a IA não desce ao leito: caixas que só a navegação enxerga, baixas demais para caber alguém embaixo
+	for e: Array in [[-HALF_X, BRIDGE_X - 2.15], [BRIDGE_X + 2.15, HALF_X]]:
+		var block := BoxShape3D.new()
+		block.size = Vector3(e[1] - e[0], 10, BANK_S - BANK_N)
+		_collider(block, Vector3((e[0] + e[1]) * 0.5, 5.4, 10), 0.0, Game.L_NAV)
 	# margens: parede invisível com vãos na ponte e no ponto da corda
 	for z: float in [BANK_S + 0.3, BANK_N - 0.3]:
 		var edges := [-HALF_X, ROPE_X - 1.3, ROPE_X + 1.3, BRIDGE_X - 2.15, BRIDGE_X + 2.15, HALF_X]
@@ -294,6 +368,69 @@ func _river() -> void:
 		"label": "Lançar ponte de corda", "denied": "Só o Pesado tem corda para atravessar aqui",
 		"action": deploy_rope,
 	})
+
+
+## Pedras meio afundadas no rio, longe das pontes.
+func _river_stones() -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 4
+	for i in 22:
+		var x := -66.0 + i * 6.1 + dice.randf_range(-2.0, 2.0)
+		if minf(absf(x - BRIDGE_X), absf(x - ROPE_X)) < 4.5:
+			continue
+		var side := -1.0 if dice.randf() < 0.5 else 1.0
+		var z := 10.0 + side * dice.randf_range(1.0, 4.1)
+		var size := dice.randf_range(0.55, 1.15)
+		var pos := Vector3(x, Relief.WATER - 0.48 * size, z)
+		_block("pedra", Vector3(1.8, 0.95, 1.65) * size, pos, dice.randf() * TAU, false)
+		_last_prop.scale = Vector3.ONE * size
+		_stones.append(Vector3(x, 0.85 * size, z))
+
+
+## Mapa do leito para a água: profundidade e o que agita a superfície, a 4 pontos por metro.
+func _bed_map() -> ImageTexture:
+	var img := Image.create(720, 56, false, Image.FORMAT_RG8)
+	for j in 56:
+		var z := 3.0 + (j + 0.5) * 0.25
+		for i in 720:
+			var x := -90.0 + (i + 0.5) * 0.25
+			img.set_pixel(i, j, Color(clampf((_bed(x, z - 10.0) + Relief.WATER) * 0.5, 0.0, 1.0), 0, 0))
+	for s in _stones: # a água abraça a pedra e deixa uma esteira rio abaixo
+		for j in range(maxi(0, int((s.z - 5.0) * 4)), mini(56, int((s.z - 1.0) * 4))):
+			for i in range(maxi(0, int((s.x + 87.0) * 4)), mini(720, int((s.x + 95.0) * 4))):
+				var d := Vector2(-90.0 + (i + 0.5) * 0.25 - s.x, 3.0 + (j + 0.5) * 0.25 - s.z)
+				var near := 1.0 - smoothstep(s.y * 0.8, s.y * 0.8 + 0.45, d.length())
+				if d.x > 0.0:
+					near = maxf(near, 0.75 * (1.0 - smoothstep(0.3, 1.0, absf(d.y) / (s.y * 0.9))) * (1.0 - smoothstep(0.0, 3.2, d.x)))
+				var c := img.get_pixel(i, j)
+				c.g = maxf(c.g, near)
+				img.set_pixel(i, j, c)
+	return ImageTexture.create_from_image(img)
+
+
+## Mato que desce até a água, nas duas margens.
+func _riverside() -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 6
+	var fern: Array[Transform3D] = []
+	var reed: Array[Transform3D] = []
+	for i in 620:
+		var x := dice.randf_range(-86, 86)
+		var side := -1.0 if i % 2 else 1.0
+		var off := dice.randf_range(3.9, 7.4)
+		if minf(absf(x - BRIDGE_X), absf(x - ROPE_X)) < 3.2:
+			continue
+		var p := Relief.on(Vector3(x, 0, 10.0 + side * off), -0.03)
+		if p.y < Relief.WATER + 0.05:
+			continue
+		var k := dice.randf_range(0.45, 0.95)
+		var xf := Transform3D(Basis(Vector3.UP, dice.randf() * TAU) * Basis.from_scale(Vector3(k, k, k)), p)
+		if dice.randf() < 0.55:
+			fern.append(xf)
+		else:
+			reed.append(xf)
+	_scatter(_plant(9, 0.95, 0.36, 0.80, 0.75, 3), _photo_leaf("samambaia", Color(0.46, 0.58, 0.54), Color(0.13, 0.25, 0.07), 0.08), fern, 60.0, false, _plant(6, 0.95, 0.46, 0.80, 0.75, 1))
+	_scatter(_plant(9, 0.9, 0.10, 1.35, 0.55, 3), _leaf_mat(Color(0.17, 0.24, 0.07), Color(0.35, 0.42, 0.12), 0.12), reed, 60.0, false, _plant(7, 0.9, 0.13, 1.35, 0.55, 1))
 
 
 func deploy_rope() -> void:
@@ -338,6 +475,8 @@ func _prop(id: String, pos: Vector3, yaw := 0.0) -> Node3D:
 
 ## Modelo com colisão de caixa, usado como cobertura até alguém o quebrar.
 func _block(id: String, size: Vector3, pos: Vector3, yaw: float, cover := true) -> void:
+	if pos.y == 0.0:
+		pos = Relief.on(pos)
 	var extra := {"node": _prop(id, pos, yaw), "model": id}
 	var s := BoxShape3D.new()
 	s.size = size
@@ -498,7 +637,23 @@ func _rising(n: int, life: float, size: float, c: Color, speed: float, soft: flo
 	return p
 
 
+## Alguns blocos por quadro: perto a malha cheia, longe a simples.
+func _swap_lods() -> void:
+	if Game.camera == null:
+		return
+	var eye := Game.camera.eye()
+	for i in mini(6, _lods.size()):
+		_lod_i = (_lod_i + 1) % _lods.size()
+		var l: Array = _lods[_lod_i]
+		var d := maxf(absf(eye.x - l[3].x), absf(eye.z - l[3].z)) - 15.0
+		var near: bool = d < (LOD_AT + 3.0 if l[0].mesh == l[1] else LOD_AT - 3.0)
+		var want: Mesh = l[1] if near else l[2]
+		if l[0].mesh != want:
+			l[0].mesh = want
+
+
 func _process(_delta: float) -> void:
+	_swap_lods()
 	if _fire_light and is_instance_valid(_fire_light):
 		var t := Time.get_ticks_msec() * 0.001
 		_fire_light.light_energy = 2.3 + 0.45 * sin(t * 11.0) * sin(t * 7.3) + 0.3 * sin(t * 23.0)
@@ -532,34 +687,52 @@ func _leaf_mat(tint: Color, glow: Color, sway: float) -> ShaderMaterial:
 	return m
 
 
-## Folha arqueada feita de geometria: sai da base, sobe e cai na ponta.
+## Folhagem com foto de art/mata/. `tone` clareia ou escurece a foto; `tint` é a cor das folhas soltas.
+func _photo_leaf(photo: String, tone: Color, tint: Color, sway: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/foliage.gdshader")
+	m.set_shader_parameter("skin", load("res://art/mata/%s.png" % photo))
+	m.set_shader_parameter("tone", Vector3(tone.r, tone.g, tone.b))
+	m.set_shader_parameter("tint", tint)
+	m.set_shader_parameter("sway", sway)
+	return m
+
+
+## Cartão com a foto de um galho: sai de `root` na direção `along` e verga na ponta.
+## A luz vem de `n`, a direção da copa naquele ponto, e não da face plana do cartão.
+func _card(st: SurfaceTool, root: Vector3, along: Vector3, side: Vector3, n: Vector3, droop: float, sway := Vector2(0.4, 0.8)) -> void:
+	var mid := root + along * 0.55
+	var tip := root + along + Vector3.DOWN * droop
+	var rows := [[root, 1.0, sway.x], [mid, 0.45, (sway.x + sway.y) * 0.5], [tip, 0.0, sway.y]]
+	st.set_normal(n)
+	for i in 2:
+		var a: Array = rows[i]
+		var b: Array = rows[i + 1]
+		for v: Array in [[a, -1.0], [b, -1.0], [a, 1.0], [a, 1.0], [b, -1.0], [b, 1.0]]:
+			st.set_uv(Vector2(0.5, v[0][2]))
+			st.set_uv2(Vector2(0.5 + 0.5 * v[1], v[0][1]))
+			st.add_vertex(v[0][0] + side * v[1])
+
+
+## Folha arqueada com foto: sai da base, sobe e cai na ponta, dobrada em V na nervura.
 func _frond(st: SurfaceTool, yaw: float, length: float, width: float, rise: float, droop: float, segs: int, shade: float) -> void:
 	var out := Vector3(cos(yaw), 0, sin(yaw))
-	var side := Vector3(-out.z, 0, out.x)
-	var rows: Array = []
-	for i in segs + 1:
-		var t := float(i) / segs
-		var c := out * length * t * (1.0 - 0.15 * t) + Vector3.UP * (rise * t - droop * t * t)
-		var w := width * sin(PI * clampf(t * 0.92 + 0.08, 0.0, 1.0)) * 0.5
-		rows.append([c - side * w - Vector3.UP * w * 0.25, c, c + side * w - Vector3.UP * w * 0.25, t])
-	st.set_color(Color(shade, shade, shade * 0.95))
+	var side := Vector3(-out.z, 0, out.x) * width * 0.5
+	var fold := Vector3.DOWN * width * 0.14
+	var n := (Vector3.UP + out * 0.45).normalized()
 	for i in segs:
-		for k in 2:
-			var a: Vector3 = rows[i][k]
-			var b: Vector3 = rows[i][k + 1]
-			var c: Vector3 = rows[i + 1][k]
-			var d: Vector3 = rows[i + 1][k + 1]
-			var n := (b - a).cross(c - a)
-			if n.length() < 0.00001:
-				n = (d - b).cross(c - b)
-			n = n.normalized()
-			if n.y < 0.0:
-				n = -n
-			n = (n + Vector3.UP * 0.6).normalized()
-			for v: Array in [[a, i], [c, i + 1], [b, i], [b, i], [c, i + 1], [d, i + 1]]:
-				st.set_normal(n)
-				st.set_uv(Vector2(0.5, float(v[1]) / segs))
-				st.add_vertex(v[0])
+		var row := []
+		for t: float in [float(i) / segs, float(i + 1) / segs]:
+			row.append([out * length * t * (1.0 - 0.15 * t) + Vector3.UP * (rise * t - droop * t * t), t])
+		var s := shade * lerpf(0.45, 1.0, (i + 0.5) / segs) # o miolo da touceira fica na sombra
+		st.set_color(Color(s, s, s))
+		st.set_normal(n)
+		for sx: float in [-1.0, 1.0]:
+			for v: Array in [[0, 0.0], [1, 0.0], [0, sx], [0, sx], [1, 0.0], [1, sx]]:
+				var r: Array = row[v[0]]
+				st.set_uv(Vector2(0.5, r[1]))
+				st.set_uv2(Vector2(0.5 + 0.5 * v[1], 1.0 - r[1]))
+				st.add_vertex(r[0] + side * v[1] + (fold if v[1] != 0.0 else Vector3.ZERO))
 
 
 func _plant(count: int, length: float, width: float, rise: float, droop: float, segs: int) -> ArrayMesh:
@@ -571,81 +744,26 @@ func _plant(count: int, length: float, width: float, rise: float, droop: float, 
 	return st.commit()
 
 
-## Copa: folhas grandes espalhadas em vários tufos achatados.
-func _canopy(leaves: int, vines := false) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var clumps: Array[Vector3] = [Vector3.ZERO]
-	for i in 5:
-		clumps.append(Vector3(cos(i * 1.26) * 2.3, rng.randf_range(-1.3, 0.5), sin(i * 1.26) * 2.3))
-	for i in leaves:
-		var c: Vector3 = clumps[i % clumps.size()]
-		var d := Vector3(rng.randfn(), rng.randfn() * 0.55, rng.randfn()).normalized()
-		var p := c + d * Vector3(1.9, 1.1, 1.9) * rng.randf_range(0.55, 1.0)
-		var along := (d + Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.8, 0.1), rng.randf_range(-0.6, 0.6))).normalized() * rng.randf_range(0.42, 0.72)
-		var side := along.cross(Vector3(rng.randf_range(-0.3, 0.3), 1, rng.randf_range(-0.3, 0.3))).normalized() * rng.randf_range(0.13, 0.21)
-		var n := (d + Vector3.UP * 0.5).normalized()
-		var s := rng.randf_range(0.6, 1.15) * (0.8 + 0.2 * d.y)
-		st.set_color(Color(s, s, s * 0.9))
-		for v: Vector3 in [p - along * 0.5, p + side, p + along, p - along * 0.5, p + along, p - side]:
-			st.set_normal(n)
-			st.set_uv(Vector2(0.5, 0.6))
-			st.add_vertex(v)
-	if vines: # cipós pendurados na copa
-		for i in 9:
-			var a := rng.randf() * TAU
-			var p := Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.6, 2.9)
-			var w := Vector3(-sin(a), 0, cos(a)) * 0.016
-			var low := p + Vector3(rng.randf_range(-0.3, 0.3), -rng.randf_range(2.5, 6.5), rng.randf_range(-0.3, 0.3))
-			st.set_color(Color(1.1, 0.75, 0.8))
-			st.set_normal(Vector3(cos(a), 0.3, sin(a)).normalized())
-			for v: Array in [[p - w, 0.3], [low - w, 1.0], [p + w, 0.3], [p + w, 0.3], [low - w, 1.0], [low + w, 1.0]]:
-				st.set_uv(Vector2(0.5, v[1]))
-				st.add_vertex(v[0])
-	return st.commit()
-
-
-## Copa de palmeira: folhas arqueadas com folíolos dos dois lados.
 func _palm_crown() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 13:
-		var yaw := TAU * i / 13.0 + rng.randf_range(-0.2, 0.2)
-		var out := Vector3(cos(yaw), 0, sin(yaw))
-		var side := Vector3(-out.z, 0, out.x)
-		var length := rng.randf_range(2.6, 3.4)
-		var rise := rng.randf_range(0.7, 2.6)
-		var droop := rng.randf_range(2.2, 3.2)
-		var shade := rng.randf_range(0.7, 1.15)
-		st.set_color(Color(shade, shade, shade * 0.9))
-		st.set_normal((Vector3.UP + out * 0.3).normalized())
-		for k in 13:
-			var t := (k + 0.6) / 13.0
-			var t2 := t + 0.05
-			var a := out * length * t + Vector3.UP * (rise * t - droop * t * t)
-			var b := out * length * t2 + Vector3.UP * (rise * t2 - droop * t2 * t2)
-			var reach := 0.85 * sin(PI * clampf(t * 0.8 + 0.2, 0.0, 1.0)) + 0.12
-			for sx: float in [-1.0, 1.0]:
-				var tip := a + (side * sx * 0.85 + out * 0.55 + Vector3.DOWN * 0.45) * reach
-				for v: Array in [[a, t], [b, t2], [tip, t + 0.25]]:
-					st.set_uv(Vector2(0.5, v[1]))
-					st.add_vertex(v[0])
-			var w := 0.035 * (1.2 - t)
-			for v: Vector3 in [a - side * w, a + side * w, b]: # nervura
-				st.set_uv(Vector2(0.5, t))
-				st.add_vertex(v)
+	for i in 17:
+		var high := i % 2 == 0
+		_frond(st, TAU * i / 17.0 + rng.randf_range(-0.2, 0.2), rng.randf_range(2.9, 3.7), 1.5,
+			rng.randf_range(2.0, 3.0) if high else rng.randf_range(0.5, 1.4), rng.randf_range(2.4, 3.4), 5, rng.randf_range(0.85, 1.15))
 	return st.commit()
 
 
-## Copa de embaúba: galhos em candelabro, cada um com uma roda de folhas largas.
+## Copa de embaúba: galhos em candelabro, cada um com um guarda-sol de folhas recortadas.
 func _umbrella_crown() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_uv2(Vector2.ZERO)
 	for i in 8:
 		var yaw := TAU * i / 7.0 + rng.randf_range(-0.3, 0.3)
 		var out := Vector3(cos(yaw), 0, sin(yaw)) * (rng.randf_range(1.2, 2.3) if i < 7 else 0.0)
 		var tip := out + Vector3.UP * rng.randf_range(0.7, 2.0)
-		st.set_color(Color(0.8, 0.7, 1.2))
+		st.set_color(Color(0.20, 0.18, 0.13, 0.0))
 		st.set_uv(Vector2(0.5, 0.2))
 		for k in 3: # galho
 			var a := TAU * k / 3.0
@@ -656,19 +774,23 @@ func _umbrella_crown() -> ArrayMesh:
 			var low := Vector3.DOWN * 0.6
 			for v: Vector3 in [low + ra, tip + ra * 0.6, low + rb, low + rb, tip + ra * 0.6, tip + rb * 0.6]:
 				st.add_vertex(v)
-		for k in 9:
-			var a := TAU * k / 9.0 + rng.randf_range(-0.15, 0.15)
-			var d := Vector3(cos(a), 0, sin(a))
-			var w := Vector3(-d.z, 0, d.x) * rng.randf_range(0.17, 0.26)
-			var l := rng.randf_range(0.65, 1.0)
-			var mid := tip + d * l * 0.62 + Vector3.DOWN * rng.randf_range(0.0, 0.18)
-			var end := tip + d * l + Vector3.DOWN * rng.randf_range(0.3, 0.6)
-			var s := rng.randf_range(0.7, 1.2)
+		for k in 7: # cada folha é um guarda-sol raso, inclinado para fora
+			var a := TAU * k / 6.0 + rng.randf_range(-0.2, 0.2)
+			var d := Vector3(cos(a), 0, sin(a)) * (1.0 if k < 6 else 0.0)
+			var up := (Vector3.UP + d * rng.randf_range(0.35, 0.8)).normalized()
+			var x := up.cross(Vector3(0.31, 0.2, 0.93)).normalized()
+			var z := x.cross(up)
+			var r := rng.randf_range(0.48, 0.70)
+			var mid := tip + d * 0.62 + Vector3.UP * rng.randf_range(0.0, 0.25)
+			var s := rng.randf_range(0.8, 1.15)
 			st.set_color(Color(s, s, s))
-			st.set_normal((Vector3.UP + d * 0.4).normalized())
-			for v: Array in [[tip, 0.3], [mid - w, 0.6], [mid + w, 0.6], [mid - w, 0.6], [end, 0.9], [mid + w, 0.6]]:
-				st.set_uv(Vector2(0.5, v[1]))
-				st.add_vertex(v[0])
+			st.set_normal((Vector3.UP + d * 0.5).normalized())
+			for q in 4:
+				for v: Array in [[0.0, 0.0], [cos(TAU * (q + 0.5) / 4.0), sin(TAU * (q + 0.5) / 4.0)], [cos(TAU * (q + 1.5) / 4.0), sin(TAU * (q + 1.5) / 4.0)]]:
+					var e := Vector2(v[0], v[1]) * sqrt(2.0)
+					st.set_uv(Vector2(0.5, 0.7))
+					st.set_uv2(Vector2(0.5, 0.5) + e * 0.5)
+					st.add_vertex(mid + (x * e.x + z * e.y) * r - up * 0.22 * r * e.length())
 	return st.commit()
 
 
@@ -676,6 +798,7 @@ func _umbrella_crown() -> ArrayMesh:
 func _bamboo() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_uv2(Vector2.ZERO)
 	for i in 13:
 		var yaw := TAU * i / 13.0 + rng.randf_range(-0.3, 0.3)
 		var out := Vector3(cos(yaw), 0, sin(yaw))
@@ -684,7 +807,7 @@ func _bamboo() -> ArrayMesh:
 		var bend := rng.randf_range(0.6, 2.2)
 		var at := func(t: float) -> Vector3: return root + out * bend * t * t + Vector3.UP * h * (t - 0.12 * t * t * t)
 		var shade := rng.randf_range(0.8, 1.2)
-		st.set_color(Color(shade * 1.1, shade, shade * 0.8))
+		st.set_color(Color(0.21 * shade, 0.25 * shade, 0.07 * shade, 0.0))
 		for k in 5:
 			var t := k / 5.0
 			var t2 := (k + 1) / 5.0
@@ -699,20 +822,16 @@ func _bamboo() -> ArrayMesh:
 				for v: Array in [[p + a * r1, t], [q + a * r2, t2], [p + b * r1, t], [p + b * r1, t], [q + a * r2, t2], [q + b * r2, t2]]:
 					st.set_uv(Vector2(0.5, v[1] * v[1]))
 					st.add_vertex(v[0])
-		for k in 16:
-			var t := rng.randf_range(0.4, 1.0)
+		for k in 7: # ramos de folhas
+			var t := rng.randf_range(0.35, 1.0)
 			var p: Vector3 = at.call(t)
 			var a := rng.randf() * TAU
-			var d := Vector3(cos(a), rng.randf_range(-0.5, 0.2), sin(a)).normalized()
-			var w := d.cross(Vector3.UP).normalized() * 0.05
-			var s := rng.randf_range(0.6, 1.1)
-			st.set_color(Color(s * 0.75, s, s * 0.7))
-			st.set_normal((d + Vector3.UP).normalized())
-			for f in 3: # leque de folhas compridas
-				var e := p + d.rotated(Vector3.UP, (f - 1) * 0.55) * rng.randf_range(0.55, 0.95) + Vector3.DOWN * 0.15
-				for v: Vector3 in [p - w, e, p + w]:
-					st.set_uv(Vector2(0.5, t * t))
-					st.add_vertex(v)
+			var d := Vector3(cos(a), rng.randf_range(-0.2, 0.5), sin(a)).normalized()
+			var l := rng.randf_range(0.9, 1.4)
+			var s := rng.randf_range(0.8, 1.15)
+			st.set_color(Color(s, s, s))
+			_card(st, p, d * l, d.cross(Vector3.UP).normalized().rotated(d, rng.randf_range(-0.9, 0.9)) * l * 0.5,
+				(d + Vector3.UP).normalized(), 0.35, Vector2(t * t, t * t))
 	return st.commit()
 
 
@@ -741,7 +860,8 @@ func _trunk(prof: Array, sides: int, flute: Array) -> ArrayMesh:
 
 ## Desenha muitas cópias divididas em blocos, para descartar o que está fora da tela.
 ## Devolve onde ficou cada uma, [MultiMesh, índice], para poder tirá-la depois.
-func _scatter(mesh: Mesh, material: Material, xforms: Array[Transform3D], far: float, shadows: bool) -> Array:
+## Com `lite`, os blocos distantes trocam para essa malha mais simples.
+func _scatter(mesh: Mesh, material: Material, xforms: Array[Transform3D], far: float, shadows: bool, lite: Mesh = null) -> Array:
 	var chunks := {}
 	var refs := []
 	refs.resize(xforms.size())
@@ -768,6 +888,8 @@ func _scatter(mesh: Mesh, material: Material, xforms: Array[Transform3D], far: f
 		n.material_override = material
 		n.position = origin
 		n.visibility_range_end = far
+		if lite:
+			_lods.append([mm, mesh, lite, origin])
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(n)
 	return refs
@@ -777,38 +899,170 @@ func _yaw_xf(pos: Vector3, scale3: Vector3) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(scale3), pos)
 
 
-## Espécies da mata. `share` é a porcentagem; `profile` é [altura, raio] ao longo do tronco,
-## de 0 a 1; `flute` são os gomos da raiz: [quantos, força].
+## Raízes que correm pelo chão em volta dos troncos grossos e seguem a rampa.
+func _roots(rooted: Dictionary) -> void:
+	if Relief.grid.is_empty():
+		return
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 9
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r in 7: # medidas em raios de tronco
+		var a := TAU * (r + dice.randf_range(-0.3, 0.3)) / 7.0
+		var far := dice.randf_range(5.0, 8.5)
+		var thick := dice.randf_range(0.34, 0.58)
+		var wave := dice.randf() * TAU
+		var first := r * 7 * 5
+		for i in 7:
+			var t := i / 6.0
+			var turn := a + 0.32 * sin(t * 4.0 + wave) * t
+			var out := Vector3(cos(turn), 0, sin(turn))
+			var w := thick * (1.0 - 0.82 * t)
+			var c := out * lerpf(1.5, far, t) + Vector3.UP * (w * 0.35 * absf(cos(t * 5.0 + wave)) - 0.24 * t * t * t)
+			var side := Vector3(-out.z, 0, out.x)
+			for k in 5:
+				var u := PI * k / 4.0
+				var n := side * cos(u) + Vector3.UP * sin(u)
+				st.set_normal(n)
+				st.set_color(Color(0.85, 0.85, 0.85))
+				st.set_uv(Vector2(k * 0.25, t * far * 0.25))
+				st.add_vertex(c + side * cos(u) * w + Vector3.UP * (sin(u) * w * 0.95 - w * 0.25))
+		for i in 6:
+			for k in 4:
+				var v := first + i * 5 + k
+				for idx: int in [v, v + 1, v + 5, v + 1, v + 6, v + 5]:
+					st.add_index(idx)
+	var mesh := st.commit()
+	for kind: String in rooted:
+		var list: Array[Transform3D] = []
+		for t: Array in rooted[kind]:
+			var s: float = t[1]
+			list.append(Transform3D(Relief.lean(t[0], 1.0) * Basis(Vector3.UP, dice.randf() * TAU) * Basis.from_scale(Vector3(s, s, s)), t[0] + Vector3.UP * 0.04))
+		_scatter(mesh, breaks.species[kind].bark, list, 38.0, false)
+
+
+## Espécies da mata. `share` é a porcentagem e `h`, a altura. As com `model` vêm de
+## models/fontes/arvores/ e tudo nelas é em fração da altura; `r` é o raio do tronco.
+## As outras são montadas aqui: `r` e `crown` vão do menor ao maior.
+## `profile` é [altura, raio] ao longo do tronco; `flute` são os gomos da raiz: [quantos, força].
 const TREES := {
-	"comum": {"share": 26.0, "r": [0.22, 0.42], "h": [8.5, 13.5], "crown": [0.8, 1.35], "leaf": Color(0.13, 0.22, 0.06), "bark": Color(0.29, 0.23, 0.16), "sway": 0.16,
-		"profile": [[0.0, 1.9], [0.04, 1.3], [0.12, 1.0], [0.55, 0.78], [1.0, 0.5]], "sides": 9, "flute": [4, 0.3]},
-	"clara": {"share": 22.0, "r": [0.2, 0.34], "h": [7.5, 11.5], "crown": [0.7, 1.15], "leaf": Color(0.20, 0.27, 0.06), "bark": Color(0.40, 0.35, 0.26), "sway": 0.16,
-		"profile": [[0.0, 1.5], [0.05, 1.1], [0.5, 0.85], [1.0, 0.5]], "sides": 8, "flute": [3, 0.15]},
-	"palmeira": {"share": 20.0, "r": [0.13, 0.19], "h": [6.5, 13.0], "crown": [0.85, 1.2], "leaf": Color(0.15, 0.26, 0.08), "bark": Color(0.44, 0.40, 0.33), "sway": 0.2,
+	"realista": {"model": true, "share": 15.0, "h": [9.0, 13.5], "r": 0.0185, "leaf": Color(0.16, 0.22, 0.07), "tone": Color(0.62, 0.72, 0.66),
+		"profile": [[0.0, 0.029], [0.022, 0.022], [0.087, 0.0177], [0.283, 0.0155], [0.75, 0.01], [1.0, 0.003]]},
+	"canforeira": {"model": true, "share": 13.0, "h": [10.0, 14.0], "r": 0.038, "leaf": Color(0.14, 0.23, 0.07), "tone": Color(0.62, 0.72, 0.68),
+		"profile": [[0.0, 0.10], [0.022, 0.075], [0.045, 0.045], [0.18, 0.032], [0.29, 0.032], [0.75, 0.015], [1.0, 0.004]]},
+	"frondosa": {"model": true, "share": 12.0, "h": [11.0, 15.0], "r": 0.052, "leaf": Color(0.15, 0.23, 0.08), "tone": Color(0.60, 0.72, 0.66),
+		"profile": [[0.0, 0.08], [0.018, 0.069], [0.071, 0.050], [0.23, 0.044], [0.75, 0.02], [1.0, 0.004]]},
+	"carvalho": {"model": true, "share": 12.0, "h": [10.0, 13.0], "r": 0.042, "leaf": Color(0.17, 0.23, 0.06), "tone": Color(0.58, 0.68, 0.66),
+		"profile": [[0.0, 0.0785], [0.018, 0.0535], [0.071, 0.041], [0.23, 0.030], [0.75, 0.015], [1.0, 0.004]]},
+	"sentinela": {"model": true, "share": 9.0, "h": [9.0, 12.5], "r": 0.036, "leaf": Color(0.20, 0.32, 0.06), "tone": Color(0.46, 0.55, 0.62),
+		"profile": [[0.0, 0.065], [0.019, 0.052], [0.075, 0.034], [0.245, 0.028], [0.75, 0.014], [1.0, 0.004]]},
+	"antigo": {"model": true, "share": 5.0, "h": [12.5, 15.0], "r": 0.085, "leaf": Color(0.14, 0.17, 0.08), "tone": Color(0.66, 0.80, 0.72),
+		"profile": [[0.0, 0.153], [0.017, 0.127], [0.034, 0.10], [0.069, 0.08], [0.22, 0.065], [0.75, 0.02], [1.0, 0.004]]},
+	"vermelha": {"model": true, "share": 2.0, "h": [9.0, 10.5], "r": 0.044, "leaf": Color(0.45, 0.05, 0.04), "tone": Color(0.50, 0.60, 0.60),
+		"profile": [[0.0, 0.10], [0.017, 0.072], [0.067, 0.0415], [0.22, 0.034], [0.75, 0.015], [1.0, 0.004]]},
+	"pinheiro": {"model": true, "share": 0.0, "h": [11.0, 15.0], "r": 0.023, "leaf": Color(0.10, 0.16, 0.08), "tone": Color(0.65, 0.75, 0.75),
+		"profile": [[0.0, 0.052], [0.017, 0.030], [0.066, 0.0215], [0.215, 0.020], [0.75, 0.01], [1.0, 0.003]]}, # share 0: não nasce em mata tropical
+	"palmeira": {"share": 15.0, "r": [0.13, 0.19], "h": [6.5, 13.0], "crown": [0.85, 1.2], "leaf": Color(0.15, 0.26, 0.08), "photo": "palma", "tone": Color(0.68, 0.80, 0.70), "skin": "casca_palmeira", "bark": Color(0.90, 0.88, 0.82), "sway": 0.2,
 		"profile": [[0.0, 1.8], [0.03, 1.2], [0.5, 0.95], [0.9, 0.85], [0.93, 1.1], [1.0, 0.7]], "sides": 7, "flute": [5, 0.1]},
-	"embauba": {"share": 15.0, "r": [0.12, 0.2], "h": [7.0, 11.0], "crown": [0.9, 1.25], "leaf": Color(0.21, 0.30, 0.13), "bark": Color(0.62, 0.59, 0.50), "sway": 0.12,
+	"embauba": {"share": 9.0, "r": [0.12, 0.2], "h": [7.0, 11.0], "crown": [0.9, 1.25], "leaf": Color(0.21, 0.30, 0.13), "photo": "embauba", "tone": Color(0.60, 0.70, 0.70), "skin": "casca_clara", "bark": Color(0.60, 0.57, 0.50), "sway": 0.12,
 		"profile": [[0.0, 1.5], [0.05, 1.0], [0.6, 0.85], [1.0, 0.65]], "sides": 7, "flute": [4, 0.1]},
-	"gigante": {"share": 7.0, "r": [0.6, 0.85], "h": [15.0, 19.0], "crown": [1.7, 2.1], "leaf": Color(0.10, 0.19, 0.07), "bark": Color(0.36, 0.31, 0.24), "sway": 0.1,
-		"profile": [[0.0, 2.3], [0.03, 1.7], [0.08, 1.25], [0.16, 0.95], [0.6, 0.75], [1.0, 0.5]], "sides": 20, "flute": [5, 0.42]},
-	"bambu": {"share": 10.0, "r": [1.0, 1.0], "h": [1.0, 1.0], "crown": [0.85, 1.25], "leaf": Color(0.30, 0.35, 0.10), "sway": 0.3},
+	"bambu": {"share": 8.0, "r": [1.0, 1.0], "h": [1.0, 1.0], "crown": [0.85, 1.25], "leaf": Color(0.30, 0.35, 0.10), "photo": "bambu", "tone": Color(1.0, 1.0, 0.90), "sway": 0.3},
 }
 
 
-func _trees() -> void:
-	var trunks := {}
-	var crowns := {}
-	var solid := [] # [espécie, número, corpo, cobertura] das que ficam na área de jogo
+## Malhas e materiais de uma árvore convertida por models/fontes/arvores/ (altura 1, pé na origem).
+func tree_parts(id: String, tone := Color.WHITE, tint := Color(0.13, 0.22, 0.06), sway := 0.012) -> Dictionary:
+	var out := {}
+	var scene: Node = (load("res://models/arvore_%s.glb" % id) as PackedScene).instantiate()
+	for n: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		out[String(n.name)] = n.mesh
+	scene.free()
+	out.leaf = _photo_leaf("ramo_a", tone, tint, sway)
+	out.leaf.set_shader_parameter("skin", load("res://art/arvores/%s_copa.png" % id))
+	out.leaf.set_shader_parameter("edge", 1.0)
+	var bark := ShaderMaterial.new()
+	bark.shader = load("res://shaders/bark.gdshader")
+	bark.set_shader_parameter("skin", load("res://art/arvores/%s_casca.png" % id))
+	bark.set_shader_parameter("bump", load("res://art/arvores/%s_casca_n.png" % id))
+	bark.set_shader_parameter("noise_tex", noise_tex)
+	bark.set_shader_parameter("moss", 0.35)
+	out.bark = bark
+	return out
+
+
+## O que forest.gd e breakables.gd precisam saber de cada espécie que existe no mapa.
+## `trunk0` e `crown0` são a árvore no tamanho de referência, o das imagens de longe.
+func tree_species(all := false) -> Dictionary:
+	var out := {}
 	for kind: String in TREES:
-		trunks[kind] = [] as Array[Transform3D]
-		crowns[kind] = [] as Array[Transform3D]
+		var t: Dictionary = TREES[kind]
+		if t.share == 0.0 and not all:
+			continue
+		var s := {"profile": t.get("profile", []), "sides": t.get("sides", 10), "flute": t.get("flute", [3, 0.05]), "trunk0": Transform3D.IDENTITY, "crown0": Transform3D.IDENTITY}
+		if t.has("model"):
+			s.merge(tree_parts(kind, t.tone, t.leaf))
+			s.crown = s.folhas
+			s.crown_leve = s.folhas_leve
+			s.cut = load("res://shaders/bark_cut.gdshader")
+		else:
+			match kind:
+				"palmeira": s.crown = _palm_crown()
+				"embauba": s.crown = _umbrella_crown()
+				"bambu": s.crown = _bamboo()
+			s.crown_leve = s.crown
+			s.leaf = _photo_leaf(t.photo, t.tone, t.leaf, t.sway)
+			var size: float = (t.crown[0] + t.crown[1]) * 0.5
+			s.crown0 = Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3.ZERO)
+			if kind != "bambu":
+				var r: float = (t.r[0] + t.r[1]) * 0.5
+				var h: float = (t.h[0] + t.h[1]) * 0.5
+				s.casca = _trunk(t.profile, t.sides, t.flute)
+				s.casca_leve = s.casca
+				s.trunk0 = Transform3D(Basis.from_scale(Vector3(r, h, r)), Vector3.ZERO)
+				s.crown0.origin.y = h - 0.3
+				s.bark = ShaderMaterial.new()
+				s.bark.shader = load("res://shaders/bark.gdshader")
+				s.bark.set_shader_parameter("skin", load("res://art/mata/%s.png" % t.skin))
+				s.bark.set_shader_parameter("bump", load("res://art/mata/%s_n.png" % t.skin))
+				s.bark.set_shader_parameter("noise_tex", noise_tex)
+				s.bark.set_shader_parameter("tone", Vector3(t.bark.r, t.bark.g, t.bark.b))
+				s.bark.set_shader_parameter("moss", 0.25 if t.skin == "casca_palmeira" else 0.6)
+		out[kind] = s
+	return out
+
+
+## Árvores em volta e na beira do acampamento: vistas de fora, as copas o escondem.
+func _camp_trees() -> Array[Vector2]:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 12
+	var out: Array[Vector2] = []
+	for i in 400:
+		var a := dice.randf() * TAU
+		var p := Vector2(CAMP.x, CAMP.z) + Vector2(cos(a), sin(a)) * dice.randf_range(17.5, 29.0)
+		var free := path_dist(p) > 2.4 and out.all(func(q: Vector2) -> bool: return q.distance_to(p) > 5.2)
+		for c in Game.covers:
+			free = free and Vector2(c.x, c.z).distance_to(p) > c.y + 1.7
+		if free:
+			out.append(p)
+	return out
+
+
+func _trees() -> void:
+	breaks.species = tree_species()
+	forest = Forest.new()
+	forest.species = breaks.species
+	breaks.forest = forest
+	add_child(forest)
 	var dice := RandomNumberGenerator.new() # sorteio próprio das espécies
 	dice.seed = 8
 	var placed: Array[Vector2] = []
+	placed.assign(_camp_trees())
+	var ring := placed.size()
 	var tries := 0
-	while placed.size() < 430 and tries < 9000:
+	while placed.size() < 450 and tries < 9000:
 		tries += 1
 		var p := Vector2(rng.randf_range(-HALF_X, HALF_X), rng.randf_range(-HALF_Z, HALF_Z))
-		if not _is_clear(p.x, p.y, 2.8):
+		if not _is_clear(p.x, p.y, 2.3):
 			continue
 		var ok := true
 		for q in placed:
@@ -828,59 +1082,67 @@ func _trees() -> void:
 			p.y = (HALF_Z + rng.randf_range(0, 18)) * (1 if a == 2 else -1)
 		if p.y < 3.0 or p.y > 17.0:
 			placed.append(p)
+	var rooted := {} # espécie -> [lugar, raio] das que têm raiz à mostra
 	for i in placed.size():
 		var p := placed[i]
 		var pick := dice.randf() * 100.0
 		var kind := ""
-		for k: String in TREES:
+		for k: String in breaks.species:
 			kind = k
 			pick -= TREES[k].share
 			if pick < 0.0:
 				break
+		if kind == "antigo" and i < inside and path_dist(p) < 4.0: # tronco largo demais para a beira do rastro
+			kind = "canforeira"
+		if i < ring: # copas largas, que se fecham por cima das barracas
+			kind = ["frondosa", "canforeira", "carvalho"][i % 3]
 		var t: Dictionary = TREES[kind]
-		var r: float = dice.randf_range(t.r[0], t.r[1])
 		var h: float = dice.randf_range(t.h[0], t.h[1])
-		var pos := Vector3(p.x, -0.05, p.y)
-		trunks[kind].append(Transform3D(Basis(Vector3.UP, dice.randf() * TAU) * Basis.from_scale(Vector3(r, h, r)), pos))
-		var s: float = dice.randf_range(t.crown[0], t.crown[1])
-		var top := pos + Vector3.UP * (h - 0.3) if kind != "bambu" else pos
-		crowns[kind].append(Transform3D(Basis(Vector3.UP, dice.randf() * TAU) * Basis.from_scale(Vector3(s, s, s)), top))
+		var spin := Basis(Vector3.UP, dice.randf() * TAU)
+		var pos := Relief.on(Vector3(p.x, 0, p.y), -0.05)
+		var r := 0.55 # o que barra quem passa
+		var trunk: Transform3D
+		var crown: Transform3D
+		if t.has("model"):
+			r = h * float(t.r)
+			trunk = Transform3D(spin * Basis.from_scale(Vector3(h, h, h)), pos + Vector3.DOWN * h * 0.008)
+			crown = trunk
+			if kind in ["antigo", "canforeira", "frondosa"] and i < inside:
+				if not rooted.has(kind):
+					rooted[kind] = []
+				rooted[kind].append([pos, r])
+		else:
+			var wide: float = dice.randf_range(t.r[0], t.r[1])
+			var s: float = dice.randf_range(t.crown[0], t.crown[1])
+			trunk = Transform3D(spin * Basis.from_scale(Vector3(wide, h, wide)), pos)
+			crown = Transform3D(spin * Basis.from_scale(Vector3(s, s, s)), pos + Vector3.UP * (h - 0.3) if kind != "bambu" else pos)
+			if kind != "bambu":
+				r = wide * 1.05
+		var id := forest.plant(kind, trunk, crown)
 		if i < inside:
-			var wide: float = r * 1.05 if kind != "bambu" else 0.55
 			var shape := CylinderShape3D.new()
-			shape.radius = wide
+			shape.radius = r
 			shape.height = 6.0
-			var spot := Vector3(p.x, wide, p.y)
-			solid.append([kind, trunks[kind].size() - 1, _collider(shape, Vector3(p.x, 3.0, p.y)), spot])
+			var spot := Vector3(p.x, r, p.y)
+			breaks.add_tree(kind, _collider(shape, pos + Vector3.UP * 3.05), trunk, crown, id, r, spot)
 			Game.covers.append(spot)
-	var first := get_child_count()
-	for kind: String in TREES:
-		var t: Dictionary = TREES[kind]
-		var crown: ArrayMesh
-		match kind:
-			"palmeira": crown = _palm_crown()
-			"embauba": crown = _umbrella_crown()
-			"bambu": crown = _bamboo()
-			"gigante": crown = _canopy(620, true)
-			_: crown = _canopy(430)
-		var species := {"crown": crown}
-		var trunk_refs := []
-		if kind != "bambu":
-			var bark := StandardMaterial3D.new()
-			bark.albedo_color = t.bark
-			bark.vertex_color_use_as_albedo = true
-			bark.roughness = 0.95
-			bark.albedo_texture = noise_tex
-			bark.uv1_scale = Vector3(1, 0.5, 1)
-			species.merge({"profile": t.profile, "sides": t.sides, "flute": t.flute, "bark": bark})
-			trunk_refs = _scatter(_trunk(t.profile, t.sides, t.flute), bark, trunks[kind], 130.0, true)
-		species.leaf = _leaf_mat(t.leaf, Color(0.5, 0.5, 0.1), t.sway)
-		breaks.species[kind] = species
-		var crown_refs := _scatter(crown, species.leaf, crowns[kind], 130.0, true)
-		for s: Array in solid:
-			if s[0] == kind:
-				breaks.add_tree(kind, s[2], trunks[kind][s[1]], crowns[kind][s[1]], trunk_refs[s[1]] if trunk_refs else [], crown_refs[s[1]], s[3])
-	tree_nodes = get_children().slice(first)
+	_roots(rooted)
+	breaks.warm_up()
+
+
+## Deita o último bloco posto sobre a rampa em que ele está; `length` é o quanto ele se estende.
+func _slant(length: float) -> void:
+	var rec: Dictionary = breaks.recs[-1]
+	var at: Vector3 = rec.pos
+	var turn := Relief.lean(at, length * 0.5)
+	var body: Node3D = rec.body
+	var half := body.position.y - at.y
+	# meio-termo entre o centro e as pontas, para não flutuar nem sumir na terra
+	var along := _last_prop.basis.x.normalized() * length * 0.45
+	at.y = lerpf(at.y, (Relief.at(at.x + along.x, at.z + along.z) + Relief.at(at.x - along.x, at.z - along.z)) * 0.5, 0.5) - 0.04
+	rec.pos = at
+	_last_prop.transform = Transform3D(turn * _last_prop.basis, at)
+	body.transform = Transform3D(turn * body.basis, at + turn * Vector3.UP * half)
 
 
 ## Pedras, troncos caídos e samambaias grandes à beira das trilhas.
@@ -889,7 +1151,7 @@ func _landmarks() -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 11
 	var taken: Array[Vector3] = Game.covers.duplicate()
-	var leaves := _leaf_mat(Color.WHITE, Color(0.45, 0.5, 0.12), 0.05) # a cor vem dos vértices
+	var leaves := _leaf_mat(Color(0.72, 0.76, 0.72), Color(0.45, 0.5, 0.2), 0.05) # a cor vem dos vértices
 	# modelo, quantos, distância mínima e máxima da trilha, raio ocupado
 	for k: Array in [["pedra", 18, 3.6, 9.0, 1.6], ["tronco", 10, 4.4, 10.0, 2.3], ["samambaia", 30, 2.6, 7.0, 1.0]]:
 		var id: String = k[0]
@@ -912,12 +1174,15 @@ func _landmarks() -> void:
 			taken.append(Vector3(p.x, k[4], p.z))
 			var yaw := dice.randf() * TAU
 			var size := dice.randf_range(0.9, 1.35)
+			p = Relief.on(p)
 			match id:
 				"pedra":
 					_block(id, Vector3(1.8, 0.95, 1.65) * size, p, yaw)
+					_slant(1.8 * size)
 					_last_prop.scale = Vector3.ONE * size
 				"tronco": # esticado: o modelo é um pedaço curto
 					_block(id, Vector3(4.0, 0.9, 1.0), p, yaw)
+					_slant(3.4)
 					_last_prop.scale = Vector3(2.15, 1.0, 0.95)
 				_:
 					_prop(id, p, yaw).scale = Vector3.ONE * size
@@ -929,11 +1194,13 @@ func _landmarks() -> void:
 
 
 func _undergrowth() -> void:
-	var fern := _plant(9, 0.85, 0.24, 0.75, 0.75, 3)
-	var broad := _plant(7, 1.5, 0.5, 1.7, 1.25, 4)
+	var fern := _plant(9, 0.95, 0.36, 0.80, 0.75, 3)
+	var fern_lite := _plant(6, 0.95, 0.46, 0.80, 0.75, 1)
+	var broad_lite := _plant(5, 1.5, 0.46, 1.7, 1.25, 2)
+	var broad := _plant(7, 1.5, 0.36, 1.7, 1.25, 4)
 	var sets := [
-		[fern, 2300, 1.7, Color(0.16, 0.27, 0.07), 60.0, 0.6, 1.3],
-		[broad, 750, 2.4, Color(0.11, 0.24, 0.07), 80.0, 0.7, 1.35],
+		[fern, 3300, 0.55, "samambaia", 44.0, 0.6, 1.3],
+		[broad, 1300, 1.25, "folha_larga", 60.0, 0.7, 1.35],
 	]
 	for s: Array in sets:
 		var list: Array[Transform3D] = []
@@ -942,8 +1209,8 @@ func _undergrowth() -> void:
 			var z := rng.randf_range(-118, 118)
 			if _is_clear(x, z, s[2], -1.0):
 				var k := rng.randf_range(s[5], s[6])
-				list.append(_yaw_xf(Vector3(x, 0, z), Vector3(k, k, k)))
-		var refs := _scatter(s[0], _leaf_mat(s[3], Color(0.45, 0.5, 0.12), 0.08), list, s[4], false)
+				list.append(_yaw_xf(Relief.on(Vector3(x, 0, z), -0.03), Vector3(k, k, k)))
+		var refs := _scatter(s[0], _photo_leaf(s[3], Color(0.46, 0.58, 0.54), Color(0.13, 0.25, 0.07), 0.08), list, s[4], false, fern_lite if s[0] == fern else broad_lite)
 		for i in list.size():
 			var k := list[i].basis.y.length()
 			breaks.add_plant(refs[i][0], refs[i][1], list[i].origin, k * (0.65 if s[0] == fern else 1.3), k * (0.45 if s[0] == fern else 0.7))
@@ -963,8 +1230,8 @@ func _backdrop() -> void:
 		if z > 2.0 and z < 18.0:
 			continue
 		var k := rng.randf_range(2.2, 4.2)
-		list.append(_yaw_xf(Vector3(x, 0, z), Vector3(k, k * 1.25, k)))
-	_scatter(_plant(8, 1.5, 0.45, 1.9, 1.1, 4), _leaf_mat(Color(0.10, 0.19, 0.06), Color(0.4, 0.42, 0.1), 0.05), list, 140.0, false)
+		list.append(_yaw_xf(Relief.on(Vector3(x, 0, z), -0.1), Vector3(k, k * 1.25, k)))
+	_scatter(_plant(8, 1.5, 0.45, 1.9, 1.1, 4), _photo_leaf("folha_larga", Color(0.36, 0.46, 0.48), Color(0.10, 0.19, 0.06), 0.05), list, 110.0, false, _plant(6, 1.5, 0.55, 1.9, 1.1, 1))
 
 
 ## Moitas altas onde agachar esconde a equipe de verdade.
@@ -976,14 +1243,20 @@ func _hiding_spots() -> void:
 		Vector2(-39, -14), Vector2(3, 50), Vector2(-9, 60), Vector2(13, 78),
 	]
 	var tries := 0
-	while spots.size() < 75 and tries < 3000:
+	var ring := spots.size()
+	for i in 47: # cinturão em volta do acampamento, mais alto que uma pessoa
+		var a := TAU * i / 47.0
+		spots.append(Vector2(CAMP.x, CAMP.z) + Vector2(cos(a), sin(a)) * (THICKET_R + rng.randf_range(-1.2, 1.2)))
+	while spots.size() < 135 and tries < 3000:
 		tries += 1
 		var p := Vector2(rng.randf_range(-62, 62), rng.randf_range(-102, 92))
-		if _is_clear(p.x, p.y, 2.6, 1.0):
+		if _is_clear(p.x, p.y, 1.6, 1.0):
 			spots.append(p)
 	var list: Array[Transform3D] = []
 	var owner_of := []
-	for p in spots:
+	for n in spots.size():
+		var p := spots[n]
+		var belt := n >= ring and n < ring + 47
 		var r := rng.randf_range(2.0, 2.9)
 		Game.bushes.append(Vector3(p.x, r, p.y))
 		var bush := {"spot": Vector3(p.x, r, p.y), "left": int(r * 9.0), "total": int(r * 9.0)}
@@ -991,9 +1264,12 @@ func _hiding_spots() -> void:
 			owner_of.append(bush)
 			var a := rng.randf() * TAU
 			var d := sqrt(rng.randf()) * r
-			var k := rng.randf_range(0.8, 1.15)
-			list.append(_yaw_xf(Vector3(p.x + cos(a) * d, 0, p.y + sin(a) * d), Vector3(k, k, k)))
-	var refs := _scatter(tall, _leaf_mat(Color(0.30, 0.36, 0.09), Color(0.55, 0.55, 0.12), 0.1), list, 90.0, false)
+			var k := rng.randf_range(0.8, 1.15) * (1.35 if belt else 1.0)
+			var at := Vector2(p.x + cos(a) * d, p.y + sin(a) * d)
+			if path_dist(at) < 0.6: # passagem
+				k *= 0.55
+			list.append(_yaw_xf(Relief.on(Vector3(at.x, 0, at.y), -0.03), Vector3(k, k, k)))
+	var refs := _scatter(tall, _photo_leaf("folha_larga", Color(0.34, 0.42, 0.40), Color(0.30, 0.36, 0.09), 0.1), list, 75.0, false, _plant(7, 0.8, 0.36, 1.75, 0.75, 1))
 	for i in list.size():
 		breaks.add_plant(refs[i][0], refs[i][1], list[i].origin, 1.6 * list[i].basis.y.length(), 0.4, owner_of[i])
 
@@ -1077,7 +1353,7 @@ func _bake_navigation() -> void:
 	nm.agent_radius = 0.5
 	nm.agent_height = 1.75
 	nm.agent_max_climb = 0.25
-	nm.filter_baking_aabb = AABB(Vector3(-HALF_X + 2, -1, -HALF_Z + 2), Vector3(HALF_X * 2 - 4, 3, HALF_Z * 2 - 4))
+	nm.filter_baking_aabb = AABB(Vector3(-HALF_X + 2, -1, -HALF_Z + 2), Vector3(HALF_X * 2 - 4, 3 if Relief.grid.is_empty() else 8, HALF_Z * 2 - 4))
 	nav.navigation_mesh = nm
 	nav.bake_navigation_mesh(false)
 
@@ -1085,8 +1361,12 @@ func _bake_navigation() -> void:
 func spawn_enemy(pos: Vector3, route: Array[Vector3], gun := "") -> Enemy:
 	var e := Enemy.new()
 	e.gun = gun
+	if _looks.is_empty(): # ninguém se repete até acabarem todas
+		_looks = Rig.FOES.duplicate()
+		_looks.shuffle()
+	e.look = _looks.pop_back()
 	e.route = route
-	e.position = pos
+	e.position = Vector3(pos.x, maxf(pos.y, Relief.at(pos.x, pos.z) + 0.02), pos.z)
 	add_child(e)
 	Game.enemies.append(e)
 	return e
@@ -1095,8 +1375,9 @@ func spawn_enemy(pos: Vector3, route: Array[Vector3], gun := "") -> Enemy:
 ## Munição deixada por um inimigo abatido, com brilho para ser achada no mato.
 func drop_ammo(pos: Vector3) -> void:
 	var d := Node3D.new()
-	d.position = Vector3(pos.x, 0.0, pos.z) + Basis(Vector3.UP, rng.randf() * TAU) * Vector3(0.7, 0, 0)
-	d.rotation.y = rng.randf() * TAU
+	d.position = pos + Basis(Vector3.UP, rng.randf() * TAU) * Vector3(0.7, 0, 0)
+	d.position.y = Ragdoll.ground(d.position)
+	d.basis = Relief.lean(d.position) * Basis(Vector3.UP, rng.randf() * TAU)
 	add_child(d)
 	for i in 2:
 		_mesh(_box_mesh(Vector3(0.07, 0.05, 0.2)), mat(Color(0.30, 0.25, 0.19)), Vector3(i * 0.09 - 0.045, 0.03, i * 0.04), Vector3(0, i * 0.35, 0), d)

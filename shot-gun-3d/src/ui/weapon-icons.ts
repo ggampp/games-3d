@@ -79,21 +79,17 @@ export const WEAPON_ICONS: Record<WeaponId, string> = {
     <path d="M15 17 C15 20.5 18 20.5 19 17" stroke-width="1.3"/>
   </svg>`,
 
-  water: `<svg viewBox="0 0 48 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-    <!-- Lançador de água pressurizado -->
-    <rect x="17" y="7" width="17" height="5.5" rx="2.5" fill="currentColor" fill-opacity="0.35"/>
-    <line x1="19.5" y1="7" x2="19.5" y2="12.5" stroke-width="1"/>
-    <!-- Cano e bico injetor -->
-    <path d="M13 13 H39 V16 H17 Z" fill="currentColor" fill-opacity="0.2"/>
-    <path d="M39 12.5 L42.5 11.5 V17.5 L39 16.5 Z" fill="currentColor"/>
-    <!-- Jatos d'água -->
-    <path d="M44 12 C46 11 47 13 46 14" stroke-width="1.3"/>
-    <circle cx="45" cy="16.5" r="0.9" fill="currentColor"/>
-    <!-- Bomba de pressão inferior -->
-    <rect x="25" y="17" width="9" height="3" rx="1" fill="currentColor"/>
-    <!-- Empunhadura e gatilho -->
-    <path d="M13 13 L8 25 C7.5 26.5 9.5 27.5 11.5 26.5 L15 19 Z" fill="currentColor" fill-opacity="0.2"/>
-    <path d="M14 17 C14 20 17 20 17 17" stroke-width="1.3"/>
+  machinegun: `<svg viewBox="0 0 48 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Gatling de mão: feixe de canos, tambor e empunhaduras -->
+    <path d="M24 9.5 H45 M24 12.5 H45 M24 15.5 H45" stroke-width="1.3"/>
+    <rect x="31" y="8" width="2" height="9" fill="currentColor"/>
+    <rect x="41" y="8" width="2" height="9" fill="currentColor"/>
+    <rect x="13" y="7" width="12" height="11" rx="1.5" fill="currentColor" fill-opacity="0.35"/>
+    <path d="M15 7 V4.5 H23 V7" stroke-width="1.3"/>
+    <circle cx="19" cy="20.5" r="3.5" fill="currentColor" fill-opacity="0.25"/>
+    <path d="M13 12 H5 V16 H13" fill="currentColor" fill-opacity="0.2"/>
+    <path d="M14 18 L11 27 C10.5 28.5 12.5 29.5 14 28.5 L17 21" fill="currentColor" fill-opacity="0.2"/>
+    <path d="M28 17 V25" stroke-width="2.4"/>
   </svg>`,
 
   hook: `<svg viewBox="0 0 48 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">

@@ -4,7 +4,7 @@ extends Node3D
 ## Tudo é posto no lugar pela placa de vídeo; ver shaders/grass.gdshader.
 
 ## Lado do quadrado (m), touceiras, folhas por touceira, largura e altura da folha.
-const LAYERS := [[26.0, 7000, 7, 0.022, 0.34], [62.0, 9000, 5, 0.06, 0.38]]
+const LAYERS := [[24.0, 5200, 7, 0.016, 0.36], [52.0, 3900, 5, 0.052, 0.40]]
 const NAMES := ["Gramado: cheio.", "Gramado: leve.", "Gramado: desligado."]
 
 static var level := 0 ## 0 cheio, 1 leve, 2 desligado; F2 alterna
@@ -13,6 +13,7 @@ var _layers: Array[MultiMeshInstance3D] = []
 
 
 func setup(mask: Texture2D, noise: Texture2D, map_size: Vector2) -> void:
+	var relief: Texture2D = Relief.texture() if Relief.grid else null
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 5
 	for l: Array in LAYERS:
@@ -29,12 +30,14 @@ func setup(mask: Texture2D, noise: Texture2D, map_size: Vector2) -> void:
 		m.set_shader_parameter("path_mask", mask)
 		m.set_shader_parameter("noise_tex", noise)
 		m.set_shader_parameter("map_size", map_size)
+		if Relief.grid:
+			m.set_shader_parameter("relevo", relief)
 		m.set_shader_parameter("tile", l[0])
 		var n := MultiMeshInstance3D.new()
 		n.multimesh = mm
 		n.material_override = m
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		n.custom_aabb = AABB(Vector3(-200, -1, -200), Vector3(400, 3, 400)) # a posição real só existe no shader
+		n.custom_aabb = AABB(Vector3(-200, -2, -200), Vector3(400, 9, 400)) # a posição real só existe no shader
 		add_child(n)
 		_layers.append(n)
 	apply()

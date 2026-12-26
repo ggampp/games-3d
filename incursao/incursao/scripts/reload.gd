@@ -28,12 +28,12 @@ const PISTOLS := ["pistola", "pistola_silenciada", "beretta92", "m1911", "glock"
 const PULL := 0.065 ## curso do ferrolho
 
 const STYLES := {
-	# solta com a mão, busca outro, encaixa e arma o ferrolho
-	"pente": [[0.0, "apoio"], [0.10, "pente"], [0.13, "pente"], [0.22, "fora"], [0.28, "longe"], [0.40, "cinto"], [0.45, "cinto"], [0.58, "fora"], [0.65, "pente"], [0.71, "pente"], [0.80, "ferrolho"], [0.86, "puxado"], [0.90, "ferrolho"], [1.0, "apoio"]],
+	# arranca o vazio e larga, busca outro no cinto, encaixa, arma o ferrolho e já volta ao guarda-mão
+	"pente": [[0.0, "apoio"], [0.09, "pente"], [0.125, "pente"], [0.19, "fora"], [0.25, "longe"], [0.36, "cinto"], [0.41, "cinto"], [0.52, "fora"], [0.585, "pente"], [0.65, "pente"], [0.73, "ferrolho"], [0.79, "puxado"], [0.83, "ferrolho"], [0.97, "apoio"], [1.0, "apoio"]],
 	# ainda havia bala na câmara: não precisa do ferrolho
-	"pente_quente": [[0.0, "apoio"], [0.13, "pente"], [0.17, "pente"], [0.28, "fora"], [0.35, "longe"], [0.50, "cinto"], [0.56, "cinto"], [0.72, "fora"], [0.81, "pente"], [0.88, "pente"], [1.0, "apoio"]],
-	"pistola": [[0.0, "apoio"], [0.08, "apoio"], [0.30, "cinto"], [0.38, "cinto"], [0.56, "fora"], [0.65, "pente"], [0.71, "pente"], [0.80, "ferrolho"], [0.86, "puxado"], [0.89, "ferrolho"], [1.0, "apoio"]],
-	"pistola_quente": [[0.0, "apoio"], [0.10, "apoio"], [0.38, "cinto"], [0.47, "cinto"], [0.70, "fora"], [0.81, "pente"], [0.88, "pente"], [1.0, "apoio"]],
+	"pente_quente": [[0.0, "apoio"], [0.12, "pente"], [0.16, "pente"], [0.24, "fora"], [0.31, "longe"], [0.45, "cinto"], [0.51, "cinto"], [0.65, "fora"], [0.73, "pente"], [0.81, "pente"], [0.97, "apoio"], [1.0, "apoio"]],
+	"pistola": [[0.0, "apoio"], [0.06, "apoio"], [0.25, "cinto"], [0.32, "cinto"], [0.50, "fora"], [0.60, "pente"], [0.66, "pente"], [0.75, "ferrolho"], [0.81, "puxado"], [0.84, "ferrolho"], [0.97, "apoio"], [1.0, "apoio"]],
+	"pistola_quente": [[0.0, "apoio"], [0.08, "apoio"], [0.34, "cinto"], [0.42, "cinto"], [0.64, "fora"], [0.75, "pente"], [0.82, "pente"], [0.97, "apoio"], [1.0, "apoio"]],
 	"tambor": [[0.0, "apoio"], [0.10, "tambor"], [0.24, "tambor"], [0.42, "cinto"], [0.50, "cinto"], [0.66, "tambor_fora"], [0.74, "tambor"], [0.86, "tambor"], [1.0, "apoio"]],
 	"clipe": [[0.0, "apoio"], [0.10, "ferrolho"], [0.17, "puxado"], [0.36, "cinto"], [0.42, "cinto"], [0.58, "clipe_alto"], [0.63, "clipe"], [0.72, "clipe_fundo"], [0.76, "clipe"], [0.84, "puxado"], [0.89, "ferrolho"], [1.0, "apoio"]],
 }
@@ -46,6 +46,9 @@ var style := "pente"
 var keys: Array = []
 var on := false
 var weight := 0.0 ## quanto a arma já saiu da pose normal
+var done_at := 0.93 ## a partir daqui a arma já desce para o ombro, enquanto a mão volta
+var _seat := 9.0 ## instante em que o carregador novo entra
+var _hot := false ## havia bala na câmara
 var _u := 0.0
 var _mag: MeshInstance3D
 var _bolt: MeshInstance3D
@@ -105,6 +108,14 @@ func start(id: String, dry: bool, missing: int) -> void:
 		"clipe":
 			_port = Vector3(0, 0.05, -0.15)
 	keys = _keys(dry)
+	_hot = not dry
+	_seat = 9.0
+	done_at = 0.93
+	if style in ["pente", "pistola"]:
+		for i in keys.size():
+			if keys[i][1] == "pente" and keys[i - 1][1] == "fora":
+				_seat = keys[i][0]
+		done_at = keys[-3][0]
 
 
 func _keys(dry: bool) -> Array:
@@ -128,14 +139,19 @@ func stop() -> void:
 	_bolt.visible = false
 
 
-## Postura da arma durante a recarga: perto do peito, boca do carregador virada para a mão.
+## Postura da arma durante a recarga. Fuzil e pistola sobem para a altura do queixo, com o
+## cano para cima e a boca do carregador virada para a mão: quem recarrega continua vendo o
+## alvo por cima da arma. A coronha desce para junto das costelas.
 func gun_pose(high: Vector3) -> Transform3D:
-	var tilt := Vector3(0.16, 0.30, -0.42)
-	var at := high + Vector3(-0.03, -0.17, 0.03)
+	var tilt := Vector3(0.70, 0.36, -0.40)
+	var at := high + Vector3(-0.03, -0.13, 0.05)
+	if model == "metralhadora": # pesada demais para erguer
+		tilt = Vector3(0.24, 0.30, -0.42)
+		at = high + Vector3(-0.03, -0.17, 0.03)
 	match style:
 		"pistola":
-			tilt = Vector3(0.38, 0.32, -0.30)
-			at = high + Vector3(-0.03, -0.12, 0.15)
+			tilt = Vector3(0.52, 0.34, -0.36)
+			at = high + Vector3(-0.03, -0.08, 0.21)
 		"tambor": # cano para cima derruba as cápsulas; para baixo recebe as novas
 			var up := smoothstep(0.03, 0.12, _u) * (1.0 - smoothstep(0.26, 0.44, _u))
 			var down := smoothstep(0.40, 0.58, _u) * (1.0 - smoothstep(0.84, 0.97, _u))
@@ -143,17 +159,28 @@ func gun_pose(high: Vector3) -> Transform3D:
 			at = high + Vector3(-0.04, -0.15 + 0.05 * up, 0.16)
 		"cartuchos":
 			tilt = Vector3(0.10, 0.28, -0.75 * (1.0 - smoothstep(0.80, 0.88, _u)))
+			at = high + Vector3(-0.03, -0.17, 0.03)
 		"clipe":
 			tilt = Vector3(-0.10, 0.30, 0.18)
 			at = high + Vector3(-0.03, -0.20, 0.02)
-	# trancos: pente encaixando e ferrolho batendo
-	var hot := keys.size() < 12
+	# trancos: pente arrancado, pente encaixando e ferrolho batendo
 	if style in ["pente", "pistola"]:
-		var fit := 0.81 if hot else 0.65
-		at.y += 0.022 * _bump(fit, 0.05)
-		tilt.x += 0.07 * _bump(fit, 0.05)
-	at.z += 0.02 * _bump(0.86 if not hot else 9.0, 0.05)
-	at.z += 0.025 * _bump(0.93, 0.05) if style == "cartuchos" else 0.0
+		at.y += 0.024 * _bump(_seat, 0.05)
+		tilt.x += 0.09 * _bump(_seat, 0.05)
+		if style == "pente":
+			at.y -= 0.016 * _bump(keys[2][0] + 0.02, 0.05)
+			tilt.x -= 0.06 * _bump(keys[2][0] + 0.02, 0.05)
+		else: # um giro do punho joga o vazio fora
+			tilt.z -= 0.35 * _bump(0.10, 0.09)
+		if not _hot:
+			at.z += 0.02 * _bump(done_at - 0.03, 0.05)
+			tilt.z += (0.10 if _latch else 0.0) * _bump(done_at - 0.03, 0.05)
+	elif style == "cartuchos":
+		at.z += 0.025 * _bump(0.93, 0.05)
+	else:
+		at.z += 0.02 * _bump(0.86, 0.05)
+	if rig.kind == "pesado": # peito largo e bolsos cheios: a arma sobe e abre para o antebraço passar
+		at += Vector3(0.05, 0.05, -0.01)
 	return Transform3D(Basis.from_euler(tilt), at)
 
 
@@ -214,6 +241,10 @@ func place(hand: Transform3D) -> void:
 			back = lerpf(a, b, t)
 	if style == "clipe" and _u > 0.17 and _u < 0.84:
 		back = 1.0 # fica aberto até o fim
+	if style == "pistola" and not _hot and _u < _time("puxado"):
+		back = 1.0 # vazia, a pistola fica com o ferrolho travado atrás
+	elif style == "pistola" and not _hot: # solto, ele bate de uma vez
+		back = 1.0 - smoothstep(0.0, 0.015, _u - _time("puxado"))
 	_bolt.transform = g * Transform3D(Basis.IDENTITY, Vector3(0, 0, PULL * back * (1.0 if style != "pistola" else 0.45)))
 	if not _mag.visible:
 		return

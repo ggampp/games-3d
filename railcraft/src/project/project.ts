@@ -41,17 +41,18 @@ export interface Project {
   version: number;
   id: string;
   name: string;
-  region: 'serra-do-cafe';
+  region: 'serra-do-cafe' | 'porto' | 'chapada';
   seed: number;
   /** Tamanho do terreno, em metros. */
   bench: Bench;
   rail: RailLayout;
   stops: StopData[];
   routes: RouteDef[];
+  diverted?: string[];
   objects: SceneObject[];
   trains: TrainDef[];
   forest: { density: number };
-  env: { time: 'dia' | 'entardecer' };
+  env: { time: 'dia' | 'entardecer' | 'noite'; weather?: 'limpo' | 'chuva' | 'neblina'; cycle?: boolean; wires?: boolean };
   terrain: TerrainData;
   updatedAt: number;
 }
@@ -237,4 +238,76 @@ export function createBlankProject(): Project {
 
 export function cloneProject<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
+}
+
+/** Duas linhas costeiras ou um circuito entre mesas de arenito. */
+export function createRegion(region: 'porto' | 'chapada'): Project {
+  const project = createDefaultProject();
+  const coast = region === 'porto';
+  project.region = region;
+  project.name = coast ? 'Porto das Marés' : 'Chapada de Pedra';
+  project.seed = coast ? 823 : 1761;
+  project.forest.density = coast ? 0.19 : 0.06;
+  project.env = { time: coast ? 'dia' : 'entardecer', weather: coast ? 'neblina' : 'limpo', wires: coast };
+  const terrain = new Terrain();
+  for (let j = 0; j < terrain.rows; j++) {
+    for (let i = 0; i < terrain.cols; i++) {
+      const x = terrain.gx(i), z = terrain.gz(j);
+      const noise = Math.sin(x / 13) * Math.cos(z / 9);
+      const shore = z - 105 + 9 * Math.sin(x / 29);
+      const mesa = (cx: number, cz: number, r: number) =>
+        Math.min(1, Math.max(0, (r - Math.hypot(cx - x, cz - z) + noise * 4) / 12));
+      terrain.base[terrain.idx(i, j)] = coast
+        ? Math.max(-2.6, Math.min(0.25 + noise * 0.3, -shore / 4)) + 12 * mesa(-150, -120, 45)
+        : 0.2 + noise * 0.35 + 26 * mesa(-50, -12, 46) + 19 * mesa(55, 0, 38) + 30 * mesa(165, -125, 43);
+    }
+  }
+  project.terrain = terrain.serialize();
+  project.rail = { lines: [], turnouts: [] };
+  project.objects = [];
+  project.stops = [];
+  project.routes = [];
+  project.trains = project.trains.slice(0, coast ? 2 : 1);
+  const add = (type: string, x: number, z: number, rot = 0, scale = 1) =>
+    project.objects.push({ id: newId('obj'), type, x, z, rot, scale });
+  project.trains.forEach((train, index) => {
+    const id = region + '-' + index;
+    const rx = coast ? (index ? 88 : 155) : 153;
+    const rz = coast ? (index ? 58 : 100) : 110;
+    const center = coast ? -20 : 0;
+    const points = Array.from({ length: 20 }, (_, k) => {
+      const angle = k * Math.PI / 10;
+      return p(rx * Math.cos(angle), center + rz * Math.sin(angle));
+    });
+    const names = coast ? (index ? ['Mercado', 'Vila Alta'] : ['Cais Sul', 'Farol']) : ['Pedreira', 'Mirante'];
+    project.rail.lines.push({ id, name: names.join(' – '), points });
+    if (coast) train.consist = index
+      ? { loco: 'cais', cars: ['tanque', 'tanque', 'plataforma'], livery: 'ocre' }
+      : { ...train.consist, loco: 'litoral', livery: 'petroleo' };
+    train.lineId = id;
+    train.anchor = { track: id, at: 0.25 };
+    train.name = coast ? (index ? 'Cargueiro do Porto' : 'Litorâneo') : 'Expresso do Sertão';
+    const stops = names.map((name, k) => {
+      const stop = id + '-' + k;
+      const side = k ? -1 : 1;
+      project.stops.push({ id: stop, name, kind: 'estacao', anchor: { track: id, at: k ? 0.75 : 0.25 }, wait: 8, side: 1 });
+      add('estacao', side * 18, center + side * (rz - 15), k * Math.PI);
+      add('caixa_dagua', side * 42, center + side * (rz - 20));
+      return stop;
+    });
+    project.routes.push({ id, name: names.join(' → '), stops });
+  });
+  if (coast) {
+    add('farol', -144, 71);
+    add('guarita', 137, 66);
+    for (const x of [-15, -7, 1, 9]) add('conteiner', x, 91);
+    for (const x of [-76, -46, 48, 78]) add('armazem', x, 83);
+    for (let x = -100; x <= 100; x += 20) add('poste', x, 93);
+  } else {
+    add('capela', 72, 117);
+    for (let i = 0; i < 15; i++) add('cacto', 108 * Math.cos(i * 1.7), 63 * Math.sin(i * 1.7));
+    for (let i = 0; i < 24; i++) add('rocha', 90 * Math.cos(i * 1.7), 57 * Math.sin(i * 1.7), i, 1 + (i % 4) * 0.6);
+    for (let i = 0; i < 5; i++) add('casa', -60 + i * 20, 130, Math.PI);
+  }
+  return project;
 }

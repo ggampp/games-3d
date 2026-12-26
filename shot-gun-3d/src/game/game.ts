@@ -36,6 +36,7 @@ const MAX_HEALTH = 100;
 /** Segundos sem levar dano até a vida começar a voltar. */
 const REGEN_DELAY = 5;
 const RESPAWN_TIME = 3.5;
+const MG_SPINUP = 0.3;
 
 interface Contract {
   text: string;
@@ -123,8 +124,8 @@ export class Game {
   private contractTime = 0;
   private contractDone = false;
   private bellVoxel: Voxel | null = null;
-  private wellPos = { x: 0, z: 0 };
-  private sprayOn = false;
+  /** Segundos de giro dos canos da metralhadora (atira depois de MG_SPINUP). */
+  private mgSpin = 0;
   private targets = new Map<string, { spec: { ix: number; iy: number; iz: number; mat: Voxel['mat']; s: number }[]; phase: number; up: boolean; respawn: number; hits: number }>();
   private windT = 0;
   private tumbleVoxels: Voxel[] = [];
@@ -201,8 +202,6 @@ export class Game {
     rope.visible = false;
     this.scene.add(rope);
     this.hook.rope = rope;
-    const wellDef = TOWN.find((t) => t.id === 'well');
-    if (wellDef) this.wellPos = { x: wellDef.x, z: wellDef.z };
 
     this.laserBeam = new THREE.Mesh(
       new THREE.CylinderGeometry(0.015, 0.015, 1, 6),
@@ -268,10 +267,21 @@ export class Game {
         fire: (on = true) => game.input.setFiring(on),
         bandits: (on = true) => { game.enemies.enabled = on; if (!on) game.enemies.clear(); },
         enemyAt: (i = 0) => { const e = game.enemies.list[i]; return e ? game.enemies.feet(e) : null; },
+        enemyPose: (i = 0) => {
+          const e = game.enemies.list[i];
+          if (!e) return null;
+          const p = e.parts;
+          return {
+            kind: e.kind, state: e.state, walk: e.walk, aimBlend: e.aimBlend, moveBlend: e.moveBlend, recoil: e.recoil,
+            thighL: p.legL.rotation.x, thighR: p.legR.rotation.x, kneeL: p.shinL.rotation.x, kneeR: p.shinR.rotation.x,
+            armR: p.armR.rotation.x, foreR: p.foreR.rotation.x, armL: p.armL.rotation.x, foreL: p.foreL.rotation.x,
+          };
+        },
       },
       get state() {
         return {
           weapon: game.weapon.id,
+          weaponGlbs: game.viewmodel.glbLoadedIds(),
           score: game.score,
           voxels: game.grid.size,
           instances: game.voxels.instanceCount,
@@ -294,10 +304,9 @@ export class Game {
 
   static async boot(root: HTMLElement): Promise<Game> {
     const physics = await PhysicsSim.create();
-    const game = new Game(root, physics);
-    await game.viewmodel.loadGenerated();
-    game.bombTemplate = game.viewmodel.cloneForWorld('bomb');
-    return game;
+    // O molde visual da bomba é capturado no primeiro uso (syncBombs), para
+    // pegar o modelo GLB se ele já tiver carregado até lá.
+    return new Game(root, physics);
   }
 
   // ------------------------------------------------------------ world
@@ -771,14 +780,7 @@ export class Game {
       this.fireHook();
       return;
     }
-    if (w.kind === 'water') {
-      this.input.consumeQueued();
-      if (a.gauge <= 0) { this.cooldown = 0.3; this.audio.play('empty', 0.4, undefined, 300); return; }
-      this.cooldown = w.cooldown;
-      a.gauge = Math.max(0, a.gauge - 0.0045);
-      this.sprayWater();
-      return;
-    }
+    if (w.id === 'machinegun' && this.mgSpin < MG_SPINUP) return;
     if (w.kind === 'beam') {
       if (a.reloading > 0) { this.input.consumeQueued(); return; }
       a.gauge = Math.min(1, a.gauge + 0.022);
@@ -794,12 +796,14 @@ export class Game {
     this.cooldown = w.cooldown;
     this.viewmodel.fireKick();
     if (!w.beam) {
-      this.recoilPitch += w.id === 'shotgun' ? 0.05 : w.id === 'rifle' ? 0.035 : 0.018;
-      this.shake = Math.max(this.shake, w.id === 'shotgun' ? 0.45 : 0.25);
+      this.recoilPitch += w.id === 'shotgun' ? 0.05 : w.id === 'rifle' ? 0.035 : w.id === 'machinegun' ? 0.007 : 0.018;
+      this.shake = Math.max(this.shake, w.id === 'shotgun' ? 0.45 : w.id === 'machinegun' ? 0.14 : 0.25);
+      if (w.id === 'machinegun') this.yaw += (Math.random() - 0.5) * 0.006;
     }
     this.muzzle.intensity = w.id === 'laser' ? 2.2 : 6;
     if (!w.beam || this.frame % 6 === 0) {
-      this.audio.play(w.id === 'bullet' ? 'bullet' : w.id === 'rifle' ? 'rifle' : w.id === 'bomb' ? 'bomb' : w.id === 'laser' ? 'laser' : 'shotgun');
+      if (w.id === 'machinegun') this.audio.play('rifle', 0.42);
+      else this.audio.play(w.id === 'bullet' ? 'bullet' : w.id === 'rifle' ? 'rifle' : w.id === 'bomb' ? 'bomb' : w.id === 'laser' ? 'laser' : 'shotgun');
     }
     if (!w.beam) this.shots += 1;
 
@@ -1001,7 +1005,7 @@ export class Game {
   private startReload(): void {
     const w = this.weapon;
     const a = this.ammo.get(w.id)!;
-    if (w.kind === 'beam' || w.kind === 'water' || w.kind === 'hook') return;
+    if (w.kind === 'beam' || w.kind === 'hook') return;
     if (!canReload(w, a)) {
       if (a.reserve === 0 && a.mag === 0) this.showToast('Sem munição: procure as caixas douradas');
       return;
@@ -1025,43 +1029,12 @@ export class Game {
     }
     const cur = this.ammo.get(this.weapon.id)!;
     this.viewmodel.reloadT = this.weapon.kind !== 'beam' && cur.reloading > 0 ? 1 - cur.reloading / this.weapon.reloadTime : 0;
-    // Spray de água: som contínuo enquanto atira.
-    const spraying = this.weapon.kind === 'water' && this.input.isHolding() && cur.gauge > 0 && !this.paused;
-    if (spraying !== this.sprayOn) {
-      this.sprayOn = spraying;
-      this.audio.setLoop('spray', spraying ? 0.35 : 0);
-    }
+    // Metralhadora: os canos giram enquanto o gatilho está apertado.
+    const spinning = this.weapon.id === 'machinegun' && this.input.isHolding() && this.deadT <= 0 && cur.reloading <= 0;
+    this.mgSpin = spinning ? this.mgSpin + dt : Math.max(0, this.mgSpin - dt * 2);
+    this.viewmodel.spinning = spinning;
     // Solta o gancho ao largar o botão ou trocar de arma.
     if (this.hook.active && (!this.input.firing || this.weapon.kind !== 'hook')) this.detachHook();
-  }
-
-  private sprayWater(): void {
-    const w = this.weapon;
-    const origin = this.camera.position.clone().addScaledVector(this.forward, 0.5);
-    origin.y -= 0.12;
-    const dir = spreadDirection({ x: this.forward.x, y: this.forward.y, z: this.forward.z }, w.spread);
-    const hit = this.raycast(origin, dir, w.range);
-    const end = hit ? hit.point : { x: origin.x + dir.x * w.range, y: origin.y + dir.y * w.range, z: origin.z + dir.z * w.range };
-    this.dust.stream(origin.x, origin.y, origin.z, dir.x, dir.y + 0.05, dir.z, 11, 6, 0x7fc8ff, 0.55, 7);
-    let put = 0;
-    for (let t = 0.25; t <= 1; t += 0.25) {
-      put += this.fire.extinguishAround(origin.x + (end.x - origin.x) * t, origin.y + (end.y - origin.y) * t, origin.z + (end.z - origin.z) * t, w.radius);
-    }
-    if (put > 0) {
-      this.audio.play('extinguish', 0.5, end, 250);
-      this.dust.burst(end.x, end.y, end.z, put * 2, 0xdddddd, 0.8, { life: 1.2, up: 1.5, gravity: -0.6 });
-      this.score += put;
-    }
-    const eh = this.enemies.raycast(origin, dir, hit ? hit.dist : w.range);
-    if (eh) {
-      this.enemies.extinguish(eh.enemy);
-      this.enemies.shove(eh.enemy, { x: dir.x * 0.6, y: 0, z: dir.z * 0.6 });
-      this.dust.burst(eh.point.x, eh.point.y, eh.point.z, 3, 0x9fd8ff, 1.2, { life: 0.5, gravity: 6 });
-    }
-    if (hit) {
-      this.physics.applyImpulse(hit.voxel, dir, w.impulse, hit.point);
-      if (Math.random() < 0.5) this.dust.burst(hit.point.x, hit.point.y, hit.point.z, 3, 0x9fd8ff, 1.2, { life: 0.5, gravity: 6 });
-    }
   }
 
   private fireHook(): void {
@@ -1148,13 +1121,6 @@ export class Game {
         return;
       }
     }
-    if (Math.hypot(this.wellPos.x - pl.x, this.wellPos.z - pl.z) < 2.4) {
-      const a = this.ammo.get('water')!;
-      a.gauge = 1;
-      this.audio.play('pickup', 0.6);
-      this.showToast('Tanque de água cheio');
-      return;
-    }
     // Interagir sem alvo: empurra o que estiver na frente (portas, barris).
     const hit = this.raycast(this.camera.position, { x: this.forward.x, y: this.forward.y, z: this.forward.z }, 2.2);
     if (hit && this.physics.isDynamic(hit.voxel)) {
@@ -1169,7 +1135,6 @@ export class Game {
       const p = this.physics.poseOf(this.bellVoxel);
       if (p && Math.hypot(p.x - pl.x, p.y - (pl.y + 0.6), p.z - pl.z) < 2.8) prompt = 'E · tocar o sino';
     }
-    if (!prompt && Math.hypot(this.wellPos.x - pl.x, this.wellPos.z - pl.z) < 2.4) prompt = 'E · encher o tanque de água';
     if (!prompt && this.weapon.kind === 'remote' && this.physics.remoteCount() > 0) prompt = 'Q · detonar';
     this.prompt = prompt;
   }

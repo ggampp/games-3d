@@ -13,7 +13,7 @@ const P: Record<string, string> = {
   mute: '<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4zM16 9.5l5 5M21 9.5l-5 5"/>',
   full: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
   photo: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 15l5-4 4 3 3-2 6 4"/><circle cx="16" cy="9.5" r="1.4"/>',
-  gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M9 3l1-2h4l1 2 2 1 2-.5 2 3.5-1 2v2l2 1v3l-2 1-1 2v2l-4 2-2-1h-2l-2 1-4-2v-2l-1-2-2-1v-3l2-1V9L3 7l2-3.5L7 4z"/>',
   horn: '<path d="M3 10v4h3l8 4V6l-8 4zM17.5 9.5a4 4 0 010 5M20 7.5a7.5 7.5 0 010 9"/>',
   bell: '<path d="M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4M12 3v2"/>',
   light: '<path d="M9 17h6M10 20.5h4M8 13.5A6 6 0 1116 13.5c-.8.8-1 1.6-1 3.5H9c0-1.900-.2-2.700-1-3.500z"/>',

@@ -40,6 +40,16 @@ export const LOCOS: Record<string, LocoSpec> = {
     serviceBrake: 1.0,
     emergencyBrake: 1.8,
   },
+  cais: {
+    id: 'cais', name: 'Manobreira do Cais', kind: 'locomotiva', traction: 'diesel',
+    length: 10.8, width: 2.75, height: 3.9, bogie: 3.1, model: '',
+    maxSpeed: 14, accel: 0.92, serviceBrake: 1.2, emergencyBrake: 2,
+  },
+  litoral: {
+    id: 'litoral', name: 'Litorânea 90', kind: 'locomotiva', traction: 'diesel',
+    length: 16.5, width: 2.95, height: 4.1, bogie: 5.2, model: '',
+    maxSpeed: 28, accel: 0.6, serviceBrake: 1.1, emergencyBrake: 1.9,
+  },
   cafeeira: {
     id: 'cafeeira',
     name: 'Cafeeira 262',
@@ -78,6 +88,9 @@ export const CARS: Record<string, VehicleSpec> = {
     bogie: 3.7,
     model: 'vagao_fechado',
   },
+  tanque: { id: 'tanque', name: 'Vagão-tanque', kind: 'vagao', length: 12, width: 2.8, height: 4, bogie: 3.8, model: '' },
+  toras: { id: 'toras', name: 'Prancha de toras', kind: 'vagao', length: 13, width: 2.8, height: 3.3, bogie: 4.2, model: '' },
+  plataforma: { id: 'plataforma', name: 'Prancha vazia', kind: 'vagao', length: 11, width: 2.8, height: 1.5, bogie: 3.5, model: '' },
   gondola: {
     id: 'gondola',
     name: 'Gôndola de café',
@@ -102,6 +115,7 @@ export interface Livery {
 
 export const LIVERIES: Livery[] = [
   { id: 'creme-vinho', name: 'Pintura de fábrica', body: 0xefe3c4, band: 0x7a1f2b, roof: 0x4a4744, tint: 0xffffff },
+  { id: 'ocre', name: 'Ocre do sertão', body: 0xe6ab49, band: 0x463329, roof: 0x614c3f, tint: 0xffbc72 },
   { id: 'petroleo', name: 'Verde-petróleo', body: 0x1f5c5a, band: 0xd9b45a, roof: 0x2e3432, tint: 0x8fd6cb },
 ];
 

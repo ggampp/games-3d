@@ -343,7 +343,7 @@ export class UI {
       save.dataset.state = s.save.state;
       save.innerHTML = `${icon(s.save.state === 'falha' ? 'warn' : s.save.state === 'salvo' ? 'check' : 'save')}<span>${esc(s.save.text)}</span>`;
     }
-    this.setHtml('btn-time', `${icon(s.time === 'dia' ? 'sun' : 'dusk')}<span class="lbl">${s.time === 'dia' ? 'Dia' : 'Entardecer'}</span>`);
+    this.setHtml('btn-time', `${icon(s.time === 'dia' ? 'sun' : 'dusk')}<span class="lbl">${s.time === 'dia' ? 'Dia' : s.time === 'noite' ? 'Noite' : 'Entardecer'}</span>`);
     this.setHtml('btn-sound', icon(s.muted ? 'mute' : 'sound'));
     $('btn-sound').setAttribute('aria-label', s.muted ? 'Ligar o som' : 'Silenciar');
 
@@ -404,6 +404,7 @@ export class UI {
         ? '<b>Descarrilou</b>Aperte Recolocar para pôr o trem de volta nos trilhos.'
         : t.emergency
         ? `<b>Emergência</b>${t.speed < 0.02 ? 'Aperte Rearmar para soltar o freio.' : 'Freio aplicado até parar.'}`
+        : t.signal ? `<b>Sinal fechado</b>${esc(t.signal)}`
         : t.brake > 0 && t.throttle > 0
           ? '<b>Freio aplicado</b>A tração fica cortada enquanto houver freio.'
           : t.assist
@@ -480,7 +481,7 @@ export class UI {
       live.fDist = `${Math.round(t.lineDist)} / ${Math.round(t.lineLength)} m`;
       live.fOdo = fmtDist(t.odometer);
       live.fSense = t.reverser > 0 ? 'Para a frente' : 'Ré';
-      live.assist = t.routeId ? `Rota — ${t.assistText}` : t.assist ? t.assistText : 'Desligada';
+      live.assist = t.signal ? 'Sinal fechado · ' + t.signal : t.routeId ? `Rota — ${t.assistText}` : t.assist ? t.assistText : 'Desligada';
       live.riders = t.seats ? `${t.riders} de ${t.seats} lugares` : 'trem de carga, sem lugares';
       live.delivered = String(t.delivered);
       live.routeNext = t.routeNext ?? '—';
@@ -515,7 +516,7 @@ export class UI {
         <section class="sec"><h2>Cartão de operação <small>opcional</small></h2>${card}</section>
         <section class="sec"><h2>A seguir</h2>
           <p class="strong"><span data-live="nextLabel"></span> · <b data-live="nextDist"></b></p>
-          <p>Parada assistida: <span data-live="assist"></span></p></section>
+          <p>Operação: <span data-live="assist"></span></p></section>
         <section class="sec"><h2>Rota e passageiros</h2>
           <div class="row"><label for="sel-route">Rota</label><select id="sel-route" data-act="assignRoute">
             <option value="">Sem rota — você dirige</option>
@@ -643,7 +644,7 @@ export class UI {
       .map((x) => {
         const locos = Object.values(LOCOS).map((l) => `<option value="${l.id}" ${l.id === x.loco ? 'selected' : ''}>${esc(l.name)}</option>`).join('');
         const liveries = LIVERIES.map((l) => `<option value="${l.id}" ${l.id === x.livery ? 'selected' : ''}>${esc(l.name)}</option>`).join('');
-        const lines = e.lines.map((l) => `<option value="${l.id}" ${l.id === x.lineId ? 'selected' : ''} ${l.train && l.id !== x.lineId ? 'disabled' : ''}>${esc(l.name)}</option>`).join('');
+        const lines = e.lines.map((l) => `<option value="${l.id}" ${l.id === x.lineId ? 'selected' : ''}>${esc(l.name)}</option>`).join('');
         const cars = Object.values(CARS).map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
         return `<div class="card" style="margin-bottom:8px"><h3>${x.index} · ${esc(x.name)}</h3>
           <div class="row"><label>Locomotiva</label><select data-act="setLoco" data-arg="${x.id}">${locos}</select></div>
@@ -654,13 +655,25 @@ export class UI {
             <button class="btn small ghost" data-act="addCar" data-arg="${x.id}" ${x.cars.length >= MAX_CARS ? 'disabled' : ''}>${icon('plus')}Engatar</button>
             <button class="btn small ghost" data-act="removeCar" data-arg="${x.id}" ${x.cars.length === 0 ? 'disabled' : ''}>${icon('minus')}Desengatar</button>
           </div>
-          <p class="note">Composição com ${Math.round(x.length)} m.</p></div>`;
+          <p class="note">Composição com ${Math.round(x.length)} m.</p>
+          ${s.trains.length > 1 ? `<button class="btn small ghost" data-act="removeTrain" data-arg="${x.id}">Retirar trem</button>` : ''}</div>`;
       })
       .join('');
 
     const html = `
       ${this.editorHtml(s, 'Oficina', 'tempo congelado')}
-      <section class="sec"><h2>Frota</h2>${fleet}</section>
+      <section class="sec"><h2>Frota <small>${s.trains.length} / 4</small></h2>${fleet}
+        ${s.trains.length < 4 ? `<div class="row"><select aria-label="Via do novo trem" id="new-train-line">
+          ${e.lines.map(l => `<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select>
+          <button class="btn small" data-act="addTrain">Adicionar trem</button></div>` : ''}
+      </section>
+      <section class="sec"><h2>Regiões</h2>
+        <div class="grid2">
+          <button class="btn small ghost" data-act="porto">Porto das Marés</button>
+          <button class="btn small ghost" data-act="chapada">Chapada de Pedra</button>
+        </div>
+        <button class="btn small ghost" data-act="restoreInitial">Serra do Café</button>
+      </section>
       <section class="sec"><h2>Arquivos</h2>
         <p class="note">${esc(s.save.text)}. O projeto fica neste navegador; exporte para guardar uma cópia fora dele.</p>
         <div class="grid2">
@@ -668,7 +681,7 @@ export class UI {
           <button class="btn small ghost" data-act="duplicateProject">${icon('copy')}Duplicar</button>
           <button class="btn small ghost" data-act="importProject">Importar JSON</button>
           <button class="btn small ghost" data-act="exportProject">Exportar JSON</button>
-          <button class="btn small ghost" data-act="restoreInitial">Restaurar inicial</button>
+
           <button class="btn small ghost" data-act="openBackups">Cópias guardadas</button>
         </div></section>`;
     return {
@@ -807,6 +820,10 @@ export class UI {
       case 'objectType': return a.setObjectType(arg);
       case 'addCar': return a.addCar(arg, (document.getElementById(`car-${arg}`) as HTMLSelectElement | null)?.value ?? 'passageiros');
       case 'removeCar': return a.removeCar(arg);
+      case 'porto': return a.region('porto');
+      case 'chapada': return a.region('chapada');
+      case 'addTrain': return a.addTrain($<HTMLSelectElement>('new-train-line').value);
+      case 'removeTrain': return a.removeTrain(arg);
       case 'newProject': return a.newProject();
       case 'duplicateProject': return a.duplicateProject();
       case 'importProject': return a.importProject();
@@ -852,7 +869,10 @@ export class UI {
     else if (act === 'assignRoute') a.assignRoute(node.value || null);
     else if (act === 'setLoco') a.setLoco(arg, node.value);
     else if (act === 'setLivery') a.setLivery(arg, node.value);
-    else if (act === 'assignLine') a.assignLine(arg, node.value);
+    else if (act === 'assignLine') {
+      a.assignLine(arg, node.value);
+      this.panelKey = '';
+    }
   }
 
   // --- Avisos, dicas e diálogos ------------------------------------------------
@@ -948,10 +968,10 @@ export class UI {
   }
 
   /** Lista de escolha (cópias guardadas). Devolve a chave escolhida ou null. */
-  choose(title: string, text: string, items: { key: string; label: string; detail: string }[]): Promise<string | null> {
+  choose(title: string, text: string, items: { key: string; label: string; detail: string; preview?: string }[]): Promise<string | null> {
     return new Promise((resolve) => {
       const list = items.length
-        ? `<ul>${items.map((i) => `<li><span><b>${esc(i.label)}</b><br/>${esc(i.detail)}</span><button class="btn small" data-key="${esc(i.key)}">Abrir</button></li>`).join('')}</ul>`
+        ? `<ul>${items.map((i) => `<li>${i.preview ? `<svg width="78" height="56" viewBox="0 0 100 70" aria-hidden="true"><rect width="100" height="70" rx="8" fill="#255e56"/><path d="${esc(i.preview)}" fill="none" stroke="#ffe1a2" stroke-width="2.5"/></svg>` : ''}<span><b>${esc(i.label)}</b><br/>${esc(i.detail)}</span><button class="btn small" data-key="${esc(i.key)}">Abrir</button></li>`).join('')}</ul>`
         : '<p>Nenhuma cópia guardada ainda. Elas são criadas antes de restaurar, importar ou começar outra maquete.</p>';
       const dlg = this.open(`<h2>${esc(title)}</h2><p>${esc(text)}</p>${list}<div class="dlg-actions"><button class="btn ghost" data-r="0">Fechar</button></div>`);
       const done = (v: string | null): void => {
@@ -974,6 +994,10 @@ export class UI {
         ${[['economica', 'Econômica'], ['equilibrada', 'Equilibrada'], ['alta', 'Alta']].map(([v, l]) => `<option value="${v}" ${s.settings.quality === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       <div class="row"><label for="set-units">Unidades</label><select id="set-units" data-set="units">
         <option value="kmh" ${s.units === 'kmh' ? 'selected' : ''}>km/h</option><option value="mph" ${s.units === 'mph' ? 'selected' : ''}>mph</option></select></div>
+      <div class="row"><label for="set-weather">Clima</label><select id="set-weather" data-set="weather">
+        ${[['limpo', 'Céu limpo'], ['chuva', 'Chuva'], ['neblina', 'Neblina']].map(([v,l]) => `<option value="${v}" ${s.environment.weather === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      ${check('cycle', 'Ciclo de dia e noite', !!s.environment.cycle)}
+      ${check('wires', 'Postes e catenária', !!s.environment.wires)}
       ${check('dof', 'Foco seletivo (efeito de miniatura)', s.settings.dof)}
       ${check('shadows', 'Sombras', s.settings.shadows)}
       ${check('reducedMotion', 'Movimento reduzido (sem transições de câmera)', s.settings.reducedMotion)}

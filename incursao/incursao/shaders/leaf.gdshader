@@ -1,5 +1,6 @@
 shader_type spatial;
-render_mode cull_disabled, diffuse_lambert_wrap, specular_disabled;
+render_mode cull_disabled, diffuse_lambert_wrap, specular_disabled, ambient_light_disabled;
+#include "res://shaders/ambiente.gdshaderinc"
 // Folhagem com vento. UV.y = quanto a parte balança; COLOR = tom da folha.
 uniform vec3 tint : source_color = vec3(0.2, 0.32, 0.08);
 uniform vec3 glow : source_color = vec3(0.45, 0.5, 0.1);
@@ -19,4 +20,5 @@ void fragment() {
 	BACKLIGHT = glow * COLOR.rgb * 0.7;
 	ROUGHNESS = 0.55;
 	if (!FRONT_FACING) { NORMAL = -NORMAL; }
+	EMISSION = mata_ambiente(ALBEDO, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
 }

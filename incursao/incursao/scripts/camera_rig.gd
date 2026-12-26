@@ -58,9 +58,9 @@ func _process(delta: float) -> void:
 	rotation.y = yaw
 	arm.rotation.x = pitch
 	var scout := Game.player.id == "batedora"
-	var big := 1.3 if Game.player.id == "pesado" else 1.0 # a mochila ocupa mais tela
-	arm.position.x = lerpf(arm.position.x, (0.5 if aim else 0.62) * big, k)
-	arm.spring_length = lerpf(arm.spring_length, (1.35 if aim else 3.0) * big, k)
+	var big := Game.player.id == "pesado" # a mochila ocupa mais tela
+	arm.position.x = lerpf(arm.position.x, (0.5 if aim else 0.62) * (1.5 if big else 1.0), k)
+	arm.spring_length = lerpf(arm.spring_length, (1.35 if aim else 3.0) * (1.3 if big else 1.0), k)
 	cam.fov = lerpf(cam.fov, (26.0 if scout else 48.0) if aim else 68.0, k)
 
 

@@ -74,6 +74,7 @@ func init(kind: String) -> void:
 
 func _ready() -> void:
 	_setup(id, Game.L_SQUAD)
+	rig.set_weapon(weapon.model, true, guns[1].model)
 
 
 func on_control() -> void:
@@ -112,12 +113,19 @@ func _physics_process(delta: float) -> void:
 	_animate(delta)
 
 
+## Depois de atirar, a arma fica um instante em guarda, com as duas mãos, antes de voltar para uma só.
+func _hands_on() -> bool:
+	return reload_left > 0.0 or (_shot_ago < 2.6 and velocity.length() < 4.2)
+
+
 ## Quem é controlado olha para onde a câmera aponta; os companheiros, para o lado que vigiam.
 func _gaze() -> Vector2:
 	if Game.player == self:
 		var yaw := wrapf(Game.camera.yaw - rotation.y, -PI, PI)
 		if absf(yaw) > 2.2: # câmera de frente para o rosto: olha para a frente
 			return Vector2.ZERO
+		if _shot_ago < 2.8: # confere em volta por cima da arma
+			yaw += sin((_shot_ago - 1.0) * 3.6) * 0.5 * smoothstep(1.0, 1.4, _shot_ago) * (1.0 - smoothstep(2.3, 2.8, _shot_ago))
 		return Vector2(clampf(yaw, -1.1, 1.1), clampf(Game.camera.pitch, -0.5, 0.5))
 	var t := Time.get_ticks_msec() * 0.001 + get_index() * 7.0
 	var look := Vector2((sin(t * 0.6) + 0.6 * sin(t * 1.4)) * 0.38, sin(t * 0.45) * 0.07)
@@ -221,9 +229,10 @@ func swap_weapon(to := -1) -> void:
 	ammo = bags[slot][0]
 	reserve = bags[slot][1]
 	reload_left = 0.0
-	cooldown = 0.4
-	rig.set_weapon(weapon.model)
-	Sfx.play_at("troca", global_position)
+	rig.set_weapon(weapon.model, false, guns[1 - slot].model, slot == 1)
+	cooldown = rig.duo.secs * 0.92 # só atira com a arma já apontada
+	Sfx.play_at("troca", global_position, -4.0, 0.0, 0.0, 0.9) # a que sai...
+	Sfx.play_at("troca", global_position, 0.0, 0.0, rig.duo.secs * 0.42, 1.08) # ...e a que entra
 
 
 ## Põe nas mãos as armas escolhidas no arsenal, guardando a proporção de munição.
@@ -240,7 +249,7 @@ func equip() -> void:
 			weapon = new
 			reload_left = 0.0
 			cooldown = 0.4
-			rig.set_weapon(weapon.model)
+	rig.set_weapon(weapon.model, true, guns[1 - slot].model, slot == 1)
 	ammo = bags[slot][0]
 	reserve = bags[slot][1]
 
@@ -287,7 +296,7 @@ func _mark_enemies() -> void:
 		if e.dead:
 			continue
 		var d := e.head() - cam.eye()
-		if d.length() < MARK_RANGE and d.angle_to(cam.look_dir()) < deg_to_rad(28) and Game.can_see(cam.eye(), e.head()):
+		if d.length() < MARK_RANGE and d.angle_to(cam.look_dir()) < deg_to_rad(28) and Game.can_see(cam.eye(), e.head(), true): # ela acha movimento até entre as folhas
 			e.marked = 30.0
 			n += 1
 			if e.guards_camp():
@@ -300,11 +309,11 @@ func _mark_enemies() -> void:
 
 func _call_mortar() -> void:
 	var p := Game.camera.aim_point()
-	if p.distance_to(global_position) > 85.0 or p.y > 4.0:
+	if p.distance_to(global_position) > 85.0 or p.y - Ragdoll.ground(p) > 4.0:
 		Game.say("Mire em um ponto no chão, a até 85 m.", 2.0)
 		return
 	ability_wait = info.recharge
-	p.y = 0.0
+	p.y = maxf(Ragdoll.ground(p), Relief.WATER)
 	Sfx.play("radio")
 	Game.say("Morteiro a caminho. Afastem-se do alvo!", 3.0)
 	Fx.ring(p, 6.0, Color(1.0, 0.45, 0.12, 1.0), 5.0)
@@ -336,7 +345,7 @@ func give_order() -> void:
 	if foe:
 		Game.say("Equipe: fogo no alvo!", 2.0)
 	else:
-		Fx.ring(Vector3(p.x, 0, p.z), 1.4, Color(0.95, 0.68, 0.15, 1.0), 1.6)
+		Fx.ring(Vector3(p.x, Ragdoll.ground(p), p.z), 1.4, Color(0.95, 0.68, 0.15, 1.0), 1.6)
 		Game.say("Equipe: avancem para a posição.", 2.0)
 
 

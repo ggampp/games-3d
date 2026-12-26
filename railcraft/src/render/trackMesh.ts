@@ -135,6 +135,8 @@ export class TrackView {
   };
   private arrowMat = new THREE.MeshBasicMaterial({ color: 0xf6ecd2, transparent: true, opacity: 0.92, depthWrite: false });
 
+  wires = false;
+
   rebuild(net: Network, terrain: Terrain, stops: StopData[]): void {
     this.clear();
     const ballast = new Ribbon();
@@ -152,11 +154,25 @@ export class TrackView {
 
     const sleeperMats: THREE.Matrix4[] = [];
     const beams: THREE.Matrix4[] = [];
+    const overhead: THREE.Matrix4[] = [];
     const piers: THREE.Matrix4[] = [];
     const tmp = new THREE.Matrix4();
 
     for (const seg of net.segments.values()) {
       const fr = frames(seg.path, 0, seg.length, 1.6);
+      if (this.wires) {
+        let previous: THREE.Vector3 | undefined;
+        for (const f of frames(seg.path, 0, seg.length, 12)) {
+          const base = new THREE.Vector3(f.p.x - f.n.x * 3.6, f.p.y - 0.5, f.p.z - f.n.z * 3.6);
+          const top = base.clone().add(new THREE.Vector3(0, 7.6, 0));
+          const contact = new THREE.Vector3(f.p.x, f.p.y + 6, f.p.z);
+          if (previous) overhead.push(beamMatrix(previous, contact, 0.055));
+          if (previous || seg.kind === 'ramal') {
+            overhead.push(beamMatrix(base, top, 0.21), beamMatrix(top, contact, 0.13));
+          }
+          previous = contact;
+        }
+      }
       ballast.add(fr, [
         { l: -2.75, y: -0.56, c: cBallastSide },
         { l: -1.8, y: -0.05, c: cBallastTop },
@@ -278,8 +294,9 @@ export class TrackView {
       im.receiveShadow = true;
       im.computeBoundingSphere();
       this.group.add(im);
-      this.disposables.push(geo, material);
+      this.disposables.push(im, geo, material);
     };
+    instance(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x465355 }), overhead);
     instance(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x4a382b, roughness: 0.95 }), sleeperMats);
     instance(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x6d2430, roughness: 0.55, metalness: 0.2 }), beams);
     instance(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x8f8980, roughness: 0.95 }), piers);
