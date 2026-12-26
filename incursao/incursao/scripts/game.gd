@@ -14,6 +14,8 @@ const L_NAV := 16 ## só a navegação da IA enxerga
 const L_BARRIER := 8 ## bloqueia corpos, mas não balas nem visão
 const L_PROP := 32 ## bloqueia balas, mas não corpos nem visão: toras caídas, caixa de munição
 
+const L_VEHICLE := 64 ## moto ou quadriciclo parado: só barra quem o jogador controla
+
 const EXTRACT_TIME := 25.0
 
 var phase := Phase.LOCATE
@@ -27,6 +29,12 @@ var bushes: Array[Vector3] = [] ## x, raio, z
 var covers: Array[Vector3] = [] ## x, raio, z
 var interactables: Array[Dictionary] = []
 var ammo_drops: Array[Node3D] = []
+var vehicles: Array[Vehicle] = []
+var heli: Heli ## o helicóptero em cena, se houver
+var boarding := false ## no chão, esperando a equipe embarcar
+var skip := false ## Enter pula a cena de voo
+var flying := false ## cena de voo: ninguém comanda nada
+var left_behind := 0.0 ## há quanto tempo o jogador espera sentado
 var depots: Array[Dictionary] = [] ## tambores de combustível do garimpo
 var boss: Enemy
 var following := true
@@ -50,6 +58,12 @@ func reset() -> void:
 	interactables.clear()
 	ammo_drops.clear()
 	depots.clear()
+	vehicles.clear()
+	heli = null
+	boarding = false
+	flying = false
+	skip = false
+	left_behind = 0.0
 	boss = null
 	Fx.clear_shells()
 	player = null
@@ -68,7 +82,11 @@ func say(text: String, secs := 3.5) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if player == null or phase in [Phase.ENDED, Phase.BASE] or get_tree().paused:
+	if player == null or phase == Phase.ENDED or get_tree().paused:
+		return
+	if boarding:
+		_board(delta)
+	if phase == Phase.BASE or flying:
 		return
 	elapsed += delta
 	player_shot_ago += delta
@@ -96,21 +114,92 @@ func _collect_ammo() -> void:
 
 
 func _update_extraction(delta: float) -> void:
-	if extract_left < EXTRACT_TIME:
-		world.fly_helicopter(extract_left, delta)
-	if world.hostage and not in_extraction(world.hostage):
-		if in_extraction(player) and not _waiting:
-			_waiting = true
-			say("O helicóptero só vem com o pesquisador na clareira.", 4.0)
+	if extract_left <= 0.0:
 		return
-	if in_extraction(player):
-		var before := extract_left
-		extract_left -= delta
-		if before == EXTRACT_TIME:
-			say("Helicóptero a caminho. Segurem a clareira!", 5.0)
-		if extract_left <= 0.0:
-			var saved := squad.filter(func(o: Operative) -> bool: return not o.dead and in_extraction(o)).size()
-			finish(true, ("%d de 3 operadores extraídos " % saved) + {"dados": "com os dados.", "combustivel": "depois de queimar o combustível do garimpo.", "refem": "com o pesquisador vivo.", "chefe": "depois de neutralizar o chefe."}[goal()])
+	if extract_left == EXTRACT_TIME: # o helicóptero é chamado de dentro da clareira
+		if not in_extraction(player):
+			return
+		if world.hostage and not in_extraction(world.hostage):
+			if not _waiting:
+				_waiting = true
+				say("O helicóptero só vem com o pesquisador na clareira.", 4.0)
+			return
+		say("Helicóptero a caminho. Segurem a clareira!", 5.0)
+	extract_left -= delta
+	if heli == null and extract_left < 14.0:
+		world.call_heli(maxf(1.0, extract_left))
+	if extract_left <= 0.0:
+		extract_left = 0.0
+		boarding = true
+		say("Helicóptero no chão. Embarquem pela porta lateral!", 5.0)
+
+
+## Quem precisa estar a bordo para decolar.
+func crew() -> Array:
+	var all := []
+	all.append_array(squad.filter(func(o: Operative) -> bool: return not o.dead))
+	if world.hostage and not world.hostage.dead and phase != Phase.BASE:
+		all.append(world.hostage)
+	return all
+
+
+## Com o jogador a bordo, decola quando não falta ninguém. Quem demora demais, mas está perto,
+## é puxado para dentro; quem caiu longe fica para trás.
+func _board(delta: float) -> void:
+	if not player.aboard():
+		left_behind = 0.0
+		return
+	left_behind += delta
+	var missing := crew().filter(func(s: Soldier) -> bool: return not s.aboard())
+	if left_behind > 14.0:
+		for s: Soldier in missing:
+			if s.active() and flat_dist(s.global_position, heli.global_position) < 30.0:
+				heli.take(s)
+		missing = missing.filter(func(s: Soldier) -> bool: return s.active() and not s.aboard() and s is not Operative)
+	if missing.is_empty() and crew().all(func(s: Soldier) -> bool: return s._hop <= 0.0 or not s.aboard()):
+		boarding = false
+		flying = true
+		world.take_off()
+
+
+## Fim do voo de volta.
+func extracted() -> void:
+	flying = false
+	var saved := squad.filter(func(o: Operative) -> bool: return o.aboard()).size()
+	finish(true, ("%d de 3 operadores extraídos " % saved) + {"dados": "com os dados.", "combustivel": "depois de queimar o combustível do garimpo.", "refem": "com o pesquisador vivo.", "chefe": "depois de neutralizar o chefe."}[goal()])
+
+
+## Lugar em um veículo para quem está a pé, quando o jogador dirige: a garupa dele ou outro
+## veículo por perto. Devolve [veículo, lugar] ou vazio.
+func ride_for(who: Soldier) -> Array:
+	var lead := player.mount as Vehicle
+	if lead == null:
+		return []
+	var walkers: Array = crew().filter(func(s: Soldier) -> bool: return s != player and s.active() and s.mount == null and s._hop <= 0.0 and (s is Operative or (s as Hostage).free_))
+	walkers.sort_custom(func(a: Soldier, b: Soldier) -> bool: # quem não dirige escolhe primeiro
+		if (a is Hostage) != (b is Hostage):
+			return a is Hostage
+		return flat_dist(a.global_position, lead.global_position) < flat_dist(b.global_position, lead.global_position))
+	var spots := []
+	if lead.free_seat() > 0:
+		spots.append([lead, lead.free_seat()])
+	for v in vehicles:
+		if v != lead and flat_dist(v.global_position, lead.global_position) < 30.0:
+			if v.driver() == null:
+				spots.append([v, 0])
+			elif v.free_seat() > 0:
+				spots.append([v, v.free_seat()])
+	for s: Soldier in walkers:
+		var mine := []
+		for x: Array in spots:
+			if x[1] == 0 and s is Hostage or flat_dist(x[0].global_position, s.global_position) > 22.0:
+				continue
+			mine = x
+			break
+		spots.erase(mine)
+		if s == who:
+			return mine
+	return []
 
 
 func in_extraction(o: Soldier) -> bool:
@@ -130,7 +219,7 @@ func objective_text() -> String:
 	match phase:
 		Phase.LOCATE: return "Localize o acampamento inimigo"
 		Phase.DATA: return Missions.goal_text(goal(), depots_left())
-		Phase.EXTRACT: return "Chegue à clareira de extração"
+		Phase.EXTRACT: return "Embarque no helicóptero" if boarding else "Chegue à clareira de extração"
 		Phase.RANGE: return "Campo de tiro"
 		Phase.BASE: return "Base Harpia"
 	return ""
@@ -150,7 +239,7 @@ func objective_pos() -> Vector3:
 					return near
 				"chefe": return boss.global_position if boss and (boss.marked > 0.0 or boss.state == Enemy.State.COMBAT) else World.CAMP
 			return World.DATA_POS
-		Phase.EXTRACT: return World.EXTRACTION
+		Phase.EXTRACT: return heli.door() if boarding else World.EXTRACTION
 	return World.CAMP
 
 
@@ -285,9 +374,11 @@ func on_nav(pos: Vector3) -> Vector3:
 
 
 func switch_to(op: Operative) -> void:
-	if op == player or op.downed or op.dead:
+	if op == player or op.downed or op.dead or flying:
 		return
 	player = op
+	if op.mount is Vehicle and op.seat != 0: # quem o jogador controla sempre dirige
+		(op.mount as Vehicle).swap()
 	op.on_control()
 
 

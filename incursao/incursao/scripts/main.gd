@@ -5,6 +5,7 @@ enum Screen { TITLE, PLAY, PAUSE, END, ARSENAL, MAP, LOADING }
 
 static var skip_title := false
 static var mode := "base" ## "base", "missao" ou "campo", o campo de tiro
+static var air := false ## a missão começa com a chegada de helicóptero; os testes ligam se quiserem
 static var mission := 0 ## qual de Missions.LIST
 
 var screen := Screen.TITLE
@@ -14,6 +15,8 @@ var pick := 1 ## personagem mostrado no arsenal
 var pick_slot := 0 ## 0 arma principal, 1 secundária
 var _from := Screen.TITLE ## tela que abriu o arsenal
 var stage: Stage ## personagem em 3D do arsenal; criado na primeira vez
+const END_SECS := 5.0 ## tempo da tela de resultado antes de voltar à base
+var end_left := END_SECS
 var _spin := false ## arrastando o mouse para girar o personagem
 
 
@@ -73,13 +76,20 @@ func _ready() -> void:
 	hud.main = self
 	layer.add_child(hud)
 	Game.ended.connect(_on_ended)
+	Base.returning = false
+	if mode == "missao" and air:
+		world.insertion()
 	if skip_title:
 		play()
 	else:
 		get_tree().paused = true
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if screen == Screen.END and not auto:
+		end_left -= delta
+		if end_left <= 0.0:
+			home()
 	if not _to_split.is_empty(): # separa carregador e ferrolho aos poucos, para a primeira recarga não engasgar
 		Reload.split(_to_split.pop_back())
 	_show_stage()
@@ -116,7 +126,8 @@ func play() -> void:
 func _on_ended(won: bool, _reason: String) -> void:
 	if won and not auto:
 		Missions.done(mission, Game.elapsed)
-	await get_tree().create_timer(1.5).timeout
+	if not won: # a queda ainda se vê por um instante; na vitória, o voo já foi a despedida
+		await get_tree().create_timer(1.5).timeout
 	screen = Screen.END
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -157,7 +168,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_tree().quit()
 		Screen.END:
 			if event.is_action_pressed("confirm"):
-				go("base")
+				home()
 			elif event.is_action_pressed("reload"):
 				_restart()
 		Screen.MAP:
@@ -165,6 +176,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		Screen.PLAY:
 			if event.is_action_pressed("pause"):
 				_pause()
+			if Game.flying:
+				Game.skip = Game.skip or event.is_action_pressed("confirm")
+				return
 			if mode == "campo":
 				_range_input(event)
 			if event.is_action_pressed("swap") and Game.player.active() and mode != "base":
@@ -201,6 +215,8 @@ func _range_input(event: InputEvent) -> void:
 func go(where: String) -> void:
 	mode = where
 	skip_title = true
+	if where != "missao":
+		air = false
 	screen = Screen.LOADING
 	for i in 3: # dá tempo de a tela aparecer
 		await get_tree().process_frame
@@ -240,7 +256,17 @@ func _map_input(event: InputEvent) -> void:
 
 func launch() -> void:
 	Sfx.play("radio", -4.0)
-	go("missao")
+	air = true
+	play()
+	(Game.world as Base).call_up()
+
+
+## Da tela de resultado direto para a base, ao lado do helicóptero.
+func home() -> void:
+	if screen == Screen.LOADING:
+		return
+	Base.returning = Game.victory
+	go("base")
 
 
 func _open_arsenal() -> void:

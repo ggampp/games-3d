@@ -1,0 +1,404 @@
+extends Node
+## Motos, quadriciclos e helicóptero. Regras: godot --headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- guiar|voo|resgate|patio
+## Fotos: godot --path . res://tests/veiculos.tscn -- fotos   Salva res://shots/veiculos.png e voo.png.
+
+var fails := 0
+var main: Node
+
+
+func _ready() -> void:
+	seed(3)
+	Missions.file = "user://progresso_teste.cfg"
+	Arsenal.file = "user://arsenal_teste.cfg"
+	var part: String = (OS.get_cmdline_user_args() + PackedStringArray(["guiar"]))[0]
+	await call("_" + part)
+	print("RESULTADO: %d falha(s)" % fails)
+	get_tree().quit(1 if fails else 0)
+
+
+func start(where: String, air := false, mission := 0) -> void:
+	if main:
+		main.queue_free()
+		await get_tree().process_frame
+		await get_tree().process_frame
+	var script: GDScript = load("res://scripts/main.gd")
+	script.set("mode", where)
+	script.set("mission", mission)
+	script.set("air", air)
+	script.set("skip_title", true)
+	main = load("res://scenes/main.tscn").instantiate()
+	main.auto = where == "missao"
+	add_child(main)
+	main.play()
+	await wait(0.3)
+
+
+func wait(secs: float) -> void:
+	for i in int(secs * 60.0):
+		await get_tree().physics_frame
+
+
+func check(what: String, ok: bool, extra: Variant = "") -> void:
+	print("%s  %s %s" % ["ok   " if ok else "FALHA", what, extra])
+	fails += 0 if ok else 1
+
+
+func press(action: String, secs: float) -> void:
+	Input.action_press(action)
+	await wait(secs)
+	Input.action_release(action)
+
+
+func remove_enemies() -> void:
+	for e in Game.enemies:
+		e.queue_free()
+	Game.enemies.clear()
+
+
+## Leva o veículo do jogador por uma lista de pontos, só com as teclas.
+func steer(to: Array, limit: float) -> float:
+	var v := Game.player.mount as Vehicle
+	var top := 0.0
+	var i := 0
+	var t := 0.0
+	while i < to.size() and t < limit and v.driver() == Game.player:
+		var d: Vector3 = to[i] - v.global_position
+		if Vector2(d.x, d.z).length() < 2.6:
+			i += 1
+			continue
+		var off := wrapf(atan2(-d.x, -d.z) - v._yaw, -PI, PI)
+		Input.action_release("left")
+		Input.action_release("right")
+		if absf(off) > 0.05:
+			Input.action_press("left" if off > 0.0 else "right", clampf(absf(off) * 2.2, 0.2, 1.0))
+		var want := lerpf(v.spec.top, 2.5, smoothstep(0.15, 0.9, absf(off)))
+		if v.speed < want:
+			Input.action_release("back")
+			Input.action_press("forward")
+		else:
+			Input.action_release("forward")
+			if v.speed > want + 2.0:
+				Input.action_press("back")
+			else:
+				Input.action_release("back")
+		top = maxf(top, v.speed)
+		t += 1.0 / 60.0
+		await get_tree().physics_frame
+	for a: String in ["forward", "back", "left", "right"]:
+		Input.action_release(a)
+	return top if i == to.size() else -1.0
+
+
+# --- regras ------------------------------------------------------------------------------
+
+func _guiar() -> void:
+	await start("missao")
+	remove_enemies()
+	check("quatro veículos no mapa, em lugar livre", Game.vehicles.size() == 4 and Game.vehicles.all(func(v: Vehicle) -> bool: return _clear_spot(v)), Game.vehicles.map(func(v: Vehicle) -> Array: return [v.kind, _clear_spot(v)]))
+	var quad := Game.vehicles[0]
+	var bike := Game.vehicles[1]
+	var lead := Game.player
+	lead.global_position = quad.global_position + Vector3(1.4, 0.1, 0)
+	await wait(0.4)
+	check("perto do quadriciclo aparece a opção de subir", lead.interact.get("label", "") == "Subir no quadriciclo", lead.interact)
+	await press("interact", 0.4)
+	check("E sobe e assume o guidão", quad.driver() == lead and lead.mount == quad)
+	await wait(6.0)
+	check("um companheiro sobe na garupa e o outro liga a moto", Game.squad.all(func(o: Operative) -> bool: return o.mount is Vehicle) and quad.seats[1] != null and bike.driver() != null, Game.squad.map(func(o: Operative) -> String: return (o.mount as Vehicle).kind if o.mount else "a pé"))
+	var noise := [0.0]
+	var line: Array = World.PATHS[0].slice(1, 6).map(func(p: Vector2) -> Vector3: return Vector3(p.x, 0, p.y))
+	var top := await steer(line, 30.0)
+	check("o quadriciclo segue o rastro até a ponte", top > 7.0, [top, quad.global_position])
+	await wait(3.0)
+	check("a moto vem atrás, pelo mesmo rastro", Game.flat_dist(bike.global_position, quad.global_position) < 9.0, Game.flat_dist(bike.global_position, quad.global_position))
+	check("quem está em cima fica no banco", Game.flat_dist(lead.global_position, quad.global_position) < 0.7 and absf(lead.global_position.y - quad.global_position.y) < 0.3)
+	# ponte e margem
+	top = await steer([Vector3(World.BRIDGE_X, 0, 19), Vector3(World.BRIDGE_X, 0, 10), Vector3(World.BRIDGE_X, 0, -1)], 14.0)
+	check("atravessa a ponte sem cair nem prender", top > 0.0 and quad.global_position.z < 2.5 and quad.global_position.y > -0.3, quad.global_position)
+	await wait(4.0)
+	check("a moto do companheiro também atravessa", bike.global_position.z < 6.0 and bike.global_position.y > -0.3, bike.global_position)
+	quad.global_position = Vector3(World.BRIDGE_X - 14.0, 0, 0)
+	quad._yaw = PI
+	quad.speed = 0.0
+	quad._settle(true)
+	await press("forward", 4.0)
+	check("na água funda o motor não entra", Relief.at(quad.global_position.x, quad.global_position.z) > Relief.WATER - 0.35 and quad.global_position.z < 10.0, quad.global_position)
+	# trocar de personagem e descer
+	var pal: Operative = quad.seats[1]
+	Game.switch_to(pal)
+	await wait(0.8)
+	check("assumir a garupa passa o guidão para ela", quad.driver() == pal and quad.seats[1] == lead)
+	await press("interact", 0.1)
+	await wait(4.0)
+	check("E desce, e a equipe desce junto", Game.squad.all(func(o: Operative) -> bool: return o.mount == null) and quad.driver() == null and absf(quad.speed) < 0.1, Game.squad.map(func(o: Operative) -> bool: return o.mount == null))
+	check("ninguém desce dentro de uma árvore ou debaixo da terra", Game.squad.all(func(o: Operative) -> bool: return absf(o.global_position.y - Vehicle.height(o.global_position)) < 0.35), Game.squad.map(func(o: Operative) -> float: return o.global_position.y - Vehicle.height(o.global_position)))
+	await wait(1.0)
+	var was := pal.global_position
+	await press("forward", 1.0)
+	check("a pé, anda normalmente", pal.global_position.distance_to(was) > 1.5, pal.global_position.distance_to(was))
+	# bater em árvore
+	bike.mount(pal, 0)
+	await wait(0.7)
+	var tree: Dictionary = {}
+	for r: Dictionary in Game.world.breaks.recs:
+		if r.kind == "arvore" and Game.world.path_dist(Vector2(r.pos.x, r.pos.z)) > 2.4 and Game.world.path_dist(Vector2(r.pos.x, r.pos.z)) < 4.0 and r.pos.z > 25.0:
+			tree = r
+			break
+	bike.global_position = Relief.on(tree.pos + Vector3(0, 0, 6.0))
+	bike._yaw = 0.0
+	bike._settle(true)
+	bike.speed = 11.0
+	var hp := pal.hp
+	await press("forward", 1.0)
+	check("a árvore para a moto e machuca quem dirige", bike.global_position.z > tree.pos.z and absf(bike.speed) < 4.0 and pal.hp < hp, [bike.global_position.z - tree.pos.z, bike.speed, pal.hp - hp])
+	# atropelar
+	bike.global_position = Relief.on(Vector3(World.PATHS[0][1].x, 0, World.PATHS[0][1].y))
+	bike._yaw = 0.0
+	bike._settle(true)
+	bike.speed = 0.0
+	var e := Game.world.spawn_enemy(bike.global_position + Vector3(0, 0, -5), [bike.global_position + Vector3(0, 0, -5)] as Array[Vector3])
+	e.rotation.y = 0.0
+	await wait(0.2)
+	bike.speed = 10.0
+	await press("forward", 0.7)
+	check("atropelar derruba o inimigo", e.dead, e.hp)
+	# barulho
+	var far := Game.world.spawn_enemy(Relief.on(bike.global_position + Vector3(12, 0, 14)), [bike.global_position + Vector3(12, 0, 14)] as Array[Vector3])
+	far.rotation.y = PI
+	await press("forward", 1.5)
+	check("o motor chama a atenção de longe", far.state != Enemy.State.PATROL, far.state)
+	far.queue_free()
+	Game.enemies.clear()
+	# cair em cima da moto
+	bike.speed = 6.0
+	pal.hurt(9999.0, bike.global_position + Vector3(0, 0, -5))
+	await wait(2.0)
+	check("quem cai da moto fica no chão, e o comando passa a outro", pal.downed and pal.mount == null and Game.player != pal and absf(pal.global_position.y - Vehicle.height(pal.global_position)) < 0.3, pal.global_position.y - Vehicle.height(pal.global_position))
+
+
+func _clear_spot(v: Vehicle) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = BoxShape3D.new()
+	q.shape.size = Vector3(0.9, 0.7, 2.0)
+	q.transform = Transform3D(Basis(Vector3.UP, v._yaw), v.global_position + Vector3.UP * 0.75)
+	q.collision_mask = Game.L_WORLD | Game.L_BARRIER
+	return v.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+func _voo() -> void:
+	# chegada
+	await start("missao", true)
+	check("a missão começa em voo, com os três sentados", Game.flying and Game.squad.all(func(o: Operative) -> bool: return o.aboard()) and Game.heli.global_position.y > 15.0, Game.heli.global_position)
+	await wait(14.0)
+	check("pousa, todos descem e o comando volta", not Game.flying and Game.squad.all(func(o: Operative) -> bool: return o.mount == null and Game.flat_dist(o.global_position, World.START) < 9.0), [Game.flying, Game.squad.map(func(o: Operative) -> Vector3: return o.global_position)])
+	check("ninguém percebeu a chegada", not Game.alarm and Game.enemies.all(func(e: Enemy) -> bool: return e.state != Enemy.State.COMBAT))
+	await wait(14.0)
+	check("o helicóptero vai embora", not is_instance_valid(Game.heli))
+	# volta
+	remove_enemies()
+	Game.phase = Game.Phase.EXTRACT
+	Game.following = true
+	for k in 3:
+		Game.squad[k].global_position = Relief.on(World.EXTRACTION + Vector3(-6 + k * 2.0, 0, 7.0), 0.1)
+		Game.squad[k].hold_pos = Vector3.INF
+	Game.vehicles[0].global_position = World.EXTRACTION + Vector3(20, 0, 0)
+	await wait(Game.EXTRACT_TIME + 0.5)
+	check("depois de 25 s ele está no chão da clareira", Game.boarding and Game.heli.on_ground() and absf(Game.heli.global_position.y) < 0.1, Game.heli.global_position)
+	check("sem embarcar, a missão não acaba", Game.phase == Game.Phase.EXTRACT)
+	await wait(9.0)
+	check("os companheiros embarcam sozinhos", Game.squad.filter(func(o: Operative) -> bool: return o.aboard()).size() == 2, Game.squad.map(func(o: Operative) -> Vector3: return o.global_position - Game.heli.door()))
+	check("ele espera o jogador", not Game.flying)
+	Game.player.global_position = Game.heli.door() + Vector3(-0.8, 0.1, 0)
+	await wait(0.3)
+	check("na porta aparece a opção de embarcar", Game.player.interact.get("label", "") == "Embarcar no helicóptero", Game.player.interact)
+	await press("interact", 0.4)
+	await wait(1.5)
+	check("com todos a bordo, decola", Game.flying and Game.player.aboard())
+	await wait(8.0)
+	check("a missão termina no ar, com os três", Game.phase == Game.Phase.ENDED and Game.victory and Game.end_text.begins_with("3 de 3"), Game.end_text)
+
+
+## O pesquisador também embarca.
+func _resgate() -> void:
+	await start("missao", false, 2)
+	remove_enemies()
+	Game.world.hostage.release()
+	for s: Soldier in Game.squad + [Game.world.hostage]:
+		s.global_position = Relief.on(World.EXTRACTION + Vector3(randf_range(-3, 3), 0, 6.5), 0.1)
+	await wait(Game.EXTRACT_TIME + 0.4)
+	Game.heli.take(Game.player)
+	await wait(12.0)
+	check("o pesquisador embarca junto", Game.world.hostage.aboard() and (Game.flying or Game.victory), [Game.flying, Game.squad.map(func(o: Operative) -> Array: return [o.id, o.aboard(), o.downed, o.global_position - Game.heli.door(), o.velocity, o._hop])])
+
+
+## No pátio da base: anda dentro da cerca, não atravessa ninguém e desce para embarcar.
+func _patio() -> void:
+	await start("base")
+	var bike: Vehicle = Game.vehicles[1]
+	Game.player.global_position = bike.global_position + Vector3(-1.2, 0.05, 0)
+	await wait(0.3)
+	await press("interact", 0.4)
+	await wait(0.6)
+	var was := bike.global_position
+	await press("forward", 1.5)
+	check("a moto anda no pátio", Game.flat_dist(bike.global_position, was) > 3.0 and absf(bike.global_position.y) < 0.05, bike.global_position)
+	for i in 8:
+		Input.action_press("forward")
+		await press("left" if i % 2 else "right", 1.2)
+	Input.action_release("forward")
+	check("a cerca segura", Vector2(bike.global_position.x, bike.global_position.z).length() < Base.R, bike.global_position)
+	(Game.world as Base).call_up()
+	await wait(8.0)
+	check("os outros dois embarcam", Game.squad.filter(func(o: Operative) -> bool: return o.aboard()).size() == 2)
+	bike.speed = 0.0
+	await press("interact", 0.1)
+	await wait(1.0)
+	check("desce com E no pátio", Game.player.mount == null and absf(Game.player.global_position.y) < 0.1, Game.player.global_position)
+
+
+# --- fotos ----------------------------------------------------------------------------------
+
+func _fotos() -> void:
+	await start("base")
+	var cam := Camera3D.new()
+	cam.fov = 34
+	add_child(cam)
+	var sheet := Image.create(1920, 1620, false, Image.FORMAT_RGB8)
+	var n := 0
+	var kinds := ["moto", "quadri", "moto_velha", "moto_carga", "quadri_areia"]
+	for k: String in kinds:
+		var v := Game.world.park(k, Vector3(2.0, 0, 3.0), 0.0)
+		var who: Array = [Game.squad[1], Game.squad[0]] if n % 2 == 0 else [Game.squad[2], Game.squad[1]]
+		Game.switch_to(who[0])
+		for i in v.seats.size():
+			v.mount(who[i], i)
+		await wait(1.2)
+		for a in 2:
+			cam.look_at_from_position(v.global_position + [Vector3(4.4, 1.5, -1.6), Vector3(-2.6, 1.9, -3.8)][a], v.global_position + Vector3(0, 0.85, 0.1))
+			cam.make_current()
+			await wait(0.2)
+			var at := n * 2 + a
+			sheet.blit_rect(await _snap(640, 540), Rect2i(0, 0, 640, 540), Vector2i(at % 3 * 640, at / 3 * 540) if at < 9 else Vector2i(9999, 0))
+		for i in range(v.seats.size() - 1, -1, -1):
+			v.leave(who[i])
+		await wait(0.7)
+		Game.vehicles.erase(v)
+		v.queue_free()
+		n += 1
+	sheet.save_png("res://shots/veiculos.png")
+	Engine.max_fps = 0
+
+
+## Dirigindo no rastro: a vista de quem joga, de fora, e o tempo por quadro. `-- estrada 3` é a missão 3.
+func _estrada() -> void:
+	var mission := int((OS.get_cmdline_user_args() + PackedStringArray(["", "1"]))[1]) - 1
+	await start("missao", false, mission)
+	for e in Game.enemies:
+		e.process_mode = Node.PROCESS_MODE_DISABLED
+	var line: Array = World.PATHS[0].slice(1, 6).map(func(p: Vector2) -> Vector3: return Vector3(p.x, 0, p.y))
+	Game.vehicles[1].mount(Game.player, 0)
+	await wait(6.5)
+	var sheet := Image.create(1920, 1080, false, Image.FORMAT_RGB8)
+	sheet.blit_rect(await _snap(960, 540), Rect2i(0, 0, 960, 540), Vector2i.ZERO)
+	steer(line, 20.0)
+	await wait(2.6)
+	sheet.blit_rect(await _snap(960, 540), Rect2i(0, 0, 960, 540), Vector2i(960, 0))
+	var cam := Camera3D.new()
+	cam.fov = 50
+	add_child(cam)
+	Engine.max_fps = 0
+	var v := Game.player.mount as Vehicle
+	var worst := 0
+	var t := Time.get_ticks_usec()
+	for i in 200:
+		var was := Time.get_ticks_usec()
+		await get_tree().process_frame
+		worst = maxi(worst, Time.get_ticks_usec() - was)
+	print("missão %d, dirigindo a %d km/h: %.1f ms por quadro, pior %.1f" % [mission + 1, v.speed * 3.6, (Time.get_ticks_usec() - t) / 200e3, worst / 1e3])
+	Engine.max_fps = 60
+	cam.make_current()
+	cam.look_at_from_position(v.global_position + v.forward() * 6.0 + Vector3(1.6, 1.5, 0), v.global_position + Vector3.UP * 0.9)
+	await wait(0.12)
+	sheet.blit_rect(await _snap(960, 540), Rect2i(0, 0, 960, 540), Vector2i(0, 540))
+	await wait(1.2)
+	var w := Game.vehicles[0]
+	cam.look_at_from_position(w.global_position + w.forward().cross(Vector3.UP) * 3.6 + w.forward() * 2.0 + Vector3.UP * 1.6, w.global_position + Vector3.UP * 0.9)
+	await wait(0.1)
+	sheet.blit_rect(await _snap(960, 540), Rect2i(0, 0, 960, 540), Vector2i(960, 540))
+	sheet.save_png("res://shots/estrada_%d.png" % (mission + 1))
+
+
+## Bancos da cabine de perto, no pátio da base.
+func _cabine() -> void:
+	await start("base")
+	for o in Game.squad:
+		Game.heli.take(o)
+	await wait(1.5)
+	main.hud.visible = false
+	var cam := Camera3D.new()
+	cam.fov = 50
+	Game.heli.add_child(cam)
+	cam.make_current()
+	var sheet := Image.create(1920, 540, false, Image.FORMAT_RGB8)
+	var from := [Vector3(-3.7, 2.75, -3.9), Vector3(-2.2, 2.4, -2.6), Vector3(-2.0, 2.6, -1.0)]
+	for i in 3:
+		cam.position = from[i]
+		cam.transform = Transform3D(Basis.IDENTITY, from[i]).looking_at(Vector3(0.1, 2.2, -1.95), Vector3.UP)
+		await wait(0.3)
+		sheet.blit_rect(await _snap(640, 540), Rect2i(0, 0, 640, 540), Vector2i(i * 640, 0))
+	sheet.save_png("res://shots/cabine.png")
+
+
+## Os voos quadro a quadro: chegada, espera na clareira, embarque e decolagem; e a partida da base.
+func _cena() -> void:
+	var sheet := Image.create(1920, 1440, false, Image.FORMAT_RGB8)
+	var shots := [0]
+	var put := func() -> void:
+		sheet.blit_rect(await _snap(640, 360), Rect2i(0, 0, 640, 360), Vector2i(shots[0] % 3 * 640, shots[0] / 3 * 360))
+		Engine.max_fps = 0
+		var t := Time.get_ticks_usec()
+		for i in 25:
+			await get_tree().process_frame
+		print("quadro %d: %.1f ms" % [shots[0] + 1, (Time.get_ticks_usec() - t) / 25e3])
+		Engine.max_fps = 60
+		shots[0] += 1
+	var mission := int((OS.get_cmdline_user_args() + PackedStringArray(["", "1"]))[1]) - 1
+	await start("missao", true, mission)
+	for t: float in [1.2, 2.4, 3.2, 3.0, 3.2]:
+		await wait(t)
+		await put.call()
+	await wait(1.8)
+	await put.call()
+	remove_enemies()
+	Game.phase = Game.Phase.EXTRACT
+	for k in 3:
+		Game.squad[k].global_position = Relief.on(World.EXTRACTION + Vector3(-7 * World.lay.flip, 0, 6.0 + k), 0.1)
+	Game.extract_left = 13.0
+	await wait(6.5)
+	var d := World.EXTRACTION - Game.player.global_position
+	Game.camera.yaw = atan2(-d.x, -d.z)
+	Game.camera.pitch = 0.12
+	await wait(2.0)
+	await put.call()
+	await wait(7.0)
+	await put.call()
+	Game.camera.pitch = -0.05
+	await wait(3.0)
+	await put.call()
+	Game.heli.take(Game.player)
+	await wait(3.4)
+	await put.call()
+	await wait(2.6)
+	await put.call()
+	await wait(2.0)
+	await put.call()
+	sheet.save_png("res://shots/voo_%d.png" % (mission + 1))
+
+
+func _snap(w: int, h: int) -> Image:
+	await RenderingServer.frame_post_draw
+	var im := get_viewport().get_texture().get_image()
+	im.convert(Image.FORMAT_RGB8)
+	var k := maxf(float(w) / im.get_width(), float(h) / im.get_height())
+	im.resize(ceili(im.get_width() * k), ceili(im.get_height() * k), Image.INTERPOLATE_LANCZOS)
+	return im.get_region(Rect2i((im.get_width() - w) / 2, (im.get_height() - h) / 2, w, h))

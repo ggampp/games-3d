@@ -88,6 +88,8 @@ var reload: Reload
 var _trigger := -1.0
 var _fist := -1.0 ## mão esquerda: 0 na arma, 1 livre e fechada
 var _parts := {}
+var ride := {} ## sentado: onde vão quadril, pés e mãos (ver Vehicle.pose e Heli.pose)
+var _snap_len := 0.9 ## segundos para passar de uma pose guardada à atual
 # medidas tiradas do esqueleto, em metros
 var pivot := 0.93
 var ankle_h := 0.11
@@ -473,10 +475,14 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 	if rag: # reanimado: passa pelo joelho no chão antes de ficar em pé
 		_save_pose()
 		_snap_t = 1.0
+		_snap_len = 0.9
 		rise_t = 1.0
 		rag = null
 		crouch_t = 1.0
 		kneel_t = 1.0
+	if ride:
+		_sit(delta)
+		return
 	rise_t = move_toward(rise_t, 0.0, delta / 1.3)
 	if rise_t > 0.35:
 		crouch = true
@@ -729,9 +735,101 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 	var left := _pose_arm(0, joint[0], loose, loose_f, loose_p, Vector3(-0.25, -0.15, 1.0).lerp(elbow, maxf(hold, guide)))
 	_joints = PackedVector3Array([tt * shoulders[0], tt * shoulders[1], legs[0], legs[3], head_gear.transform * _crown(), left[0], right[0], left[1], right[1], legs[1], legs[4], legs[2], legs[5]])
 	if _snap_t > 0.0:
-		_snap_t = maxf(0.0, _snap_t - delta / 0.9)
+		_snap_t = maxf(0.0, _snap_t - delta / _snap_len)
 		_mix_pose(smoothstep(0.0, 1.0, 1.0 - _snap_t))
 	duo.settle()
+
+
+# --- sentado --------------------------------------------------------------------------
+
+## Passa a ficar sentado como `how` descreve: `hip` (meio dos quadris), `feet` e `hands` (tornozelos
+## e manoplas, esquerda e direita), `bend` (tronco para a frente) e `style`: guiao, garupa ou banco.
+func sit(how: Dictionary) -> void:
+	if rag == null and _clock > 0.0:
+		_save_pose()
+		_snap_t = 1.0
+		_snap_len = 0.45
+	reload.stop()
+	duo.finish()
+	ride = how
+	_close_hands(false)
+
+
+func stand() -> void:
+	if rag == null:
+		_save_pose()
+		_snap_t = 1.0
+		_snap_len = 0.45
+	ride = {}
+	_clock = 0.0 # os pés se plantam de novo onde ele descer
+	aim_t = 0.0
+	_close_hands(reach > 0.4)
+
+
+## Arma comprida atravessada nas costas, por fora da mochila.
+func _slung() -> Transform3D:
+	return torso.transform * Transform3D(Carry._aim(Vector3(-0.55, -0.83, 0.05), Vector3(-0.4, 0.2, 1.0)), Vector3(0.10, 0.44, 0.17 + 1.15 * float(PACK.get(kind, 0.0))))
+
+
+func _sit(delta: float) -> void:
+	_clock += delta
+	_spring(delta)
+	var bank: bool = ride.style == "banco"
+	var seat := (ride.hip as Vector3) - (hips[0] + hips[1]) * 0.5
+	var breath := sin(_clock * 1.7) * 0.006
+	torso.transform = Transform3D(Basis.from_euler(Vector3(-float(ride.bend) - breath, 0, 0)), seat)
+	var tt := torso.transform
+	_gaze = _gaze.lerp(gaze, 1.0 - exp(-delta * 5.5))
+	var pelvis := Transform3D(Basis(Vector3.RIGHT, 0.10), seat)
+	_pose_trunk(pelvis, 0.02, 0.0, 0.0)
+	var legs := PackedVector3Array()
+	for i in 2:
+		var s := -1.0 if i == 0 else 1.0
+		var hip := pelvis * hips[i]
+		var pole := Vector3(s * (0.30 if bank else 0.55), 0.7, -1.0)
+		var k := _joint(hip, ride.feet[i], len_leg[0], len_leg[1], pole)
+		var ankle: Vector3 = k + ((ride.feet[i] as Vector3) - k).limit_length(len_leg[1])
+		_pose_leg(i, hip, k, ankle, pole, Basis(Vector3.UP, -s * 0.16))
+		legs.append_array([hip, k, ankle])
+	var joint := [tt * shoulders[0], tt * shoulders[1]]
+	var arms := []
+	var longer := gun.visible and not duo.side if duo.on else gun.visible # a principal está nas mãos
+	if bank and longer and reach < 0.4: # arma em pé entre os joelhos, cano para baixo
+		var g := Transform3D(Basis.from_euler(Vector3(-1.12, 0.30, 0.0)), (ride.hip as Vector3) + Vector3(0.10, 0.27, -0.30))
+		gun.transform = g
+		arms.append(_pose_arm(0, joint[0], g * foregrip - g.basis * Vector3(0.75, 0.15, -0.65).normalized() * 0.085 - g.basis * Vector3(0.1, 1, 0).normalized() * 0.028, g.basis * Vector3(0.75, 0.15, -0.65).normalized(), g.basis * Vector3(0.1, 1, 0).normalized(), Vector3(-0.8, -0.7, 0.3)))
+		arms.append(_pose_arm(1, joint[1], g * _wrist_in_gun(false), g.basis * grip_fingers(false), g.basis * GRIP_P.normalized(), Vector3(0.8, -0.6, 0.6)))
+	else:
+		if duo.on:
+			gun.transform = _slung() if not duo.side else duo.stowed(true)
+		else:
+			gun.transform = _slung()
+		for i in 2:
+			var s := -1.0 if i == 0 else 1.0
+			var hand: Vector3
+			var fingers := Vector3(0, -0.42, -0.91)
+			var palm := Vector3(0, -0.91, 0.42)
+			var out := Vector3(s * 1.0, -0.25, 0.55)
+			match ride.style:
+				"guiao": hand = ride.hands[i]
+				"garupa":
+					hand = ride.hands[i]
+					fingers = Vector3(-s * 0.45, -0.15, -0.88).normalized()
+					palm = Vector3(-s, 0.0, 0.0)
+				_: # mãos nas coxas
+					hand = (legs[i * 3] as Vector3).lerp(legs[i * 3 + 1], 0.72) + Vector3(0, 0.10, 0)
+					fingers = Vector3(-s * 0.35, -0.12, -0.93).normalized()
+					palm = Vector3(0, -1, 0)
+			arms.append(_pose_arm(i, joint[i], hand - fingers * 0.085 - palm * 0.028, fingers, palm, out))
+		_trigger_finger(1.0)
+		_free_hand(0.0)
+	_joints = PackedVector3Array([joint[0], joint[1], legs[0], legs[3], head_gear.transform * _crown(), arms[0][0], arms[1][0], arms[0][1], arms[1][1], legs[1], legs[4], legs[2], legs[5]])
+	if _snap_t > 0.0:
+		_snap_t = maxf(0.0, _snap_t - delta / _snap_len)
+		_mix_pose(smoothstep(0.0, 1.0, 1.0 - _snap_t))
+	duo.settle()
+	if duo.on and duo.side: # a principal, que pende do peito, vai para as costas
+		duo.mesh.transform = _slung()
 
 
 # --- queda e reanimação --------------------------------------------------------------

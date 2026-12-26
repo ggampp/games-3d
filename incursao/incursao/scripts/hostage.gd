@@ -39,6 +39,14 @@ func release() -> void:
 func _physics_process(delta: float) -> void:
 	_tick(delta)
 	_icon.visible = active() and free_ and Game.phase != Game.Phase.ENDED
+	if active() and _carried(delta):
+		if mount is Vehicle and _hop <= 0.0 and Game.player.mount is not Vehicle and absf((mount as Vehicle).speed) < 1.5:
+			(mount as Vehicle).leave(self)
+		_animate(delta)
+		return
+	if active() and free_ and Game.phase != Game.Phase.ENDED and Soldier.embark(self, delta, 5.6):
+		_animate(delta)
+		return
 	if not active() or not free_ or Game.phase == Game.Phase.ENDED:
 		_move(Vector3.ZERO, 0.0, delta)
 		_animate(delta)
@@ -57,10 +65,12 @@ func _physics_process(delta: float) -> void:
 
 
 func hurt(amount: float, _from: Vector3) -> void:
-	if not active() or Game.phase == Game.Phase.ENDED:
+	if not active() or aboard() or Game.flying or Game.phase == Game.Phase.ENDED:
 		return
 	hp -= amount * 0.5
 	if hp <= 0.0:
+		if mount is Vehicle:
+			(mount as Vehicle).leave(self, true)
 		dead = true
 		_col.set_deferred("disabled", true)
 		Game.finish(false, "O pesquisador morreu.")

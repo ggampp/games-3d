@@ -142,7 +142,7 @@ func _look(dt: float) -> void:
 	var best_rate := 0.0
 	var fov := 0.05 if state == State.COMBAT else 0.45 # cosseno do meio-ângulo
 	for o in Game.squad:
-		if not o.active():
+		if not o.active() or o.aboard():
 			continue
 		var d := o.global_position - global_position
 		var dist := d.length()

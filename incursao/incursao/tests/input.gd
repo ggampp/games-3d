@@ -18,7 +18,7 @@ func _ready() -> void:
 	tap(KEY_1)
 	tap(KEY_A)
 	await wait(0.2)
-	fails += check("1 e A dão a Uzi à Batedora", Game.squad[0].weapon.model == "uzi")
+	fails += check("1 e A dão à Batedora a última arma da lista", Game.squad[0].weapon.model == Arsenal.options("batedora")[-1])
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true

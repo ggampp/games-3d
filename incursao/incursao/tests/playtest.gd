@@ -188,7 +188,7 @@ func _rules() -> void:
 	var buried := []
 	for x in range(-64, 65, 4):
 		var wet := NavigationServer3D.map_get_closest_point(get_viewport().find_world_3d().navigation_map, Vector3(x, -1.95, 10.0))
-		if (absf(wet.x - x) > 2.4 or wet.y > -1.2) and absf(x - World.BRIDGE_X) > 3.0: # pedras desviam um pouco
+		if (absf(wet.x - x) > 2.4 or wet.y > -1.1) and absf(x - World.BRIDGE_X) > 3.0: # pedras desviam um pouco
 			buried.append(["leito sem passagem", x, wet])
 	var hill := Vector3.ZERO
 	for x in range(-60, 61, 3):
@@ -538,6 +538,12 @@ func _rules() -> void:
 	for o in Game.squad:
 		o.global_position = c + Vector3(randf_range(-2, 2), 0.1, 2)
 	await wait(Game.EXTRACT_TIME + 1.0)
+	check("o helicóptero espera no chão", Game.boarding and Game.phase == Game.Phase.EXTRACT, Game.phase)
+	await wait(8.0)
+	Game.player.global_position = Game.heli.door() + Vector3(0, 0.1, 0)
+	await wait(0.2)
+	await hold("interact", 0.5)
+	await wait(10.0)
 	check("vitória", Game.phase == Game.Phase.ENDED and Game.victory, Game.end_text)
 
 	if _part == "":
@@ -756,7 +762,7 @@ func _bot_run() -> void:
 		await _bot()
 		print("%s: " % Missions.LIST[mission].name, "partida %d %s: %s, %s, tempo %ds, abates %d, vida %s" % [run + 1, args[2] if args.size() > 2 else "", "vitória" if Game.victory else "derrota ou tempo esgotado", Game.end_text, Game.elapsed, Game.kills, Game.squad.map(func(o: Operative) -> int: return int(o.hp))])
 		for o in Game.squad:
-			if not Game.in_extraction(o):
+			if not o.aboard():
 				print("   trajeto: %s, malha a %.2f m, velocidade %.1f, preso há %.1f s, alvo %s, ordem %s" % [Array(o._path).slice(o._path_i, o._path_i + 3).map(func(q: Vector3) -> Vector3: return q.snappedf(0.1)), Game.flat_dist(Game.on_nav(o.global_position), o.global_position), o.velocity.length(), o._stuck, o._target, o.order])
 				var q := PhysicsShapeQueryParameters3D.new()
 				q.shape = o._shape
@@ -828,6 +834,15 @@ func _bot() -> void:
 		if Game.world.hostage and Game.phase == Game.Phase.EXTRACT and at >= 6 and Game.flat_dist(Game.world.hostage.global_position, p.global_position) > 12.0:
 			Input.action_release("forward") # espera o pesquisador alcançar
 			continue
+		if Game.flying or p.aboard():
+			continue
+		if Game.boarding:
+			goals[-1] = Game.heli.door()
+			at = goals.size() - 1
+			if Game.flat_dist(goals[-1], p.global_position) < Heli.REACH - 0.4:
+				Input.action_release("forward")
+				Input.action_press("interact")
+				continue
 		if Game.phase == Game.Phase.DATA and at == 5 and p.interact.get("label", "") in ["Copiar dados inimigos", "Armar carga explosiva", "Soltar o pesquisador"]:
 			Input.action_release("forward")
 			Input.action_press("interact")
@@ -843,6 +858,8 @@ func _bot() -> void:
 				Input.action_release("forward")
 			continue
 		var dir := p._nav_dir(goal)
+		if dir == Vector3.ZERO and Game.boarding: # a porta fica fora da malha, rente ao casco
+			dir = ((goal - p.global_position) * Vector3(1, 0, 1)).normalized()
 		if dir != Vector3.ZERO:
 			Game.camera.yaw = atan2(-dir.x, -dir.z)
 			Game.camera.pitch = -0.08

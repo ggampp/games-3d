@@ -107,7 +107,10 @@ func _physics_process(delta: float) -> void:
 	else:
 		if hurt_ago > 6.0 and hp < max_hp * 0.6:
 			hp = minf(max_hp * 0.6, hp + 6.0 * delta)
-		if Game.player == self:
+		collision_mask = Game.L_WORLD | Game.L_BARRIER | (Game.L_VEHICLE if Game.player == self else 0)
+		if _carried(delta):
+			_riding()
+		elif Game.player == self:
 			_player(delta)
 		else:
 			_companion(delta)
@@ -148,6 +151,10 @@ func _stealth(delta: float) -> void:
 		visibility *= 1.4
 	elif wade > 0.6: # só o peito para fora
 		visibility *= 0.75
+	if mount is Vehicle: # alto, depressa e fazendo barulho
+		hidden_in_bush = false
+		visibility = info.visibility * 1.5
+		return
 	var discreet := Game.player != self and not Game.weapons_free()
 	if discreet: # companheiros não estragam a furtividade do jogador
 		visibility = minf(visibility * 0.5, info.visibility * 0.25)
@@ -160,6 +167,31 @@ func _stealth(delta: float) -> void:
 		if wade > 0.3: # andar na água não tem como ser silencioso
 			r = 11.0
 		Game.noise(global_position, r * info.noise * (0.4 if discreet else 1.0))
+
+
+## Em cima de um veículo ou a bordo do helicóptero.
+func _riding() -> void:
+	interact = {}
+	aiming = false
+	var car := mount as Vehicle
+	if car == null or _hop > 0.0:
+		return
+	if Game.player == self:
+		var slow := absf(car.speed) < 3.5
+		if slow:
+			interact = {"label": "E   Descer", "time": 0.0, "blocked": true}
+		if Input.is_action_just_pressed("interact"):
+			if slow:
+				car.leave(self)
+			else:
+				Game.say("Freie para descer.", 1.5)
+	elif Game.player.mount is not Vehicle and absf(car.speed) < 1.5:
+		car.leave(self)
+
+
+## Companheiro a caminho de um lugar: no helicóptero que espera ou no veículo do comboio.
+func _embark(delta: float) -> bool:
+	return Soldier.embark(self, delta, info.run)
 
 
 # --- controle do jogador -----------------------------------------------------------
@@ -234,7 +266,7 @@ func _on_shot(from: Vector3, to: Vector3) -> void:
 ## Alterna entre a arma principal e a secundária.
 func swap_weapon(to := -1) -> void:
 	to = 1 - slot if to < 0 else to
-	if to == slot or not active() or suppress_left > 0.0:
+	if to == slot or not active() or suppress_left > 0.0 or mount or _hop > 0.0:
 		return
 	bags[slot] = [ammo, reserve]
 	slot = to
@@ -385,11 +417,16 @@ func _find_interaction() -> Dictionary:
 		if not e.dead and e.state != Enemy.State.COMBAT and Game.flat_dist(e.global_position, global_position) < 1.9:
 			if (-e.global_basis.z).dot((global_position - e.global_position).normalized()) < 0.1:
 				return {"label": "Neutralizar em silêncio", "time": 0.5, "action": e.takedown}
+	if Game.boarding and Game.flat_dist(Game.heli.door(), global_position) < Heli.REACH:
+		return {"label": "Embarcar no helicóptero", "time": 0.15, "action": Game.heli.take.bind(self), "keep": true}
 	for i in Game.interactables:
 		if Game.flat_dist(i.pos, global_position) < i.radius:
 			if i.only != "" and i.only != id:
 				return {"label": i.denied, "time": 0.0, "blocked": true}
 			return i
+	for v in Game.vehicles:
+		if Game.flat_dist(v.global_position, global_position) < Vehicle.REACH and v.driver() == null:
+			return v.offer(self)
 	return {}
 
 
@@ -439,6 +476,8 @@ func _companion(delta: float) -> void:
 			aiming = false
 			return
 	_revive_t = 0.0
+	if _embark(delta):
+		return
 	var settled := order != Vector3.INF or hold_pos != Vector3.INF
 	crouching = _low if not settled else (dist < 1.5)
 	var dir := Vector3.ZERO
@@ -570,7 +609,7 @@ func _pick_target() -> Enemy:
 # --- dano e reanimação -----------------------------------------------------------------
 
 func hurt(amount: float, from: Vector3) -> void:
-	if not active() or Game.phase == Game.Phase.ENDED:
+	if not active() or aboard() or Game.flying or Game.phase == Game.Phase.ENDED:
 		return
 	hp -= amount * (1.0 if Game.player == self else 0.5)
 	hurt_from = from
@@ -583,6 +622,8 @@ func hurt(amount: float, from: Vector3) -> void:
 		reload_left = 0.0
 		suppress_left = 0.0
 		interact = {}
+		if mount is Vehicle:
+			(mount as Vehicle).leave(self, true)
 		Game.say("%s caiu! Reanime com E." % info.name, 4.0)
 		Game.operative_fell()
 

@@ -30,19 +30,22 @@ def img(t): bv=j['bufferViews'][j['images'][j['textures'][t]['source']]['bufferV
 col=np.asarray(img(mt['pbrMetallicRoughness']['baseColorTexture']['index'])).astype(float)/255
 if 'normalTexture' in mt: # o relevo original vira sombra na cor
     d=np.asarray(img(mt['normalTexture']['index'])).astype(float)[...,2:]/255; col=col*np.clip(1-(1-d)*1.1,.55,1)
+if n=='moto_carga': # as cruzes do tanque somem debaixo de um remendo da própria pintura
+    for x,y in ((25,552),(474,856)): e=S/1024; a,b_,w=int(x*e),int(y*e),int(13*e); col[b_-w:b_+w,a-w:a+w]=col[b_-w-int(26*e):b_+w-int(26*e),a-w:a+w]
 o=io.BytesIO(); Image.fromarray((col.clip(0,1)*255).astype('uint8')).save(o,'JPEG',quality=90); jb=o.getvalue()
 buf=b'';views=[];acc=[]
 def add(a,ct,ty,tg,mm=False):
     global buf; d=a.tobytes(); views.append({'buffer':0,'byteOffset':len(buf),'byteLength':len(d),'target':tg}); buf+=d+b'\0'*(-len(d)%4)
     acc.append({'bufferView':len(views)-1,'componentType':ct,'count':len(a),'type':ty,**({'min':a.min(0).tolist(),'max':a.max(0).tolist()} if mm else {})}); return len(acc)-1
-at={'POSITION':add(U[:,:3].astype('<f4'),5126,'VEC3',34962,True),'NORMAL':add(U[:,3:6].astype('<f4'),5126,'VEC3',34962),'TEXCOORD_0':add(U[:,6:].astype('<f4'),5126,'VEC2',34962)}
-# partes separadas (hélices): arquivo ao lado com listas de faces
-parts=[('corpo',np.arange(len(ix)))]
-if n=='helicoptero':
-    import helices; parts=helices.separar(U[:,:3],ix)
+# partes que se mexem (rodas, hélices)
+parts=[('corpo',np.arange(len(ix)),[0,0,0])]
+if n.startswith(('helicoptero','moto','quadri')):
+    import veiculos; m=U[ix][:,:,6:].mean(1); parts=veiculos.separar(n,U[:,:3],ix,col[(m[:,1]%1*S).astype(int).clip(0,S-1),(m[:,0]%1*S).astype(int).clip(0,S-1)])
 nodes=[];meshes=[]
-for nome,f in parts:
-    meshes.append({'primitives':[{'attributes':at,'indices':add(ix[f].astype('<u4').ravel(),5125,'SCALAR',34963),'material':0}]}); nodes.append({'name':nome,'mesh':len(meshes)-1})
+for nome,f,eixo in parts: # cada peça com vértices próprios e origem no seu eixo de giro
+    q,loc=np.unique(ix[f],return_inverse=True); L=U[q].copy(); L[:,:3]-=eixo
+    ap={'POSITION':add(L[:,:3].astype('<f4'),5126,'VEC3',34962,True),'NORMAL':add(L[:,3:6].astype('<f4'),5126,'VEC3',34962),'TEXCOORD_0':add(L[:,6:].astype('<f4'),5126,'VEC2',34962)}
+    meshes.append({'primitives':[{'attributes':ap,'indices':add(loc.astype('<u4').ravel(),5125,'SCALAR',34963),'material':0}]}); nodes.append({'name':nome,'mesh':len(meshes)-1,'translation':[float(e) for e in eixo]})
 views.append({'buffer':0,'byteOffset':len(buf),'byteLength':len(jb)}); buf+=jb+b'\0'*(-len(jb)%4)
 g={'asset':{'version':'2.0','generator':'incursao','copyright':'Comunidade do Meshy, CC0'},'scene':0,'scenes':[{'nodes':list(range(len(nodes)))}],'nodes':nodes,'meshes':meshes,'materials':[{'name':n,'pbrMetallicRoughness':{'baseColorTexture':{'index':0},'metallicFactor':.25 if arma else 0,'roughnessFactor':.5 if arma else .88}}],'textures':[{'source':0}],'images':[{'bufferView':len(views)-1,'mimeType':'image/jpeg','name':'cor'}],'accessors':acc,'bufferViews':views,'buffers':[{'byteLength':len(buf)}]}
 js=json.dumps(g).encode(); js+=b' '*(-len(js)%4)

@@ -11,7 +11,10 @@ Protótipo em terceira pessoa para um jogador, feito no Godot 4.7. Para jogar, a
 | 1 2 3 ou Tab | Trocar de personagem |
 | Q | Habilidade: marcar (Batedora), morteiro (Líder), supressão (Pesado) |
 | Passar por cima | Recolher a munição deixada por inimigos |
-| E (segurar) | Interagir, reanimar, neutralizar por trás |
+| E (segurar) | Interagir, reanimar, neutralizar por trás, embarcar no helicóptero |
+| E perto de moto ou quadriciclo | Subir; em cima dele, descer |
+| W S A D dirigindo | Acelerar, frear e dar ré, virar. O mouse olha em volta |
+| Enter durante um voo | Pular a cena |
 | F | Líder: mandar avançar até o ponto mirado ou atacar o inimigo mirado |
 | G | Equipe segue ou espera |
 | X ou roda do mouse | Trocar entre arma principal e secundária |
@@ -27,7 +30,7 @@ Protótipo em terceira pessoa para um jogador, feito no Godot 4.7. Para jogar, a
 - Para acrescentar um inimigo: ponha o GLB em `../originais/personagens/inimigos/`, reduza com `models/fontes/inimigo/reduzir.gd`, junte com `models/fontes/personagens/empacotar.py`, dê esqueleto no Meshy (modelo Mixamo, com dedos) e passe em `models/fontes/personagens/preparar.py` com `--bracadeira`. Ele mostra as medidas para `HEIGHTS` e `FRONT`, em `scripts/rig.gd`; inclua o nome em `FOES` e confira com `res://tests/elenco.tscn`
 - `models/corpo_inimigo.glb`: a partir de "Tactical Operator", de bitstyler (comunidade do Meshy, CC0), com os scripts de `models/fontes/inimigo/`. A licença dos outros 11 inimigos ainda não foi conferida na página de cada modelo
 - Coletes, chapéu, lenço, mochila e as outras peças avulsas de roupa em `models/` eram dos corpos antigos e não são mais usadas pelo jogo
-- `models/` do cenário, da comunidade do Meshy (CC0): `barraca` (army_tent, de dividebytube), `tenda` (Weathered Canvas Shelter, de oatsananjinda.065), `caixa` (Weathered wooden crate, de meishancui), `caixa_municao` (Army Crate, de Artisan), `sacos` (Barricade Sandbag 1, de inepsa), `helicoptero` (Helicopter in Flight, de Andfx), `fogueira` (Campfire Circle, de kevg411), `ponte` (Old Wooden Bridge, de admin), `ponte_corda` (Rope Bridge at Dusk, de jumpylion87), `mesa_radio` (Field Radio Set, de theanh75), `samambaia` (Big tropical jungle fern plant, de Kava), `tronco` (Mossy Hollow Log, de RaBBiT_Studios) e `pedra` (detailed wide rock, de rezasotodeh2025). Em `models/fontes/cenario/`, `objeto.py` reduz e prepara cada um, `pontes.py` acerta o tamanho das pontes e `folhagem.py` cuida da samambaia
+- `models/` do cenário, da comunidade do Meshy (CC0): `barraca` (army_tent, de dividebytube), `tenda` (Weathered Canvas Shelter, de oatsananjinda.065), `caixa` (Weathered wooden crate, de meishancui), `caixa_municao` (Army Crate, de Artisan), `sacos` (Barricade Sandbag 1, de inepsa), `helicoptero`, `moto`, `moto_velha`, `moto_carga`, `quadri`, `quadri_areia` e `utilitario` (baixados em dezembro de 2026), `fogueira` (Campfire Circle, de kevg411), `ponte` (Old Wooden Bridge, de admin), `ponte_corda` (Rope Bridge at Dusk, de jumpylion87), `mesa_radio` (Field Radio Set, de theanh75), `samambaia` (Big tropical jungle fern plant, de Kava), `tronco` (Mossy Hollow Log, de RaBBiT_Studios) e `pedra` (detailed wide rock, de rezasotodeh2025). Em `models/fontes/cenario/`, `objeto.py` reduz e prepara cada um, `veiculos.py` separa rodas e hélices para girarem, `sons_veiculos.py` gera os motores no ElevenLabs, `pontes.py` acerta o tamanho das pontes e `folhagem.py` cuida da samambaia
 - Armas do arsenal: fuzis AK-47, AKM, AK-74, AK-105, Galil AR, HK33, SIG SG 550, Type 81, FN FAL, G3, M14 e SKS; submetralhadoras MP5 e Uzi; pistolas Beretta 92FS, Colt M1911, Glock 17 e Tokarev TT-33. Os inimigos usam as mesmas armas, sorteadas a cada partida. Modeladas no Sculta a partir das fichas de identificação da Small Arms Survey (smallarmssurvey.org), em `models/fontes/`. Dados em `scripts/arsenal.gd`
 - Armas da comunidade do Meshy: `carabina_furtiva` (Stealth Combat Rifle with Suppressor, de -X-ScornGames, CC0), `revolver` (Revolver Aesthetic, de Black_Ops_Research, CC0) e `fuzil_inimigo` (AR Style Rifle with Red Dot Sight; licença ainda não conferida na página do modelo). Em `scripts/rig.gd`, a tabela `WEAPONS` diz onde ficam cano, mãos e saída da cápsula
 - `scripts/rig.gd`: medidas de cada corpo; em `TEXTURES`, tecidos e metais recortados das fichas (`art/texturas/`)
@@ -88,6 +91,7 @@ Com o executável de console do Godot, nesta pasta. Acrescente `--audio-driver D
 - Troca de armas, quadro a quadro: `--path . res://tests/saque.tscn -- lider batedora pesado` (com `parado`, sem mirar; com `posturas`, a outra arma no corpo correndo, agachado e caído). O gesto, a bandoleira e o coldre estão em `scripts/carry.gd`
 - Regras em três partes, para rodar ao mesmo tempo: `res://tests/playtest.tscn -- corpos`, `-- jogo` e `-- quebra` (sem nada, todas). O robô joga qualquer missão com `-- bot 1 missao=3`
 - Base e mapa: `--path . res://tests/base.tscn`. Missões: `--path . res://tests/missoes.tscn -- 2` (fotos, caminhos, objetivo e FPS da segunda)
+- Motos, quadriciclos e voos: `--headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- guiar`, `-- voo`, `-- resgate` e `-- patio` testam as regras. Com janela, `-- fotos` mostra todos de perto; `-- cabine`, os bancos do helicóptero; `-- cena 2`, os voos da missão 2; `-- estrada 3`, a direção na missão 3 e o tempo por quadro
 - Ver qualquer GLB do disco: `--path . res://tests/olhar.tscn -- lado=900 arquivo.glb`
 - Rio a pé: `--path . res://tests/rio.tscn` atravessa andando, fotografa, luta dentro d'água e mede o quadro. A água segura o passo, impede de correr e agachar, faz barulho e molha a roupa (`_water` em `scripts/soldier.gd`). A IA prefere a ponte quando está perto: `river.travel_cost` em `scripts/world.gd`
 - Arsenal: `--path . res://tests/arsenal.tscn` mostra cada personagem e testa os cliques. O avatar em 3D está em `scripts/stage.gd`; o fundo é `art/arsenal_fundo.webp`, tirado com `res://tests/fundo.tscn`
@@ -114,3 +118,14 @@ Cada missão é uma ficha em `scripts/missions.gd`: lugar, traçado (`lay`), sem
 - Médio Tapajós, sol: queimar três depósitos de combustível do garimpo, com carga ou a tiros
 - Vale do Javari, noite: libertar o pesquisador e levá-lo até a clareira. Eles enxergam menos
 - Rio Madeira, chuva: neutralizar o chefe. Eles ouvem menos
+
+## Transporte
+
+**Helicóptero** (`scripts/heli.gd`). Escolhida a missão, o motor liga na base e a equipe corre para a porta; com os três a bordo, decola. A missão começa com o pouso em uma clareira (`World.insertion`) e termina do mesmo jeito: 25 s depois que alguém entra na clareira de extração, ele pousa, todos embarcam e ele decola (`Game._board`). Quem está caído ou longe demais fica para trás depois de 14 s com o jogador a bordo; o pesquisador, nunca. A tela de resultado dura `END_SECS` (5 s, em `scripts/main.gd`) e leva direto à base, ao lado do helicóptero. Nos testes, a chegada só acontece com `main.air` ligado.
+
+**Motos e quadriciclos** (`scripts/vehicle.gd`). Dois ficam na clareira da chegada e dois na saída do acampamento, tomados do inimigo; os lugares estão em `World.PARKED`. Quem o jogador controla sempre dirige. Um companheiro vai na garupa e outro pega o segundo veículo, que segue o rastro do primeiro. Velocidade, aceleração, bancos, pedais e manoplas de cada modelo estão em `SPEC`; a postura de quem senta, em `Rig._sit`.
+
+- O motor atrai inimigos até uns 30 m, e quem dirige não atira: para lutar, desçam
+- Fora do rastro o mato segura; bater forte machuca; atropelar derruba
+- Passam pela ponte de madeira, mas não pela água funda nem pela ponte de corda
+- À noite, só o veículo do jogador acende o farol, por causa do desempenho
