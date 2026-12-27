@@ -188,6 +188,13 @@ func extracted() -> void:
 	finish(true, ("%d de 3 operadores extraídos " % saved) + Missions.say(goal(), "won"))
 
 
+## No jipe, a mochila grande só cabe atrás: quem a leva escolhe primeiro o lugar de trás, e os outros, a frente.
+func _by_pack(spots: Array, s: Soldier) -> Array:
+	var big := float(Rig.PACK.get(s.rig.kind, 0.0)) > 0.15
+	var first := spots.filter(func(x: Array) -> bool: return not x[0].car or (x[1] == 2) == big)
+	return first + spots.filter(func(x: Array) -> bool: return x not in first)
+
+
 ## Lugar em um veículo para quem está a pé, quando o jogador dirige: a garupa dele ou outro
 ## veículo por perto. Devolve [veículo, lugar] ou vazio.
 func ride_for(who: Soldier) -> Array:
@@ -211,7 +218,7 @@ func ride_for(who: Soldier) -> Array:
 				spots.append([v, v.free_seat()])
 	for s: Soldier in walkers:
 		var mine := []
-		for x: Array in spots:
+		for x: Array in _by_pack(spots, s):
 			if x[1] == 0 and s is Hostage or flat_dist(x[0].global_position, s.global_position) > 22.0:
 				continue
 			mine = x

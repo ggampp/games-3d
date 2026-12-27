@@ -4,7 +4,7 @@ extends RefCounted
 ## `base` diz sobre qual traçado este é feito: só o que muda está aqui.
 ## `area` é onde se anda (x, z, largura, comprimento, em metros). O comprimento mais 40 tem de ser
 ## múltiplo de 20, e a largura mais 40, de 30: é o tamanho dos blocos do chão.
-## `roads` são estradas para veículos: sem árvores, com dois sulcos de roda. `swell` é a altura dos
+## `roads` são trilhas para veículos: sem árvores, com sulcos e buracos; as curvas são sorteadas em volta destes pontos (road.gd). `swell` é a altura dos
 ## morros que a estrada cruza, e `rough` multiplica os morros pequenos da mata em volta.
 
 const TRACADO := {

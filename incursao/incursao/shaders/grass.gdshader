@@ -7,6 +7,7 @@ render_mode skip_vertex_transform, cull_disabled, diffuse_lambert_wrap, specular
 uniform sampler2D path_mask : filter_linear, repeat_disable;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D relevo : filter_linear, repeat_disable, hint_default_black; // alturas, um ponto por metro
+uniform sampler2D trilha : filter_linear, repeat_disable, hint_default_black; // sulcos e buracos da trilha, com 25 cm de detalhe
 uniform vec2 map_min = vec2(-90.0, -130.0);
 uniform vec2 map_size = vec2(180.0, 260.0);
 uniform vec2 center;
@@ -25,7 +26,7 @@ void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz;
 	vec2 p = root.xz + floor((center - root.xz) / tile + 0.5) * tile;
 	vec4 chao = textureLod(path_mask, (p - map_min) / map_size, 0.0); // R terra batida, A rocha
-	float path = max(chao.r, chao.a * 0.9);
+	float path = max(max(chao.r, chao.a * 0.9), textureLod(trilha, (p - map_min) / map_size, 0.0).r);
 	float n1 = textureLod(noise_tex, p * 0.035, 0.0).r;
 	float n2 = textureLod(noise_tex, p * 0.21 + 0.3, 0.0).r;
 	vec2 away = abs(p - center) * 2.0 / tile;

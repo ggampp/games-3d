@@ -118,17 +118,23 @@ static func tile(x0: int, x1: int, z0: int, z1: int, rise: Callable) -> ArrayMes
 	var vs := PackedVector3Array()
 	var ns := PackedVector3Array()
 	var idx := PackedInt32Array()
+	var sunk := PackedByteArray() # debaixo da trilha dos veículos, que tem malha própria (Road), este chão sai
 	for z in rows:
 		var between := fmod(absf(z), 1.0) > 0.1
 		for x in range(x0, x1 + 1):
-			vs.append(Vector3(x, rise.call(Vector2(x, z)) if between else grid[(int(z) - Z0) * NX + x - X0], z))
+			var under := not Road.line.is_empty() and Terrain.road_by(Vector2(x, z)).z < Road.OPEN
+			sunk.append(1 if under else 0)
+			vs.append(Vector3(x, (rise.call(Vector2(x, z)) if between else grid[(int(z) - Z0) * NX + x - X0]) - (0.4 if under else 0.0), z))
 			var a := clampf(x, X0 + 1, X0 + NX - 2)
 			var b := clampf(z, Z0 + 1, Z0 + NZ - 2)
 			ns.append(normal(a, b, 0.99))
 	for j in rows.size() - 1:
 		for i in n - 1:
 			var k := j * n + i
-			idx.append_array([k, k + 1, k + n, k + 1, k + n + 1, k + n])
+			if sunk[k + 1] + sunk[k + n] < 2 or sunk[k] == 0:
+				idx.append_array([k, k + 1, k + n])
+			if sunk[k + 1] + sunk[k + n] < 2 or sunk[k + n + 1] == 0:
+				idx.append_array([k + 1, k + n + 1, k + n])
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = vs

@@ -108,13 +108,21 @@ static func plan(m: Dictionary) -> void:
 	PATHS = []
 	ROADS = []
 	_near = {}
+	_fine = {}
+	Road.clear()
 	for set_: Array in [[plot.trails, PATHS, 0.0], [plot.get("roads", []), ROADS, ROAD_HALF]]:
 		for line: Array in set_[0]:
 			var out := []
 			for p: Vector2 in line:
 				var q := warp(p.x, p.y)
 				out.append(Vector2(q.x, q.z))
+			if set_[2] > 0.0:
+				out = Road.wind(out, m.get("seed", 0))
+				Road.lay(out, m.get("seed", 0))
 			set_[1].append(out)
+			if set_[2] > 0.0: # a trilha tem centenas de trechos: exata só de perto; de longe, basta um a cada três
+				_close_up(out)
+				out = range(0, out.size() - 1, 3).map(func(i: int) -> Vector2: return out[i]) + [out[-1]]
 			for i in out.size() - 1:
 				var box := Rect2(out[i], Vector2.ZERO).expand(out[i + 1]).grow(REACH)
 				for cz in range(floori(box.position.y / REACH), floori(box.end.y / REACH) + 1):
@@ -122,6 +130,21 @@ static func plan(m: Dictionary) -> void:
 						if not _near.has(Vector2i(cx, cz)):
 							_near[Vector2i(cx, cz)] = []
 						_near[Vector2i(cx, cz)].append([out[i], out[i + 1], set_[2]])
+
+
+const FINE := 4.0
+const FINE_REACH := 5.0
+static var _fine := {} ## quadrado de 4 m -> trechos de trilha de veículo a menos de FINE_REACH
+
+
+static func _close_up(way: Array) -> void:
+	for i in way.size() - 1:
+		var box := Rect2(way[i], Vector2.ZERO).expand(way[i + 1]).grow(FINE_REACH)
+		for cz in range(floori(box.position.y / FINE), floori(box.end.y / FINE) + 1):
+			for cx in range(floori(box.position.x / FINE), floori(box.end.x / FINE) + 1):
+				if not _fine.has(Vector2i(cx, cz)):
+					_fine[Vector2i(cx, cz)] = []
+				_fine[Vector2i(cx, cz)].append([way[i], way[i + 1]])
 
 
 ## Amacia as curvas do rastro da escavadeira: máquina de esteira não vira de quina.
@@ -313,13 +336,27 @@ func _barrier(size: Vector3, pos: Vector3) -> StaticBody3D:
 func path_dist(p: Vector2) -> float:
 	var best := 999.0
 	for s: Array in _near.get(Vector2i(floori(p.x / REACH), floori(p.y / REACH)), []):
-		best = minf(best, Geometry2D.get_closest_point_to_segment(p, s[0], s[1]).distance_to(p) - s[2])
+		if s[2] == 0.0:
+			best = minf(best, Geometry2D.get_closest_point_to_segment(p, s[0], s[1]).distance_to(p))
+	return minf(best, road_at(p).z - ROAD_HALF) if ROADS else best
+
+
+## O mesmo que `road_at`, mas só enxerga a trilha a menos de FINE_REACH: bem mais barato longe dela.
+static func road_by(p: Vector2) -> Vector3:
+	var best := Vector3(p.x, p.y, 999.0)
+	for s: Array in _fine.get(Vector2i(floori(p.x / FINE), floori(p.y / FINE)), []):
+		var q := Geometry2D.get_closest_point_to_segment(p, s[0], s[1])
+		var d := q.distance_to(p)
+		if d < best.z:
+			best = Vector3(q.x, q.y, d)
 	return best
 
 
 ## Ponto mais próximo no meio de uma estrada (x, z) e a distância até ele; longe de todas, distância 999.
 static func road_at(p: Vector2) -> Vector3:
-	var best := Vector3(p.x, p.y, 999.0)
+	var best := road_by(p)
+	if best.z < FINE_REACH:
+		return best
 	for s: Array in _near.get(Vector2i(floori(p.x / REACH), floori(p.y / REACH)), []):
 		if s[2] > 0.0:
 			var q := Geometry2D.get_closest_point_to_segment(p, s[0], s[1])
@@ -496,10 +533,9 @@ func _mask_at(p: Vector2) -> float:
 	v = maxf(v, 0.55 * (1.0 - smoothstep(4.0, 10.0, p.distance_to(Vector2(START.x, START.z)))))
 	if TREADS:
 		v = maxf(v, 0.66 * (1.0 - smoothstep(0.30, 0.85, absf(tread_dist(p) - 1.15))))
-	var road := road_at(p).z
-	if road < 3.0: # estrada de terra: dois sulcos de roda, com mato baixo no meio e nas beiras
-		var rut := (1.0 - smoothstep(0.20, 0.60, absf(road - 0.78))) * (0.86 + 0.14 * _hill.get_noise_2d(p.x * 4.0, p.y * 4.0 + 50.0))
-		v = maxf(v, maxf(0.95 * rut, (0.58 + 0.10 * _hill.get_noise_2d(p.x * 3.0 + 20.0, p.y * 3.0)) * (1.0 - smoothstep(1.5, 2.5, road))))
+	var road := road_by(p).z
+	if road < 3.0: # beira da trilha dos veículos; o meio dela tem malha e máscara próprias (Road)
+		v = maxf(v, 0.20 * (1.0 - smoothstep(1.6, 2.8, road)))
 	return maxf(v, 1.0 - smoothstep(-0.9, 1.1, absf(p.y - 10.0) - 5.0 - mata.beach + _hill.get_noise_2d(p.x * 5.0, p.y * 5.0) * (1.0 + mata.beach * 0.5)))
 
 
@@ -589,7 +625,7 @@ func _ground() -> void:
 			var slope := Relief.normal(at.x, at.y, 1.0).y
 			row[x * 4] = int(clampf(worn, 0.0, 1.0) * 255.0)
 			row[x * 4 + 1] = int(clampf(0.5 + 0.25 * (_trail_side(at) if worn > 0.0 and mission else 2.0), 0.0, 1.0) * 255.0)
-			row[x * 4 + 2] = int((1.0 - smoothstep(1.9, 2.9, road_at(at).z) if ROADS else 0.0) * 255.0)
+			row[x * 4 + 2] = 0
 			row[x * 4 + 3] = int(smoothstep(0.925, 0.872, slope) * 255.0) # o mesmo que o shader chama de rocha
 		rows[y] = row, rows.size())
 	WorkerThreadPool.wait_for_group_task_completion(task)
@@ -603,7 +639,16 @@ func _ground() -> void:
 	gm.set_shader_parameter("path_mask", mask)
 	grass = Grass.new()
 	add_child(grass)
-	grass.setup(mask, noise_tex, all)
+	grass.setup(mask, noise_tex, all, Road.mask(all) if ROADS else null)
+	if ROADS:
+		Road.flood(wet, _seed())
+		var way: ShaderMaterial = gm.duplicate()
+		way.shader = Terrain.shade("trilha")
+		for m: ArrayMesh in Road.meshes():
+			var n := _mesh(m, way, Vector3.ZERO)
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.visibility_range_end = 150.0
+			n.set_meta("trilha", true)
 	# limites do mapa
 	for sx: float in [-1.0, 1.0]:
 		_barrier(Vector3(2, 12, all.size.y), Vector3(sx * (HALF_X - 1), 5, all.get_center().y))

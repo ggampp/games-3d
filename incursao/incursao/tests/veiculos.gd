@@ -1,5 +1,5 @@
 extends Node
-## Motos, quadriciclos, jipe e helicóptero. Regras: godot --headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- guiar|jipe|voo|cerco|resgate|patio|descanso|assentos|comprido 2|comboio 1
+## Motos, quadriciclos, jipe e helicóptero. Regras: godot --headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- guiar|jipe|voo|cerco|resgate|patio|descanso|assentos|comprido 2|trilha 2|comboio 1
 ## Fotos: godot --path . res://tests/veiculos.tscn -- fotos   Salva res://shots/veiculos.png e voo.png.
 
 var fails := 0
@@ -905,6 +905,7 @@ func _comprido() -> void:
 		if Game.squad.all(func(o: Operative) -> bool: return o.mount == jeep and o._hop <= 0.0):
 			break
 	check("a equipe inteira sobe no jipe", jeep.driver() == Game.player and Game.squad.all(func(o: Operative) -> bool: return o.mount == jeep))
+	check("a mochila grande vai atrás, e ninguém fica atravessado", Game.squad[2].seat == 2 and _pierced(jeep).is_empty(), [Game.squad.map(func(o: Operative) -> int: return o.seat), _pierced(jeep)])
 	var line: Array = road.slice(2).map(func(p: Vector2) -> Vector3: return Vector3(p.x, 0, p.y))
 	var windowed := DisplayServer.get_name() != "headless"
 	var state := {"top": -2.0}
@@ -932,13 +933,107 @@ func _comprido() -> void:
 	var took := (Engine.get_physics_frames() - from) / 60.0
 	var last: Vector2 = road[-1]
 	check("o jipe chega ao fim da estrada", state.top > 0.0 and Game.flat_dist(jeep.global_position, Vector3(last.x, 0, last.y)) < 6.0, "a %d m do fim" % Game.flat_dist(jeep.global_position, Vector3(last.x, 0, last.y)))
-	check("de jipe leva menos da metade do tempo", took < afoot * 0.5, "%d s de jipe, %d s correndo" % [took, afoot])
+	check("de jipe se chega bem antes, mesmo na buraqueira", took < afoot * 0.85, "%d s de jipe, %d s correndo" % [took, afoot])
 	if windowed:
 		ms.sort()
 		print("%s %d, viagem inteira: %.1f ms por quadro na mediana, %.1f em 95%% dos quadros, pior %.1f; árvores perto %d, médias %d, imagens %d" % [Themes.id, mission + 1, ms[ms.size() / 2], ms[int(ms.size() * 0.95)], ms[-1],
 			Game.world.forest.count[0], Game.world.forest.count[1], Game.world.forest.count[2]])
 		sheet.save_jpg("res://shots/comprido_%s_%d.jpg" % [Themes.id, mission + 1], 0.9)
 		await _relevo(mission)
+
+
+## A trilha e o peso do carro: buracos e sulcos de verdade, rodas que não saem do chão, carroceria que
+## balança, marcas de pneu, mudas que caem e ninguém atravessado pelo jipe.
+func _trilha() -> void:
+	var mission := int((OS.get_cmdline_user_args() + PackedStringArray(["", "2"]))[1]) - 1
+	await start("missao", false, mission)
+	for e in Game.enemies:
+		e.process_mode = Node.PROCESS_MODE_DISABLED
+	var deep := Road.pits.filter(func(p: Dictionary) -> bool: return -Road.dent(p.at.x, p.at.y) > 0.08)
+	check("há um buraco a cada poucos metros", Road.pits.size() > 90 and deep.size() > Road.pits.size() * 0.8, [Road.pits.size(), deep.size()])
+	var bends := 0.0
+	for i in range(20, Road.line.size() - 40, 20):
+		bends = maxf(bends, absf((Road.line[i] - Road.line[i - 20]).angle_to(Road.line[i + 20] - Road.line[i])))
+	check("a trilha serpenteia, mas dá para fazer a curva", bends > 0.25 and bends < 1.2, "%.0f graus em 10 m" % rad_to_deg(bends))
+	var v: Vehicle = Game.vehicles.filter(func(x: Vehicle) -> bool: return x.car)[0]
+	for k in 3:
+		v.mount(Game.squad[[1, 0, 2][k]], k, true)
+	await wait(1.0)
+	check("a equipe cabe no jipe sem atravessar nada", _pierced(v).is_empty(), _pierced(v))
+	for k: int in [2, 0]: # cada um deles ao volante
+		Game.switch_to(Game.squad[k])
+		await wait(0.8)
+		check("com %s ao volante, também" % Game.player.id, v.driver() == Game.squad[k] and _pierced(v).is_empty(), _pierced(v))
+	Game.switch_to(Game.squad[1])
+	await wait(0.8)
+	var at := 60
+	var a := Road.line[at]
+	var d := (Road.line[at + 4] - a).normalized()
+	v.global_position = Vector3(a.x, Relief.at(a.x, a.y), a.y)
+	v._yaw = atan2(-d.x, -d.y)
+	v._settle(true)
+	var gaps := []
+	var sway := Vector3.ZERO
+	var sum := 0.0
+	var lean := 0.0
+	var frames := 1500
+	for n in frames:
+		while at < Road.line.size() - 1 and Vector2(v.global_position.x, v.global_position.z).distance_to(Road.line[at]) < 4.0:
+			at += 1
+		var to := Road.line[at] - Vector2(v.global_position.x, v.global_position.z)
+		var off := wrapf(atan2(-to.x, -to.y) - v._yaw, -PI, PI)
+		Input.action_release("left")
+		Input.action_release("right")
+		if absf(off) > 0.04:
+			Input.action_press("left" if off > 0.0 else "right", clampf(absf(off) * 2.4, 0.2, 1.0))
+		Input.action_press("forward")
+		await get_tree().physics_frame
+		sum += v.speed
+		sway = sway.max(v._sag.abs())
+		if n > 30:
+			lean = maxf(lean, absf(v._push))
+			for w: Dictionary in v._wheels:
+				var p: Vector3 = (w.node as Node3D).global_position
+				gaps.append(absf(p.y - float(w.r) - Vehicle.height(p)))
+	var fast := v.speed
+	for action: String in ["forward", "left", "right"]:
+		Input.action_release(action)
+	Input.action_press("back")
+	var dive := 0.0
+	for n in 40:
+		await get_tree().physics_frame
+		dive = minf(dive, v._sag.y)
+	Input.action_release("back")
+	gaps.sort()
+	var gap: float = gaps[int(gaps.size() * 0.95)]
+	check("as rodas acompanham o chão", gap < 0.05 and gaps[-1] < 0.18, "%.3f m em 95%% do tempo, no pior instante %.3f" % [gap, gaps[-1]])
+	check("a carroceria balança nas molas", sway.x > 0.05 and sway.x < 0.40 and sway.y > 0.03 and sway.z > 0.03, sway)
+	check("anda como em trilha", sum / frames > 6.5 and sum / frames < 12.0, "%.0f km/h em média" % (sum / frames * 3.6))
+	check("ao frear, o nariz mergulha", dive < -0.03, "%.1f graus, vindo a %.0f km/h" % [rad_to_deg(dive), fast * 3.6])
+	check("ficam marcas de pneu", Game.world.marks().count > 500, Game.world.marks().count)
+	check("mudas caem à passagem", Game.world.breaks.flattened > 4, Game.world.breaks.flattened)
+
+
+## Quem está no jipe com o tronco ou a mochila atravessado por alguma peça dele.
+func _pierced(v: Vehicle) -> Array:
+	var bad := []
+	for s: Soldier in v.seats:
+		if s == null:
+			continue
+		var pack := float(Rig.PACK.get(s.rig.kind, 0.0))
+		var here := s.global_transform.orthonormalized() * s.rig.torso.transform
+		var trunk := AABB(Vector3(-0.16, 0.10, -0.08), Vector3(0.32, 0.50, 0.18 + pack * 1.5))
+		for m: MeshInstance3D in v.frame.find_children("*", "MeshInstance3D", true, false):
+			if not m.is_visible_in_tree():
+				continue
+			var to := here.affine_inverse() * m.global_transform
+			var f := m.mesh.get_faces()
+			for i in range(0, f.size(), 3):
+				var t := [to * f[i], to * f[i + 1], to * f[i + 2]]
+				if range(3).any(func(e: int) -> bool: return trunk.intersects_segment(t[e], t[(e + 1) % 3]) != null):
+					bad.append([s.rig.kind, m.name, (t[0] as Vector3).snappedf(0.01)])
+					break
+	return bad
 
 
 ## Fotos do relevo do mapa comprido: a encosta mais íngreme perto da estrada, um rochedo, a estrada

@@ -473,10 +473,23 @@ func _vantage() -> Vector3:
 	return best + Vector3.UP * 1.8
 
 
+var _marks_: TireMarks
+
+
+## As marcas de pneu do lugar, criadas quando o primeiro veículo anda.
+func marks() -> TireMarks:
+	if _marks_ == null:
+		_marks_ = TireMarks.new()
+		add_child(_marks_)
+	return _marks_
+
+
 ## Em que se pisa ali, para o som do passo: terra batida, folha seca, tábua ou piso duro.
 func floor_of(p: Vector3) -> String:
 	if Relief.grid and p.y > Relief.at(p.x, p.z) + 0.25: # ponte
 		return "tabua"
+	if ROADS and road_at(Vector2(p.x, p.z)).z < 2.4:
+		return "terra"
 	var open := path_dist(Vector2(p.x, p.z)) < 0.3 or Game.flat_dist(p, CAMP) < CAMP_R or Game.flat_dist(p, EXTRACTION) < EXTRACTION_R
 	return "terra" if open else "folha"
 

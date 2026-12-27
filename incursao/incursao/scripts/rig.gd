@@ -844,6 +844,10 @@ func _sit(delta: float) -> void:
 		var armed: bool = ride.get("gun", false) and longer and reach < 0.4
 		if armed: # em uma mão, ao lado do corpo, cano para o chão
 			gun.transform = tt * Transform3D(Basis.from_euler(Vector3(float(ride.bend) - 1.0, 0.07, 0)), Vector3(shoulders[1].x + 0.115, 0.05, -0.05))
+		elif ride.has("rack") and longer:
+			gun.transform = ride.rack
+		elif ride.has("chest") and longer:
+			gun.transform = duo.stowed(false)
 		elif duo.on:
 			gun.transform = _slung() if not duo.side else duo.stowed(true)
 		else:

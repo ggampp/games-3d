@@ -152,13 +152,24 @@ func ripple(pos: Vector3, size: float) -> void:
 	_spawn(_puff, m, Transform3D(Basis(Vector3.RIGHT, -PI / 2).scaled(Vector3.ONE * size * 0.3), Vector3(pos.x, Relief.WATER + 0.015, pos.z)), 1.5, 3.6)
 
 
+## Barro espirrado pela roda.
+func mud(pos: Vector3, power: float) -> void:
+	if _mud_mat == null:
+		_mud_mat = _drop_mat.duplicate()
+		_mud_mat.albedo_color = Color(0.17, 0.11, 0.06, 0.95)
+	splash(pos, power, _mud_mat)
+
+
+var _mud_mat: StandardMaterial3D
+
+
 ## Respingos: gotas que sobem e caem.
-func splash(pos: Vector3, power: float) -> void:
+func splash(pos: Vector3, power: float, drops: Material = null) -> void:
 	if Game.camera == null or Game.camera.eye().distance_to(pos) > 45.0:
 		return
 	var p := CPUParticles3D.new()
 	p.mesh = _drop
-	p.material_override = _drop_mat
+	p.material_override = drops if drops else _drop_mat
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.one_shot = true
 	p.explosiveness = 0.95
