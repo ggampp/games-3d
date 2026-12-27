@@ -4,6 +4,7 @@ extends Node3D
 ## Tudo é posto no lugar pela placa de vídeo; ver shaders/grass.gdshader.
 
 ## Lado do quadrado (m), touceiras, folhas por touceira, largura e altura da folha.
+const LAYER := 1 << 9 ## camada só do capim, para as lamparinas não o iluminarem (Terrain._lamp)
 const LAYERS := [[24.0, 5200, 7, 0.016, 0.36], [52.0, 3900, 5, 0.052, 0.40]]
 const NAMES := ["Gramado: cheio.", "Gramado: leve.", "Gramado: desligado."]
 
@@ -26,18 +27,22 @@ func setup(mask: Texture2D, noise: Texture2D, map_size: Vector2) -> void:
 			var at := Vector3(dice.randf() * l[0], 0, dice.randf() * l[0])
 			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, dice.randf() * TAU).scaled(Vector3(1, k, 1)), at))
 		var m := ShaderMaterial.new()
-		m.shader = load("res://shaders/grass.gdshader")
+		m.shader = Terrain.shade("grass")
 		m.set_shader_parameter("path_mask", mask)
 		m.set_shader_parameter("noise_tex", noise)
 		m.set_shader_parameter("map_size", map_size)
 		if Relief.grid:
 			m.set_shader_parameter("relevo", relief)
 		m.set_shader_parameter("tile", l[0])
+		var hue: Dictionary = Themes.now.grass
+		for k: Array in [["baixo", hue.low], ["alto", hue.high], ["seco", hue.dry], ["altura", hue.tall]]:
+			m.set_shader_parameter(k[0], k[1])
 		var n := MultiMeshInstance3D.new()
 		n.multimesh = mm
 		n.material_override = m
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.custom_aabb = AABB(Vector3(-200, -2, -200), Vector3(400, 9, 400)) # a posição real só existe no shader
+		n.layers = LAYER
 		add_child(n)
 		_layers.append(n)
 	apply()

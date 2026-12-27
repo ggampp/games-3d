@@ -26,6 +26,8 @@ vec3 pitch_at(vec3 v, vec2 at, float a) { // gira em torno de um eixo lateral
 	return vec3(v.x, at.x + d.y * c - d.x * s, at.y + d.x * c + d.y * s);
 }
 
+varying vec4 nevoa_aqui;
+
 void vertex() {
 	vec4 part = COLOR;
 	vec3 v = VERTEX;
@@ -72,6 +74,7 @@ void vertex() {
 		}
 	}
 	VERTEX = v;
+	nevoa_aqui = mata_nevoa((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD, CAMERA_POSITION_WORLD);
 }
 
 void fragment() {
@@ -80,4 +83,5 @@ void fragment() {
 	SPECULAR = mix(0.2, 0.6, wet);
 	if (!FRONT_FACING) { NORMAL = -NORMAL; }
 	EMISSION = mata_ambiente(ALBEDO, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
+	FOG = nevoa_aqui;
 }

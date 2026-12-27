@@ -7,7 +7,7 @@ const HEIGHTS := {"batedora": 1.72, "lider": 1.86, "pesado": 1.92, "inimigo": 1.
 	"aventureiro": 1.80, "barbudo": 1.84, "camuflado": 1.86, "colono": 1.78, "jaqueta": 1.84, "pistoleiro": 1.92,
 	"rua": 1.80, "russo": 1.84, "sobrevivente": 1.82, "vanguarda": 1.90, "veterano": 1.86,
 	"guarnicao": 1.78, "capitao": 1.86, "escolta": 1.88, "digital": 1.86}
-## Aparências dos inimigos; cada um sorteia a sua (world.gd).
+## Todas as aparências de inimigo que existem; o tema escolhe as dele na chave "foes".
 const FOES := ["inimigo", "aventureiro", "barbudo", "camuflado", "colono", "jaqueta", "pistoleiro", "rua", "russo", "sobrevivente", "vanguarda", "veterano", "escolta", "digital"]
 ## Altura dos olhos sobre a altura total, para quem usa chapéu ou é calvo; os outros, 0,932.
 const EYES := {"pesado": 0.950, "pistoleiro": 0.900, "russo": 0.917, "capitao": 0.900, "escolta": 0.912, "digital": 0.900}

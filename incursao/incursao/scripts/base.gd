@@ -1,6 +1,7 @@
 class_name Base
 extends World
-## Base Harpia: uma clareira na mata, ao norte de Manaus, onde a equipe escolhe a missão.
+## A base: uma clareira na mata, onde a equipe escolhe a missão. O nome, o lugar no mapa, a hora e quem
+## manda nela vêm do tema.
 ## Os postos (mapa, armas, campo de tiro, helicóptero) são interações que nunca se gastam.
 
 const R := 33.0 ## raio da área cercada
@@ -20,7 +21,7 @@ var _seated := [] ## [aparência, lugar, rumo, altura do assento]
 
 func build() -> void:
 	start = Vector3(1.5, 0, 11)
-	clima = "tarde"
+	clima = Themes.now.base.clima
 	_begin()
 	_light()
 	_ground()
@@ -67,17 +68,19 @@ func _is_clear(x: float, z: float, path_gap: float, _extra := 0.0) -> bool:
 
 ## Capitão na mesa do mapa, rondas e quem cuida das armas e do helicóptero.
 func spawn_garrison() -> void:
+	var here: Dictionary = Themes.now.base
+	var staff := {"guarnicao": Themes.now.staff.soldier, "capitao": Themes.now.staff.officer}
 	for g: Array in [
-			["capitao", "mk18", "Capitão Moura", 2.5, [Vector3(-2.3, 0, -6.6)]],
+			["capitao", "mk18", here.captain, 2.5, [Vector3(-2.3, 0, -6.6)]],
 			["guarnicao", "m4", "", 0.0, [Vector3(-3, 0, 26), Vector3(-16, 0, 13), Vector3(-10, 0, 15.5)]],
 			["guarnicao", "m16", "", 0.0, [Vector3(5, 0, 25), Vector3(24, 0, 3), Vector3(8, 0, 6)]],
 			["guarnicao", "m4", "", 0.0, [Vector3(-16.5, 0, -14), Vector3(-7, 0, -13), Vector3(8, 0, -14), Vector3(-6, 0, -1)]],
 			["guarnicao", "", "", -1.5, [Vector3(-15.2, 0, -4.4)]],
 			["guarnicao", "", "", 0.5, [Vector3(13.6, 0, 17.6)]], # mecânico
-			["capitao", "", "Tenente Prado", 2.9, [Vector3(-8.4, 0, -17.9)]], # enfermaria
+			["capitao", "", here.medic, 2.9, [Vector3(-8.4, 0, -17.9)]], # enfermaria
 			["guarnicao", "m4", "", 2.6, [Vector3(10.0, 0, 1.8)]]]:
 		var n := Guard.new()
-		n.look = g[0]
+		n.look = staff[g[0]]
 		n.gun = g[1]
 		n.title = g[2]
 		n.facing = g[3]
@@ -86,7 +89,7 @@ func spawn_garrison() -> void:
 		add_child(n)
 	for g: Array in _seated: # no refeitório e em volta da fogueira
 		var n := Guard.new()
-		n.look = g[0]
+		n.look = staff[g[0]]
 		n.gun = ""
 		n.facing = g[2]
 		n.bench = g[3]
@@ -138,7 +141,7 @@ func _command() -> void:
 		for sz: float in [-0.75, 0.75]:
 			_mesh(_box_mesh(Vector3(0.09, 0.84, 0.09)), wood, TABLE + Vector3(sx, 0.42, sz))
 	var sheet := StandardMaterial3D.new()
-	sheet.albedo_texture = Amazonia.picture(self)
+	sheet.albedo_texture = Chart.picture(self)
 	sheet.albedo_color = Color(3.2, 3.1, 2.7) # papel: mais claro que a tela
 	sheet.roughness = 0.9
 	var plane := PlaneMesh.new()
@@ -146,7 +149,7 @@ func _command() -> void:
 	_mesh(plane, sheet, TABLE + Vector3.UP * 0.90)
 	var pin := mat(Color(0.72, 0.13, 0.08), 0.4)
 	for m: Dictionary in Missions.LIST: # um alfinete por missão, no lugar certo
-		var p := Amazonia.to_px(m.at) / Amazonia.SIZE - Vector2(0.5, 0.5)
+		var p := Chart.to_px(m.at) / Chart.SIZE - Vector2(0.5, 0.5)
 		_mesh(_cyl(0.028, 0.004, 0.13, 8), pin, TABLE + Vector3(p.x * 2.7, 0.965, p.y * 1.52))
 	_lamp(TABLE + Vector3(0, 2.35, 0), 5.0).light_energy = 1.5
 	var s := BoxShape3D.new()
@@ -175,6 +178,12 @@ func _flagpole(pole: Vector3) -> void:
 	var cord := mat(Color(0.80, 0.78, 0.70), 0.9)
 	_mesh(_cyl(0.008, 0.008, TOP - 1.4, 5), cord, pole + Vector3(0.115, (TOP + 1.3) * 0.5, 0)) # adriça
 	_mesh(_box_mesh(Vector3(0.05, 0.20, 0.03)), steel, pole + Vector3(0.10, 1.35, 0))
+	var pc := CylinderShape3D.new()
+	pc.radius = 0.62
+	pc.height = 4.0
+	_collider(pc, pole + Vector3.UP * 2.0)
+	if Themes.now.flag == "":
+		return
 	var cloth := PlaneMesh.new()
 	cloth.size = SIZE
 	cloth.subdivide_width = 63
@@ -182,14 +191,10 @@ func _flagpole(pole: Vector3) -> void:
 	cloth.orientation = PlaneMesh.FACE_Z
 	var skin := ShaderMaterial.new()
 	skin.shader = load("res://shaders/bandeira.gdshader")
-	skin.set_shader_parameter("pano", load("res://art/texturas/bandeira.webp"))
+	skin.set_shader_parameter("pano", load(Themes.now.flag))
 	skin.set_shader_parameter("tamanho", SIZE)
 	_flag = _mesh(cloth, skin, pole + Vector3(0.13, TOP - 0.25, 0)) # o shader mede do canto de cima do mastro
 	_flag.custom_aabb = AABB(Vector3(0, -SIZE.y - 0.8, -0.8), Vector3(SIZE.x, SIZE.y + 1.2, 1.6))
-	var pc := CylinderShape3D.new()
-	pc.radius = 0.62
-	pc.height = 4.0
-	_collider(pc, pole + Vector3.UP * 2.0)
 
 
 const OPEN := {"tenda_camuflada": Vector2(6.4, 4.1), "alojamento": Vector2(6.6, 6.4), "tenda_lona": Vector2(5.0, 6.0), "pavilhao": Vector2(8.0, 5.8)}
@@ -404,7 +409,7 @@ func _quarters() -> void:
 	for sx: float in [-1.85, 1.85]:
 		_mesh(_box_mesh(Vector3(0.14, 3.2, 0.14)), post, Vector3(sx, 1.6, -13.4))
 	_mesh(_box_mesh(Vector3(4.1, 0.72, 0.08)), post, Vector3(0, 2.85, -13.4))
-	_sign("BASE HARPIA", Vector3(0, 2.85, -13.35), 0.0, 120)
+	_sign(Themes.home().to_upper(), Vector3(0, 2.85, -13.35), 0.0, 120)
 	_tank(Vector3(25.0, 0, -13.0))
 
 

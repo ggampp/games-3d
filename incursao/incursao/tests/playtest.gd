@@ -234,7 +234,7 @@ func _rules() -> void:
 	# animais: todos vivos, no chão e fora dos troncos; fogem de gente e de tiro
 	var fauna := Game.world.fauna
 	var born := 0
-	for p: Array in Fauna.PACKS:
+	for p: Array in Themes.now.fauna:
 		born += int(p[1]) * (p[2] as Array).size()
 	var lost := []
 	for b in fauna.all:
@@ -749,9 +749,14 @@ func _bot_run() -> void:
 	# uma partida por processo: passe "bot 1", "bot 2"... e rode em paralelo
 	var won := 0
 	var args := Array(OS.get_cmdline_user_args())
-	for a: String in args.duplicate(): # "bot 1 missao=3 nivel=2"
+	for a: String in args.duplicate(): # "bot 1 tema=serra missao=3 nivel=2"
 		if a.begins_with("nivel="):
 			Missions.hard = int(a.trim_prefix("nivel="))
+			Missions.save()
+			args.erase(a)
+		if a.begins_with("tema="):
+			Missions.file = "user://progresso_teste_%s.cfg" % a.trim_prefix("tema=")
+			Themes.use(a.trim_prefix("tema="))
 			Missions.save()
 			args.erase(a)
 		if a.begins_with("missao="):
@@ -783,7 +788,8 @@ func _bot_run() -> void:
 
 
 func _bot() -> void:
-	var goals := [World.warp(8, 72), World.warp(6, 36), Vector3(World.BRIDGE_X, 0, 18), Vector3(World.BRIDGE_X, 0, 1), World.warp(2, -26), World.DATA_POS, World.warp(28, -62), World.EXTRACTION]
+	var on := func(line: int, k: int) -> Vector3: return Vector3(World.PATHS[line][k].x, 0, World.PATHS[line][k].y) # pontos do rastro
+	var goals := [on.call(0, 2), on.call(0, 4), Vector3(World.BRIDGE_X, 0, 18), Vector3(World.BRIDGE_X, 0, 1), on.call(0, -2), World.DATA_POS, on.call(2, 1), World.EXTRACTION]
 	var at := 0
 	var last_log := 0.0
 	var seen := "ninguém"
@@ -849,7 +855,7 @@ func _bot() -> void:
 				Input.action_release("forward")
 				Input.action_press("interact")
 				continue
-		if Game.phase == Game.Phase.DATA and at == 5 and p.interact.get("label", "") in ["Copiar dados inimigos", "Armar carga explosiva", "Cortar as cordas do pesquisador", "Prender o rastreador na carga", "Pegar o lote de amostras"]:
+		if Game.phase == Game.Phase.DATA and at == 5 and p.interact.get("label", "") in Missions.goals(World.mission).map(func(g: String) -> String: return Missions.say(g, "label")):
 			Input.action_release("forward")
 			Input.action_press("interact")
 			continue

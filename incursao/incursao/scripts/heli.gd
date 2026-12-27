@@ -231,7 +231,7 @@ func drop_ropes() -> void:
 		get_parent().add_child(m)
 		var top := global_transform * r
 		ropes.append({"node": m, "at": r, "top": top, "low": Vehicle.height(top), "len": 0.1, "v": 1.0, "who": null, "tied": true, "sway": 1.0, "pile": null, "skin": green})
-	Sfx.play_at("pano", global_transform * HeliSteps.ROPES[0], 2.0)
+	Sfx.play_at("corda_joga", global_transform * HeliSteps.ROPES[0] + Vector3.DOWN * 4.0, 3.0)
 
 
 ## Solta as cordas, que caem no chão.
@@ -261,7 +261,7 @@ func _rope_step(delta: float) -> void:
 			if r.len <= 0.05:
 				node.visible = false
 				(r.pile as Node3D).scale = Vector3(1.25, 1.7, 1.25)
-				Sfx.play_at("pano", r.top, -2.0)
+				Sfx.play_at("corda_cai", r.top)
 		else:
 			continue
 		(node.mesh as CylinderMesh).height = r.len

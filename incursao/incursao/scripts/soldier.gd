@@ -40,6 +40,7 @@ var _side := -1 ## por que lado sobe ou desce: -1 esquerda, 1 direita
 var _pending: Node3D ## veículo ou helicóptero a que está chegando a pé, com o lugar já guardado
 var _pending_t := 0.0
 var _way := {} ## gesto no helicóptero, em quadros-chave: ver HeliSteps
+var _hiss: AudioStreamPlayer3D ## luva deslizando na corda
 var _march := Vector3.INF ## recém-desembarcado: corre até aqui e ajoelha
 var _march_yaw := 0.0
 var _march_t := 0.0
@@ -283,6 +284,7 @@ func _carried(delta: float) -> bool:
 		velocity = Vector3.ZERO
 		if _hop > 0.0:
 			rig.ride = now.pose
+			_rope_sound()
 		elif _off: # os dois pés no chão
 			var on := Transform3D(Basis(Vector3.UP, here.basis.get_euler().y), Vector3(here.origin.x, Vehicle.height(here.origin) + 0.03, here.origin.z))
 			mount = null
@@ -291,7 +293,8 @@ func _carried(delta: float) -> bool:
 			rig.stand(on.affine_inverse() * here, 0.25)
 			global_transform = on
 			ship.vacate(self)
-			Sfx.play_at("terra", on.origin, -4.0)
+			if not _hiss: # pela corda, as botas já soaram ao tocar o chão
+				Sfx.play_at("terra", on.origin, -4.0)
 		else:
 			_way = {}
 			rig.sit(ship.pose(seat), ship.seat_xf(seat).orthonormalized().affine_inverse() * here, 0.40)
@@ -305,6 +308,25 @@ func _carried(delta: float) -> bool:
 	global_transform = to
 	velocity = Vector3.ZERO
 	return true
+
+
+## As luvas chiam na corda enquanto ele desce, e as botas batem no chão.
+func _rope_sound() -> void:
+	if not _way.has("rope"):
+		return
+	var t := _way_t()
+	if _hiss == null and t > float(_way.slide) and t < float(_way.down):
+		_hiss = AudioStreamPlayer3D.new()
+		_hiss.stream = load("res://sons/corda_desce_1.ogg")
+		_hiss.unit_size = 9.0
+		_hiss.max_distance = 90.0
+		_hiss.position.y = 1.7
+		_hiss.pitch_scale = clampf(_hiss.stream.get_length() / (float(_way.down) - t + 0.1), 0.85, 1.35) # acaba com a descida
+		add_child(_hiss)
+		_hiss.play()
+	elif _hiss and _hiss.playing and t >= float(_way.down):
+		_hiss.stop()
+		Sfx.play_at("corda_chega", global_position + Vector3.UP * 0.2)
 
 
 ## Vai até o lugar que o espera, no helicóptero ou no comboio, e sobe; falso se não há nenhum.

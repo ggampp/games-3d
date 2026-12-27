@@ -1,5 +1,7 @@
 shader_type spatial;
+#include "res://shaders/ambiente.gdshaderinc"
 // Chão da mata: folhiço e musgo, com terra batida nas trilhas (mapa de máscara).
+// Máscara: R = terra batida; G = lado e distância do meio da trilha, onde a água cava um sulco.
 // Texturas *_n: R e G = relevo, B = altura, que decide qual material aparece na divisa.
 uniform sampler2D path_mask : filter_linear, repeat_disable;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
@@ -9,6 +11,8 @@ uniform sampler2D musgo : source_color, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D musgo_n : filter_linear_mipmap, repeat_enable;
 uniform sampler2D lama : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D lama_n : filter_linear_mipmap, repeat_enable;
+uniform vec3 tom = vec3(1.0); // cor do tema sobre o chão e sobre o musgo
+uniform vec3 tom_musgo = vec3(1.0);
 uniform float wet = 1.0; // 0 = sem poças
 uniform vec2 map_size = vec2(180.0, 260.0);
 varying vec3 wpos;
@@ -23,7 +27,8 @@ void fragment() {
 	vec2 at = wn.y > 0.5 ? wpos.xz : vec2(wpos.x + wpos.z, wpos.y); // barranco do rio
 	float n1 = texture(noise_tex, wpos.xz * 0.035).r;
 	float n2 = texture(noise_tex, wpos.xz * 0.21 + 0.3).r;
-	float path = texture(path_mask, wpos.xz / map_size + 0.5).r;
+	vec2 trail = texture(path_mask, wpos.xz / map_size + 0.5).rg;
+	float path = trail.r;
 	// cada material com seu tamanho e giro, para a repetição não alinhar
 	vec2 ua = at * 0.36;
 	vec2 ub = mat2(vec2(0.80, 0.60), vec2(-0.60, 0.80)) * at * 0.44;
@@ -31,7 +36,7 @@ void fragment() {
 	vec3 na = texture(folhico_n, ua).rgb;
 	vec3 nb = texture(musgo_n, ub).rgb;
 	float green = smoothstep(0.35, 0.65, 0.5 + (n1 * 0.55 + n2 * 0.45 - 0.5) * 2.4 + (nb.b - na.b) * 0.35);
-	vec3 soil = mix(texture(folhico, ua).rgb * 0.80, texture(musgo, ub).rgb * 0.85, green);
+	vec3 soil = mix(texture(folhico, ua).rgb * 0.80, texture(musgo, ub).rgb * 0.85 * tom_musgo, green);
 	vec3 bump = mix(na, nb, green);
 	// barranco: a terra aparece onde a folha não para; na beira do rio, tudo é lodo molhado
 	float steep = smoothstep(0.93, 0.80, wn.y) * step(0.5, wn.y);
@@ -42,6 +47,7 @@ void fragment() {
 	vec3 dirt = vec3(0.0);
 	float puddle = 0.0;
 	float damp = soaked;
+	float sulco = 0.0;
 	vec2 gx = dFdx(uc);
 	vec2 gy = dFdy(uc);
 	if (bare > 0.04) { // no meio da mata não há lama nem poça: poupa três leituras
@@ -55,14 +61,28 @@ void fragment() {
 		float worn = smoothstep(0.72, 0.95, path) * smoothstep(0.985, 0.998, wn.y) * wet;
 		damp = max(smoothstep(-0.9, 0.2, deep) * worn, soaked);
 		puddle = smoothstep(0.0, 0.16, deep) * worn;
+		// sulco no meio da trilha: serpenteia, some e volta; com chuva, enche
+		float meio = abs((trail.g - 0.5) * 4.0 + (n1 - 0.5) * 2.6 + (n2 - 0.5) * 1.5);
+		sulco = (1.0 - smoothstep(0.06, 0.24 + 0.36 * low, meio)) * smoothstep(0.36, 0.52, low * 0.6 + n2 * 0.4) * smoothstep(0.10, 0.35, path) * step(0.9, wn.y);
+		damp = max(damp, sulco * min(1.0, wet * 1.2));
+		puddle = max(puddle, smoothstep(0.55, 0.80, sulco * (0.35 + 0.35 * wet) + (0.5 - nc.b) * 0.5));
+		mud = max(mud, sulco * 0.8);
 	}
 	bump = mix(bump, nc, mud);
-	vec3 c = mix(soil, dirt, mud) * (0.72 + 0.55 * n1);
-	c *= 0.55 + 0.6 * bump.b; // frestas mais escuras
+	vec3 c = mix(soil, dirt, mud) * (0.72 + 0.55 * n1) * tom;
+	c *= (0.55 + 0.6 * bump.b) * (1.0 - 0.25 * sulco); // frestas mais escuras
+#ifdef CHUVA
+	damp = max(damp, 0.45 + 0.35 * n2); // folhiço encharcado
+#endif
 	c = mix(c, c * 0.5, damp);
+	c = mata_neve(c, wn.y * (1.0 - 0.75 * mud) * (1.0 - soaked), n2 * 0.6 + bump.b * 0.5);
 	ALBEDO = mix(c, vec3(0.035, 0.030, 0.022), puddle * 0.85);
-	ROUGHNESS = mix(mix(0.95, 0.5, damp), 0.04, puddle);
+	ROUGHNESS = mix(mix(0.95, 0.5, damp), 0.08, puddle);
 	SPECULAR = mix(mix(0.25, 0.5, damp), 0.8, puddle);
-	vec2 tilt = (bump.rg * 2.0 - 1.0) * (1.0 - puddle) * (1.0 - 0.6 * soaked);
+	vec2 tilt = (bump.rg * 2.0 - 1.0) * (1.0 - puddle) * (1.0 - 0.7 * sulco) * (1.0 - 0.6 * soaked);
+#ifdef CHUVA
+	if (puddle > 0.1) { tilt += mata_pingos(wpos.xz, TIME) * 0.22 * puddle * smoothstep(24.0, 7.0, distance(CAMERA_POSITION_WORLD, wpos)); }
+#endif
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(tilt.x, 0.0, tilt.y, 0.0)).xyz * 1.1);
+	FOG = mata_nevoa(wpos - CAMERA_POSITION_WORLD, CAMERA_POSITION_WORLD);
 }

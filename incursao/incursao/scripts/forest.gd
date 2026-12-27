@@ -92,7 +92,7 @@ func _open(kind: String) -> void:
 		st.set_normal(Vector3.BACK)
 		st.add_vertex(Vector3((v.x - 0.5) * k.frame.x, v.y * k.frame.y, 0))
 	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/tree_far.gdshader")
+	m.shader = Terrain.shade("tree_far")
 	m.set_shader_parameter("cor", load("res://art/arvores/%s_longe.png" % kind))
 	m.set_shader_parameter("lado", load("res://art/arvores/%s_longe_n.png" % kind))
 	m.set_shader_parameter("near", FAR)

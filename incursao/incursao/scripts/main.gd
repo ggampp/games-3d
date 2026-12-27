@@ -155,6 +155,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_open_arsenal()
 			elif event.is_action_pressed("range"):
 				go("campo")
+			elif event.is_action_pressed("left") or event.is_action_pressed("right"):
+				set_theme(1 if event.is_action_pressed("right") else -1)
 			elif go_:
 				play()
 		Screen.ARSENAL:
@@ -168,6 +170,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_restart()
 			elif event.is_action_pressed("range"):
 				go("campo" if mode == "base" else "base")
+			elif mode == "base" and (event.is_action_pressed("left") or event.is_action_pressed("right")):
+				set_theme(1 if event.is_action_pressed("right") else -1)
 			elif event is InputEventKey and event.pressed and event.physical_keycode == KEY_F10:
 				get_tree().quit()
 		Screen.END:
@@ -230,10 +234,23 @@ func fly_map() -> void:
 	go("missao")
 
 
+## Passa ao próximo tema instalado (ou ao anterior) e monta a base dele. A escolha fica guardada.
+func set_theme(step: int) -> void:
+	var all := Themes.all()
+	if all.size() < 2 or screen == Screen.LOADING:
+		return
+	var title := screen == Screen.TITLE
+	Sfx.play("click", -4.0)
+	Themes.use(all[posmod(all.find(Themes.id) + step, all.size())])
+	Missions.save()
+	mission = 0
+	go("base", title)
+
+
 ## Troca de fase. A tela de viagem fica parada enquanto o mapa novo é montado.
-func go(where: String) -> void:
+func go(where: String, title := false) -> void:
 	mode = where
-	skip_title = true
+	skip_title = not title
 	if where != "missao":
 		air = false
 	screen = Screen.LOADING

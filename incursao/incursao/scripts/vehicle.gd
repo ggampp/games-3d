@@ -580,7 +580,7 @@ func _engine(delta: float) -> void:
 		if _noise <= 0.0:
 			_noise = 0.45
 			Game.noise(global_position, lerpf(10.0, spec.noise, clampf(_rpm, 0.0, 1.0)))
-	var dark: bool = Game.world != null and Game.world.clima == "noite"
+	var dark: bool = Game.world != null and World.CLIMAS[Game.world.clima].get("lamps", false)
 	var lit := on and dark and driver() == Game.player # um farol só: cada luz pesa na placa de vídeo integrada
 	if lit and _lamp == null:
 		_lamp = SpotLight3D.new()

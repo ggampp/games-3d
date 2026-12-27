@@ -1,7 +1,7 @@
 extends Node
 ## Mede o FPS com inimigos ativos: em pé, caindo todos juntos, deitados e em tiroteio.
 ## godot --path . res://tests/fps.tscn [-- limite trilha acampamento]
-## cheia: a missão 8 com todos os inimigos (`-- cheia normal 3`: a 3, no Normal; `partes`: o que pesa)
+## cheia: a missão 8 com todos os inimigos (`-- cheia normal 3`: a 3, no Normal; `partes`: o que pesa; `tema=serra` antes de `cheia` muda o tema)
 ## limite: com os 60 quadros do jogo. Sem nome de lugar, mede os dois.
 
 const N := 6
@@ -12,6 +12,9 @@ func _ready() -> void:
 	Engine.max_fps = 60 if limited else 0
 	seed(3)
 	for a in OS.get_cmdline_user_args(): # `cheia`: a última missão, no Veterano, com todos os inimigos no mapa
+		if a.begins_with("tema="):
+			Missions.file = "user://progresso_teste.cfg"
+			Themes.use(a.trim_prefix("tema="))
 		if a == "cheia":
 			Missions.file = "user://progresso_teste.cfg"
 			Missions.hard = 1 if "normal" in OS.get_cmdline_user_args() else 3
@@ -40,7 +43,8 @@ func _ready() -> void:
 			await sample(got, "1c inimigos invisíveis", 2.0)
 			Game.world.fauna.process_mode = Node.PROCESS_MODE_DISABLED
 			await sample(got, "1d sem bichos", 2.0)
-			Game.world._rain.visible = false
+			if Game.world._rain:
+				Game.world._rain.visible = false
 			await sample(got, "1e sem chuva", 2.0)
 			for v in Game.vehicles:
 				v.visible = false

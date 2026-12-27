@@ -1,16 +1,24 @@
 extends Node
 ## Cada missão de Missions.LIST: fotos, caminhos e o que o objetivo precisa.
-## godot --path . res://tests/missoes.tscn [-- 2]   (o número é uma missão só, a partir de 1)
-## Salva res://shots/missao_<n>.png.
+## godot --path . res://tests/missoes.tscn [-- 2 [nivel] [tema=serra]]   (o número é uma missão só, a partir de 1)
+## Salva res://shots/missao_<n>.png, ou <tema>_<n>.png nos outros temas.
 
 var fails := 0
 
 
 func _ready() -> void:
 	seed(5)
-	var args := OS.get_cmdline_user_args()
+	var args := Array(OS.get_cmdline_user_args())
+	var theme := Themes.FIRST
+	for a: String in args.duplicate():
+		if a.begins_with("tema="):
+			theme = a.trim_prefix("tema=")
+			args.erase(a)
 	Missions.file = "user://progresso_teste.cfg"
+	Missions.file = "user://progresso_teste_%s.cfg" % theme
+	Themes.use(theme)
 	Missions.hard = 1
+	Missions.save()
 	if args.size() > 1: # `-- 5 3`: missão 5 no Veterano
 		Missions.save()
 		Missions.hard = int(args[1])
@@ -99,7 +107,7 @@ func _photos(i: int) -> void:
 		im.convert(Image.FORMAT_RGB8)
 		im.resize(800, 450, Image.INTERPOLATE_LANCZOS)
 		sheet.blit_rect(im, Rect2i(0, 0, 800, 450), Vector2i(n % 2 * 800, n / 2 * 450))
-	sheet.save_png("res://shots/missao_%d.png" % (i + 1))
+	sheet.save_png("res://shots/%s_%d.png" % ["missao" if Themes.id == Themes.FIRST else Themes.id, i + 1])
 	Engine.max_fps = 0
 	var t := Time.get_ticks_usec()
 	for f in 200:

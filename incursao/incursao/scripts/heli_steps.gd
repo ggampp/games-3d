@@ -159,6 +159,7 @@ static func slide(i: int, rig: Rig, g: float, n: int) -> Dictionary:
 		keys.append(_hang(rope, yaw + PI * float(k[1]), k[2], k[3], t + float(k[0]), tall))
 	yaw += PI
 	t += 0.52
+	var go := t
 	var y := 0.80
 	var v := 1.6
 	var stop := g + 0.74
@@ -175,7 +176,7 @@ static func slide(i: int, rig: Rig, g: float, n: int) -> Dictionary:
 		toes.y = g + a
 		return [t + at, Vector3(p.x, g + high, p.z), yaw, toes - side, toes + side, bend, grip, g]
 	keys.append_array([land.call(0.0, 0.42, 0.72, 0.10, 1.0), land.call(0.16, 0.44, 0.50, 0.42, 1.0), land.call(0.52, 0.46, tall - 0.08, 0.22, 0.0)])
-	return _done(keys, {"rope": rope, "air": air, "down": t})
+	return _done(keys, {"rope": rope, "air": air, "slide": go, "down": t})
 
 
 static func _ahead(yaw: float) -> Vector3:

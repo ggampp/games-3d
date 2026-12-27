@@ -136,7 +136,7 @@ func _update_extraction(delta: float) -> void:
 		if world.hostage and not in_extraction(world.hostage):
 			if not _waiting:
 				_waiting = true
-				say("O helicóptero só vem com o pesquisador na clareira.", 4.0)
+				say(Missions.say("refem", "wait"), 4.0)
 			return
 		say("Helicóptero a caminho. Segurem a clareira!", 5.0)
 	extract_left -= delta
@@ -180,8 +180,7 @@ func _board(delta: float) -> void:
 func extracted() -> void:
 	flying = false
 	var saved := squad.filter(func(o: Operative) -> bool: return o.aboard()).size()
-	finish(true, ("%d de 3 operadores extraídos " % saved) + {"dados": "com os dados.", "combustivel": "depois de queimar o combustível.", "refem": "com o pesquisador vivo.", "chefe": "depois de neutralizar o chefe.",
-		"cargas": "com as três cargas marcadas.", "amostras": "com as amostras recuperadas.", "defesa": "depois de segurar o posto."}[goal()])
+	finish(true, ("%d de 3 operadores extraídos " % saved) + Missions.say(goal(), "won"))
 
 
 ## Lugar em um veículo para quem está a pé, quando o jogador dirige: a garupa dele ou outro
@@ -232,14 +231,14 @@ func finish(won: bool, reason: String) -> void:
 
 func objective_text() -> String:
 	match phase:
-		Phase.LOCATE: return "Chegue ao posto de vigilância" if goal() == "defesa" else "Localize o acampamento inimigo"
+		Phase.LOCATE: return Missions.say("defesa", "locate") if goal() == "defesa" else Themes.word("locate")
 		Phase.DATA:
 			if goal() == "defesa":
 				return _wave_text()
 			return Missions.goal_text(goal(), depots_left() if goal() == "combustivel" else tasks_left())
 		Phase.EXTRACT: return "Embarque no helicóptero" if boarding else "Chegue à clareira de extração"
 		Phase.RANGE: return "Campo de tiro"
-		Phase.BASE: return "Base Harpia"
+		Phase.BASE: return Themes.home()
 	return ""
 
 
@@ -248,7 +247,7 @@ func objective_pos() -> Vector3:
 		Phase.DATA:
 			match goal():
 				"combustivel": # o mais perto que ainda está de pé
-					var near := World.warp(0.0, -29.0)
+					var near := World.CAMP
 					var gap := INF
 					for d in depots:
 						if not d.burnt and not d.armed and flat_dist(d.pos, player.global_position) < gap:
@@ -270,10 +269,6 @@ func objective_pos() -> Vector3:
 	return World.CAMP
 
 
-const HINTS := {"dados": "Os dados estão na tenda de comando.", "combustivel": "São três depósitos de tambores.", "refem": "O pesquisador está amarrado na tenda de comando.",
-	"chefe": "O chefe está no acampamento: a Batedora pode marcá-lo com Q.", "amostras": "As amostras estão em três pontos do acampamento.", "cargas": "Uma das cargas está aqui."}
-
-
 func locate_camp() -> void:
 	if phase != Phase.LOCATE:
 		return
@@ -281,9 +276,9 @@ func locate_camp() -> void:
 	if goal() == "defesa":
 		alarm = true
 		wave_t = 14.0
-		say("Posto ocupado. Reforcem as barricadas e peguem munição: eles estão vindo!", 6.0)
+		say(Missions.say("defesa", "taken"), 6.0)
 		return
-	say("Acampamento localizado. " + HINTS[goal()], 5.0)
+	say(Themes.word("found") + Missions.say(goal(), "hint"), 5.0)
 	if _settled():
 		leave("")
 
@@ -315,7 +310,7 @@ func leave(text: String) -> void:
 	while stage + 1 < Missions.goals(World.mission).size():
 		stage += 1
 		if not _settled():
-			say(text.get_slice("!", 0) + "! " + HINTS[goal()] if text else HINTS[goal()], 6.0)
+			say(text.get_slice("!", 0) + "! " + Missions.say(goal(), "hint") if text else Missions.say(goal(), "hint"), 6.0)
 			return
 	phase = Phase.EXTRACT
 	if text:
@@ -331,10 +326,10 @@ func task_done(t: Dictionary) -> void:
 	if phase == Phase.LOCATE:
 		phase = Phase.DATA
 	if tasks_left() == 0:
-		leave("Cargas marcadas! Sigam para a extração." if goal() == "cargas" else "Amostras recuperadas! Sigam para a extração.")
+		leave(Missions.say(goal(), "done"))
 		raise_alarm()
 	else:
-		say("%s. %s." % ["Carga marcada" if goal() == "cargas" else "Lote recolhido", "Falta 1" if tasks_left() == 1 else "Faltam %d" % tasks_left()], 3.5)
+		say("%s. %s." % [Missions.say(goal(), "step"), "Falta 1" if tasks_left() == 1 else "Faltam %d" % tasks_left()], 3.5)
 
 
 # --- defesa do posto -------------------------------------------------------------------
@@ -342,8 +337,8 @@ func task_done(t: Dictionary) -> void:
 func _wave_text() -> String:
 	var all: Array = World.mission.waves
 	if not wave_on:
-		return "Preparem-se: onda %d de %d em %d s" % [mini(wave + 1, all.size()), all.size(), ceili(maxf(0.0, wave_t))]
-	return "Defenda o posto: onda %d de %d, %s" % [wave, all.size(), "falta 1" if attackers.size() == 1 else "faltam %d" % attackers.size()]
+		return Missions.say("defesa", "ready") % [mini(wave + 1, all.size()), all.size(), ceili(maxf(0.0, wave_t))]
+	return Missions.say("defesa", "hold") % [wave, all.size(), Missions.left("defesa", attackers.size())]
 
 
 func _defend(delta: float) -> void:
@@ -355,7 +350,7 @@ func _defend(delta: float) -> void:
 			wave_t = 16.0
 			attackers.clear()
 			if wave == World.mission.waves.size():
-				leave("O posto resistiu! Sigam para a extração.")
+				leave(Missions.say("defesa", "done"))
 				return
 			world.restock()
 			say("Onda %d vencida. Há munição nova nas caixas." % wave, 4.0)
@@ -371,7 +366,7 @@ func _defend(delta: float) -> void:
 
 
 func take_data() -> void:
-	leave("Dados recuperados! Sigam para a extração.")
+	leave(Missions.say("dados", "done"))
 	raise_alarm()
 
 
@@ -382,19 +377,19 @@ func depot_burnt() -> void:
 	if goal() != "combustivel":
 		pass # em missão de várias etapas, já fica adiantado
 	elif left == 0:
-		leave("Os três depósitos queimaram! Sigam para a extração.")
+		leave(Missions.say("combustivel", "done"))
 	else:
-		say("Depósito destruído. %s." % ("Falta 1" if left == 1 else "Faltam %d" % left), 3.5)
+		say(Missions.say("combustivel", "step") + ". %s." % ("Falta 1" if left == 1 else "Faltam %d" % left), 3.5)
 	raise_alarm()
 
 
 func rescued() -> void:
-	leave("Davi está com vocês. Levem-no vivo até a clareira.")
+	leave(Missions.say("refem", "done"))
 
 
 func boss_down() -> void:
 	if phase in [Phase.LOCATE, Phase.DATA] and goal() == "chefe":
-		leave("Chefe neutralizado! Sigam para a extração.")
+		leave(Missions.say("chefe", "done"))
 		raise_alarm()
 
 

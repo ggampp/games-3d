@@ -8,7 +8,7 @@ const WEAPON := {"name": "Fuzil", "model": "fuzil_inimigo", "damage": 8.0, "rate
 const SIGHT := 36.0
 
 var gun := "" ## modelo do arsenal; vazio usa a arma padrão acima
-var look := "inimigo" ## aparência: uma de Rig.FOES
+var look := "inimigo" ## aparência: uma das que o tema lista em "foes"
 
 var state := State.PATROL
 var route: Array[Vector3] = []

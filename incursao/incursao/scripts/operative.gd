@@ -63,7 +63,7 @@ var _look_t := 0.0
 
 func init(kind: String) -> void:
 	id = kind
-	info = DATA[kind]
+	info = Themes.join(DATA[kind], Themes.now.squad[kind])
 	guns = [Arsenal.weapon(kind), Arsenal.weapon(kind, 1)]
 	bags = [[guns[0].mag, guns[0].reserve], [guns[1].mag, guns[1].reserve]]
 	weapon = guns[0]
@@ -75,7 +75,7 @@ func init(kind: String) -> void:
 
 
 func _ready() -> void:
-	_setup(id, Game.L_SQUAD)
+	_setup(info.get("body", id), Game.L_SQUAD)
 	rig.set_weapon(weapon.model, true, guns[1].model)
 
 

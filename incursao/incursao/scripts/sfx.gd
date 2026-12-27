@@ -16,6 +16,7 @@ const RECORDED := {
 	"agua": -9.0, "mergulho": -3.0, # travessia do rio
 	"moto_liga": -7.0, "moto_desliga": -9.0, "quadri_liga": -7.0, "quadri_desliga": -9.0, "derrapa": -6.0, "batida": -2.0, # os laços do motor ficam em vehicle.gd
 	"heli_liga": 0.0, "heli_desliga": 0.0,
+	"corda_joga": 0.0, "corda_desce": -1.0, "corda_chega": -4.0, "corda_cai": -1.0,
 	"estalo": 1.0, "quebra": 0.0, "queda": 5.0, "racha": 1.0, "pano": -3.0,
 }
 const RATE := 22050
@@ -35,10 +36,29 @@ func _ready() -> void:
 	bank.radio = _make(0.35, func(t: float) -> float: return (_n() * 0.25 + sin(TAU * 1100.0 * t) * 0.2) * (1.0 if fmod(t, 0.14) < 0.09 else 0.0))
 	bank.alarm = _make(4.0, func(t: float) -> float: return sin(TAU * (520.0 * t + 40.0 * sin(TAU * 0.75 * t))) * 0.45 * minf(1.0, (4.0 - t)))
 	_jungle = AudioStreamPlayer.new() # insetos e aves ao longe, sem parar
-	_jungle.stream = load("res://sons/mata_1.ogg")
-	_jungle.stream.loop = true
 	_jungle.volume_db = JUNGLE
 	add_child(_jungle)
+	ambience("mata")
+
+
+## Som de fundo do tema: "mata" é gravação; "vento" é sintetizado, em rajadas lentas.
+func ambience(id: String) -> void:
+	if id == _where:
+		return
+	_where = id
+	if id == "vento":
+		var low := [0.0, 0.0]
+		var wav := _make(12.0, func(t: float) -> float:
+			var gust := 0.55 + 0.30 * sin(TAU * t / 12.0) + 0.15 * sin(TAU * t / 4.0 + 1.0) # volta ao começo sem emenda
+			low[0] += (_n() - low[0]) * (0.03 + 0.05 * gust)
+			low[1] += (low[0] - low[1]) * 0.35
+			return low[1] * gust * 3.4)
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_end = int(12.0 * RATE)
+		_jungle.stream = wav
+	else:
+		_jungle.stream = load("res://sons/%s_1.ogg" % id)
+		_jungle.stream.loop = true
 	_jungle.play()
 
 
@@ -66,6 +86,7 @@ func rain(on: bool) -> void:
 var _rain: AudioStreamPlayer
 const JUNGLE := -19.0
 var _jungle: AudioStreamPlayer
+var _where := ""
 
 
 ## A mata se cala depois de um tiro e volta aos poucos.

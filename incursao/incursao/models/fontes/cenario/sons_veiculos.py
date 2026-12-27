@@ -1,4 +1,4 @@
-"""Sons de motos, quadriciclos e helicópteros: gera no ElevenLabs e prepara para o jogo.
+"""Sons de motos, quadriciclos, helicópteros e da descida por corda: gera no ElevenLabs e prepara para o jogo.
 Uso: python sons_veiculos.py pasta_de_trabalho [nome ...]   A chave vem de ELEVENLABS_API_KEY.
 Nada é gerado de novo se já existe na pasta. "~" no fim do nome = laço contínuo, sem emenda."""
 import os,sys,json,subprocess,urllib.request,urllib.error
@@ -20,6 +20,10 @@ SONS_={
  'heli_cabine~':(8.0,'Inside the cabin of a military helicopter in flight with open door, muffled deep rotor thump, wind rush, constant, seamless loop'),
  'heli_desliga':(8.0,'Large helicopter shutting down on the ground, turbine whine falling, rotor blades slowing down to a stop'),
  'derrapa':(1.4,'Off-road tires skidding and sliding on wet dirt and leaves, short'),
+ 'corda_joga':(2.0,'Heavy thick braided rope thrown out of a height, uncoiling through the air with a whoosh and its end slapping down on dirt and leaves'),
+ 'corda_desce':(2.6,'Soldier sliding fast down a thick braided rope with leather gloves, continuous dry friction hiss, light gear rattle, braking harder at the end, close'),
+ 'corda_chega':(1.0,'Two heavy combat boots landing together on dirt and dry leaves with a short rattle of military gear, close'),
+ 'corda_cai':(1.6,'Heavy thick braided rope released from above, falling and piling up in a heap on dirt and leaves, soft heavy thuds'),
  'batida':(1.2,'Motorcycle crashing into a tree trunk at low speed, dull metal and plastic thud'),
 }
 def corre(args,dado=None): return subprocess.run(args,capture_output=True,input=dado)
