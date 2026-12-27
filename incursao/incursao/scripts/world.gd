@@ -36,6 +36,7 @@ func build() -> void:
 	_camp()
 	_trees()
 	_landmarks()
+	_boulders()
 	_undergrowth()
 	_riverside()
 	_backdrop()
@@ -474,7 +475,8 @@ func _bake_navigation() -> void:
 	nm.agent_height = 1.75
 	nm.agent_max_climb = 0.25
 	var flat := Relief.grid.is_empty()
-	nm.filter_baking_aabb = AABB(Vector3(-HALF_X + 2, -1.0 if flat else -2.6, -HALF_Z + 2), Vector3(HALF_X * 2 - 4, 3.0 if flat else 9.6, HALF_Z * 2 - 4))
+	var high := Relief.top() + 3.0 if plot.has("swell") else 7.0 # os morros do mapa comprido passam dos 7 m do original
+	nm.filter_baking_aabb = AABB(Vector3(-HALF_X + 2, -1.0 if flat else -2.6, NORTH + 2), Vector3(HALF_X * 2 - 4, 3.0 if flat else high + 2.6, SOUTH - NORTH - 4))
 	nav.navigation_mesh = nm
 	nav.bake_navigation_mesh(false)
 	if not flat:

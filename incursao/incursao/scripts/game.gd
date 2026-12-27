@@ -270,6 +270,13 @@ func objective_pos() -> Vector3:
 	return World.CAMP
 
 
+## O que fazer até achar o acampamento: no mapa comprido, primeiro a estrada.
+func way_hint() -> String:
+	if World.ROADS and player and player.global_position.z > (World.ROADS[0][-1] as Vector2).y + 20.0:
+		return Themes.word("road")
+	return Themes.word("follow")
+
+
 func locate_camp() -> void:
 	if phase != Phase.LOCATE:
 		return

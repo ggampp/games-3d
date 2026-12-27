@@ -16,6 +16,7 @@ uniform float cobre = 0.5; // quanto do céu as nuvens tapam, de 0 a 1
 uniform float veu = 0.1; // névoa no alto; no horizonte ela é sempre total
 uniform float estrelas = 0.0;
 uniform vec3 sol; // de onde vem a luz
+uniform float serra = 0.0; // altura das montanhas no horizonte (chave "ridge" do tema); 0 = não há
 uniform vec3 sol_cor;
 
 void sky() {
@@ -50,5 +51,13 @@ void sky() {
 	}
 	vec3 haze = nevoa_cor + nevoa_sol * pow(max(dot(d, nevoa_rumo), 0.0), 8.0);
 	c = mix(c, haze, max(veu, exp(-y * 7.0)));
+	if (serra > 0.0 && d.y < serra * 1.2 && !AT_CUBEMAP_PASS) { // duas linhas de montanhas, a de trás mais apagada
+		float a = atan(d.z, d.x) / TAU;
+		float longe = serra * (0.42 + 0.62 * texture(nuvem, vec2(a * 3.0, 0.21)).r + 0.10 * texture(nuvem, vec2(a * 19.0, 0.63)).r);
+		float perto = serra * (0.10 + 0.62 * texture(nuvem, vec2(a * 5.0 + 0.4, 0.77)).r + 0.06 * texture(nuvem, vec2(a * 31.0, 0.13)).r);
+		vec3 pedra = mix(alto * 0.45, terra, 0.35);
+		c = mix(c, mix(haze, pedra, 0.30), smoothstep(longe + 0.003, longe - 0.003, d.y));
+		c = mix(c, mix(haze, pedra, 0.52), smoothstep(perto + 0.003, perto - 0.003, d.y));
+	}
 	COLOR = d.y < 0.0 ? mix(haze, terra, smoothstep(0.0, 0.25, -d.y)) : c;
 }

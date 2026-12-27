@@ -13,7 +13,7 @@ static var level := 0 ## 0 cheio, 1 leve, 2 desligado; F2 alterna
 var _layers: Array[MultiMeshInstance3D] = []
 
 
-func setup(mask: Texture2D, noise: Texture2D, map_size: Vector2) -> void:
+func setup(mask: Texture2D, noise: Texture2D, land: Rect2) -> void:
 	var relief: Texture2D = Relief.texture() if Relief.grid else null
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 5
@@ -30,7 +30,8 @@ func setup(mask: Texture2D, noise: Texture2D, map_size: Vector2) -> void:
 		m.shader = Terrain.shade("grass")
 		m.set_shader_parameter("path_mask", mask)
 		m.set_shader_parameter("noise_tex", noise)
-		m.set_shader_parameter("map_size", map_size)
+		m.set_shader_parameter("map_min", land.position)
+		m.set_shader_parameter("map_size", land.size)
 		if Relief.grid:
 			m.set_shader_parameter("relevo", relief)
 		m.set_shader_parameter("tile", l[0])
@@ -41,7 +42,7 @@ func setup(mask: Texture2D, noise: Texture2D, map_size: Vector2) -> void:
 		n.multimesh = mm
 		n.material_override = m
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		n.custom_aabb = AABB(Vector3(-200, -2, -200), Vector3(400, 9, 400)) # a posição real só existe no shader
+		n.custom_aabb = AABB(Vector3(land.position.x - 110.0, -2, land.position.y - 70.0), Vector3(land.size.x + 220.0, 40, land.size.y + 140.0)) # a posição real só existe no shader
 		n.layers = LAYER
 		add_child(n)
 		_layers.append(n)

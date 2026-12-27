@@ -3,8 +3,8 @@ extends RefCounted
 const FASE := {
 	"id": "tapajos", "name": "Garimpo em Chamas", "place": "Médio Tapajós, Pará", "at": Vector2(-57.4, -6.0),
 	"tents": ["barraca_domo", "barraca_remendada", "barraca", "barraca_pau"], "gear": [["toldo", -13.5, 13.0, 0.3], ["cama_velha", -13.0, 12.6, 0.4], ["suprimentos", 15.6, -4.2, 1.2], ["beliche_velho", -17.6, -0.6, 1.5]],
-	"goal": "combustivel", "rides": ["quadri_areia"], "clima": "sol", "when": "Meio-dia, sol forte", "level": 2, "foes": 18, "seed": 41,
+	"tracado": "estrada", "goal": "combustivel", "rides": ["quadri_areia"], "clima": "sol", "when": "Meio-dia, sol forte", "level": 2, "foes": 18, "seed": 41,
 	"lay": {"flip": -1.0, "start": 14.0, "river": 6.0, "camp": -4.0}, "mix": {"palmeira": 2.0, "embauba": 1.8, "antigo": 0.4},
 	"task": "Destruir os três depósitos de combustível",
-	"brief": "Um garimpo ilegal envenena o rio com mercúrio e se mantém com combustível escondido na mata. Destruam os três depósitos: com carga explosiva ou a tiros, mas de longe.",
+	"brief": "Um garimpo ilegal envenena o rio com mercúrio e se mantém com combustível escondido na mata. Destruam os três depósitos: com carga explosiva ou a tiros, mas de longe. O helicóptero só tem onde descer a 1 km dali: peguem o jipe ou as motos na clareira e parem antes do fim da estrada.",
 }

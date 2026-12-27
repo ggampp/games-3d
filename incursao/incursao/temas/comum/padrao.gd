@@ -17,6 +17,7 @@ const PADRAO := {
 	"words": {
 		"locate": "Localize o acampamento inimigo",
 		"follow": "Siga o rastro no mato, para o norte. A Batedora descobre o acampamento de longe com Q.",
+		"road": "Subam no jipe ou nas motos e sigam a estrada de terra para o norte. O rastro começa onde ela acaba.",
 		"found": "Acampamento localizado. ",
 	},
 	"goals": {}, # troca textos de temas/comum/objetivos.gd: {"refem": {"hint": "..."}}
@@ -34,7 +35,8 @@ const PADRAO := {
 	"climas": {}, # muda ou acrescenta climas de temas/comum/climas.gd
 	"ambience": "mata", # som de fundo: "mata" ou "vento"
 	"hills": 1.0, # altura dos morros
-	"ground": {"leaf": "folhico", "moss": "musgo", "mud": "lama", "tone": Vector3(1, 1, 1), "moss_tone": Vector3(1, 1, 1)}, # texturas de art/mata e a cor delas
+	"ridge": 0.0, # montanhas no horizonte: 0 não há; com 0.30 passam por cima das árvores
+	"ground": {"leaf": "folhico", "moss": "musgo", "mud": "lama", "rock": "rocha", "gravel": "cascalho", "tone": Vector3(1, 1, 1), "moss_tone": Vector3(1, 1, 1)}, # texturas de art/mata e a cor delas
 	"grass": {"low": Vector3(0.030, 0.050, 0.014), "high": Vector3(0.115, 0.185, 0.040), "dry": Vector3(0.215, 0.235, 0.065), "tall": 1.0},
 	"plants": {"tone": Color(1, 1, 1), "fern": 1.0, "broad": 1.0}, # mato: cor por cima da de cada um e quanto há de samambaia e folha larga
 	"fauna": [],

@@ -6,6 +6,7 @@ render_mode skip_vertex_transform, cull_disabled, diffuse_lambert_wrap, specular
 uniform sampler2D path_mask : filter_linear, repeat_disable;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D relevo : filter_linear, repeat_disable, hint_default_black; // alturas, um ponto por metro
+uniform vec2 map_min = vec2(-90.0, -130.0);
 uniform vec2 map_size = vec2(180.0, 260.0);
 uniform vec2 center;
 uniform float tile = 30.0;
@@ -22,7 +23,8 @@ varying vec4 nevoa_aqui;
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz;
 	vec2 p = root.xz + floor((center - root.xz) / tile + 0.5) * tile;
-	float path = textureLod(path_mask, p / map_size + 0.5, 0.0).r;
+	vec4 chao = textureLod(path_mask, (p - map_min) / map_size, 0.0); // R terra batida, A rocha
+	float path = max(chao.r, chao.a * 0.9);
 	float n1 = textureLod(noise_tex, p * 0.035, 0.0).r;
 	float n2 = textureLod(noise_tex, p * 0.21 + 0.3, 0.0).r;
 	vec2 away = abs(p - center) * 2.0 / tile;
@@ -38,7 +40,7 @@ void vertex() {
 		v.xz += normalize(d + vec2(0.001)) * k * 0.22 * UV.y;
 		v.y *= 1.0 - 0.65 * k;
 	}
-	float ground = textureLod(relevo, (p + map_size * 0.5 + 0.5) / (map_size + 1.0), 0.0).r;
+	float ground = textureLod(relevo, (p - map_min + 0.5) / (map_size + 1.0), 0.0).r;
 	VERTEX = (VIEW_MATRIX * vec4(p.x + v.x, ground + v.y, p.y + v.z, 1.0)).xyz;
 	NORMAL = normalize((VIEW_MATRIX * vec4(v.x * 0.5, 1.0, v.z * 0.5, 0.0)).xyz);
 	vec3 high = mix(alto, seco, smoothstep(0.35, 0.65, n1 * 0.6 + COLOR.r * 0.4));

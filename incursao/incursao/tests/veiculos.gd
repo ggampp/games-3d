@@ -1,5 +1,5 @@
 extends Node
-## Motos, quadriciclos, jipe e helicóptero. Regras: godot --headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- guiar|jipe|voo|cerco|resgate|patio
+## Motos, quadriciclos, jipe e helicóptero. Regras: godot --headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- guiar|jipe|voo|cerco|resgate|patio|comprido 2
 ## Fotos: godot --path . res://tests/veiculos.tscn -- fotos   Salva res://shots/veiculos.png e voo.png.
 
 var fails := 0
@@ -11,6 +11,11 @@ func _ready() -> void:
 	Missions.file = "user://progresso_teste.cfg"
 	Arsenal.file = "user://arsenal_teste.cfg"
 	var part: String = (OS.get_cmdline_user_args() + PackedStringArray(["guiar"]))[0]
+	for a: String in OS.get_cmdline_user_args(): # "comprido 4 tema=serra"
+		if a.begins_with("tema="):
+			Missions.file = "user://progresso_teste_%s.cfg" % a.trim_prefix("tema=")
+			Themes.use(a.trim_prefix("tema="))
+			Missions.save()
 	await call("_" + part)
 	print("RESULTADO: %d falha(s)" % fails)
 	get_tree().quit(1 if fails else 0)
@@ -595,6 +600,122 @@ func _estrada() -> void:
 	await wait(0.1)
 	sheet.blit_rect(await _snap(960, 540), Rect2i(0, 0, 960, 540), Vector2i(960, 540))
 	sheet.save_png("res://shots/estrada_%d.png" % (mission + 1))
+
+
+## Mapa comprido: a estrada está livre, tem rampa que se sobe e o jipe a percorre inteira.
+## Com janela, mede o quadro durante a viagem e salva res://shots/comprido_<n>.jpg.
+func _comprido() -> void:
+	var mission := int((OS.get_cmdline_user_args() + PackedStringArray(["", "2"]))[1]) - 1
+	await start("missao", false, mission)
+	for e in Game.enemies:
+		e.process_mode = Node.PROCESS_MODE_DISABLED
+	check("o traçado da fase tem estrada", World.ROADS.size() > 0)
+	if World.ROADS.is_empty():
+		return
+	if "relevo" in OS.get_cmdline_user_args(): # só as fotos do relevo
+		await _relevo(mission)
+		return
+	var road: Array = World.ROADS[0]
+	var length := 0.0
+	var steep := 0.0
+	var tight := 99.0
+	for i in road.size() - 1:
+		length += road[i].distance_to(road[i + 1])
+		var n := int(road[i].distance_to(road[i + 1]))
+		for k in n:
+			var a: Vector2 = road[i].lerp(road[i + 1], float(k) / n)
+			var b: Vector2 = road[i].lerp(road[i + 1], float(k + 1) / n)
+			steep = maxf(steep, absf(Relief.at(a.x, a.y) - Relief.at(b.x, b.y)) / a.distance_to(b))
+	for r: Dictionary in Game.world.breaks.recs:
+		if r.kind in ["arvore", "bambu"]:
+			tight = minf(tight, World.road_at(Vector2(r.pos.x, r.pos.z)).z)
+	var afoot := length / float(Operative.DATA.lider.run)
+	check("a estrada passa de 900 m", length > 900.0, "%d m; correndo, %d s" % [length, afoot])
+	check("rampa que o jipe sobe", steep < 0.30, "%.2f m por metro" % steep)
+	check("nenhuma árvore a menos de 3,4 m do meio da estrada", tight > 3.4, "%.1f m" % tight)
+	var jeep: Vehicle = Game.vehicles.filter(func(v: Vehicle) -> bool: return v.car)[0]
+	Game.player.global_position = jeep.global_transform * Vector3(-1.7, 0.1, 0.3)
+	await wait(0.4)
+	await press("interact", 0.4)
+	for i in 600:
+		await get_tree().physics_frame
+		if Game.squad.all(func(o: Operative) -> bool: return o.mount == jeep and o._hop <= 0.0):
+			break
+	check("a equipe inteira sobe no jipe", jeep.driver() == Game.player and Game.squad.all(func(o: Operative) -> bool: return o.mount == jeep))
+	var line: Array = road.slice(2).map(func(p: Vector2) -> Vector3: return Vector3(p.x, 0, p.y))
+	var windowed := DisplayServer.get_name() != "headless"
+	var state := {"top": -2.0}
+	var drive := func() -> void: state.top = await steer(line, 240.0)
+	var from := Engine.get_physics_frames()
+	drive.call()
+	var sheet := Image.create(1920, 1080, false, Image.FORMAT_RGB8)
+	var shots := 0
+	var ms := []
+	var t := 0.0
+	var was := Time.get_ticks_usec()
+	if windowed:
+		Engine.max_fps = 0
+	while state.top == -2.0:
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		ms.append((now - was) / 1000.0)
+		t += (now - was) / 1e6
+		was = now
+		if windowed and shots < 4 and jeep.global_position.z < [800.0, 600.0, 400.0, 200.0][shots]:
+			sheet.blit_rect(await _snap(960, 540), Rect2i(0, 0, 960, 540), Vector2i(shots % 2 * 960, shots / 2 * 540))
+			shots += 1
+			was = Time.get_ticks_usec()
+	Engine.max_fps = 60
+	var took := (Engine.get_physics_frames() - from) / 60.0
+	var last: Vector2 = road[-1]
+	check("o jipe chega ao fim da estrada", state.top > 0.0 and Game.flat_dist(jeep.global_position, Vector3(last.x, 0, last.y)) < 6.0, "a %d m do fim" % Game.flat_dist(jeep.global_position, Vector3(last.x, 0, last.y)))
+	check("de jipe leva menos da metade do tempo", took < afoot * 0.5, "%d s de jipe, %d s correndo" % [took, afoot])
+	if windowed:
+		ms.sort()
+		print("%s %d, viagem inteira: %.1f ms por quadro na mediana, %.1f em 95%% dos quadros, pior %.1f; árvores perto %d, médias %d, imagens %d" % [Themes.id, mission + 1, ms[ms.size() / 2], ms[int(ms.size() * 0.95)], ms[-1],
+			Game.world.forest.count[0], Game.world.forest.count[1], Game.world.forest.count[2]])
+		sheet.save_jpg("res://shots/comprido_%s_%d.jpg" % [Themes.id, mission + 1], 0.9)
+		await _relevo(mission)
+
+
+## Fotos do relevo do mapa comprido: a encosta mais íngreme perto da estrada, um rochedo, a estrada
+## vista do alto e o mapa de cima. Salva res://shots/comprido_<n>_relevo.jpg.
+func _relevo(mission: int) -> void:
+	main.hud.visible = false
+	var cam := Camera3D.new()
+	cam.fov = 62
+	cam.far = 260.0
+	add_child(cam)
+	cam.make_current()
+	var steep := Vector3.ZERO
+	var least := 1.0
+	for z in range(200, 860, 3):
+		for x in range(-80, 81, 3):
+			var d := World.road_at(Vector2(x, z)).z
+			var n := Relief.normal(x, z, 1.0)
+			if d > 6.0 and d < 16.0 and n.y < least:
+				least = n.y
+				steep = Vector3(x, 0, z)
+	var rock: Dictionary = {}
+	for r: Dictionary in Game.world.breaks.recs:
+		if r.kind == "pedra" and r.pos.z > 200.0 and (r.node as Node3D).scale.x > 2.2:
+			rock = r
+	var road: Vector2 = World.ROADS[0][12]
+	var high := Vector3(road.x, Relief.at(road.x, road.y) + 38.0, road.y + 30.0)
+	var views := [
+		[Relief.on(steep, 1.7) + Relief.normal(steep.x, steep.z, 1.0) * Vector3(7, 0, 7), Relief.on(steep, 0.6)],
+		[Relief.on(rock.pos + Vector3(5.5, 0, 4.0), 2.2), rock.pos + Vector3.UP * 1.0] if rock else [high, Vector3(road.x, 0, road.y)],
+		[high, Vector3(road.x, Relief.at(road.x, road.y), road.y - 40.0)],
+		[Vector3(0, 150.0, 520.0), Vector3(0, 0, 519.0)],
+	]
+	var sheet := Image.create(1920, 1080, false, Image.FORMAT_RGB8)
+	for i in views.size():
+		Game.player.global_position = Relief.on(views[i][1] + Vector3(0, 0, 3.0)) # a grama e a mata seguem quem joga
+		cam.look_at_from_position(views[i][0], views[i][1])
+		await wait(0.8)
+		sheet.blit_rect(await _snap(960, 540), Rect2i(0, 0, 960, 540), Vector2i(i % 2 * 960, i / 2 * 540))
+	print("encosta mais íngreme perto da estrada: %.2f m por metro em %s" % [sqrt(1.0 / (least * least) - 1.0), steep])
+	sheet.save_jpg("res://shots/comprido_%s_%d_relevo.jpg" % [Themes.id, mission + 1], 0.9)
 
 
 ## Bancos da cabine de perto, no pátio da base.

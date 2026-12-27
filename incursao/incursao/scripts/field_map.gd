@@ -5,14 +5,15 @@ extends Control
 ## quando o acampamento é localizado; por cima vai o que se mexe. Só aparece o que a equipe sabe:
 ## o acampamento depois de achado, e inimigos marcados pela Batedora ou em combate.
 
-const M := 5.0 ## pixels por metro na textura
-const LAND := Rect2(Relief.X0, Relief.Z0, Relief.NX - 1, Relief.NZ - 1) ## o que a textura cobre, em metros
-const PAGE := Rect2(-70, -110, 140, 220) ## o que a carta mostra
+const TALL := 320.0 ## quantos metros de norte a sul cabem na carta; mapa maior que isso é mostrado por trechos
 const MINI_R := 112.0 ## raio do minimapa, em pixels
 const MINI_M := 46.0 ## e quantos metros ele alcança
 const DOUBT := 38.0 ## raio da área provável, enquanto o acampamento não é achado
 
 static var show_mini := true
+static var M := 5.0 ## pixels por metro na textura; menos no mapa comprido
+static var LAND := Rect2(-90, -130, 180, 260) ## o que a textura cobre, em metros
+static var PAGE := Rect2(-70, -110, 140, 220) ## o que a carta mostra
 static var _vp: SubViewport
 static var _for := "" ## de que mundo e com que saber a textura foi desenhada
 
@@ -30,6 +31,8 @@ static func picture() -> Texture2D:
 		if _vp and is_instance_valid(_vp):
 			_vp.queue_free()
 		_for = key
+		LAND = World.land()
+		M = 5.0 if LAND.size.y <= 400.0 else 3.0
 		_vp = SubViewport.new()
 		_vp.size = Vector2i(LAND.size * M)
 		_vp.disable_3d = true
@@ -75,6 +78,10 @@ func _draw() -> void:
 		clear.append([World.CAMP, World.CAMP_R])
 	for c: Array in clear:
 		draw_circle(_px(c[0]), float(c[1]) * M, Color(0.40, 0.36, 0.24, 0.45))
+	for line: Array in World.ROADS: # estrada de terra: traço cheio
+		var pts := PackedVector2Array(line.map(func(p: Vector2) -> Vector2: return _px(Vector3(p.x, 0, p.y))))
+		draw_polyline(pts, Color(0.16, 0.12, 0.07, 0.8), 2.6 * M, true)
+		draw_polyline(pts, Color(0.70, 0.58, 0.38), 1.7 * M, true)
 	for i in World.PATHS.size(): # o rastro que sai do acampamento só se conhece depois
 		if i < 2 or known:
 			_trail(World.PATHS[i])
@@ -105,10 +112,10 @@ func _draw() -> void:
 	if known:
 		_camp()
 	# quadrícula de 20 em 20 metros
-	for x in range(-80, 81, 20):
-		draw_line(_px(Vector3(x, 0, -130)), _px(Vector3(x, 0, 130)), Color(bone, 0.07), 1.0)
-	for z in range(-120, 121, 20):
-		draw_line(_px(Vector3(-90, 0, z)), _px(Vector3(90, 0, z)), Color(bone, 0.07), 1.0)
+	for x in range(int(LAND.position.x) + 10, int(LAND.end.x), 20):
+		draw_line(_px(Vector3(x, 0, LAND.position.y)), _px(Vector3(x, 0, LAND.end.y)), Color(bone, 0.07), 1.0)
+	for z in range(int(LAND.position.y) + 10, int(LAND.end.y), 20):
+		draw_line(_px(Vector3(LAND.position.x, 0, z)), _px(Vector3(LAND.end.x, 0, z)), Color(bone, 0.07), 1.0)
 
 
 func _trail(line: Array) -> void:
@@ -260,6 +267,11 @@ static func _goal_ring(hud: Hud, to: Callable, k: float, inside: Callable) -> vo
 static func full(hud: Hud) -> void:
 	var size_ := hud.size
 	hud.draw_rect(Rect2(Vector2.ZERO, size_), Color(Hud.SHADE, 0.93))
+	var whole := Rect2(-World.HALF_X, World.NORTH, World.HALF_X * 2.0, World.SOUTH - World.NORTH)
+	PAGE = whole
+	if whole.size.y > TALL: # mapa comprido: o trecho em volta de quem joga
+		PAGE.size.y = TALL
+		PAGE.position.y = clampf(Game.player.global_position.z - TALL * 0.5, whole.position.y, whole.end.y - TALL)
 	var k := (size_.y - 96.0) / PAGE.size.y
 	var page := Rect2(Vector2(size_.x - PAGE.size.x * k - 150.0, 48.0), PAGE.size * k)
 	hud.draw_texture_rect_region(picture(), page, Rect2((PAGE.position - LAND.position) * M, PAGE.size * M))
@@ -284,16 +296,35 @@ static func full(hud: Hud) -> void:
 	if found():
 		_diamond(hud, to.call(Game.objective_pos()), 11.0)
 	hud.draw_rect(page, Color(Hud.BONE, 0.45), false, 2.0)
-	for i in 7: # quadrícula: letras de oeste a leste, números de norte a sul
-		hud._text(hud.font, Vector2(page.position.x + (i * 20.0 + 10.0) * k - 20.0, page.position.y - 12.0), "ABCDEFG"[i], 18, Hud.DIM, HORIZONTAL_ALIGNMENT_CENTER, 40)
-	for i in 11:
-		hud._text(hud.font, Vector2(page.position.x - 46.0, page.position.y + (i * 20.0 + 10.0) * k + 6.0), str(i + 1), 18, Hud.DIM, HORIZONTAL_ALIGNMENT_RIGHT, 36)
+	for i in int(PAGE.size.x / 20.0): # quadrícula: letras de oeste a leste, números de norte a sul
+		hud._text(hud.font, Vector2(page.position.x + (i * 20.0 + 10.0) * k - 20.0, page.position.y - 12.0), "ABCDEFGHIJKLMNOP"[i], 18, Hud.DIM, HORIZONTAL_ALIGNMENT_CENTER, 40)
+	for i in int(whole.size.y / 20.0):
+		var y := page.position.y + (whole.position.y - PAGE.position.y + i * 20.0 + 10.0) * k
+		if y > page.position.y + 4.0 and y < page.end.y - 4.0:
+			hud._text(hud.font, Vector2(page.position.x - 46.0, y + 6.0), str(i + 1), 18, Hud.DIM, HORIZONTAL_ALIGNMENT_RIGHT, 36)
+	if whole.size.y > TALL:
+		_strip(hud, whole, Rect2(page.position.x - 60.0 - (size_.y - 96.0) * whole.size.x / whole.size.y, 48.0, (size_.y - 96.0) * whole.size.x / whole.size.y, size_.y - 96.0))
 	var foot := Vector2(page.end.x + 24.0, page.end.y - 4.0)
 	hud.draw_line(foot + Vector2(0, -20.0 * k), foot, Hud.BONE, 3.0)
 	hud._text(hud.font, foot + Vector2(12, -10.0 * k + 6.0), "20 m", 18, Hud.DIM)
 	hud._text(hud.bold, Vector2(page.end.x + 22.0, page.position.y + 62.0), "N", 30, Hud.BONE)
 	hud.draw_colored_polygon([Vector2(page.end.x + 30, page.position.y), Vector2(page.end.x + 39, page.position.y + 30), Vector2(page.end.x + 30, page.position.y + 23), Vector2(page.end.x + 21, page.position.y + 30)], Hud.BONE)
 	_side(hud, page.position.x - 150.0)
+
+
+## O mapa comprido inteiro, em uma tira ao lado da carta, com o trecho que ela mostra.
+static func _strip(hud: Hud, whole: Rect2, at: Rect2) -> void:
+	hud.draw_texture_rect_region(picture(), at, Rect2((whole.position - LAND.position) * M, whole.size * M))
+	hud.draw_rect(at, Color(Hud.SHADE, 0.35))
+	var k := at.size.y / whole.size.y
+	var to := func(p: Vector3) -> Vector2: return at.position + (Vector2(p.x, p.z) - whole.position) * k
+	hud.draw_rect(Rect2(at.position + (PAGE.position - whole.position) * k, PAGE.size * k), Hud.AMBER, false, 2.0)
+	hud.draw_rect(at, Color(Hud.BONE, 0.45), false, 2.0)
+	for o in Game.squad:
+		if not o.dead:
+			hud.draw_circle(to.call(o.global_position), 4.0 if o == Game.player else 3.0, Hud.BONE if o == Game.player else Color(Hud.BONE, 0.6))
+	hud.draw_arc(to.call(World.START), World.START_R * k + 3.0, 0, TAU, 16, Color(Hud.BONE, 0.7), 1.5, true)
+	hud.draw_arc(to.call(World.EXTRACTION), World.EXTRACTION_R * k + 3.0, 0, TAU, 16, Hud.AMBER, 1.5, true)
 
 
 static func _side(hud: Hud, right: float) -> void:
@@ -304,11 +335,13 @@ static func _side(hud: Hud, right: float) -> void:
 	hud._text(hud.font, Vector2(x, y), "%s.  %s" % [m.get("place", ""), m.get("when", "")], 22, Hud.DIM)
 	y += 66.0
 	hud._text(hud.bold, Vector2(x, y), Game.objective_text(), 32, Hud.AMBER)
-	var hint: String = Themes.word("follow") if not found() else "A %d m de você." % roundi(Game.flat_dist(Game.objective_pos(), Game.player.global_position))
+	var hint: String = Game.way_hint() if not found() else "A %d m de você." % roundi(Game.flat_dist(Game.objective_pos(), Game.player.global_position))
 	hud.draw_multiline_string(hud.font, Vector2(x, y + 36), hint, HORIZONTAL_ALIGNMENT_LEFT, right - x, 22, 4, Hud.BONE)
 	y += 170.0
 	var all := func(_p: Vector2) -> bool: return true
 	var rows := ["Você", "Equipe", "Inimigo marcado ou em combate", "Objetivo", "Veículo", "Helicóptero", "Rastro", "Curva de nível, a cada metro"]
+	if World.ROADS:
+		rows.append("Estrada de terra")
 	for i in rows.size():
 		var p := Vector2(x + 14, y + i * 38)
 		match i:
@@ -323,5 +356,8 @@ static func _side(hud: Hud, right: float) -> void:
 				hud.draw_circle(p, 5.0, Hud.BONE)
 			6: hud.draw_dashed_line(p - Vector2(14, 0), p + Vector2(14, 0), Color(0.86, 0.74, 0.50), 4.0, 7.0)
 			7: hud.draw_arc(p + Vector2(0, 12), 16.0, PI * 1.15, PI * 1.85, 12, Color(0.55, 0.62, 0.38), 2.0, true)
+			8:
+				hud.draw_line(p - Vector2(14, 0), p + Vector2(14, 0), Color(0.16, 0.12, 0.07), 9.0)
+				hud.draw_line(p - Vector2(14, 0), p + Vector2(14, 0), Color(0.70, 0.58, 0.38), 6.0)
 		hud._text(hud.font, p + Vector2(32, 7), rows[i], 21, Hud.BONE)
 	hud._text(hud.font, Vector2(x, hud.size.y - 56), "M ou Esc: fechar      N: esconder ou mostrar o minimapa", 21, Hud.AMBER)

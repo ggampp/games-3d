@@ -39,6 +39,12 @@ func _ready() -> void:
 		for e in Game.enemies:
 			e.process_mode = Node.PROCESS_MODE_DISABLED
 		await wait(0.4)
+		var map := get_viewport().find_world_3d().navigation_map # a malha do mapa comprido leva mais uns instantes para valer
+		for k in 400:
+			if NavigationServer3D.map_get_closest_point(map, World.START).distance_to(World.START) < 5.0:
+				break
+			OS.delay_msec(5)
+			await get_tree().physics_frame
 		_check()
 		if DisplayServer.get_name() != "headless":
 			await _photos(i)
@@ -49,8 +55,24 @@ func _ready() -> void:
 	get_tree().quit(1 if fails else 0)
 
 
+var _from := Vector3.ZERO ## de onde se anda até o acampamento: a chegada ou, no mapa comprido, o fim da estrada
+
+
 func _check() -> void:
-	check("caminho até o acampamento", length(World.START, World.DATA_POS) < 300.0, length(World.START, World.DATA_POS))
+	_from = World.START
+	if World.ROADS: # mapa comprido: a pé se anda do fim da estrada em diante; ela mesma é conferida aos pedaços
+		var road: Array = World.ROADS[0]
+		var cut := 0
+		var total := 0.0
+		for i in range(1, road.size() - 2, 2):
+			var a := Vector3(road[i].x, 0, road[i].y)
+			var b := Vector3(road[i + 2].x, 0, road[i + 2].y)
+			total += a.distance_to(b)
+			cut += 1 if length(a, b) > a.distance_to(b) * 1.6 else 0
+		check("a estrada inteira está na malha de navegação", cut == 0, "%d trechos cortados em %d m" % [cut, total])
+		check("a chegada fica a mais de 700 m do rastro", Game.flat_dist(World.START, Vector3(road[-1].x, 0, road[-1].y)) > 700.0)
+		_from = Vector3(road[-1].x, 0, road[-1].y)
+	check("caminho até o acampamento", length(_from, World.DATA_POS) < 300.0, length(_from, World.DATA_POS))
 	check("caminho até a extração", length(World.DATA_POS, World.EXTRACTION) < 140.0, length(World.DATA_POS, World.EXTRACTION))
 	check("os inimigos previstos, em lugar onde se anda", Game.enemies.size() == mini(Missions.foes(World.mission), 14 if Game.goal() == "defesa" else 99) and Game.enemies.all(func(e: Enemy) -> bool: return e.route.all(func(p: Vector3) -> bool: return Game.flat_dist(Game.on_nav(p), p) < 2.5)), [Game.enemies.size(), Game.enemies.filter(func(e: Enemy) -> bool: return not e.route.all(func(p: Vector3) -> bool: return Game.flat_dist(Game.on_nav(p), p) < 2.5)).map(func(e: Enemy) -> Array: return e.route)])
 	check("a ponte leva de um lado a outro", length(Vector3(World.BRIDGE_X, 0, 18), Vector3(World.BRIDGE_X, 0, 2)) < 18.0, length(Vector3(World.BRIDGE_X, 0, 18), Vector3(World.BRIDGE_X, 0, 2)))
@@ -68,7 +90,7 @@ func _check() -> void:
 	check("nenhum tronco onde o helicóptero pousa", poles.is_empty(), poles.map(func(r: Dictionary) -> Vector3: return r.pos))
 	match Game.goal():
 		"combustivel": check("três depósitos ao alcance", Game.depots.size() == 3 and Game.depots.all(func(d: Dictionary) -> bool: return Game.flat_dist(Game.on_nav(d.pos), d.pos) < 2.4), Game.depots.map(func(d: Dictionary) -> float: return Game.flat_dist(Game.on_nav(d.pos), d.pos)))
-		"cargas", "amostras": check("três tarefas ao alcance", Game.tasks.size() == 3 and Game.tasks.all(func(t: Dictionary) -> bool: return Game.flat_dist(Game.on_nav(t.pos), t.pos) < 2.2 and length(World.START, Game.on_nav(t.pos)) < 330.0), Game.tasks.map(func(t: Dictionary) -> Array: return [Game.flat_dist(Game.on_nav(t.pos), t.pos), length(World.START, Game.on_nav(t.pos))]))
+		"cargas", "amostras": check("três tarefas ao alcance", Game.tasks.size() == 3 and Game.tasks.all(func(t: Dictionary) -> bool: return Game.flat_dist(Game.on_nav(t.pos), t.pos) < 2.2 and length(_from, Game.on_nav(t.pos)) < 330.0), Game.tasks.map(func(t: Dictionary) -> Array: return [Game.flat_dist(Game.on_nav(t.pos), t.pos), length(_from, Game.on_nav(t.pos))]))
 		"refem": check("o pesquisador está na tenda", Game.world.hostage != null and Game.flat_dist(Game.world.hostage.global_position, World.DATA_POS) < 1.0)
 		"chefe": check("há um chefe no acampamento", Game.boss != null and Game.flat_dist(Game.boss.global_position, World.CAMP) < 20.0)
 

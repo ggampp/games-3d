@@ -6,7 +6,9 @@ extends Terrain
 const LOD_AT := 18.0 ## distância em que a mata troca para a malha simples
 var forest: Forest
 var _lods := [] ## [MultiMesh, malha de perto, malha de longe, centro do bloco]
+var _lod_at := {} ## bloco de 30 m -> os de `_lods` que estão nele
 var _lod_i := 0
+var _boulder_skin: BaseMaterial3D
 
 
 ## Mato que desce até a água, nas duas margens.
@@ -15,8 +17,9 @@ func _riverside() -> void:
 	dice.seed = 6 + _seed()
 	var fern: Array[Transform3D] = []
 	var reed: Array[Transform3D] = []
-	for i in 620:
-		var x := dice.randf_range(-86, 86)
+	var reach := HALF_X + 16.0
+	for i in int(620.0 * reach / 86.0):
+		var x := dice.randf_range(-reach, reach)
 		var side := -1.0 if i % 2 else 1.0
 		var off := dice.randf_range(3.9, 7.4)
 		if minf(absf(x - BRIDGE_X), absf(x - ROPE_X)) < 3.2:
@@ -34,14 +37,21 @@ func _riverside() -> void:
 	_scatter(_plant(9, 0.9, 0.10, 1.35, 0.55, 3), _leaf_mat(_hue(0.17, 0.24, 0.07), Color(0.35, 0.42, 0.12), 0.12), reed, 60.0, false, _plant(7, 0.9, 0.13, 1.35, 0.55, 1))
 
 
-## Alguns blocos por quadro: perto a malha cheia, longe a simples.
+## Perto a malha cheia, longe a simples. A cada quadro confere os blocos em volta de quem olha, e
+## mais alguns do resto do mapa, para o caso de a câmera ter saltado de lugar.
 func _swap_lods() -> void:
-	if Game.camera == null:
+	if Game.camera == null or _lods.is_empty():
 		return
 	var eye := Game.camera.eye()
-	for i in mini(6, _lods.size()):
+	var turn: Array = []
+	for i in 3:
 		_lod_i = (_lod_i + 1) % _lods.size()
-		var l: Array = _lods[_lod_i]
+		turn.append(_lods[_lod_i])
+	var c := Vector2i(floori(eye.x / 30.0), floori(eye.z / 30.0))
+	for cz in range(c.y - 2, c.y + 3):
+		for cx in range(c.x - 2, c.x + 3):
+			turn.append_array(_lod_at.get(Vector2i(cx, cz), []))
+	for l: Array in turn:
 		var d := maxf(absf(eye.x - l[3].x), absf(eye.z - l[3].z)) - 15.0
 		var near: bool = d < (LOD_AT + 3.0 if l[0].mesh == l[1] else LOD_AT - 3.0)
 		var want: Mesh = l[1] if near else l[2]
@@ -267,7 +277,11 @@ func _scatter(mesh: Mesh, material: Material, xforms: Array[Transform3D], far: f
 		n.position = origin
 		n.visibility_range_end = far
 		if lite:
+			mm.mesh = lite # a cheia entra quando alguém chega perto
 			_lods.append([mm, mesh, lite, origin])
+			if not _lod_at.has(key):
+				_lod_at[key] = []
+			_lod_at[key].append(_lods[-1])
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(n)
 	return refs
@@ -405,6 +419,15 @@ func _camp_trees() -> Array[Vector2]:
 	return out
 
 
+## Em que beira do mapa fica algo da moldura: 0 leste, 1 oeste, 2 sul, 3 norte. No mapa comprido,
+## as beiras maiores recebem mais.
+func _edge(i := -1) -> int:
+	if not plot.has("area"):
+		return (rng.randi() if i < 0 else i) % 4
+	var long := SOUTH - NORTH
+	return rng.randi() % 2 if rng.randf() < long / (long + HALF_X * 2.0) else 2 + rng.randi() % 2
+
+
 func _trees() -> void:
 	breaks.species = tree_species()
 	forest = Forest.new()
@@ -417,9 +440,10 @@ func _trees() -> void:
 	placed.assign(_camp_trees())
 	var ring := placed.size()
 	var tries := 0
-	while placed.size() < 450 and tries < 9000:
+	var more := wide()
+	while placed.size() < int(450.0 * more) and tries < int(9000.0 * more):
 		tries += 1
-		var p := Vector2(rng.randf_range(-HALF_X, HALF_X), rng.randf_range(-HALF_Z, HALF_Z))
+		var p := Vector2(rng.randf_range(-HALF_X, HALF_X), rng.randf_range(NORTH, SOUTH))
 		if not _is_clear(p.x, p.y, 2.3):
 			continue
 		var ok := true
@@ -431,13 +455,13 @@ func _trees() -> void:
 			placed.append(p)
 	var inside := placed.size()
 	# moldura densa fora da área jogável
-	for i in 420:
-		var a := rng.randi() % 4
-		var p := Vector2(rng.randf_range(-88, 88), rng.randf_range(-128, 128))
+	for i in int(420.0 * around()):
+		var a := _edge()
+		var p := Vector2(rng.randf_range(-HALF_X - 18.0, HALF_X + 18.0), rng.randf_range(NORTH - 18.0, SOUTH + 18.0))
 		if a < 2:
 			p.x = (HALF_X + rng.randf_range(0, 18)) * (1 if a == 0 else -1)
 		else:
-			p.y = (HALF_Z + rng.randf_range(0, 18)) * (1 if a == 2 else -1)
+			p.y = SOUTH + rng.randf_range(0, 18) if a == 2 else NORTH - rng.randf_range(0, 18)
 		if p.y < 3.0 or p.y > 17.0:
 			placed.append(p)
 	var mix: Dictionary = mission.get("mix", {})
@@ -515,13 +539,14 @@ func _landmarks() -> void:
 	var taken: Array[Vector3] = Game.covers.duplicate()
 	var leaves := _leaf_mat(_hue(0.72, 0.76, 0.72), Color(0.45, 0.5, 0.2), 0.05) # a cor vem dos vértices
 	# modelo, quantos, distância mínima e máxima da trilha, raio ocupado
+	var more := wide()
 	for k: Array in [["pedra", 18, 3.6, 9.0, 1.6], ["tronco", 10, 4.4, 10.0, 2.3], ["samambaia", 30, 2.6, 7.0, 1.0]]:
 		var id: String = k[0]
-		var left: int = k[1]
-		for t in 4000:
+		var left := int(k[1] * more)
+		for t in int(4000.0 * more):
 			if left == 0:
 				break
-			var p := Vector3(dice.randf_range(-62, 62), 0, dice.randf_range(-102, 100))
+			var p := Vector3(dice.randf_range(8.0 - HALF_X, HALF_X - 8.0), 0, dice.randf_range(NORTH + 8.0, SOUTH - 10.0))
 			var gap := path_dist(Vector2(p.x, p.z))
 			if gap > k[3] or not _is_clear(p.x, p.z, k[2], 1.0):
 				continue
@@ -555,20 +580,55 @@ func _landmarks() -> void:
 					breaks.add_plant(null, 0, p, 1.1 * size, 0.9 * size, {}, _last_prop)
 
 
+## Rochedos nas encostas dos morros do mapa comprido: pedras de dois a cinco metros, sozinhas ou
+## em grupo, meio enterradas. Sorteio próprio.
+func _boulders() -> void:
+	if not plot.has("swell"):
+		return
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 15 + _seed()
+	var left := int(9.0 * wide())
+	for t in 5000:
+		if left == 0:
+			break
+		var p := Vector3(dice.randf_range(8.0 - HALF_X, HALF_X - 8.0), 0, dice.randf_range(SWELL_FROM, SOUTH - 10.0))
+		if Relief.normal(p.x, p.z, 1.5).y > 0.945 or not _is_clear(p.x, p.z, 4.6, 2.0):
+			continue
+		left -= 1
+		for n in dice.randi_range(1, 3):
+			var q := p + Vector3(dice.randf_range(-3.4, 3.4), 0, dice.randf_range(-3.4, 3.4)) * float(mini(n, 1))
+			var size := dice.randf_range(1.5, 2.9)
+			var free := _is_clear(q.x, q.z, 4.4)
+			for c in Game.covers:
+				if Vector2(c.x - q.x, c.z - q.z).length() < c.y + size * 0.9 + 0.4:
+					free = false
+					break
+			if not free:
+				continue
+			_block("pedra", Vector3(1.8, 0.95, 1.65) * size, Relief.on(q, -0.22 * size), dice.randf() * TAU)
+			_slant(1.8 * size)
+			_last_prop.scale = Vector3.ONE * size
+			for m: MeshInstance3D in _last_prop.find_children("*", "MeshInstance3D", true, false):
+				if _boulder_skin == null: # mais escura e esverdeada que a pedra solta: está ali há muito tempo
+					_boulder_skin = m.get_active_material(0).duplicate()
+					_boulder_skin.albedo_color = Color(0.50, 0.53, 0.44)
+				m.material_override = _boulder_skin
+
+
 func _undergrowth() -> void:
 	var fern := _plant(9, 0.95, 0.36, 0.80, 0.75, 3)
 	var fern_lite := _plant(6, 0.95, 0.46, 0.80, 0.75, 1)
 	var broad_lite := _plant(5, 1.5, 0.46, 1.7, 1.25, 2)
 	var broad := _plant(7, 1.5, 0.36, 1.7, 1.25, 4)
 	var sets := [
-		[fern, int(3300 * float(Themes.now.plants.fern)), 0.55, "samambaia", 44.0, 0.6, 1.3],
-		[broad, int(1300 * float(Themes.now.plants.broad)), 1.25, "folha_larga", 60.0, 0.7, 1.35],
+		[fern, int(3300 * float(Themes.now.plants.fern) * wide()), 0.55, "samambaia", 44.0, 0.6, 1.3],
+		[broad, int(1300 * float(Themes.now.plants.broad) * wide()), 1.25, "folha_larga", 60.0, 0.7, 1.35],
 	]
 	for s: Array in sets:
 		var list: Array[Transform3D] = []
 		for i: int in s[1]:
-			var x := rng.randf_range(-78, 78)
-			var z := rng.randf_range(-118, 118)
+			var x := rng.randf_range(-HALF_X - 8.0, HALF_X + 8.0)
+			var z := rng.randf_range(NORTH - 8.0, SOUTH + 8.0)
 			if _is_clear(x, z, s[2], -1.0):
 				var k := rng.randf_range(s[5], s[6])
 				list.append(_yaw_xf(Relief.on(Vector3(x, 0, z), -0.03), Vector3(k, k, k)))
@@ -581,14 +641,14 @@ func _undergrowth() -> void:
 ## Parede de mata além dos limites, para esconder o fim do mapa.
 func _backdrop() -> void:
 	var list: Array[Transform3D] = []
-	for i in 900:
-		var side := i % 4
-		var x := rng.randf_range(-88, 88)
-		var z := rng.randf_range(-128, 128)
+	for i in int(900.0 * around()):
+		var side := _edge(i)
+		var x := rng.randf_range(-HALF_X - 18.0, HALF_X + 18.0)
+		var z := rng.randf_range(NORTH - 18.0, SOUTH + 18.0)
 		if side < 2:
 			x = (HALF_X + 1.0 + rng.randf() * 17.0) * (1 if side == 0 else -1)
 		else:
-			z = (HALF_Z + 1.0 + rng.randf() * 17.0) * (1 if side == 2 else -1)
+			z = SOUTH + 1.0 + rng.randf() * 17.0 if side == 2 else NORTH - 1.0 - rng.randf() * 17.0
 		if z > 2.0 and z < 18.0:
 			continue
 		var k := rng.randf_range(2.2, 4.2)
@@ -608,9 +668,10 @@ func _hiding_spots() -> void:
 	for i in 47: # cinturão em volta do acampamento, mais alto que uma pessoa
 		var a := TAU * i / 47.0
 		spots.append(Vector2(CAMP.x, CAMP.z) + Vector2(cos(a), sin(a)) * (THICKET_R + rng.randf_range(-1.2, 1.2)))
-	while spots.size() < 135 and tries < 3000:
+	var more := wide()
+	while spots.size() < 135 + int(74.0 * (more - 1.0)) and tries < int(3000.0 * more):
 		tries += 1
-		var p := Vector2(rng.randf_range(-62, 62), rng.randf_range(-102, 92))
+		var p := Vector2(rng.randf_range(8.0 - HALF_X, HALF_X - 8.0), rng.randf_range(NORTH + 8.0, SOUTH - 18.0))
 		if _is_clear(p.x, p.y, 1.6, 1.0):
 			spots.append(p)
 	var list: Array[Transform3D] = []

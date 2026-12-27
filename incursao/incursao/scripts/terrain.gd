@@ -4,8 +4,11 @@ extends Node3D
 ## Quem herda: Flora (árvores e mato) e World (acampamento, objetivos, helicóptero, inimigos).
 ## O jogo segue de sul (z positivo) para norte (z negativo).
 
-const HALF_X := 70.0
-const HALF_Z := 110.0
+static var HALF_X := 70.0 ## onde se anda: de -HALF_X a HALF_X, e de NORTH a SOUTH; vem do traçado (chave "area")
+static var NORTH := -110.0
+static var SOUTH := 110.0
+const EDGE := 20.0 ## faixa de mata além do limite, até onde existe chão
+const AREA := Rect2(-70, -110, 140, 220) ## o mapa de um traçado que não diz o tamanho
 static var START := Vector3(0, 0, 98)
 static var CAMP := Vector3(0, 0, -45)
 const CAMP_R := 23.0
@@ -17,11 +20,15 @@ const BANK_S := 15.0
 const BANK_N := 5.0
 static var BRIDGE_X := 14.0
 static var ROPE_X := -48.0
-const MASK_SIZE := Vector2(180, 260)
 
 static var mission := {} ## ficha em missions.gd; vazia na base e no campo de tiro
 static var lay := {"flip": 1.0, "start": 0.0, "river": 0.0, "camp": 0.0}
 static var PATHS := []
+static var ROADS := [] ## estradas de terra, por onde os veículos passam; só nos traçados que as têm
+const ROAD_HALF := 1.3 ## o quanto a estrada é mais larga que um rastro, para cada lado
+const SWELL_FROM := 140.0 ## ao sul deste z o mapa comprido tem morros de verdade
+const REACH := 16.0 ## até que distância path_dist responde com exatidão
+static var _near := {} ## bloco de 16 m -> trechos de rastro e de estrada que passam perto: [de, até, folga]
 static var CLIMAS := {} ## luz e tempo: temas/comum/climas.gd, com o que o tema muda
 static var TREES := {} ## espécies: temas/comum/arvores.gd, com a parte de cada uma no tema
 static var plot := {} ## traçado do mapa: temas/comum/tracados/
@@ -65,7 +72,14 @@ static func plan(m: Dictionary) -> void:
 	mission = m
 	lay = m.get("lay", {"flip": 1.0, "start": 0.0, "river": 0.0, "camp": 0.0})
 	plot = Themes.part("tracados", m.get("tracado", "ribeira"), "TRACADO")
+	if plot.has("base"): # traçado feito sobre outro: só diz o que muda
+		plot = Themes.join(Themes.part("tracados", plot.base, "TRACADO"), plot)
 	site = Themes.part("acampamentos", m.get("acampamento", plot.camp_id), "ACAMPAMENTO")
+	var area: Rect2 = plot.get("area", AREA)
+	HALF_X = area.end.x
+	NORTH = area.position.y
+	SOUTH = area.end.y
+	Relief.frame(land())
 	START = to_map(plot.start)
 	CAMP = to_map(plot.camp)
 	DATA_POS = in_camp(site.data)
@@ -80,12 +94,37 @@ static func plan(m: Dictionary) -> void:
 	PARKED.append(["jipe_militar", START + Vector3(5.4, 0, -5.4), 0.22]) # leva a equipe inteira
 	CARGOES = plot.cargoes.map(to_map) if "cargas" in Missions.goals(m) else []
 	PATHS = []
-	for line: Array in plot.trails:
-		var out := []
-		for p: Vector2 in line:
-			var q := warp(p.x, p.y)
-			out.append(Vector2(q.x, q.z))
-		PATHS.append(out)
+	ROADS = []
+	_near = {}
+	for set_: Array in [[plot.trails, PATHS, 0.0], [plot.get("roads", []), ROADS, ROAD_HALF]]:
+		for line: Array in set_[0]:
+			var out := []
+			for p: Vector2 in line:
+				var q := warp(p.x, p.y)
+				out.append(Vector2(q.x, q.z))
+			set_[1].append(out)
+			for i in out.size() - 1:
+				var box := Rect2(out[i], Vector2.ZERO).expand(out[i + 1]).grow(REACH)
+				for cz in range(floori(box.position.y / REACH), floori(box.end.y / REACH) + 1):
+					for cx in range(floori(box.position.x / REACH), floori(box.end.x / REACH) + 1):
+						if not _near.has(Vector2i(cx, cz)):
+							_near[Vector2i(cx, cz)] = []
+						_near[Vector2i(cx, cz)].append([out[i], out[i + 1], set_[2]])
+
+
+## Tudo que tem chão: a área em que se anda e a faixa de mata em volta.
+static func land() -> Rect2:
+	return Rect2(-HALF_X - EDGE, NORTH - EDGE, (HALF_X + EDGE) * 2.0, SOUTH - NORTH + EDGE * 2.0)
+
+
+## Quantas vezes este mapa é maior que o original, em área e em contorno. Multiplica as quantidades
+## do que se espalha por ele.
+static func wide() -> float:
+	return HALF_X * 2.0 * (SOUTH - NORTH) / AREA.get_area()
+
+
+static func around() -> float:
+	return (HALF_X * 2.0 + SOUTH - NORTH) / (AREA.size.x + AREA.size.y)
 
 
 static func to_map(p: Vector2) -> Vector3:
@@ -112,7 +151,7 @@ static func warp(x: float, z: float, y := 0.0) -> Vector3:
 		s = lerpf(lay.river, lay.start, clampf((z - 22.0) / 40.0, 0.0, 1.0))
 	elif z < -3.0:
 		s = lerpf(lay.river, lay.camp, clampf((-3.0 - z) / 18.0, 0.0, 1.0))
-	return Vector3(clampf(lay.flip * x + s, -64.0, 64.0), y, z)
+	return Vector3(clampf(lay.flip * x + s, 6.0 - HALF_X, HALF_X - 6.0), y, z)
 
 
 func _seed() -> int:
@@ -220,11 +259,22 @@ func _barrier(size: Vector3, pos: Vector3) -> StaticBody3D:
 	return _collider(s, pos, 0.0, Game.L_BARRIER)
 
 
+## Distância até o rastro ou a beira da estrada mais próxima. Exata até REACH metros; além disso, só "longe".
 func path_dist(p: Vector2) -> float:
 	var best := 999.0
-	for line: Array in PATHS:
-		for i in line.size() - 1:
-			best = minf(best, Geometry2D.get_closest_point_to_segment(p, line[i], line[i + 1]).distance_to(p))
+	for s: Array in _near.get(Vector2i(floori(p.x / REACH), floori(p.y / REACH)), []):
+		best = minf(best, Geometry2D.get_closest_point_to_segment(p, s[0], s[1]).distance_to(p) - s[2])
+	return best
+
+
+## Ponto mais próximo no meio de uma estrada (x, z) e a distância até ele; longe de todas, distância 999.
+static func road_at(p: Vector2) -> Vector3:
+	var best := Vector3(p.x, p.y, 999.0)
+	for s: Array in _near.get(Vector2i(floori(p.x / REACH), floori(p.y / REACH)), []):
+		if s[2] > 0.0:
+			var q := Geometry2D.get_closest_point_to_segment(p, s[0], s[1])
+			if q.distance_to(p) < best.z:
+				best = Vector3(q.x, q.y, q.distance_to(p))
 	return best
 
 
@@ -277,7 +327,7 @@ func _light() -> void:
 	dome.shader = load("res://shaders/ceu.gdshader")
 	var to_sun := sun.basis.z
 	for v: Array in [["alto", c.top], ["baixo", c.horizon], ["terra", Color(0.36, 0.33, 0.24) * (c.horizon as Color).get_luminance() * 1.15], ["clara", c.cloud], ["escura", c.belly],
-			["cobre", c.clouds], ["veu", c.veil], ["estrelas", c.get("stars", 0.0)], ["sol", to_sun], ["sol_cor", _vec(c.color, c.energy)], ["nuvem", _cloud_tex()]]:
+			["cobre", c.clouds], ["veu", c.veil], ["estrelas", c.get("stars", 0.0)], ["sol", to_sun], ["sol_cor", _vec(c.color, c.energy)], ["nuvem", _cloud_tex()], ["serra", float(Themes.now.ridge)]]:
 		dome.set_shader_parameter(v[0], v[1])
 	var sky := Sky.new()
 	sky.sky_material = dome
@@ -366,12 +416,12 @@ func _grade(low: Color, high: Color) -> GradientTexture1D:
 ## Distância até o meio da trilha mais próxima, com sinal: negativa de um lado, positiva do outro. Vai só até 2 m.
 func _trail_side(p: Vector2) -> float:
 	var best := 2.0
-	for line: Array in PATHS:
-		for i in line.size() - 1:
-			var q := Geometry2D.get_closest_point_to_segment(p, line[i], line[i + 1])
+	for s: Array in _near.get(Vector2i(floori(p.x / REACH), floori(p.y / REACH)), []):
+		if s[2] == 0.0:
+			var q := Geometry2D.get_closest_point_to_segment(p, s[0], s[1])
 			var d := q.distance_to(p)
 			if d < absf(best):
-				best = d if (line[i + 1] - line[i]).cross(p - q) >= 0.0 else -d
+				best = d if (s[1] - s[0]).cross(p - q) >= 0.0 else -d
 	return best
 
 
@@ -382,7 +432,24 @@ func _mask_at(p: Vector2) -> float:
 	v = maxf(v, 0.8 * (1.0 - smoothstep(9.0, 19.0, p.distance_to(Vector2(CAMP.x, CAMP.z)))))
 	v = maxf(v, 0.7 * (1.0 - smoothstep(4.0, 10.0, p.distance_to(Vector2(EXTRACTION.x, EXTRACTION.z)))))
 	v = maxf(v, 0.55 * (1.0 - smoothstep(4.0, 10.0, p.distance_to(Vector2(START.x, START.z)))))
+	var road := road_at(p).z
+	if road < 3.0: # estrada de terra: dois sulcos de roda, com mato baixo no meio e nas beiras
+		var rut := (1.0 - smoothstep(0.20, 0.60, absf(road - 0.78))) * (0.86 + 0.14 * _hill.get_noise_2d(p.x * 4.0, p.y * 4.0 + 50.0))
+		v = maxf(v, maxf(0.95 * rut, (0.58 + 0.10 * _hill.get_noise_2d(p.x * 3.0 + 20.0, p.y * 3.0)) * (1.0 - smoothstep(1.5, 2.5, road))))
 	return maxf(v, 1.0 - smoothstep(-0.9, 1.1, absf(p.y - 10.0) - 5.0 + _hill.get_noise_2d(p.x * 5.0, p.y * 5.0)))
+
+
+## Morros largos dos mapas compridos (chave "swell" do traçado, em metros): a estrada sobe e desce
+## com eles. Valem do fim do traçado original para o sul, e somem na clareira da chegada.
+func _swell(p: Vector2) -> float:
+	var high: float = plot.get("swell", 0.0)
+	if high == 0.0 or p.y < SWELL_FROM:
+		return 0.0
+	var road := road_at(p)
+	if road.z < 14.0: # o leito da estrada é cortado no morro: não inclina para o lado
+		p = p.lerp(Vector2(road.x, road.y), 1.0 - smoothstep(3.2, 14.0, road.z))
+	var lift := maxf(0.0, 0.45 + 0.9 * _hill.get_noise_2d(p.x * 0.22 + 40.0, p.y * 0.22))
+	return high * lift * smoothstep(SWELL_FROM, SWELL_FROM + 110.0, p.y) * smoothstep(START_R + 6.0, START_R + 80.0, p.distance_to(Vector2(START.x, START.z)))
 
 
 ## Altura do terreno. Trilhas, acampamento, clareira e cabeceiras das pontes ficam em zero;
@@ -404,9 +471,9 @@ func _rise(p: Vector2) -> float:
 			k *= smoothstep(EXTRACTION_R + 1.0, EXTRACTION_R + 10.0, p.distance_to(Vector2(EXTRACTION.x, EXTRACTION.z)))
 			if k > 0.0:
 				h = 0.50 + 3.0 * float(Themes.now.hills) * maxf(0.0, _hill.get_noise_2d(p.x, p.y) + 0.10) + 0.30 * _hill.get_noise_2d(p.x * 5.0, p.y * 5.0)
-				h += 2.4 * smoothstep(54.0, 84.0, absf(p.x)) + 2.4 * smoothstep(94.0, 124.0, absf(p.y)) # fecha o horizonte
-				h *= k
-	return h - _bed(p.x, p.y - 10.0)
+				h += 2.4 * smoothstep(HALF_X - 16.0, HALF_X + 14.0, absf(p.x)) + 2.4 * smoothstep(0.0, 30.0, maxf(p.y - SOUTH, NORTH - p.y) + 16.0) # fecha o horizonte
+				h *= k * lerpf(1.0, float(plot.get("rough", 1.0)), smoothstep(SWELL_FROM, SWELL_FROM + 110.0, p.y))
+	return h + _swell(p) - _bed(p.x, p.y - 10.0)
 
 
 ## Quanto o leito do rio desce, a `dz` metros do meio dele. A beira serpenteia, menos nas pontes.
@@ -421,42 +488,59 @@ func _bed(x: float, dz: float) -> float:
 
 
 func _ground() -> void:
-	var img := Image.create(180, 260, false, Image.FORMAT_RG8)
-	for y in 260:
-		for x in 180:
-			var at := Vector2(x + 0.5 - 90.0, y + 0.5 - 130.0)
-			var worn := _mask_at(at)
-			img.set_pixel(x, y, Color(worn, 0.5 + 0.25 * (_trail_side(at) if worn > 0.0 and mission else 2.0), 0))
+	var all := land()
 	var gm := ShaderMaterial.new()
 	gm.shader = Terrain.shade("ground")
-	var mask := ImageTexture.create_from_image(img)
-	_mask_img = img
-	_mask_tex = mask
-	gm.set_shader_parameter("path_mask", mask)
 	gm.set_shader_parameter("noise_tex", noise_tex)
-	gm.set_shader_parameter("map_size", MASK_SIZE)
+	gm.set_shader_parameter("map_min", all.position)
+	gm.set_shader_parameter("map_size", all.size)
 	gm.set_shader_parameter("wet", wet)
 	var soil: Dictionary = Themes.now.ground
-	for id: Array in [["folhico", soil.leaf], ["musgo", soil.moss], ["lama", soil.mud]]:
+	for id: Array in [["folhico", soil.leaf], ["musgo", soil.moss], ["lama", soil.mud], ["rocha", soil.get("rock", "rocha")], ["cascalho", soil.get("gravel", "cascalho")]]:
 		gm.set_shader_parameter(id[0], load("res://art/mata/%s.png" % id[1]))
 		gm.set_shader_parameter(id[0] + "_n", load("res://art/mata/%s_n.png" % id[1]))
 	gm.set_shader_parameter("tom", soil.tone)
 	gm.set_shader_parameter("tom_musgo", soil.moss_tone)
 	_lay(gm)
+	# a máscara vem depois do relevo, porque guarda também onde ele é íngreme; uma linha por tarefa
+	var wide_ := int(all.size.x)
+	var rows := []
+	rows.resize(int(all.size.y))
+	var task := WorkerThreadPool.add_group_task(func(y: int) -> void:
+		var row := PackedByteArray()
+		row.resize(wide_ * 4)
+		for x in wide_:
+			var at := Vector2(x + 0.5, y + 0.5) + all.position
+			var worn := _mask_at(at)
+			var slope := Relief.normal(at.x, at.y, 1.0).y
+			row[x * 4] = int(clampf(worn, 0.0, 1.0) * 255.0)
+			row[x * 4 + 1] = int(clampf(0.5 + 0.25 * (_trail_side(at) if worn > 0.0 and mission else 2.0), 0.0, 1.0) * 255.0)
+			row[x * 4 + 2] = int((1.0 - smoothstep(1.9, 2.9, road_at(at).z) if ROADS else 0.0) * 255.0)
+			row[x * 4 + 3] = int(smoothstep(0.925, 0.872, slope) * 255.0) # o mesmo que o shader chama de rocha
+		rows[y] = row, rows.size())
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	var bytes := PackedByteArray()
+	for row: PackedByteArray in rows:
+		bytes.append_array(row)
+	var img := Image.create_from_data(wide_, rows.size(), false, Image.FORMAT_RGBA8, bytes)
+	var mask := ImageTexture.create_from_image(img)
+	_mask_img = img
+	_mask_tex = mask
+	gm.set_shader_parameter("path_mask", mask)
 	grass = Grass.new()
 	add_child(grass)
-	grass.setup(mask, noise_tex, MASK_SIZE)
+	grass.setup(mask, noise_tex, all)
 	# limites do mapa
 	for sx: float in [-1.0, 1.0]:
-		_barrier(Vector3(2, 12, 260), Vector3(sx * (HALF_X - 1), 5, 0))
-		_barrier(Vector3(180, 12, 2), Vector3(0, 5, sx * (HALF_Z - 1)))
+		_barrier(Vector3(2, 12, all.size.y), Vector3(sx * (HALF_X - 1), 5, all.get_center().y))
+		_barrier(Vector3(all.size.x, 12, 2), Vector3(0, 5, SOUTH - 1 if sx > 0.0 else NORTH + 1))
 
 
 ## Põe o chão no lugar: malha em blocos e uma colisão só.
 func _lay(gm: Material) -> void:
 	Relief.fill(_rise)
-	for x in range(-90, 90, 30):
-		for z in range(-130, 130, 20):
+	for x in range(Relief.X0, Relief.X0 + Relief.NX - 1, 30):
+		for z in range(Relief.Z0, Relief.Z0 + Relief.NZ - 1, 20):
 			var n := _mesh(Relief.tile(x, x + 30, z, z + 20, _rise), gm, Vector3.ZERO)
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # as rampas são suaves: quase não haveria sombra
 	_collider(Relief.shape(), Vector3(Relief.X0 + (Relief.NX - 1) * 0.5, 0, Relief.Z0 + (Relief.NZ - 1) * 0.5))
@@ -467,10 +551,11 @@ func crater(pos: Vector3, r: float) -> void:
 	var c := Vector2(pos.x, pos.z)
 	for y in range(floori(c.y - r) - 1, ceili(c.y + r) + 1):
 		for x in range(floori(c.x - r) - 1, ceili(c.x + r) + 1):
-			var at := Vector2i(x + 90, y + 130)
-			if Rect2i(0, 0, 180, 260).has_point(at):
+			var at := Vector2i(x - Relief.X0, y - Relief.Z0)
+			if Rect2i(0, 0, Relief.NX - 1, Relief.NZ - 1).has_point(at):
 				var v := 1.0 - smoothstep(r * 0.6, r * 1.3, Vector2(x + 0.5, y + 0.5).distance_to(c))
-				_mask_img.set_pixelv(at, Color(maxf(v, _mask_img.get_pixelv(at).r), _mask_img.get_pixelv(at).g, 0))
+				var was := _mask_img.get_pixelv(at)
+				_mask_img.set_pixelv(at, Color(maxf(v, was.r), was.g, was.b, was.a))
 	_mask_tex.update(_mask_img)
 
 
@@ -493,7 +578,8 @@ func _river() -> void:
 	_river_stones()
 	wm.set_shader_parameter("leito", _bed_map())
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(180, 11.6)
+	plane.size = Vector2(Relief.NX - 1, 11.6)
+	wm.set_shader_parameter("area", Vector4(Relief.X0, 3.0, Relief.NX - 1, 14.0))
 	_mesh(plane, wm, Vector3(0, Relief.WATER, 10)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# o rio se atravessa a pé (ver Soldier.wade); por baixo da ponte, não: falta altura
 	for sx: float in [-2.1, 2.1]:
@@ -538,8 +624,8 @@ func _river() -> void:
 func _river_stones() -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 4 + _seed()
-	for i in 22:
-		var x := -66.0 + i * 6.1 + dice.randf_range(-2.0, 2.0)
+	for i in int(22.0 * HALF_X / 70.0):
+		var x := 4.0 - HALF_X + i * 6.1 + dice.randf_range(-2.0, 2.0)
 		if minf(absf(x - BRIDGE_X), absf(x - ROPE_X)) < 4.5:
 			continue
 		var side := -1.0 if dice.randf() < 0.5 else 1.0
@@ -553,16 +639,18 @@ func _river_stones() -> void:
 
 ## Mapa do leito para a água: profundidade e o que agita a superfície, a 4 pontos por metro.
 func _bed_map() -> ImageTexture:
-	var img := Image.create(720, 56, false, Image.FORMAT_RG8)
+	var west := float(Relief.X0)
+	var across := (Relief.NX - 1) * 4
+	var img := Image.create(across, 56, false, Image.FORMAT_RG8)
 	for j in 56:
 		var z := 3.0 + (j + 0.5) * 0.25
-		for i in 720:
-			var x := -90.0 + (i + 0.5) * 0.25
+		for i in across:
+			var x := west + (i + 0.5) * 0.25
 			img.set_pixel(i, j, Color(clampf((_bed(x, z - 10.0) + Relief.WATER) * 0.5, 0.0, 1.0), 0, 0))
 	for s in _stones: # a água abraça a pedra e deixa uma esteira rio abaixo
 		for j in range(maxi(0, int((s.z - 5.0) * 4)), mini(56, int((s.z - 1.0) * 4))):
-			for i in range(maxi(0, int((s.x + 87.0) * 4)), mini(720, int((s.x + 95.0) * 4))):
-				var d := Vector2(-90.0 + (i + 0.5) * 0.25 - s.x, 3.0 + (j + 0.5) * 0.25 - s.z)
+			for i in range(maxi(0, int((s.x - west - 3.0) * 4)), mini(across, int((s.x - west + 5.0) * 4))):
+				var d := Vector2(west + (i + 0.5) * 0.25 - s.x, 3.0 + (j + 0.5) * 0.25 - s.z)
 				var near := 1.0 - smoothstep(s.y * 0.8, s.y * 0.8 + 0.45, d.length())
 				if d.x > 0.0:
 					near = maxf(near, 0.75 * (1.0 - smoothstep(0.3, 1.0, absf(d.y) / (s.y * 0.9))) * (1.0 - smoothstep(0.0, 3.2, d.x)))
@@ -675,6 +763,8 @@ func _splashes() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/respingo.gdshader")
 	m.set_shader_parameter("relevo", Relief.texture())
+	m.set_shader_parameter("map_min", land().position)
+	m.set_shader_parameter("map_size", land().size)
 	m.set_shader_parameter("agua", Relief.WATER)
 	var skin := ShaderMaterial.new()
 	skin.shader = load("res://shaders/coroa.gdshader")

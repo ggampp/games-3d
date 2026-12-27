@@ -26,7 +26,7 @@ const CLIMAS := {
 		"ambient": 1.2, "exposure": 1.28, "fog": Color(0.46, 0.52, 0.52), "fog_energy": 0.7, "density": 0.009, "tom": Vector3(0.66, 0.73, 0.76), "shafts": 0.0, "wet": 2.2, "sight": 0.82, "hearing": 0.6,
 		"clouds": 0.88, "cloud": Color(0.64, 0.68, 0.70), "belly": Color(0.27, 0.30, 0.33), "veil": 0.1, "mist": 0.03, "mist_high": 1.8, "glare": 1.1, "wind": 0.004,
 		"shadows": Color(0.0, 0.008, 0.014), "lights": Color(0.98, 1.0, 0.97), "saturation": 0.92, "contrast": 1.14},
-	"tempestade": {"falls": "chuva", "sun": Vector3(-46, 205, 0), "color": Color(0.52, 0.64, 0.92), "energy": 0.7, "top": Color(0.012, 0.02, 0.04), "horizon": Color(0.06, 0.08, 0.12),
+	"tempestade": {"lamps": true, "falls": "chuva", "sun": Vector3(-46, 205, 0), "color": Color(0.52, 0.64, 0.92), "energy": 0.7, "top": Color(0.012, 0.02, 0.04), "horizon": Color(0.06, 0.08, 0.12),
 		"ambient": 1.1, "exposure": 1.75, "fog": Color(0.08, 0.11, 0.16), "fog_energy": 0.5, "density": 0.008, "tom": Vector3(0.24, 0.30, 0.41), "shafts": 0.0, "wet": 2.2, "sight": 0.55, "hearing": 0.6,
 		"clouds": 0.86, "cloud": Color(0.17, 0.21, 0.30), "belly": Color(0.020, 0.028, 0.045), "veil": 0.05, "mist": 0.028, "mist_high": 1.7, "glare": 0.14, "wind": 0.006,
 		"shadows": Color(0.0, 0.006, 0.016), "lights": Color(0.94, 0.98, 1.0), "saturation": 0.95, "contrast": 1.12},

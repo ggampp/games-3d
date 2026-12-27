@@ -15,6 +15,7 @@ const TEMA := {
 	"camp_trees": ["pinheiro", "carvalho", "canforeira"],
 	"trail_tree": "pinheiro",
 	"hills": 1.3,
+	"ridge": 0.30,
 	"ambience": "vento",
 	"ground": {"tone": Vector3(0.96, 0.94, 0.98), "moss_tone": Vector3(1.10, 0.92, 0.72)},
 	"grass": {"low": Vector3(0.050, 0.048, 0.022), "high": Vector3(0.175, 0.170, 0.070), "dry": Vector3(0.300, 0.255, 0.120), "tall": 1.2},

@@ -1,0 +1,38 @@
+extends Node
+## Quanto demora cada etapa da montagem do mapa de uma fase.
+## godot --headless --audio-driver Dummy --path . res://tests/perfil.tscn -- 3 [tema=serra] [tracado=estrada]
+
+func _ready() -> void:
+	var args := Array(OS.get_cmdline_user_args())
+	var theme := Themes.FIRST
+	var n := 0
+	for a: String in args:
+		if a.begins_with("tema="):
+			theme = a.trim_prefix("tema=")
+		elif a.is_valid_int():
+			n = int(a) - 1
+	Missions.file = "user://progresso_perfil.cfg"
+	Themes.use(theme)
+	Missions.save()
+	seed(3)
+	Game.reset()
+	var m: Dictionary = Missions.LIST[n].duplicate(true)
+	for a: String in args:
+		if a.begins_with("tracado="):
+			m.tracado = a.trim_prefix("tracado=")
+	Terrain.plan(m)
+	var w := World.new()
+	Game.world = w
+	add_child(w)
+	w.start = Terrain.START
+	var total := 0
+	for step: String in ["_begin", "_light", "_ground", "_river", "_camp", "_trees", "_landmarks", "_boulders", "_undergrowth", "_riverside", "_backdrop", "_hiding_spots", "_sun_shafts", "_extraction", "_vehicles", "_bake_navigation"]:
+		var t := Time.get_ticks_msec()
+		w.call(step)
+		t = Time.get_ticks_msec() - t
+		total += t
+		print("%-18s %5d ms" % [step, t])
+	print("%-18s %5d ms" % ["total", total])
+	print("árvores %d, coberturas %d, moitas %d, quebráveis %d, nós %d" % [w.forest._x.size(), Game.covers.size(), Game.bushes.size(), w.breaks.recs.size(), w.get_child_count() + w.nav.get_child_count()])
+	DirAccess.remove_absolute(Missions.file)
+	get_tree().quit()

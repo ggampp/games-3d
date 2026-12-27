@@ -134,7 +134,7 @@ func _find_limbs() -> void:
 		local[kind] = pts
 	for i in forest._x.size():
 		var o := forest._trunk[i].origin
-		if absf(o.x) > 66.0 or absf(o.z) > 106.0:
+		if absf(o.x) > World.HALF_X - 4.0 or o.z < World.NORTH + 4.0 or o.z > World.SOUTH - 4.0:
 			continue
 		_solid.append(i)
 		for p: Vector3 in local[forest._kind[i]]:
@@ -240,7 +240,7 @@ func trunk_point(i: int, side: float, high: float) -> Vector3:
 # --- chão -------------------------------------------------------------------------------
 
 func open_at(p: Vector3, gap := 0.2) -> bool:
-	if absf(p.x) > 66.0 or p.z > 104.0 or p.z < -106.0 or absf(p.z - 10.0) < 6.0 or Game.flat_dist(p, World.CAMP) < 21.0:
+	if absf(p.x) > World.HALF_X - 4.0 or p.z > World.SOUTH - 6.0 or p.z < World.NORTH + 4.0 or absf(p.z - 10.0) < 6.0 or Game.flat_dist(p, World.CAMP) < 21.0:
 		return false
 	for c: Vector3 in _trunks.get(Vector2i(floori(p.x / CELL), floori(p.z / CELL)), []):
 		if Vector2(c.x - p.x, c.z - p.z).length() < c.y + gap:
@@ -269,7 +269,7 @@ func clear_spot(at: Vector3, dice: RandomNumberGenerator, reach: float) -> Vecto
 ## Barro molhado na beira do rio, logo acima da água.
 func bank_point(at: Vector3, dice: RandomNumberGenerator, reach := 2.0) -> Vector3:
 	var side := 1.0 if at.z >= 10.0 else -1.0
-	var x := clampf(at.x + dice.randf_range(-reach, reach), -64.0, 64.0)
+	var x := clampf(at.x + dice.randf_range(-reach, reach), 6.0 - World.HALF_X, World.HALF_X - 6.0)
 	var z := 10.0 + side * 6.4
 	while absf(z - 10.0) > 1.5 and Relief.at(x, z) > Relief.WATER + dice.randf_range(0.05, 0.30):
 		z -= side * 0.08

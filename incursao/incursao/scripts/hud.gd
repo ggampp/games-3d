@@ -236,7 +236,7 @@ func _objective() -> void:
 	_text(bold, Vector2(40, 58), Game.objective_text(), 32, BONE)
 	var sub := "%d m" % int(Game.flat_dist(Game.objective_pos(), Game.player.global_position))
 	if Game.phase == Game.Phase.LOCATE:
-		sub = Themes.word("follow")
+		sub = Game.way_hint()
 	elif Game.boarding:
 		var in_ := Game.crew().filter(func(s: Soldier) -> bool: return s.aboard()).size()
 		sub = "%d de %d a bordo" % [in_, Game.crew().size()]
