@@ -162,7 +162,7 @@ static func _marks(hud: Hud, to: Callable, turn: float, k: float, inside: Callab
 			hud.draw_circle(p, r + 1.5, Color(0, 0, 0, 0.7))
 			hud.draw_circle(p, r, c)
 	for v in Game.vehicles:
-		if v.seats.any(func(s: Soldier) -> bool: return s in Game.squad and s.mount == v) or not found() and Game.flat_dist(v.global_position, World.START) > 40.0:
+		if v.hostile() or v.seats.any(func(s: Soldier) -> bool: return s in Game.squad and s.mount == v) or not found() and Game.flat_dist(v.global_position, World.START) > 40.0:
 			continue
 		var p: Vector2 = to.call(v.global_position)
 		if inside.call(p):

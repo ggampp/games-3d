@@ -430,7 +430,7 @@ func _find_interaction() -> Dictionary:
 	var ride: Vehicle = null
 	for v in Game.vehicles: # o mais perto, quando há dois lado a lado
 		var d := Game.flat_dist(v.global_position, global_position)
-		if d < Vehicle.REACH and v.seats[0] == null and (ride == null or d < Game.flat_dist(ride.global_position, global_position)):
+		if d < Vehicle.REACH and v.seats[0] == null and not v.hostile() and (ride == null or d < Game.flat_dist(ride.global_position, global_position)):
 			ride = v
 	return ride.offer(self) if ride else {}
 

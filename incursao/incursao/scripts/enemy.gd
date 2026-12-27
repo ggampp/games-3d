@@ -107,7 +107,11 @@ func _physics_process(delta: float) -> void:
 	if _sense <= 0.0:
 		_sense = 0.15
 		_look(0.15)
-	if Game.phase == Game.Phase.ENDED:
+	if _carried(delta): # chegando de moto: só vigia; quem decide parar é o veículo
+		var car := mount as Vehicle
+		if car and not _off and car.driver() == null and absf(car.speed) < 0.4: # quem dirigia caiu
+			car.leave(self)
+	elif Game.phase == Game.Phase.ENDED:
 		aiming = false
 		_move(Vector3.ZERO, 0, delta)
 	else:
@@ -136,7 +140,7 @@ func _gaze() -> Vector2:
 
 ## Desconfiado ou procurando, já leva a arma nas duas mãos.
 func _hands_on() -> bool:
-	return reload_left > 0.0 or state != State.PATROL
+	return mount == null and (reload_left > 0.0 or state != State.PATROL)
 
 
 # --- sentidos ------------------------------------------------------------------------
@@ -221,6 +225,8 @@ func alert(pos: Vector3) -> void:
 
 
 func suppress(amount: float) -> void:
+	if mount is Vehicle:
+		(mount as Vehicle).halt()
 	suppressed = minf(1.0, suppressed + amount)
 	if state != State.COMBAT and Game.player:
 		alert(Game.player.global_position)
@@ -378,6 +384,8 @@ func _find_cover() -> Vector3:
 func hurt(amount: float, from: Vector3) -> void:
 	if dead:
 		return
+	if mount is Vehicle:
+		(mount as Vehicle).halt()
 	hp -= amount * (1.6 if state == State.PATROL else 1.0)
 	if hp <= 0.0:
 		_die()
@@ -393,7 +401,15 @@ func takedown() -> void:
 		_die()
 
 
+## Tirado do mapa em cima de um veículo: o lugar fica livre.
+func _exit_tree() -> void:
+	if is_instance_valid(mount) and mount is Vehicle:
+		(mount as Vehicle).forget(self)
+
+
 func _die() -> void:
+	if mount is Vehicle: # cai do veículo, com a velocidade dele
+		(mount as Vehicle).leave(self, true)
 	dead = true
 	hp = 0.0
 	Game.kills += 1

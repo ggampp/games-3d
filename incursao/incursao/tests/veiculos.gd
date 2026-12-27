@@ -1,9 +1,10 @@
 extends Node
-## Motos, quadriciclos, jipe e helicóptero. Regras: godot --headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- guiar|jipe|voo|cerco|resgate|patio|comprido 2
+## Motos, quadriciclos, jipe e helicóptero. Regras: godot --headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- guiar|jipe|voo|cerco|resgate|patio|comprido 2|comboio 1
 ## Fotos: godot --path . res://tests/veiculos.tscn -- fotos   Salva res://shots/veiculos.png e voo.png.
 
 var fails := 0
 var main: Node
+var lend := true ## põe os três veículos da equipe na chegada, que as fases próximas não têm
 
 
 func _ready() -> void:
@@ -27,6 +28,9 @@ func start(where: String, air := false, mission := 0) -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 	var script: GDScript = load("res://scripts/main.gd")
+	Missions.restore()
+	if where == "missao" and lend and not Missions.LIST[mission].has("tracado"):
+		Missions.LIST[mission] = Themes.join(Missions.LIST[mission], {"rides": ["quadri", "moto", "jipe_militar"]})
 	script.set("mode", where)
 	script.set("mission", mission)
 	script.set("air", air)
@@ -100,7 +104,7 @@ func steer(to: Array, limit: float) -> float:
 func _guiar() -> void:
 	await start("missao")
 	remove_enemies()
-	check("cinco veículos no mapa, em lugar livre", Game.vehicles.size() == 5 and Game.vehicles.all(func(v: Vehicle) -> bool: return _clear_spot(v)), Game.vehicles.map(func(v: Vehicle) -> Array: return [v.kind, _clear_spot(v)]))
+	check("três veículos no mapa, em lugar livre", Game.vehicles.size() == 3 and Game.vehicles.all(func(v: Vehicle) -> bool: return _clear_spot(v)), Game.vehicles.map(func(v: Vehicle) -> Array: return [v.kind, _clear_spot(v)]))
 	var quad := Game.vehicles[0]
 	var bike := Game.vehicles[1]
 	var lead := Game.player
@@ -600,6 +604,94 @@ func _estrada() -> void:
 	await wait(0.1)
 	sheet.blit_rect(await _snap(960, 540), Rect2i(0, 0, 960, 540), Vector2i(960, 540))
 	sheet.save_png("res://shots/estrada_%d.png" % (mission + 1))
+
+
+## Reforços que chegam dirigindo: `-- comboio 3 [tema=serra]`. No mapa curto não há veículo parado; com o
+## alarme, o comboio vem pelo rastro, para perto da equipe, todos descem e a equipe pode tomar os veículos.
+## Com janela, salva res://shots/comboio_<tema>_<n>.jpg.
+func _comboio() -> void:
+	lend = false
+	var mission := int((OS.get_cmdline_user_args() + PackedStringArray(["", "1"]))[1]) - 1
+	var windowed := DisplayServer.get_name() != "headless"
+	var sheet := Image.create(1920, 1080, false, Image.FORMAT_RGB8)
+	for turn in 2: # na segunda, o primeiro que dirige cai no caminho
+		await start("missao", false, mission)
+		var road := World.ROADS.size() > 0
+		check("veículos parados só onde há estrada", Game.vehicles.is_empty() != road, Game.vehicles.size())
+		remove_enemies()
+		for k in 3: # no meio do acampamento
+			var o := Game.squad[k]
+			o.global_position = Relief.on(World.CAMP + Vector3(k * 1.5 - 1.5, 0, 6.0), 0.1)
+			o.hold_pos = o.global_position
+			o.max_hp = 9000.0
+			o.hp = 9000.0
+			o.weapon = o.weapon.duplicate()
+			o.weapon.damage = 0.0 # só interessa a chegada
+		await wait(0.3)
+		var before := Game.vehicles.size()
+		var clock := Time.get_ticks_usec()
+		Game.raise_alarm()
+		if windowed:
+			var ms := []
+			for i in 90:
+				await get_tree().process_frame
+				ms.append((Time.get_ticks_usec() - clock) / 1000.0)
+				clock = Time.get_ticks_usec()
+			print("alarme: primeiro quadro %.0f ms, pior dos seguintes %.0f ms" % [ms[0], ms.slice(1).max()])
+		var came: Array = Game.vehicles.slice(before)
+		var riders := Game.enemies.filter(func(e: Enemy) -> bool: return e.mount != null)
+		check("os reforços vêm dirigindo", came.size() > 0 and riders.size() >= 3 and Game.enemies.size() == Missions.level().backup, "%d em %d veículos, de %d" % [riders.size(), came.size(), Game.enemies.size()])
+		if came.is_empty():
+			return
+		check("surgem longe da equipe", came.all(func(v: Vehicle) -> bool: return Game.flat_dist(v.global_position, Game.player.global_position) > 35.0))
+		check("ninguém da equipe pode subir com eles em cima", came.all(func(v: Vehicle) -> bool: return v.offer(Game.player).is_empty()))
+		var cam := Camera3D.new()
+		cam.fov = 50
+		if windowed and turn == 0:
+			add_child(cam)
+			cam.make_current()
+			main.hud.visible = false
+		var t := 0.0
+		var top := 0.0
+		var off := 0.0
+		var close := INF
+		var shot := 0
+		var down := -1.0
+		while t < 45.0 and down < 0.0:
+			await get_tree().physics_frame
+			t += 1.0 / 60.0
+			if turn == 1 and absf(t - 2.0) < 0.01:
+				came[0].driver().hurt(999.0, came[0].global_position + came[0].forward() * 5.0)
+			for i in came.size():
+				var v: Vehicle = came[i]
+				top = maxf(top, v.speed)
+				if v.speed > 1.0:
+					off = maxf(off, Game.world.path_dist(Vector2(v.global_position.x, v.global_position.z)))
+				for j in i:
+					close = minf(close, Game.flat_dist(v.global_position, came[j].global_position))
+			if Game.enemies.all(func(e: Enemy) -> bool: return e.dead or e.mount == null and e._hop <= 0.0):
+				down = t
+			if windowed and turn == 0:
+				var v: Vehicle = came[0]
+				cam.look_at_from_position(Relief.on(v.global_position + v.forward() * 5.5 + v.global_basis.x * 2.2, 1.7), v.global_position + Vector3.UP * 0.8)
+				if shot < 4 and (t > [1.2, 3.5][shot] if shot < 2 else (v._halt and v.speed < 0.2 if shot == 2 else riders[0].mount == null or riders[0]._hop < 0.55 and riders[0]._off)):
+					sheet.blit_rect(await _snap(960, 540), Rect2i(0, 0, 960, 540), Vector2i(shot % 2 * 960, shot / 2 * 540))
+					shot += 1
+		check("andam de verdade e não saem do rastro", top > 5.0 and off < 2.6, "%.1f m/s, até %.1f m do rastro" % [top, off])
+		check("não se atropelam", close > 1.6, "%.1f m" % close)
+		check("todos descem", down > 0.0, "%.1f s, a %d m da equipe" % [down, Game.flat_dist(came[0].global_position, Game.player.global_position)])
+		if turn == 1:
+			check("quem dirigia caiu e a garupa segue a pé", riders[0].dead and came[0].seats.count(null) == came[0].seats.size())
+		await wait(3.0)
+		check("ficam no chão e atrás da equipe", Game.enemies.all(func(e: Enemy) -> bool: return e.dead or absf(e.global_position.y - Vehicle.height(e.global_position)) < 0.5 and e.state != Enemy.State.PATROL))
+		remove_enemies()
+		await wait(0.2)
+		Game.player.global_position = Relief.on(came[0].global_position + came[0].global_basis.x * -1.3, 0.1)
+		await wait(0.4)
+		check("depois, a equipe pode tomar o veículo", String(Game.player.interact.get("label", "")).begins_with("Subir"), Game.player.interact.get("label", ""))
+		if windowed: # com janela, só a primeira vez, que é a das fotos
+			sheet.save_jpg("res://shots/comboio_%s_%d.jpg" % [Themes.id, mission + 1], 0.9)
+			return
 
 
 ## Mapa comprido: a estrada está livre, tem rampa que se sobe e o jipe a percorre inteira.

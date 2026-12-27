@@ -17,7 +17,7 @@ const PADRAO := {
 	"words": {
 		"locate": "Localize o acampamento inimigo",
 		"follow": "Siga o rastro no mato, para o norte. A Batedora descobre o acampamento de longe com Q.",
-		"road": "Subam no jipe ou nas motos e sigam a estrada de terra para o norte. O rastro começa onde ela acaba.",
+		"road": "O apoio deixou jipe e motos na clareira. Sigam a estrada de terra para o norte. O rastro começa onde ela acaba.",
 		"found": "Acampamento localizado. ",
 	},
 	"goals": {}, # troca textos de temas/comum/objetivos.gd: {"refem": {"hint": "..."}}
@@ -29,6 +29,7 @@ const PADRAO := {
 	"elite": ["escolta", "digital"], # tropa que guarda o acampamento nas fases difíceis
 	"boss": {"look": "colono", "gun": "fal"},
 	"hostage": {"name": "Davi", "look": "aventureiro"},
+	"convoy": ["moto_velha", "moto_carga", "quadri_areia"], # em que os reforços chegam quando o alarme toca, na ordem; a fase pode trocar, e [] os faz vir a pé
 	"staff": {"soldier": "guarnicao", "officer": "capitao"}, # quem trabalha na base
 
 	# --- lugar

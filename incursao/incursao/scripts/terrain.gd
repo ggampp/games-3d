@@ -87,11 +87,16 @@ static func plan(m: Dictionary) -> void:
 	BRIDGE_X = warp(plot.bridge, 10).x
 	ROPE_X = warp(plot.rope, 10).x
 	var f: float = lay.flip
-	PARKED = [ # os do esquadrão, na clareira da chegada, e os do inimigo, na saída do acampamento
-		[m.get("rides", ["quadri"])[0], START + Vector3(-6.9, 0, -6.0), -0.30 * f], ["moto", START + Vector3(-4.7, 0, -7.6), -0.30 * f]]
+	PARKED = [] # os da equipe, na clareira da chegada, e os do inimigo, na saída do acampamento; perto não há nenhum
+	var spots := [[Vector3(-6.9, 0, -6.0), -0.30 * f], [Vector3(-4.7, 0, -7.6), -0.30 * f]]
+	for k: String in m.get("rides", plot.get("rides", [])):
+		if Vehicle.SPEC[k].has("car"): # leva a equipe inteira
+			PARKED.append([k, START + Vector3(5.4, 0, -5.4), 0.22])
+		elif spots:
+			var s: Array = spots.pop_front()
+			PARKED.append([k, START + s[0], s[1]])
 	for v: Array in plot.parked:
 		PARKED.append([v[0], warp(v[1], v[2]), v[3] * f])
-	PARKED.append(["jipe_militar", START + Vector3(5.4, 0, -5.4), 0.22]) # leva a equipe inteira
 	CARGOES = plot.cargoes.map(to_map) if "cargas" in Missions.goals(m) else []
 	PATHS = []
 	ROADS = []
