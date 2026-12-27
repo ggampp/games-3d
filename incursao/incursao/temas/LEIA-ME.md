@@ -39,7 +39,7 @@ Copie um arquivo de `fases/`, dê o próximo número e mude os valores. Ela apar
 | `base` | de que base parte: o `id` de uma de `bases`, em `tema.gd`; sem isto, a primeira |
 | `mata` | tipo de mata, um de `comum/matas.gd`; sem isto, `terra_firme`. `water` troca só a água: `branca`, `preta`, `clara` ou `garimpo` |
 | `at` | longitude e latitude no mapa; `"tag": -1` põe o nome acima do alfinete |
-| `goal` | `dados`, `combustivel`, `refem`, `chefe`, `cargas`, `amostras` ou `defesa`; uma lista é cumprida em ordem |
+| `goal` | `dados`, `combustivel`, `refem`, `chefe`, `cargas`, `amostras`, `escavadeira` ou `defesa`; uma lista é cumprida em ordem |
 | `waves` | só na defesa: inimigos de cada onda, no Normal |
 | `level`, `foes` | perigo de 1 a 4 (do 3 em diante há tropa de elite) e inimigos no Normal |
 | `clima` | um de `climas.gd` ou do tema |
@@ -51,6 +51,7 @@ Copie um arquivo de `fases/`, dê o próximo número e mude os valores. Ela apar
 | `rides` | veículos prontos na clareira da chegada, até dois pequenos e o jipe: `["quadri_areia", "moto", "jipe_militar"]`. Só faz sentido onde há estrada; sem isto, vale o do traçado, e os mapas curtos não têm nenhum |
 | `convoy` | em que veículos os reforços chegam quando o alarme toca, na ordem; sem isto, os do tema, e `[]` os faz vir a pé |
 | `posts` | rondas a mais, só desta fase |
+| `treads` | só com `escavadeira`: os pontos por onde ela passou, da trilha até onde está escondida. As curvas são amaciadas, nenhum tronco nasce no caminho e ela fica no último ponto |
 | `say` | troca textos do objetivo: `{"refem": {"task": "..."}}`; as chaves estão em `objetivos.gd` |
 | `hostage`, `boss` | nome e corpo do refém; corpo e arma do chefe |
 

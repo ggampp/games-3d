@@ -66,6 +66,8 @@ var _stones: Array[Vector3] = [] ## pedras no rio: x, raio, z
 
 const START_R := 11.0 ## clareira em que o helicóptero deixa a equipe
 static var CARGOES := [] ## cargas de contrabando
+static var TREADS: Array[Vector2] = [] ## por onde a escavadeira passou, um ponto a cada 2 m; no fim está ela
+static var _treads_box := Rect2()
 static var PARKED := [] ## [modelo, lugar, rumo] de cada veículo da missão
 
 
@@ -102,6 +104,7 @@ static func plan(m: Dictionary) -> void:
 	for v: Array in plot.parked:
 		PARKED.append([v[0], warp(v[1], v[2]), v[3] * f])
 	CARGOES = plot.cargoes.map(to_map) if "cargas" in Missions.goals(m) else []
+	_plan_treads(m.get("treads", []) if "escavadeira" in Missions.goals(m) else [])
 	PATHS = []
 	ROADS = []
 	_near = {}
@@ -119,6 +122,38 @@ static func plan(m: Dictionary) -> void:
 						if not _near.has(Vector2i(cx, cz)):
 							_near[Vector2i(cx, cz)] = []
 						_near[Vector2i(cx, cz)].append([out[i], out[i + 1], set_[2]])
+
+
+## Amacia as curvas do rastro da escavadeira: máquina de esteira não vira de quina.
+static func _plan_treads(marks: Array) -> void:
+	TREADS = []
+	var pts: Array = marks.map(func(p: Vector2) -> Vector2:
+		var q := to_map(p)
+		return Vector2(q.x, q.z))
+	for i in pts.size() - 1:
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		var before: Vector2 = pts[maxi(0, i - 1)]
+		var after: Vector2 = pts[mini(pts.size() - 1, i + 2)]
+		var n := maxi(1, roundi(a.distance_to(b) / 2.0))
+		for k in n:
+			TREADS.append(a.cubic_interpolate(b, before, after, float(k) / n))
+	if pts:
+		TREADS.append(pts[-1])
+		_treads_box = Rect2(TREADS[0], Vector2.ZERO)
+		for p in TREADS:
+			_treads_box = _treads_box.expand(p)
+		_treads_box = _treads_box.grow(5.0)
+
+
+## Distância até o meio da marca da esteira; longe dela, 99.
+static func tread_dist(p: Vector2) -> float:
+	if TREADS.is_empty() or not _treads_box.has_point(p):
+		return 99.0
+	var best := 99.0
+	for i in TREADS.size() - 1:
+		best = minf(best, Geometry2D.get_closest_point_to_segment(p, TREADS[i], TREADS[i + 1]).distance_to(p))
+	return best
 
 
 ## Tudo que tem chão: a área em que se anda e a faixa de mata em volta.
@@ -308,6 +343,10 @@ func _is_clear(x: float, z: float, path_gap: float, extra := 0.0) -> bool:
 			return false
 	if Game.flat_dist(p, EXTRACTION) < EXTRACTION_R + 2.0 + extra:
 		return false
+	if TREADS: # a esteira abriu caminho, e em volta da máquina não cabe tronco
+		var at := Vector2(x, z)
+		if tread_dist(at) < 2.3 + 0.3 * extra or at.distance_to(TREADS[-1]) < 6.2 + 0.4 * extra:
+			return false
 	return path_dist(Vector2(x, z)) > path_gap
 
 
@@ -455,6 +494,8 @@ func _mask_at(p: Vector2) -> float:
 	v = maxf(v, 0.8 * (1.0 - smoothstep(9.0 + more, 19.0 + more, p.distance_to(Vector2(CAMP.x, CAMP.z)) + more * 0.7 * _hill.get_noise_2d(p.x * 3.0, p.y * 3.0))))
 	v = maxf(v, 0.7 * (1.0 - smoothstep(4.0, 10.0, p.distance_to(Vector2(EXTRACTION.x, EXTRACTION.z)))))
 	v = maxf(v, 0.55 * (1.0 - smoothstep(4.0, 10.0, p.distance_to(Vector2(START.x, START.z)))))
+	if TREADS:
+		v = maxf(v, 0.66 * (1.0 - smoothstep(0.30, 0.85, absf(tread_dist(p) - 1.15))))
 	var road := road_at(p).z
 	if road < 3.0: # estrada de terra: dois sulcos de roda, com mato baixo no meio e nas beiras
 		var rut := (1.0 - smoothstep(0.20, 0.60, absf(road - 0.78))) * (0.86 + 0.14 * _hill.get_noise_2d(p.x * 4.0, p.y * 4.0 + 50.0))
@@ -495,6 +536,8 @@ func _rise(p: Vector2) -> float:
 				k *= smoothstep(1.6, 4.5, p.distance_to(Vector2(v[1].x, v[1].z)))
 			for c: Vector3 in CARGOES:
 				k *= smoothstep(2.0, 5.5, p.distance_to(Vector2(c.x, c.z)))
+			if TREADS: # chão plano debaixo da escavadeira
+				k *= smoothstep(4.5, 10.0, p.distance_to(TREADS[-1]))
 			k *= smoothstep(START_R, START_R + 9.0, p.distance_to(Vector2(START.x, START.z)))
 			k *= smoothstep(EXTRACTION_R + 1.0, EXTRACTION_R + 10.0, p.distance_to(Vector2(EXTRACTION.x, EXTRACTION.z)))
 			if k > 0.0:

@@ -951,6 +951,8 @@ func _bot() -> void:
 			continue
 		if at == 5 and Game.phase != Game.Phase.EXTRACT:
 			goals[5] = Game.objective_pos() # depósito, tenda ou chefe, conforme a missão
+			if Game.machine and Game.machine.state == Machine.State.ARMED: # longe da carga
+				goals[5] = Vector3(World.TREADS[-14].x, 0, World.TREADS[-14].y)
 		if Game.world.hostage and Game.phase == Game.Phase.EXTRACT and at >= 6 and Game.flat_dist(Game.world.hostage.global_position, p.global_position) > 12.0:
 			Input.action_release("forward") # espera o pesquisador alcançar
 			continue
@@ -963,7 +965,7 @@ func _bot() -> void:
 				Input.action_release("forward")
 				Input.action_press("interact")
 				continue
-		if Game.phase == Game.Phase.DATA and at == 5 and p.interact.get("label", "") in Missions.goals(World.mission).map(func(g: String) -> String: return Missions.say(g, "label")):
+		if Game.phase == Game.Phase.DATA and at == 5 and p.interact.get("label", "") in _asks():
 			Input.action_release("forward")
 			Input.action_press("interact")
 			continue
@@ -990,6 +992,11 @@ func _bot() -> void:
 				Game.camera.yaw += 0.9 if (jam / 90) % 2 == 1 else -0.9
 	for a in ["forward", "left", "right", "fire", "aim", "interact"]:
 		Input.action_release(a)
+
+
+## Os rótulos do que se faz para cumprir a missão.
+func _asks() -> Array:
+	return Missions.goals(World.mission).map(func(g: String) -> String: return Missions.say(g, "label")) + [Missions.say("escavadeira", "arm")]
 
 
 ## Poses, recarga, troca e quedas de todo o elenco: não depende do mapa.

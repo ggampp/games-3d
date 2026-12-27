@@ -44,6 +44,7 @@ var wave_t := 0.0 ## quanto falta para a próxima ou, durante a luta, há quanto
 var wave_on := false
 var attackers: Array[Enemy] = []
 var boss: Enemy
+var machine: Machine ## a escavadeira escondida, se a fase tem uma
 var following := true
 var extract_left := EXTRACT_TIME
 var player_shot_ago := 99.0
@@ -78,6 +79,7 @@ func reset() -> void:
 	wave_t = 0.0
 	attackers.clear()
 	boss = null
+	machine = null
 	Fx.clear_shells()
 	player = null
 	following = true
@@ -109,6 +111,8 @@ func _physics_process(delta: float) -> void:
 		locate_camp()
 	if phase == Phase.DATA and goal() == "defesa":
 		_defend(delta)
+	if machine and phase != Phase.EXTRACT:
+		machine.watch()
 	if phase == Phase.EXTRACT:
 		_update_extraction(delta)
 
@@ -237,6 +241,8 @@ func objective_text() -> String:
 		Phase.DATA:
 			if goal() == "defesa":
 				return _wave_text()
+			if goal() == "escavadeira" and machine and machine.found:
+				return Missions.say("escavadeira", ["uncover", "charge", "away", "away"][machine.state])
 			return Missions.goal_text(goal(), depots_left() if goal() == "combustivel" else tasks_left())
 		Phase.EXTRACT: return "Embarque no helicóptero" if boarding else "Chegue à clareira de extração"
 		Phase.RANGE: return "Campo de tiro"
@@ -264,6 +270,7 @@ func objective_pos() -> Vector3:
 							gap_ = flat_dist(k.pos, player.global_position)
 							near_ = k.pos
 					return near_
+				"escavadeira": return machine.clue(player.global_position) if machine else World.CAMP
 				"defesa": return World.CAMP
 				"chefe": return boss.global_position if boss and (boss.marked > 0.0 or boss.state == Enemy.State.COMBAT) else World.CAMP
 			return World.DATA_POS
@@ -298,6 +305,7 @@ func _settled() -> bool:
 		"chefe": return boss == null or boss.dead
 		"combustivel": return depots_left() == 0
 		"cargas", "amostras": return tasks_left() == 0
+		"escavadeira": return machine == null or machine.state == Machine.State.BURNT
 	return false
 
 
@@ -390,6 +398,13 @@ func depot_burnt() -> void:
 	else:
 		say(Missions.say("combustivel", "step") + ". %s." % ("Falta 1" if left == 1 else "Faltam %d" % left), 3.5)
 	raise_alarm()
+
+
+func machine_burnt() -> void:
+	if phase in [Phase.LOCATE, Phase.DATA] and goal() == "escavadeira":
+		leave(Missions.say("escavadeira", "done"))
+	if phase != Phase.ENDED:
+		raise_alarm()
 
 
 func rescued() -> void:

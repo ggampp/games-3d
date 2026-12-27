@@ -196,6 +196,10 @@ func _goal() -> void:
 				hostage.rotation.y = PI + turned(0.0)
 				add_child(hostage)
 				Game.interactables.append({"pos": DATA_POS, "radius": 2.0, "time": 2.5, "only": "", "label": Missions.say(g, "label"), "action": hostage.release})
+			"escavadeira":
+				if g == Missions.goals(mission)[0]:
+					Game.phase = Game.Phase.DATA # a marca já diz para onde ir
+				_treads()
 			"cargas":
 				Game.phase = Game.Phase.DATA # já se sabe onde procurar
 				for c: Vector3 in CARGOES:
@@ -208,6 +212,51 @@ func _goal() -> void:
 					_gear("estante_lab", at, turned(d[2]))
 					_task(at, 2.3, Missions.say(g, "label"), 2.5)
 				_prop("caixa_metal", DATA_POS + Vector3(1.4, 0, 0.2), 0.4)
+
+
+## A marca da esteira no chão, os galhos que a máquina deitou e ela mesma, escondida no fim.
+func _treads() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var way := PackedVector2Array(TREADS)
+	for side: float in [-1.15, 1.15]:
+		var run := 0.0
+		var last: Array = []
+		for i in way.size() - 2: # acaba debaixo dela
+			var ahead := (way[mini(i + 1, way.size() - 1)] - way[maxi(0, i - 1)]).normalized()
+			for k in 3:
+				var mid := way[i].lerp(way[i + 1], k / 3.0) + Vector2(-ahead.y, ahead.x) * side
+				var row: Array = [run]
+				for e: float in [-0.30, 0.30]:
+					var q := mid + Vector2(-ahead.y, ahead.x) * e
+					row.append(Relief.on(Vector3(q.x, 0, q.y), 0.035))
+				if last:
+					for v: Array in [[last, 1], [row, 1], [last, 2], [last, 2], [row, 1], [row, 2]]:
+						st.set_normal(Vector3.UP)
+						st.set_uv(Vector2(float(v[1]) - 1.0, v[0][0]))
+						st.add_vertex(v[0][v[1]])
+				last = row
+				run += way[i].distance_to(way[i + 1]) / 3.0
+	var m := ShaderMaterial.new()
+	m.shader = Terrain.shade("esteira")
+	m.set_shader_parameter("noise_tex", noise_tex)
+	_mesh(st.commit(), m, Vector3.ZERO).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# mudas deitadas para o lado em que ela foi
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 22 + _seed()
+	var list: Array[Transform3D] = []
+	for i in range(1, way.size() - 3):
+		if dice.randf() < 0.55:
+			var ahead := way[i + 1] - way[i]
+			var q := way[i] + Vector2(-ahead.y, ahead.x).normalized() * dice.randf_range(1.7, 2.6) * (1.0 if dice.randf() < 0.5 else -1.0)
+			var s := dice.randf_range(0.45, 0.8)
+			var b := Basis(Vector3.UP, atan2(-ahead.y, ahead.x) + dice.randf_range(-0.7, 0.7)) * Basis(Vector3.BACK, -1.40)
+			list.append(Transform3D(b * Basis.from_scale(Vector3(s, s, s)), Relief.on(Vector3(q.x, 0, q.y), 0.12)))
+	_scatter(_sapling(9), _photo_leaf("ramo_a", Color(1.05, 0.98, 0.62), Color(0.20, 0.19, 0.07), 0.01), list, 50.0, false)
+	var last_way := way[-1] - way[-4]
+	Game.machine = Machine.new()
+	Game.machine.transform = Transform3D(Basis(Vector3.UP, atan2(-last_way.x, -last_way.y)), Relief.on(Vector3(way[-1].x, 0, way[-1].y)))
+	add_child(Game.machine)
 
 
 func _task(at: Vector3, radius: float, label: String, secs: float) -> void:
