@@ -1,5 +1,5 @@
 extends Node
-## Motos, quadriciclos, jipe e helicóptero. Regras: godot --headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- guiar|jipe|voo|cerco|resgate|patio|descanso|comprido 2|comboio 1
+## Motos, quadriciclos, jipe e helicóptero. Regras: godot --headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- guiar|jipe|voo|cerco|resgate|patio|descanso|assentos|comprido 2|comboio 1
 ## Fotos: godot --path . res://tests/veiculos.tscn -- fotos   Salva res://shots/veiculos.png e voo.png.
 
 var fails := 0
@@ -648,6 +648,94 @@ func _descanso() -> void:
 	Base.returning = false
 	await start("base")
 	check("ao abrir a base, esperam sentados no fogo", Game.squad[0].seated and Game.squad[2].seated and Game.flat_dist(Game.squad[0].global_position, Vector3(-6, 0, 6.6)) < 3.0)
+
+
+## Os assentos da base, um a um. Com janela, salva res://shots/assentos.png.
+func _assentos() -> void:
+	Base.returning = false
+	await start("base")
+	var windowed := DisplayServer.get_name() != "headless"
+	var sheet := Image.create(1920, 1080, false, Image.FORMAT_RGB8)
+	var cam := Camera3D.new()
+	cam.fov = 45
+	if windowed:
+		add_child(cam)
+		cam.make_current()
+		main.hud.visible = false
+	var base := Game.world as Base
+	var shot := 0
+	for turn in 3: # os dois no fogo; depois, cada um na mesa
+		if turn > 0:
+			var o := Game.squad[turn * 2 - 2]
+			o.get_up()
+			base.settle(o, 1, turn - 1, true)
+		_check_seats(["os dois na fogueira", "batedora na mesa", "pesado na mesa"][turn])
+		if windowed:
+			var views := [[Game.squad[0], Vector3(-2.2, 0.8, -0.3)], [Game.squad[2], Vector3(2.4, 0.8, -0.3)], [Game.squad[0], Vector3(0.6, 1.3, 2.4)], [_near_fire(), Vector3(2.2, 0.8, -0.5)]]
+			if turn > 0:
+				views = [[Game.squad[turn * 2 - 2], Vector3(1.6, 1.5, 2.0)]]
+			for v: Array in views:
+				var o: Soldier = v[0]
+				cam.look_at_from_position(o.global_position + o.global_basis * (v[1] as Vector3), o.global_position + Vector3.UP * 0.65)
+				await wait(0.5)
+				sheet.blit_rect(await _snap(640, 540), Rect2i(0, 0, 640, 540), Vector2i(shot % 3 * 640, shot / 3 * 540))
+				shot += 1
+		if turn > 0:
+			Game.squad[turn * 2 - 2].get_up()
+			base.settle(Game.squad[turn * 2 - 2], 0, turn - 1, true)
+	if windowed:
+		sheet.save_png("res://shots/assentos.png")
+
+
+## Quem está sentado se apoia no assento de verdade, sem afundar nem flutuar, e nada lhe atravessa o corpo.
+## Mede no modelo, e não na caixa de colisão.
+func _check_seats(where: String) -> void:
+	var bad := []
+	var n := 0
+	for s: Soldier in get_tree().root.find_children("*", "Soldier", true, false):
+		var high: float = s.bench if s is Guard else (s.rest.seat if s is Operative and s.seated else 0.0)
+		if high <= 0.0:
+			continue
+		n += 1
+		var here := s.global_transform.orthonormalized()
+		var back := 0.40 if s is Operative else 0.18 # a mochila
+		var trunk := AABB(Vector3(-0.20, high + 0.16, -0.12), Vector3(0.40, 0.62, 0.12 + back))
+		var top := -1.0
+		var most := bad.size() + 1 # basta um exemplo de cada pessoa
+		for m: MeshInstance3D in Game.world.find_children("*", "MeshInstance3D", true, false):
+			if not m.visible or m.mesh == null or not (m.global_transform * m.get_aabb()).grow(0.1).has_point(here * Vector3(0, high, 0.05)):
+				continue
+			if _of_soldier(m):
+				continue
+			var to := here.affine_inverse() * m.global_transform
+			var f := m.mesh.get_faces()
+			for i in range(0, f.size(), 3):
+				var t := [to * f[i], to * f[i + 1], to * f[i + 2]]
+				var hit: Variant = Geometry3D.ray_intersects_triangle(Vector3(0, high + 0.5, 0.05), Vector3.DOWN, t[0], t[1], t[2])
+				if hit != null:
+					top = maxf(top, (hit as Vector3).y)
+				for e in 3:
+					if trunk.intersects_segment(t[e], t[(e + 1) % 3]):
+						bad.append([s.rig.kind, "atravessado por", m.get_parent().name, (t[e] as Vector3).snappedf(0.01)])
+						break
+				if bad.size() > most:
+					break
+		if absf(top - high) > 0.06:
+			bad.append([s.rig.kind, "assento a %.2f, sentado a %.2f" % [top, high], here.origin.snappedf(0.01)])
+	check("todos bem sentados (%s)" % where, n >= 5 and bad.is_empty(), [n, bad])
+
+
+## O soldado da base sentado no outro tronco.
+func _near_fire() -> Soldier:
+	return Game.world.find_children("*", "Guard", true, false).filter(func(g: Guard) -> bool: return g.bench > 0.0 and Game.flat_dist(g.global_position, Vector3(-6, 0, 6.6)) < 4.0)[0]
+
+
+func _of_soldier(n: Node) -> bool:
+	while n:
+		if n is Soldier:
+			return true
+		n = n.get_parent()
+	return false
 
 
 ## Dirigindo no rastro: a vista de quem joga, de fora, e o tempo por quadro. `-- estrada 3` é a missão 3.

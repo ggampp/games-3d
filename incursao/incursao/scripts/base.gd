@@ -404,7 +404,7 @@ func _quarters() -> void:
 	_prop("kit_trilha", Vector3(-9.6, 0, 22.3), 0.4)
 	_prop("corda_rolo", Vector3(7.8, 0, -4.2), 0.4)
 	_prop("corda_rolo", Vector3(-15.4, 0, 0.9), 1.4)
-	_prop("botijao", Vector3(-7.4, 0, 9.2), 0.3)
+	_prop("botijao", Vector3(-8.5, 0, 9.5), 0.3)
 	var fire := Vector3(-6.0, 0, 6.6)
 	_prop("fogueira", fire)
 	_campfire(fire + Vector3.UP * 0.1)
@@ -413,9 +413,10 @@ func _quarters() -> void:
 	pit.height = 0.8
 	_collider(pit, fire + Vector3.UP * 0.4)
 	for l: Array in [[-6.4, 9.0, 0.1], [-8.6, 5.8, 1.35]]:
-		_block("tronco", Vector3(2.4, 0.7, 0.8), Vector3(l[0], 0, l[1]), l[2], false)
+		_block("tronco", Vector3(2.4, 0.56, 0.8), Vector3(l[0], 0, l[1]), l[2], false)
 		_last_prop.scale = Vector3(1.25, 0.8, 0.8)
-	_seated.append(["guarnicao", Vector3(-8.35, 0, 6.3), -1.75, 0.52])
+		_last_prop.position.y -= 0.17 # meio enterrado, na altura de um assento
+	_seated.append(["guarnicao", Vector3(-8.42, 0, 6.3), -1.75, 0.53])
 	var post := mat(Color(0.27, 0.19, 0.12))
 	for sx: float in [-1.85, 1.85]:
 		_mesh(_box_mesh(Vector3(0.14, 3.2, 0.14)), post, Vector3(sx, 1.6, -13.4))
@@ -466,7 +467,7 @@ func _mess() -> void:
 				_mesh(_cyl(0.10, 0.07, 0.03, 12), mat(Color(0.42, 0.44, 0.40), 0.4, 0.5), c + Vector3(m, 0.81, 0.22 * signf(m)).rotated(Vector3.UP, yaw))
 				_mesh(_cyl(0.035, 0.035, 0.08, 10), mat(Color(0.24, 0.30, 0.22), 0.5, 0.3), c + Vector3(m + 0.17, 0.83, 0.18 * signf(m)).rotated(Vector3.UP, yaw))
 		_lantern(at + Vector3(2.0 if z > 0.0 else -1.4, 0.79, z).rotated(Vector3.UP, yaw))
-	for g: Array in [["guarnicao", -2.4, 0.47, 0.0], ["guarnicao", -1.3, 1.83, 1.0], ["guarnicao", 1.7, 0.47, 0.0], ["guarnicao", 2.3, -0.87, 1.0]]: # quem come, de frente para a mesa
+	for g: Array in [["guarnicao", -2.4, 0.47, 0.0], ["guarnicao", -2.35, 1.83, 1.0], ["guarnicao", 1.7, 0.47, 0.0], ["guarnicao", 2.3, -0.87, 1.0]]: # quem come, de frente para a mesa
 		_seated.append([g[0], at + Vector3(g[1], 0, g[2]).rotated(Vector3.UP, yaw), yaw + (PI if g[3] == 0.0 else 0.0), 0.475])
 
 
@@ -562,16 +563,15 @@ func come_home() -> void:
 	Game.skip = false
 
 
-## Lugares de descanso livres: dois no tronco da fogueira e dois na mesa do refeitório.
+## Lugares de descanso livres: dois no tronco da fogueira e um na mesa do refeitório.
 func _rests(where: int) -> Array:
 	if where == 0:
-		return [{"way": [Vector3(-4.3, 0.05, 7.9), Vector3(-6.65, 0.05, 7.98)], "at": Vector3(-6.65, 0.0, 8.85), "yaw": -0.25, "seat": 0.52},
-			{"way": [Vector3(-4.3, 0.05, 7.9), Vector3(-5.65, 0.05, 7.98)], "at": Vector3(-5.65, 0.0, 8.8), "yaw": 0.05, "seat": 0.52}]
-	var out := []
-	for x: float in [2.6, 1.6]:
-		var spot := func(z: float, y: float) -> Vector3: return MESS + Vector3(x, y, z).rotated(Vector3.UP, MESS_YAW)
-		out.append({"way": [spot.call(3.6, 0.05), spot.call(2.42, 0.05)], "at": spot.call(1.83, 0.0), "yaw": MESS_YAW, "seat": 0.475})
-	return out
+		return [{"way": [Vector3(-4.3, 0.05, 7.9), Vector3(-6.65, 0.05, 7.98)], "at": Vector3(-6.65, 0.0, 8.83), "yaw": -0.25, "seat": 0.53},
+			{"way": [Vector3(-4.3, 0.05, 7.9), Vector3(-5.65, 0.05, 7.98)], "at": Vector3(-5.65, 0.0, 8.78), "yaw": 0.05, "seat": 0.53}]
+	# entre as colunas da lona, que ficam em x 0, 1,55 e 3,1; só um dos dois vem para cá
+	var spot := func(z: float, y: float) -> Vector3: return MESS + Vector3(2.35, y, z).rotated(Vector3.UP, MESS_YAW)
+	var seat := {"way": [spot.call(3.6, 0.05), spot.call(2.42, 0.05)], "at": spot.call(1.83, 0.0), "yaw": MESS_YAW, "seat": 0.475}
+	return [seat, seat]
 
 
 ## Manda descansar na fogueira (0) ou na mesa do refeitório (1), no lugar `i`; `quick` já o põe sentado.
