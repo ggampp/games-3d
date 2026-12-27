@@ -82,16 +82,10 @@ func _process(_delta: float) -> void:
 	var eye := Game.camera.eye()
 	var look := Game.camera.look_dir()
 	var ahead := Vector2(look.x, look.z).normalized()
-	var feet := PackedVector3Array()
-	for o in Game.squad:
-		feet.append(o.global_position)
-	while feet.size() < 3:
-		feet.append(Vector3(9999, 0, 9999))
 	for i in _layers.size():
 		var m: ShaderMaterial = _layers[i].material_override
 		# o quadrado fica quase todo à frente de quem olha
 		m.set_shader_parameter("center", Vector2(eye.x, eye.z) + ahead * float(LAYERS[i][0]) * 0.36)
-		m.set_shader_parameter("squad", feet)
 
 
 func _unhandled_input(event: InputEvent) -> void:

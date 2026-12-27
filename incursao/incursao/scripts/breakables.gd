@@ -5,6 +5,9 @@ signal struck(rec: Dictionary, at: Vector3, damage: float) ## bala que acertou a
 
 ## Cenário que quebra com tiros e explosões. Cada coisa registrada tem uma resistência:
 ## árvore tomba e deixa o toco, caixa e pedra viram pedaços, lona desaba, planta é ceifada.
+## O que tem PIECES é montado em pedaços ligados aos vizinhos. O tiro trinca e solta só os da área
+## atingida; o que ficou sem apoio até o chão cai junto, e quando sobra pouco o resto desaba. São três
+## camadas: pedaço grande com física de verdade (Jolt), lasca, e poeira. Cada material reage do seu jeito.
 ## A malha de navegação não muda: o toco fica no lugar da árvore, e onde havia uma caixa
 ## a IA continua dando a volta. A ponte não quebra, senão a missão poderia ficar sem saída.
 
@@ -43,9 +46,28 @@ const KINDS := {
 	"jipe": {"hp": 2600.0, "chip": Color(1.0, 0.75, 0.35), "core": Color(0.2, 0.2, 0.18), "snd": "metal", "end": "metal", "dust": Color(0.4, 0.4, 0.35, 0.4)},
 	"lona": {"hp": 700.0, "chip": Color(0.30, 0.31, 0.20), "core": Color(0.07, 0.07, 0.05), "snd": "terra", "dust": Color(0.45, 0.42, 0.32, 0.4)},
 }
-## Em quantos pedaços cada modelo se parte e a espessura da casca (0 = maciço).
-const PIECES := {"caixa": [16, 0.05], "sacos": [30, 0.0], "pedra": [26, 0.0], "tronco": [18, 0.12], "fogueira": [14, 0.07], "mesa_radio": [10, 0.03], "caixa_municao": [9, 0.03],
-	"garrafa": [16, 0.006], "melancia": [14, 0.0], "vaso": [13, 0.025], "manequim": [14, 0.0], "barril": [9, 0.012], "botijao": [8, 0.02], "geladeira": [12, 0.035], "pneus": [12, 0.07], "tijolos": [28, 0.0]}
+## Em quantos pedaços cada modelo se parte, a espessura da casca (0 = maciço) e o jeito do corte: "tabua" separa
+## cada face em tábuas, "fibra" faz lascas no sentido do comprimento; sem nada, cacos irregulares.
+const PIECES := {"caixa": [16, 0.05, "tabua"], "sacos": [30, 0.0], "pedra": [26, 0.0], "tronco": [18, 0.12, "fibra"], "fogueira": [14, 0.07], "mesa_radio": [10, 0.03], "caixa_municao": [10, 0.03, "tabua"],
+	"garrafa": [16, 0.006], "melancia": [14, 0.0], "vaso": [13, 0.025], "manequim": [14, 0.0], "barril": [9, 0.012], "botijao": [8, 0.02], "geladeira": [12, 0.035], "pneus": [12, 0.07], "tijolos": [28, 0.0],
+	"suprimentos": [20, 0.05], "estante": [16, 0.03], "bau_municao": [16, 0.04, "tabua"], "caixa_reforcada": [16, 0.04, "tabua"], "caixa_metal": [10, 0.02, "tabua"], "beliche": [14, 0.04], "beliche_velho": [14, 0.04],
+	"cama_ferro": [9, 0.03], "cama_rustica": [9, 0.04], "cama_velha": [9, 0.04]}
+## Como cada material se comporta, pelo som dele em KINDS. `grip`: quanto os pedaços se seguram, sobre a
+## parte de cada um na resistência total; `spread`: quanto do tiro passa aos vizinhos; `keep`: com menos que
+## isto de pé, o resto desaba; `mass` em kg por metro cúbico; `bounce`; `chip`, o tamanho da lasca.
+const STUFF := {
+	"madeira": {"grip": 2.6, "spread": 0.28, "keep": 0.35, "mass": 500.0, "bounce": 0.18, "chip": Vector3(0.12, 0.010, 0.018)}, # racha em lascas compridas
+	"terra": {"grip": 2.0, "spread": 0.20, "keep": 0.35, "mass": 1500.0, "bounce": 0.0, "chip": Vector3(0.022, 0.016, 0.020)}, # vaza e murcha
+	"pedra": {"grip": 1.8, "spread": 0.35, "keep": 0.35, "mass": 2300.0, "bounce": 0.10, "chip": Vector3(0.045, 0.030, 0.036)},
+	"metal": {"grip": 3.2, "spread": 0.15, "keep": 0.50, "mass": 900.0, "bounce": 0.28, "chip": Vector3(0.05, 0.004, 0.012)}, # solta faísca
+	"barro": {"grip": 1.2, "spread": 0.60, "keep": 0.60, "mass": 1700.0, "bounce": 0.08, "chip": Vector3(0.04, 0.010, 0.03)},
+	"palha": {"grip": 2.2, "spread": 0.20, "keep": 0.40, "mass": 120.0, "bounce": 0.05, "chip": Vector3(0.09, 0.004, 0.006)},
+	"borracha": {"grip": 3.0, "spread": 0.10, "keep": 0.40, "mass": 600.0, "bounce": 0.35, "chip": Vector3(0.05, 0.014, 0.018)},
+	"fruta": {"grip": 1.0, "spread": 0.80, "keep": 0.80, "mass": 900.0, "bounce": 0.05, "chip": Vector3(0.03, 0.020, 0.024)},
+	"vidro": {"grip": 0.1, "spread": 1.00, "keep": 1.00, "mass": 2400.0, "bounce": 0.10, "chip": Vector3(0.035, 0.003, 0.028)}, # estilhaça de uma vez
+}
+const MAX_ROLLING := 40 ## pedaços com física ao mesmo tempo; os outros caem do jeito simples
+const BIG := 0.34 ## diagonal, em metros, a partir da qual o pedaço tem física
 const BLAST := 5.0 ## explosão contra o cenário vale isto a mais
 const MAX_MARKS := 220
 const MAX_CHIPS := 240
@@ -55,6 +77,8 @@ const CELL := 4.0
 
 static var _broken_up := {} ## modelo -> pedaços prontos; serve para todas as partidas
 static var _tasks := {}
+static var _cuts := {} ## modelo -> onde a tarefa que o corta deixa o resultado
+static var cut_ms := {} ## quanto demorou o corte de cada modelo, para os testes
 static var _tris := {} ## modelo -> malha para achar o ponto exato do furo
 
 var recs: Array[Dictionary] = []
@@ -65,6 +89,7 @@ var plants := {} ## quadrado do mapa -> plantas que uma bala pode ceifar
 var falling: Array[Dictionary] = []
 var fallen: Array[Dictionary] = []
 var chunks: Array[Dictionary] = []
+var _yard: Node3D ## onde ficam os corpos dos pedaços com física
 var felled := 0
 var _dice := RandomNumberGenerator.new()
 var _marks: MultiMesh
@@ -74,11 +99,14 @@ var _chips: MultiMesh
 var _chip: Array[Dictionary] = []
 var _chip_i := 0
 var _sound_at := {}
+var _warm := {} ## modelo -> [material, cor do miolo]: pedaços que ainda viram malha, um por quadro
 var _cores := {}
 
 
 func _ready() -> void:
 	_dice.seed = 31
+	_yard = Node3D.new()
+	add_child(_yard)
 	var g := Gradient.new() # furo: centro escuro, borda lascada e clara
 	g.colors = PackedColorArray([Color(0.05, 0.04, 0.03, 1), Color(0.12, 0.1, 0.08, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0)])
 	g.offsets = PackedFloat32Array([0.0, 0.25, 0.42, 0.68, 1.0])
@@ -142,6 +170,8 @@ func add(kind: String, body: CollisionObject3D, pos: Vector3, r: float, extra :=
 	var id: String = rec.get("model", "")
 	if PIECES.has(id):
 		_prepare(id, _mesh_of(rec.node).mesh)
+		if not _warm.has(id):
+			_warm[id] = [_mesh_of(rec.node).get_active_material(0), KINDS[kind].core]
 		rec.tri = _tri(id, _mesh_of(rec.node).mesh)
 	return rec
 
@@ -173,7 +203,7 @@ func hit(body: Object, at: Vector3, normal: Vector3, dir: Vector3, damage: float
 	var look: Dictionary = KINDS[rec.get("kind", "chao")]
 	if not rec.get("broken", false):
 		_mark(rec, at, normal, dir, look)
-	_spray(at, normal, look.chip, 4 if look.snd != "terra" else 3, 2.6)
+	_spray(at, normal, look.chip, 4 if look.snd != "terra" else 3, 2.6, false, STUFF.get(look.snd, STUFF.madeira).chip)
 	Fx.puff(at, look.dust)
 	_sound(look.snd, at)
 	if rec.is_empty() or rec.broken:
@@ -191,7 +221,7 @@ func hurt(rec: Dictionary, damage: float, dir: Vector3, at: Vector3, power := 1.
 	rec.hp -= damage
 	var y := clampf(at.y - (rec.pos as Vector3).y, 0.45, 1.9) # a árvore parte onde levou mais tiros
 	rec.cut = y if rec.cut < 0.0 else lerpf(rec.cut, y, 0.25)
-	if rec.hp > 0.0:
+	if rec.hp > 0.0 and not (PIECES.has(rec.get("model", "")) and _chip_away(rec, damage, dir, at, power)):
 		return
 	rec.broken = true
 	var flat := Vector3(dir.x, 0, dir.z)
@@ -203,7 +233,8 @@ func hurt(rec: Dictionary, damage: float, dir: Vector3, at: Vector3, power := 1.
 		"lona": _collapse(rec, flat)
 		"tora": _split_log(rec, flat, power)
 		"lata": _fling(rec, flat, power)
-		"jipe", "utilitario", "material": _burn(rec)
+		"jipe", "utilitario": _burn(rec)
+		"material" when not PIECES.has(rec.get("model", "")): _burn(rec)
 		_: _shatter(rec, flat, power)
 
 
@@ -223,6 +254,8 @@ func blast(pos: Vector3, radius: float, damage: float) -> void:
 	if pos.z < World.BANK_N or pos.z > World.BANK_S:
 		_spray(pos + Vector3.UP * 0.2, Vector3.UP, KINDS.chao.chip, 14, 7.0)
 		Game.world.crater(pos, radius * 0.36)
+	if Game.world.vento: # a onda da explosão deita o mato
+		Game.world.vento.press(pos, radius * 1.3, 1.8)
 
 
 ## Tira a colisão, a cobertura da IA, os furos e o que estava preso à coisa.
@@ -566,21 +599,60 @@ func _prepare(id: String, mesh: Mesh) -> void:
 		return
 	var arrays := mesh.surface_get_arrays(0)
 	var box := mesh.get_aabb()
-	_tasks[id] = WorkerThreadPool.add_task(func() -> void: _broken_up[id] = _fracture(arrays, box, PIECES[id][0], PIECES[id][1]))
+	var out := [null, 0]
+	_cuts[id] = out
+	_tasks[id] = WorkerThreadPool.add_task(func() -> void:
+		var t := Time.get_ticks_msec()
+		out[0] = _fracture(arrays, box, PIECES[id][0], PIECES[id][1], PIECES[id][2] if PIECES[id].size() > 2 else "")
+		out[1] = Time.get_ticks_msec() - t)
+
+
+## O modelo já foi cortado? Com `wait`, espera acabar.
+static func _is_cut(id: String, wait := false) -> bool:
+	if _tasks.has(id) and (wait or WorkerThreadPool.is_task_completed(_tasks[id])):
+		WorkerThreadPool.wait_for_task_completion(_tasks[id])
+		_tasks.erase(id)
+		_broken_up[id] = _cuts[id][0]
+		cut_ms[id] = _cuts[id][1]
+		_cuts.erase(id)
+	return _broken_up.has(id)
 
 
 ## Corta em `n` células de lados retos. Com `skin` = 0 o pedaço é maciço; senão é casca
 ## com essa espessura, como tábua.
-static func _fracture(arrays: Array, box: AABB, n: int, skin: float) -> Array:
+static func _fracture(arrays: Array, box: AABB, n: int, skin: float, cut := "") -> Array:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 3
 	var vs: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var ns: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 	var ix: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	# o corte é feito em um espaço esticado, e desfeito no fim: é o que dá forma aos pedaços
+	var warp := Vector3.ONE
+	if cut == "tabua": # como se fosse um cubo: os cantos saem em meia-esquadria
+		warp = Vector3.ONE / box.size
+	elif cut == "fibra":
+		warp[box.size.max_axis_index()] = 0.30
 	var seeds := PackedVector3Array()
-	for i in n:
-		seeds.append(box.position + box.size * Vector3(dice.randf(), dice.randf(), dice.randf()))
+	if cut == "tabua": # três tábuas (ou duas) em cada lado, o resto na tampa, e um fundo
+		var rows := 3 if n > 12 else 2
+		for f: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+			for k in rows:
+				seeds.append(Vector3(0.5, (k + 0.5 + dice.randf_range(-0.12, 0.12)) / rows, 0.5) + f * 0.46)
+		var top := n - rows * 4 - 1
+		for k in maxi(1, top):
+			seeds.append(Vector3((k + 0.5 + dice.randf_range(-0.1, 0.1)) / maxi(1, top), 0.96, 0.5))
+		if top > 0:
+			seeds.append(Vector3(0.5, 0.04, 0.5))
+		n = seeds.size()
+		for i in n:
+			seeds[i] = (box.position + box.size * seeds[i]) * warp
+	else:
+		for i in n:
+			seeds.append((box.position + box.size * Vector3(dice.randf(), dice.randf(), dice.randf())) * warp)
+	vs = vs.duplicate()
+	for k in vs.size():
+		vs[k] *= warp
 	var near := PackedInt32Array() # célula de cada vértice
 	near.resize(vs.size())
 	for k in vs.size():
@@ -628,9 +700,13 @@ static func _fracture(arrays: Array, box: AABB, n: int, skin: float) -> Array:
 		var c: Dictionary = cells[i]
 		if c.v.size() < 12:
 			continue
+		for k: int in c.v.size():
+			c.v[k] /= warp
 		var center := Vector3.ZERO
+		var low := INF
 		for v: Vector3 in c.v:
 			center += v
+			low = minf(low, v.y)
 		center /= c.v.size()
 		var cv := PackedVector3Array()
 		var cn := PackedVector3Array()
@@ -638,10 +714,10 @@ static func _fracture(arrays: Array, box: AABB, n: int, skin: float) -> Array:
 			center = center.lerp(middle, 0.18)
 			_fill(c.v, center, middle, cv, cn)
 		for j: int in c.cuts if skin > 0.0 else {}: # a espessura da tábua em cada corte
-			var side := (seeds[j] - seeds[i]).normalized()
+			var side := ((seeds[j] - seeds[i]) * warp).normalized()
 			for e: Array in c.cuts[j]:
-				var a: Vector3 = e[0]
-				var b: Vector3 = e[1]
+				var a: Vector3 = e[0] / warp
+				var b: Vector3 = e[1] / warp
 				var a2 := a.move_toward(middle, skin)
 				var b2 := b.move_toward(middle, skin)
 				cv.append_array([a - center, b - center, b2 - center, a - center, b2 - center, a2 - center])
@@ -653,7 +729,33 @@ static func _fracture(arrays: Array, box: AABB, n: int, skin: float) -> Array:
 					cn.append(-c.n[k + o])
 		for k: int in c.v.size():
 			c.v[k] -= center
-		out.append({"v": c.v, "n": c.n, "u": c.u, "cv": cv, "cn": cn, "center": center})
+		out.append({"v": c.v, "n": c.n, "u": c.u, "cv": cv, "cn": cn, "center": center, "cell": i, "seed": seeds[i], "warp": warp, "cuts": c.cuts.keys(),
+			"base": low < box.position.y + box.size.y * 0.10, "hull": _hull(c.v, cv)})
+	var place := {} # célula -> lugar na lista
+	for k in out.size():
+		place[out[k].cell] = k
+	for p: Dictionary in out: # com quem cada pedaço está ligado
+		p.links = p.cuts.filter(func(j: int) -> bool: return place.has(j)).map(func(j: int) -> int: return place[j])
+	return out
+
+
+## Os pontos mais distantes em 26 direções: bastam para a colisão do pedaço.
+static func _hull(a: PackedVector3Array, b: PackedVector3Array) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for x in range(-1, 2):
+		for y in range(-1, 2):
+			for z in range(-1, 2):
+				var n := Vector3(x, y, z)
+				var far := -INF
+				var at := Vector3.ZERO
+				for list: PackedVector3Array in [a, b]:
+					for v in list:
+						var d := n.dot(v)
+						if d > far:
+							far = d
+							at = v
+				if n != Vector3.ZERO and not out.has(at):
+					out.append(at)
 	return out
 
 
@@ -710,38 +812,223 @@ static func _clip(poly: Array, a: Vector3, b: Vector3, j: int) -> Array:
 	return out
 
 
+## Um pedaço vira malha por quadro, para o primeiro tiro não ter de fazer todos.
+func _warm_pieces() -> void:
+	for id: String in _warm:
+		if not _is_cut(id):
+			continue
+		for p: Dictionary in _broken_up[id]:
+			if not p.has("mesh"):
+				_to_mesh(p, _warm[id][0], _warm[id][1])
+				return
+		_warm.erase(id)
+		return
+
+
 ## Pedaços prontos para desenhar: [malha, centro].
 func _pieces(id: String, skin: Material, core: Color) -> Array:
-	if _tasks.has(id):
-		WorkerThreadPool.wait_for_task_completion(_tasks[id])
-		_tasks.erase(id)
+	_is_cut(id, true)
 	var out := []
 	for p: Dictionary in _broken_up[id]:
-		if not p.has("mesh"):
-			var m := ArrayMesh.new()
-			var a := []
-			a.resize(Mesh.ARRAY_MAX)
-			a[Mesh.ARRAY_VERTEX] = p.v
-			a[Mesh.ARRAY_NORMAL] = p.n
-			a[Mesh.ARRAY_TEX_UV] = p.u
-			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-			if not p.cv.is_empty():
-				a = []
-				a.resize(Mesh.ARRAY_MAX)
-				a[Mesh.ARRAY_VERTEX] = p.cv
-				a[Mesh.ARRAY_NORMAL] = p.cn
-				m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-				m.surface_set_material(1, _core(core))
-			m.surface_set_material(0, skin)
-			p.mesh = m
+		_to_mesh(p, skin, core)
 		out.append([p.mesh, p.center])
 	return out
 
 
+func _to_mesh(p: Dictionary, skin: Material, core: Color) -> void:
+	if p.has("mesh"):
+		return
+	var m := ArrayMesh.new()
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = p.v
+	a[Mesh.ARRAY_NORMAL] = p.n
+	a[Mesh.ARRAY_TEX_UV] = p.u
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	if not p.cv.is_empty():
+		a = []
+		a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = p.cv
+		a[Mesh.ARRAY_NORMAL] = p.cn
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		m.surface_set_material(1, _core(core))
+	m.surface_set_material(0, skin)
+	p.mesh = m
+
+
+# --- objetos montados em pedaços ----------------------------------------------------------
+
+func _stuff(rec: Dictionary) -> Dictionary:
+	return STUFF.get(KINDS[rec.kind].snd, STUFF.madeira)
+
+
+## Quando algo trinca, troca a peça inteira pela montada em pedaços, igual por fora. A colisão passa
+## a ser a de cada pedaço: a bala entra pelo buraco que se abriu.
+func _open_up(rec: Dictionary) -> void:
+	var mi := _mesh_of(rec.node)
+	rec.skin = mi.get_active_material(0)
+	rec.made = _pieces(rec.model, rec.skin, KINDS[rec.kind].core)
+	rec.open = true
+	var body: CollisionObject3D = rec.body
+	var to := body.global_transform.affine_inverse() * mi.global_transform
+	var home := body.get_parent() # fora do mundo enquanto muda: dentro, o Jolt refaz o corpo a cada forma
+	home.remove_child(body)
+	for c in body.get_children():
+		if c is CollisionShape3D:
+			body.remove_child(c)
+			c.queue_free()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY # a peça inteira fica só para a sombra, que sai em um desenho só
+	var all: Array = _broken_up[rec.model]
+	for i in all.size():
+		var p: Dictionary = all[i]
+		var shape := ConvexPolygonShape3D.new()
+		var pts := PackedVector3Array()
+		for v: Vector3 in p.hull:
+			pts.append(to * (v + p.center))
+		shape.points = pts
+		var c := CollisionShape3D.new()
+		c.shape = shape
+		body.add_child(c)
+		var n := MeshInstance3D.new()
+		n.mesh = p.mesh
+		n.set_surface_override_material(0, rec.skin)
+		n.position = p.center
+		n.visibility_range_end = 70.0
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.add_child(n)
+		rec.parts[i].shape = c
+		rec.parts[i].node = n
+	home.add_child(body)
+	rec.erase("tri")
+
+
+## O estrago vai para o pedaço atingido e, em parte, para os vizinhos: trincam, soltam-se, e o que
+## perdeu o apoio cai. Devolve se sobrou tão pouco que o resto desaba.
+func _chip_away(rec: Dictionary, damage: float, dir: Vector3, at: Vector3, power: float) -> bool:
+	if not rec.has("parts"):
+		if not _is_cut(rec.model):
+			return false # ainda sendo cortada: aguenta mais um tiro
+		rec.parts = []
+		var n: int = _broken_up[rec.model].size()
+		var hold: float = float(KINDS[rec.kind].hp) / n * float(_stuff(rec).grip)
+		for i in n:
+			rec.parts.append({"hp": hold, "full": hold, "on": true, "shift": Transform3D.IDENTITY})
+	var all: Array = _broken_up[rec.model]
+	var how := _stuff(rec)
+	var xf := _mesh_of(rec.node).global_transform
+	var here := xf.affine_inverse() * at
+	var hurt_ := {}
+	if power > 1.0: # explosão: todos sentem, mais os de perto
+		for i in all.size():
+			hurt_[i] = damage * 1.6 / all.size() * float(how.grip)
+	else:
+		var best := -1
+		var gap := INF
+		for i in all.size():
+			var d := (here * (all[i].warp as Vector3)).distance_squared_to(all[i].seed) # a célula do corte em que a bala entrou
+			if rec.parts[i].on and d < gap:
+				gap = d
+				best = i
+		if best < 0:
+			return true
+		var blow := minf(damage, 70.0)
+		hurt_[best] = blow
+		for j: int in all[best].links:
+			hurt_[j] = blow * float(how.spread)
+	var loose := []
+	for i: int in hurt_:
+		var p: Dictionary = rec.parts[i]
+		if not p.on:
+			continue
+		p.hp -= hurt_[i]
+		if p.hp < p.full * 0.55 and not rec.has("open"):
+			_open_up(rec)
+		if p.hp <= 0.0:
+			loose.append(i)
+		elif p.hp < p.full * 0.55 and p.shift == Transform3D.IDENTITY: # trincou: sai um pouco do lugar
+			var a := 0.035 if rec.kind != "sacos" else 0.06
+			p.shift = Transform3D(Basis.from_euler(Vector3(_dice.randf_range(-a, a), _dice.randf_range(-a, a), _dice.randf_range(-a, a))), (all[i].center as Vector3).normalized() * -0.004 + (xf.basis.inverse() * dir) * 0.008)
+			p.node.transform = Transform3D(Basis.IDENTITY, all[i].center) * (p.shift as Transform3D)
+	if loose.is_empty():
+		return false
+	for i: int in loose:
+		rec.parts[i].on = false
+	# quem ainda tem ligação até o chão?
+	var held := {}
+	var edge := []
+	for i in all.size():
+		if rec.parts[i].on and all[i].base:
+			edge.append(i)
+			held[i] = true
+	while edge:
+		for j: int in all[edge.pop_back()].links:
+			if rec.parts[j].on and not held.has(j):
+				held[j] = true
+				edge.append(j)
+	if held.size() < all.size() * float(how.keep):
+		for i: int in loose: # desaba tudo: estes vão junto
+			rec.parts[i].on = true
+		return true
+	var mid := xf * _mesh_of(rec.node).mesh.get_aabb().get_center()
+	for i in all.size():
+		var p: Dictionary = rec.parts[i]
+		var fell: bool = p.on and not held.has(i)
+		if not fell and i not in loose:
+			continue
+		p.on = false
+		p.shape.queue_free()
+		p.node.visible = false
+		var out := (xf * (all[i].center as Vector3) - mid)
+		out = Vector3(out.x, maxf(0.0, out.y), out.z).normalized()
+		var vel := (out * _dice.randf_range(0.2, 0.7) + Vector3.UP * 0.2) if fell else (out * _dice.randf_range(0.6, 1.5) + dir * _dice.randf_range(0.2, 0.9) + Vector3.UP * _dice.randf_range(0.4, 1.6)) * power
+		_release(rec, i, xf, vel, 2.0 if fell else 6.0)
+	for k: int in rec.marks.duplicate(): # os furos do que saiu vão junto
+		var q := xf.affine_inverse() * _marks.get_instance_transform(k).origin
+		var owner_ := 0
+		for i in all.size():
+			if (q * (all[i].warp as Vector3)).distance_squared_to(all[i].seed) < (q * (all[owner_].warp as Vector3)).distance_squared_to(all[owner_].seed):
+				owner_ = i
+		if not rec.parts[owner_].on:
+			_marks.set_instance_transform(k, _none())
+			_mark_owner[k] = {}
+			rec.marks.erase(k)
+	var look: Dictionary = KINDS[rec.kind]
+	_spray(at, -dir, look.chip, 7, 3.4, false, how.chip)
+	Fx.puff(at, look.dust, 4.0, 0.6)
+	if look.snd == "metal":
+		_spray(at, -dir, Color(1.0, 0.75, 0.3), 5, 5.0, false, Vector3(0.03, 0.004, 0.004))
+	elif look.snd == "terra": # a areia escorre pelo rasgo
+		for i in 4:
+			get_tree().create_timer(0.12 * i).timeout.connect(_spray.bind(at, Vector3(0, -0.4, 0) - dir * 0.4, look.chip, 3, 1.2, false, how.chip))
+	_sound("lasca" if look.snd != "vidro" else "vidro", at)
+	_unrest(rec.pos, float(rec.r) + 0.8)
+	return false
+
+
+## Solta o pedaço `i` no ar.
+func _release(rec: Dictionary, i: int, xf: Transform3D, vel: Vector3, spin: float, shrink := 1.0) -> void:
+	var p: Dictionary = _broken_up[rec.model][i]
+	var made: Array = rec.made if rec.has("made") else _pieces(rec.model, _mesh_of(rec.node).get_active_material(0), KINDS[rec.kind].core)
+	var shift: Transform3D = rec.parts[i].shift if rec.has("parts") else Transform3D.IDENTITY
+	var at := xf * Transform3D(Basis.IDENTITY, p.center) * shift
+	_chunk(made[i][0], Vector3.ZERO, Transform3D(at.basis * Basis.from_scale(Vector3.ONE * shrink), at.origin), vel, spin, p.hull, _stuff(rec))
+	(chunks[-1].node as MeshInstance3D).set_surface_override_material(0, rec.skin if rec.has("skin") else _mesh_of(rec.node).get_active_material(0))
+
+
+## O que estava apoiado aqui perde o apoio: volta a cair.
+func _unrest(pos: Vector3, r: float) -> void:
+	for c in chunks:
+		if c.has("done") and is_instance_valid(c.node) and Game.flat_dist(c.pos, pos) < r and c.pos.y - _below(c, c.rot) > Ragdoll.ground(c.pos) + 0.12:
+			c.erase("done")
+			c.vel = Vector3.ZERO
+			c.spin = Vector3(_dice.randf_range(-1, 1), 0, _dice.randf_range(-1, 1))
+			c.rest = 0.0
+			c.hits = 2
+
+
 static func finish_tasks() -> void:
-	for id: String in _tasks:
-		WorkerThreadPool.wait_for_task_completion(_tasks[id])
-	_tasks.clear()
+	for id: String in _tasks.keys():
+		_is_cut(id, true)
 
 
 func _exit_tree() -> void:
@@ -754,30 +1041,29 @@ func _shatter(rec: Dictionary, dir: Vector3, power: float) -> void:
 	var mi := _mesh_of(node)
 	var xf := mi.global_transform
 	var mid := xf * mi.mesh.get_aabb().get_center()
-	var list := []
+	var how := _stuff(rec)
 	if rec.kind == "toco":
 		for i in 3: # o toco racha em três
-			list.append([mi.mesh, mi.mesh.get_aabb().get_center()])
+			var out := Vector3(_dice.randf_range(-1, 1), 0.3, _dice.randf_range(-1, 1))
+			_chunk(mi.mesh, mi.mesh.get_aabb().get_center(), Transform3D(xf.basis * Basis.from_scale(Vector3(0.45, 0.7, 0.45)), mid + Vector3(_dice.randf_range(-0.2, 0.2), 0, _dice.randf_range(-0.2, 0.2))),
+				out * _dice.randf_range(0.8, 2.2) + dir * _dice.randf_range(0.4, 1.8) + Vector3.UP * _dice.randf_range(0.5, 2.4), 9.0)
 	else:
-		list = _pieces(rec.model, mi.get_active_material(0), look.core)
-	for p: Array in list:
-		var at := xf * (p[1] as Vector3)
-		var out := at - mid
-		out = Vector3(out.x, maxf(0.0, out.y), out.z).normalized()
-		var basis_ := xf.basis
-		if rec.kind == "toco":
-			basis_ = xf.basis * Basis.from_scale(Vector3(0.45, 0.7, 0.45))
-			at += Vector3(_dice.randf_range(-0.2, 0.2), 0, _dice.randf_range(-0.2, 0.2))
-			out = Vector3(_dice.randf_range(-1, 1), 0.3, _dice.randf_range(-1, 1))
-		if rec.kind != "toco" and PIECES[rec.model][1] == 0.0: # o que era maciço vira pó em parte: a pilha fica menor que o original
-			basis_ = basis_ * Basis.from_scale(Vector3.ONE * 0.82)
-		var speed := power * (1.25 if rec.kind in ["pedra", "sacos", "tronco"] else 1.0)
-		_chunk(p[0], p[1] if rec.kind == "toco" else Vector3.ZERO, Transform3D(basis_, at), (out * _dice.randf_range(0.8, 2.2) + dir * _dice.randf_range(0.4, 1.8) + Vector3.UP * _dice.randf_range(0.5, 2.4)) * speed, 5.0)
+		_pieces(rec.model, mi.get_active_material(0), look.core) # espera o corte, se ainda não acabou
+		var all: Array = _broken_up[rec.model]
+		var shrink := 0.82 if PIECES[rec.model][1] == 0.0 else 1.0 # o que era maciço vira pó em parte: a pilha fica menor que o original
+		var speed := power * (1.25 if rec.kind in ["pedra", "sacos", "tronco"] else 1.0) * (0.55 if rec.has("parts") else 1.0) # já desmontada, só desaba
+		for i in all.size():
+			if rec.has("parts") and not rec.parts[i].on:
+				continue
+			var out := xf * (all[i].center as Vector3) - mid
+			out = Vector3(out.x, maxf(0.0, out.y), out.z).normalized()
+			_release(rec, i, xf, (out * _dice.randf_range(0.8, 2.2) + dir * _dice.randf_range(0.4, 1.8) + Vector3.UP * _dice.randf_range(0.5, 2.4)) * speed, 9.0, shrink)
 	node.queue_free()
-	_spray(mid, Vector3.UP, look.chip, 16, 4.5)
+	_spray(mid, Vector3.UP, look.chip, 16, 4.5, false, how.chip)
 	for i in 4:
 		Fx.puff(mid + Vector3(_dice.randf_range(-0.5, 0.5), _dice.randf_range(-0.3, 0.3), _dice.randf_range(-0.5, 0.5)), look.dust, 6.0, 0.9)
 	_sound(look.get("end", {"madeira": "quebra", "terra": "queda", "metal": "quebra", "pedra": "racha"}.get(look.snd, "quebra")), rec.pos)
+	_unrest(rec.pos, float(rec.r) + 0.8)
 	if rec.kind == "fogueira": # brasas voam e sobra fumaça
 		_spray(mid, Vector3.UP, Color(1.0, 0.45, 0.1), 20, 5.0)
 		for i in 6:
@@ -845,6 +1131,7 @@ func discard(rec: Dictionary) -> void:
 ## Recolhe pedaços, tocos e toras perto de um ponto.
 func tidy(pos: Vector3, r: float) -> void:
 	for c in chunks.filter(func(c: Dictionary) -> bool: return is_instance_valid(c.node) and Game.flat_dist(c.pos, pos) < r):
+		_stop(c)
 		_sink(c.node, 0.6)
 		chunks.erase(c)
 	for rec: Dictionary in recs.duplicate():
@@ -866,7 +1153,7 @@ func wipe_marks() -> void:
 
 
 ## Solta um pedaço no ar. `off` é o ponto da malha que fica em `xf.origin`.
-func _chunk(mesh: Mesh, off: Vector3, xf: Transform3D, vel: Vector3, spin: float) -> void:
+func _chunk(mesh: Mesh, off: Vector3, xf: Transform3D, vel: Vector3, spin: float, hull := PackedVector3Array(), how := {}) -> void:
 	var n := MeshInstance3D.new()
 	n.mesh = mesh
 	var box := mesh.get_aabb()
@@ -877,11 +1164,77 @@ func _chunk(mesh: Mesh, off: Vector3, xf: Transform3D, vel: Vector3, spin: float
 	var c := {"node": n, "base": xf.basis, "rot": Basis.IDENTITY, "off": off, "pos": xf.origin, "vel": vel, "box": box,
 		"spin": Vector3(_dice.randf_range(-1, 1), _dice.randf_range(-1, 1), _dice.randf_range(-1, 1)) * spin, "rest": 0.0, "hits": 0, "goal": Basis.IDENTITY}
 	_place(c)
+	if hull.size() > 3 and size.length() > BIG and _yard.get_child_count() < MAX_ROLLING:
+		_roll(c, hull, how, size)
 	chunks.append(c)
 	if chunks.size() > MAX_CHUNKS:
-		var old: Variant = chunks.pop_front().node
+		var first: Dictionary = chunks.pop_front()
+		_stop(first)
+		var old: Variant = first.node
 		if is_instance_valid(old):
 			_sink(old, 1.0)
+
+
+## Dá física de verdade a um pedaço grande: massa pelo material, e bate no cenário e nos outros.
+func _roll(c: Dictionary, hull: PackedVector3Array, how: Dictionary, size: Vector3) -> void:
+	var b := RigidBody3D.new()
+	b.collision_layer = Game.L_DEBRIS
+	b.collision_mask = Game.L_WORLD | Game.L_DEBRIS
+	b.mass = clampf(size.x * size.y * size.z * 0.45 * float(how.mass), 0.4, 400.0)
+	b.physics_material_override = PhysicsMaterial.new()
+	b.physics_material_override.friction = 0.85
+	b.physics_material_override.bounce = how.bounce
+	b.angular_damp = 1.2
+	var pts := PackedVector3Array()
+	for v in hull: # um pouco menor: os pedaços nascem encostados
+		pts.append((c.base as Basis) * v * 0.86)
+	var shape := ConvexPolygonShape3D.new()
+	shape.points = pts
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	b.add_child(cs)
+	_yard.add_child(b)
+	b.global_position = c.pos
+	b.linear_velocity = c.vel
+	b.angular_velocity = c.spin
+	c.body = b
+	c.age = 0.0
+	c.calm = 0.0
+
+
+## Tira a física: o pedaço fica onde está.
+func _stop(c: Dictionary) -> void:
+	if c.has("body"):
+		if is_instance_valid(c.body):
+			c.body.queue_free()
+		c.erase("body")
+
+
+## Acompanha o corpo; parado, vira cenário e deixa de custar. Devolve se acabou.
+func _follow(c: Dictionary, delta: float) -> bool:
+	var b: RigidBody3D = c.body
+	var was: Vector3 = c.vel
+	c.pos = b.global_position
+	c.rot = b.global_basis.orthonormalized()
+	c.vel = b.linear_velocity
+	c.age += delta
+	if (c.vel - was).length() > 1.6 and c.hits < 3 and c.age > 0.05:
+		c.hits += 1
+		_sound("lasca", c.pos)
+	_place(c)
+	if c.pos.y < Relief.WATER - 0.4 and Relief.grid: # caiu no rio
+		_stop(c)
+		_sink(c.node, 1.0)
+		chunks.erase(c)
+		return true
+	c.calm = c.calm + delta if c.vel.length() < 0.16 and b.angular_velocity.length() < 0.5 else 0.0
+	if c.calm > 0.35 or b.sleeping or c.age > 4.0:
+		var up: bool = c.age > 4.0 and c.pos.y - _below(c, c.rot) > Ragdoll.ground(c.pos) + 1.0 # ficou preso no alto: cai do jeito simples
+		_stop(c)
+		c.vel = Vector3.ZERO
+		c.spin = Vector3.ZERO
+		return not up
+	return false
 
 
 func _place(c: Dictionary) -> void:
@@ -905,6 +1258,8 @@ func _below(c: Dictionary, rot: Basis) -> float:
 
 
 func _move_chunk(c: Dictionary, delta: float) -> bool:
+	if c.has("body"):
+		return _follow(c, delta)
 	if c.rest > 0.0: # assenta deitado
 		c.rest -= delta
 		c.rot = (c.rot as Basis).orthonormalized().slerp(c.goal, minf(1.0, delta * 9.0))
@@ -1035,7 +1390,7 @@ func _mark(rec: Dictionary, at: Vector3, normal: Vector3, dir: Vector3, look: Di
 	_marks.set_instance_color(i, look.core)
 
 
-func _spray(at: Vector3, normal: Vector3, c: Color, n: int, speed: float, leaf := false) -> void:
+func _spray(at: Vector3, normal: Vector3, c: Color, n: int, speed: float, leaf := false, chip := Vector3(0.07, 0.014, 0.022)) -> void:
 	if Game.camera and Game.camera.eye().distance_to(at) > 60.0:
 		return
 	for k in n:
@@ -1046,7 +1401,7 @@ func _spray(at: Vector3, normal: Vector3, c: Color, n: int, speed: float, leaf :
 		var s := _dice.randf_range(0.6, 1.4)
 		_chip[i] = {"left": _dice.randf_range(2.5, 5.0), "pos": at, "vel": out * speed * _dice.randf_range(0.4, 1.0), "leaf": leaf, "rest": false,
 			"rot": Basis.from_euler(Vector3(_dice.randf(), _dice.randf(), _dice.randf()) * TAU), "spin": Vector3(_dice.randf_range(-12, 12), _dice.randf_range(-12, 12), _dice.randf_range(-12, 12)) * (0.3 if leaf else 1.0),
-			"size": Vector3(0.09, 0.004, 0.05) * s if leaf else Vector3(0.07, 0.014, 0.022) * s}
+			"size": Vector3(0.09, 0.004, 0.05) * s if leaf else chip * s}
 		_chips.set_instance_color(i, Color(c.r * tone, c.g * tone, c.b * tone))
 
 
@@ -1065,11 +1420,14 @@ func _sound(id: String, at: Vector3) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _warm:
+		_warm_pieces()
 	for i in range(falling.size() - 1, -1, -1):
 		if _swing(falling[i], delta):
 			falling.remove_at(i)
 	for c: Dictionary in chunks.duplicate() if _awake() else []:
 		if not is_instance_valid(c.node):
+			_stop(c)
 			chunks.erase(c)
 		elif not c.has("done") and _move_chunk(c, delta):
 			c.done = true

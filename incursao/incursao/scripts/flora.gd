@@ -33,7 +33,7 @@ func _riverside() -> void:
 			fern.append(xf)
 		else:
 			reed.append(xf)
-	_scatter(_plant(9, 0.95, 0.36, 0.80, 0.75, 3), _photo_leaf("samambaia", _hue(0.46, 0.58, 0.54), Color(0.13, 0.25, 0.07), 0.08), fern, 60.0, false, _plant(6, 0.95, 0.46, 0.80, 0.75, 1))
+	_scatter(_plant(9, 0.95, 0.36, 0.80, 0.75, 3), _low(_photo_leaf("samambaia", _hue(0.46, 0.58, 0.54), Color(0.13, 0.25, 0.07), 0.08)), fern, 60.0, false, _plant(6, 0.95, 0.46, 0.80, 0.75, 1))
 	_scatter(_plant(9, 0.9, 0.10, 1.35, 0.55, 3), _leaf_mat(_hue(0.17, 0.24, 0.07), Color(0.35, 0.42, 0.12), 0.12), reed, 60.0, false, _plant(7, 0.9, 0.13, 1.35, 0.55, 1))
 
 
@@ -72,6 +72,13 @@ func _leaf_mat(tint: Color, glow: Color, sway: float) -> ShaderMaterial:
 	m.set_shader_parameter("tint", tint)
 	m.set_shader_parameter("glow", glow)
 	m.set_shader_parameter("sway", sway)
+	m.set_shader_parameter("pisa", 1.0)
+	return m
+
+
+## O mesmo material, para mato rasteiro: afasta-se de quem passa.
+func _low(m: ShaderMaterial) -> ShaderMaterial:
+	m.set_shader_parameter("pisa", 1.0)
 	return m
 
 
@@ -632,7 +639,7 @@ func _undergrowth() -> void:
 			if _is_clear(x, z, s[2], -1.0):
 				var k := rng.randf_range(s[5], s[6])
 				list.append(_yaw_xf(Relief.on(Vector3(x, 0, z), -0.03), Vector3(k, k, k)))
-		var refs := _scatter(s[0], _photo_leaf(s[3], _hue(0.46, 0.58, 0.54), Color(0.13, 0.25, 0.07), 0.08), list, s[4], false, fern_lite if s[0] == fern else broad_lite)
+		var refs := _scatter(s[0], _low(_photo_leaf(s[3], _hue(0.46, 0.58, 0.54), Color(0.13, 0.25, 0.07), 0.08)), list, s[4], false, fern_lite if s[0] == fern else broad_lite)
 		for i in list.size():
 			var k := list[i].basis.y.length()
 			breaks.add_plant(refs[i][0], refs[i][1], list[i].origin, k * (0.65 if s[0] == fern else 1.3), k * (0.45 if s[0] == fern else 0.7))
@@ -691,6 +698,6 @@ func _hiding_spots() -> void:
 			if path_dist(at) < 0.6: # passagem
 				k *= 0.55
 			list.append(_yaw_xf(Relief.on(Vector3(at.x, 0, at.y), -0.03), Vector3(k, k, k)))
-	var refs := _scatter(tall, _photo_leaf("folha_larga", _hue(0.34, 0.42, 0.40), Color(0.30, 0.36, 0.09), 0.1), list, 75.0, false, _plant(7, 0.8, 0.36, 1.75, 0.75, 1))
+	var refs := _scatter(tall, _low(_photo_leaf("folha_larga", _hue(0.34, 0.42, 0.40), Color(0.30, 0.36, 0.09), 0.1)), list, 75.0, false, _plant(7, 0.8, 0.36, 1.75, 0.75, 1))
 	for i in list.size():
 		breaks.add_plant(refs[i][0], refs[i][1], list[i].origin, 1.6 * list[i].basis.y.length(), 0.4, owner_of[i])

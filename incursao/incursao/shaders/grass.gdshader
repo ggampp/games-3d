@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode skip_vertex_transform, cull_disabled, diffuse_lambert_wrap, specular_disabled, ambient_light_disabled;
 #include "res://shaders/ambiente.gdshaderinc"
+#include "res://shaders/vento.gdshaderinc"
 // Gramado que acompanha a câmera: as touceiras dão a volta em um quadrado de lado `tile`.
 // UV.y = altura na folha (0 raiz, 1 ponta). Não nasce em trilha, acampamento nem rio (path_mask).
 uniform sampler2D path_mask : filter_linear, repeat_disable;
@@ -10,7 +11,6 @@ uniform vec2 map_min = vec2(-90.0, -130.0);
 uniform vec2 map_size = vec2(180.0, 260.0);
 uniform vec2 center;
 uniform float tile = 30.0;
-uniform vec3 squad[3];
 uniform vec3 baixo = vec3(0.030, 0.050, 0.014); // cor na raiz, na ponta e do capim seco
 uniform vec3 alto = vec3(0.115, 0.185, 0.040);
 uniform vec3 seco = vec3(0.215, 0.235, 0.065);
@@ -31,15 +31,19 @@ void vertex() {
 	float grow = (1.0 - smoothstep(0.10, 0.42, path + (n2 - 0.5) * 0.3)) * (1.0 - smoothstep(0.72, 1.0, max(away.x, away.y)));
 	grow *= 0.55 + 0.9 * n2;
 	grow *= altura;
+	// touceiras vizinhas formam matas: dividem a altura e caem para o mesmo lado; sem isto, parece grama de golfe
+	vec2 mata = floor(p / 1.3 + (vec2(n2, n1) - 0.5) * 2.2);
+	vec2 sorte = fract(sin(vec2(dot(mata, vec2(12.9, 78.2)), dot(mata, vec2(39.3, 11.1)))) * 43758.5);
+	grow *= 0.72 + 0.56 * sorte.x;
 	vec3 v = mat3(MODEL_MATRIX) * VERTEX * grow;
-	float wind = sin(TIME * 1.5 + p.x * 0.35 + p.y * 0.27) + 0.45 * sin(TIME * 3.7 + p.x * 1.9);
-	v.xz += vec2(0.8, 0.5) * wind * 0.035 * UV.y * UV.y * grow;
-	for (int i = 0; i < 3; i++) { // deita em volta de quem pisa
-		vec2 d = p - squad[i].xz;
-		float k = 1.0 - smoothstep(0.25, 0.75, length(d));
-		v.xz += normalize(d + vec2(0.001)) * k * 0.22 * UV.y;
-		v.y *= 1.0 - 0.65 * k;
-	}
+	float curva = UV.y * UV.y * grow;
+	float ritmo = fract(COLOR.r * 0.6 + COLOR.g + sorte.y);
+	vec2 cai = vec2(cos(sorte.y * 6.283), sin(sorte.y * 6.283)) * 0.10 + vento_em(p, ritmo) * 0.125;
+	vec3 passo = pisado_em(p, 1.7); // deita em volta de quem passou, e demora mais que o mato a levantar
+	cai += passo.xy * 0.42;
+	v.xz += cai * curva;
+	v.y *= 1.0 - 0.72 * passo.z;
+	v.y -= min(dot(cai, cai) * curva * 1.1, v.y * 0.6); // a folha não estica: quem deita, baixa
 	float ground = textureLod(relevo, (p - map_min + 0.5) / (map_size + 1.0), 0.0).r;
 	VERTEX = (VIEW_MATRIX * vec4(p.x + v.x, ground + v.y, p.y + v.z, 1.0)).xyz;
 	NORMAL = normalize((VIEW_MATRIX * vec4(v.x * 0.5, 1.0, v.z * 0.5, 0.0)).xyz);

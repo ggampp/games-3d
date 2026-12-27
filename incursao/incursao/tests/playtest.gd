@@ -606,7 +606,7 @@ func _range() -> void:
 		if rec.is_empty() or rec.broken or Game.flat_dist(rec.pos, where) > 0.1:
 			bad.append([f.pad.what.title, "não apareceu"])
 			continue
-		f.breaks.hurt(rec, rec.hp - 1.0, Vector3.FORWARD, rec.pos + Vector3.UP) # o último tiro é de verdade
+		rec.hp = 1.0 # o último tiro é de verdade
 		var aim: Vector3 = rec.pos + Vector3.UP * (f.pad.what.size.y * 0.5 if f.pad.what.has("size") else 1.3)
 		me.global_position = Vector3(where.x, 0.05, where.z + 8.0)
 		await wait(0.05)
@@ -695,6 +695,45 @@ func _breaking() -> void:
 	b.hurt(stump, 9999.0, way, tree.pos)
 	b.hurt(b.fallen[0].rec, 9999.0, way, tree.pos)
 	check("toco e tora também se quebram", b.fallen.is_empty() and thing("toco", tree.pos).get("pos", Vector3.INF) != tree.pos)
+
+	# montado em pedaços: o tiro abre um buraco só onde pega, e o resto fica de pé
+	var crate := thing("caixa", World.CAMP)
+	var where: Vector3 = crate.pos
+	var full := b._pieces(crate.model, b._mesh_of(crate.node).get_active_material(0), Color.WHITE).size()
+	var front := where + Vector3(0, 0.75, 0)
+	var ray := func(up: float) -> Dictionary:
+		return b.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(where + Vector3(0, up, 3.0), where + Vector3(0, up, 0.3), Game.L_WORLD))
+	var worst := 0
+	var hits := 0
+	b.hit(thing("tronco", World.CAMP).body, World.START, Vector3.UP, Vector3.DOWN, 1.0) # carrega sons e partículas, que o jogo já usou a esta altura
+	b._sound("lasca", World.START)
+	while hits < 6 and (not crate.has("parts") or crate.parts.all(func(p: Dictionary) -> bool: return p.on)):
+		var h: Dictionary = ray.call(0.75)
+		var t := Time.get_ticks_usec()
+		b.hit(crate.body, h.position if h else front, Vector3.BACK, Vector3.FORWARD, 29.0)
+		worst = maxi(worst, Time.get_ticks_usec() - t)
+		hits += 1
+		await wait(0.1)
+	var left: int = crate.parts.filter(func(p: Dictionary) -> bool: return p.on).size()
+	check("o tiro solta só os pedaços da área atingida", not crate.broken and left < full and left > full / 2, "%d tiros, %d de %d no lugar" % [hits, left, full])
+	check("a bala seguinte entra pelo buraco", (ray.call(0.75) as Dictionary).is_empty() or absf(ray.call(0.75).position.z - where.z) < 0.45, ray.call(0.75).get("position", Vector3.INF) - where)
+	check("a caixa furada ainda é cobertura", Game.covers.has(crate.cover))
+	for part in crate.parts: # sem a base, o que está em cima não fica no ar
+		part.hp = 9999.0
+	for i in full:
+		if b._broken_up[crate.model][i].base:
+			crate.parts[i].hp = 1.0
+	b.hurt(crate, 40.0, Vector3.FORWARD, where, 1.01)
+	check("sem apoio até o chão, desaba", crate.broken)
+	for id: String in ["sacos", "mesa_radio"]:
+		var r := {}
+		for x in b.recs:
+			if x.get("model", "") == id:
+				r = x
+		var t := Time.get_ticks_usec()
+		b.hurt(r, 29.0, Vector3.FORWARD, r.pos + Vector3(0, 0.6, 0.3))
+		worst = maxi(worst, Time.get_ticks_usec() - t)
+	check("montar os pedaços no impacto não engasga", worst < 12000, "%.1f ms no pior" % (worst / 1000.0))
 
 	# cada tipo de coisa some, perde a colisão e vira pedaços menores que ela
 	var bad := []

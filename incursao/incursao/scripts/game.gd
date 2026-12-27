@@ -14,6 +14,7 @@ const L_NAV := 16 ## só a navegação da IA enxerga
 const L_BARRIER := 8 ## bloqueia corpos, mas não balas nem visão
 const L_PROP := 32 ## bloqueia balas, mas não corpos nem visão: toras caídas, caixa de munição
 
+const L_DEBRIS := 128 ## pedaço de coisa quebrada que ainda rola: só bate no cenário e nos outros pedaços
 const L_VEHICLE := 64 ## moto ou quadriciclo parado: só barra quem o jogador controla
 
 const EXTRACT_TIME := 25.0

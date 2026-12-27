@@ -35,12 +35,13 @@ func _ready() -> void:
 		["pedra", "pedra", 5.0, 0.5, [0.0, 0.08, 0.2, 0.35, 0.55, 0.8, 1.2, 3.0]], ["tronco", "tronco", 6.0, 0.5, [0.0, 0.08, 0.2, 0.35, 0.55, 0.8, 1.2, 3.0]],
 		["lona", "lona", 9.0, 1.2, [0.0, 0.15, 0.3, 0.45, 0.6, 0.8, 1.2, 3.0]], ["mastro", "mastro", 15.0, 4.0, [0.0, 0.8, 1.4, 1.9, 2.3, 2.8, 3.5, 5.0]],
 		["fogueira", "fogueira", 4.2, 0.7, [0.0, 0.08, 0.2, 0.35, 0.55, 0.8, 1.2, 3.0]], ["mesa", "mesa", 3.6, 0.9, [0.0, 0.08, 0.2, 0.35, 0.55, 0.8, 1.2, 3.0]],
+		["estante", "estante", 4.4, 0.9, [0.0, 0.08, 0.2, 0.35, 0.55, 0.8, 1.2, 3.0]], ["suprimentos", "suprimentos", 5.5, 0.8, [0.0, 0.08, 0.2, 0.35, 0.55, 0.8, 1.2, 3.0]],
 		["tora", "tora", 9.0, 0.8, [0.0, 0.08, 0.2, 0.4, 0.7, 1.0, 1.6, 3.5]]]:
 		if only.size() > 0 and c[0] not in only:
 			continue
 		var rec := {}
 		for r in b.recs: # a coisa mais perto do acampamento ou da trilha
-			if r.kind == c[1] and (rec.is_empty() or _rank(r) < _rank(rec)):
+			if c[1] in [r.kind, r.get("model", "")] and (rec.is_empty() or _rank(r) < _rank(rec)):
 				rec = r
 		if rec.is_empty():
 			print("%s: nada para quebrar" % c[0])
@@ -70,6 +71,7 @@ func _ready() -> void:
 		spy.make_current()
 		await wait(0.6)
 		var shots := 0
+		var half := 0
 		var sheet := Image.create(W * 4, H * 2, false, Image.FORMAT_RGB8)
 		var from := at + view.rotated(Vector3.UP, 0.7) * 5.0 + Vector3.UP * 1.2
 		while not rec.broken and shots < 400: # atira de verdade, com espalhamento
@@ -81,19 +83,24 @@ func _ready() -> void:
 				if b.by_body.get(hit.collider, {}) != rec and shots < 60:
 					continue
 				b.hit(rec.body, hit.position, hit.normal, (to - from).normalized(), 29.0)
-			if rec.hp < 60.0 and not rec.has("seen"):
+			if rec.has("parts"): # montado em pedaços: um quadro a cada dois tiros, enquanto ainda está de pé
+				if shots % 2 == 0 and half < 4 and not rec.broken:
+					await wait(0.3)
+					await grab(sheet, half)
+					half += 1
+			elif rec.hp < 60.0 and not rec.has("seen"):
 				rec.seen = true
 				await wait(0.05)
 				await grab(sheet, 0)
 			if shots % 3 == 0:
 				await get_tree().physics_frame
 		var t := 0.0
-		for i in range(1, 8):
-			await wait(c[4][i] - t)
+		for i in range(maxi(1, half), 8):
+			await wait(maxf(0.02, c[4][i] - t))
 			t = c[4][i]
 			await grab(sheet, i)
 		sheet.save_png("res://shots/quebra_%s.png" % c[0])
-		print("%s: %d tiros de fuzil" % [c[0], shots])
+		print("%s: %d tiros de fuzil%s" % [c[0], shots, ", %d de %d pedaços ainda no lugar quando desabou" % [rec.parts.filter(func(p: Dictionary) -> bool: return p.on).size(), rec.parts.size()] if rec.has("parts") else ""])
 	if only.is_empty() or "morteiro" in only:
 		var sheet := Image.create(W * 4, H * 2, false, Image.FORMAT_RGB8)
 		spy.look_at_from_position(Vector3(17, 5, -28), Vector3(7, 0.5, -42))
