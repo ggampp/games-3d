@@ -62,6 +62,26 @@ molhado={
 "type": "float",
 "value": 0.0
 }
+vento_manchas={
+"type": "sampler2D",
+"value": ""
+}
+vento={
+"type": "vec4",
+"value": Vector4(1, 0, 0, 0)
+}
+agora={
+"type": "float",
+"value": 0.0
+}
+pisado={
+"type": "sampler2D",
+"value": ""
+}
+rotor={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 0)
+}
 
 [rendering]
 

@@ -48,6 +48,7 @@ var noise_tex: NoiseTexture2D
 var nav: NavigationRegion3D
 var river: NavigationRegion3D ## leito, por onde se passa a pé
 var grass: Grass
+var vento: Vento ## vento nas folhas e o mato que se afasta de quem passa
 var rope_link: NavigationLink3D ## travessia de corda
 var rope_deployed := false
 var rope_posts: Array[Node] = []
@@ -191,6 +192,9 @@ func _begin() -> void:
 	noise_tex.seamless = true
 	noise_tex.generate_mipmaps = true
 	noise_tex.noise = noise
+	vento = Vento.new()
+	add_child(vento)
+	vento.setup(noise_tex, float(CLIMAS[clima].get("wind", 0.001)))
 	nav = NavigationRegion3D.new()
 	add_child(nav)
 	breaks = Breakables.new()
