@@ -870,8 +870,8 @@ func _bot() -> void:
 				Input.action_release("forward")
 			continue
 		var dir := p._nav_dir(goal)
-		if dir == Vector3.ZERO and Game.boarding: # a porta fica fora da malha, rente ao casco
-			dir = ((goal - p.global_position) * Vector3(1, 0, 1)).normalized()
+		if Game.boarding and Game.flat_dist(Game.heli.global_position, p.global_position) < 9.6: # a malha não sabe do helicóptero
+			dir = ((Game.heli.round_to_door(p.global_position) - p.global_position) * Vector3(1, 0, 1)).normalized()
 		if dir != Vector3.ZERO:
 			Game.camera.yaw = atan2(-dir.x, -dir.z)
 			Game.camera.pitch = -0.08

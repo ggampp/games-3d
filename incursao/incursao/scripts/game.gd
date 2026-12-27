@@ -195,8 +195,9 @@ func ride_for(who: Soldier) -> Array:
 			return a is Hostage
 		return flat_dist(a.global_position, lead.global_position) < flat_dist(b.global_position, lead.global_position))
 	var spots := []
-	if lead.free_seat() > 0:
-		spots.append([lead, lead.free_seat()])
+	for i in range(1, lead.seats.size()): # no jipe cabem todos
+		if lead.seats[i] == null:
+			spots.append([lead, i])
 	for v in vehicles:
 		if v != lead and flat_dist(v.global_position, lead.global_position) < 30.0:
 			if v.seats[0] == null:
@@ -478,7 +479,7 @@ func switch_to(op: Operative) -> void:
 		return
 	player = op
 	if op.mount is Vehicle and op.seat != 0: # quem o jogador controla sempre dirige
-		(op.mount as Vehicle).swap()
+		(op.mount as Vehicle).swap(op.seat)
 	op.on_control()
 
 

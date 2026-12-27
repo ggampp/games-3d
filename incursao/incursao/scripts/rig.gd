@@ -818,9 +818,15 @@ func _sit(delta: float) -> void:
 		var pole := Vector3(s * (0.30 if bank else 0.55), 0.7, -1.0)
 		if ride.get("swing", -1) == i:
 			pole = Vector3(s * 1.0, -0.25, -0.5)
+		var toe := float(ride.get("toe", 0.0))
+		var out_ := -s * 0.16
+		if ride.has("toes"): # a pé: o joelho segue a ponta do pé, e o pé fica virado como pisou
+			toe = ride.toes[i]
+			out_ = float(ride.turns[i]) - s * 0.12
+			pole = Basis(Vector3.UP, float(ride.turns[i]) * 0.6) * Vector3(s * 0.13, 0.15, -1.0)
 		var k := _joint(hip, ride.feet[i], len_leg[0], len_leg[1], pole)
 		var ankle: Vector3 = k + ((ride.feet[i] as Vector3) - k).limit_length(len_leg[1])
-		_pose_leg(i, hip, k, ankle, pole, Basis(Vector3.UP, -s * 0.16) * Basis(Vector3.RIGHT, float(ride.get("toe", 0.0))))
+		_pose_leg(i, hip, k, ankle, pole, Basis(Vector3.UP, out_) * Basis(Vector3.RIGHT, toe))
 		legs.append_array([hip, k, ankle])
 	var joint := [tt * shoulders[0], tt * shoulders[1]]
 	var arms := []
@@ -857,7 +863,8 @@ func _sit(delta: float) -> void:
 				"porta": # uma no batente; a outra solta, um pouco à frente
 					var hold := smoothstep(0.0, 1.0, float(ride.grip)) if ride.hand == i else 0.0
 					var arm: float = len_arm[0] + len_arm[1]
-					var free := (joint[i] as Vector3) + Vector3(s * 0.10, -arm * 0.80, -0.16)
+					var free := (joint[i] as Vector3) + Vector3(s * 0.10, -arm * 0.84, -0.12)
+					free.z += clampf(((ride.feet[1 - i] as Vector3).z - (ride.feet[i] as Vector3).z) * 0.45, -0.18, 0.18) # balança ao contrário da perna
 					hand = free.lerp(ride.hands[i], hold)
 					fingers = Vector3(0.0, -1.0, -0.25).normalized().slerp(Vector3(s * 0.35, 0.45, -0.82).normalized(), hold)
 					palm = Vector3(-s, 0.0, 0.0).slerp(Vector3(s * 0.55, -0.35, -0.60).normalized(), hold * 0.98 + 0.01)

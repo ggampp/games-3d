@@ -464,9 +464,9 @@ func _garage() -> void:
 	_gear("toldo", Vector3(10.5, 0, 20.0), 0.45)
 	_gear("toldo", Vector3(17.0, 0, 16.0), 0.75)
 	_block("utilitario", Vector3(1.75, 1.8, 4.1), Vector3(17.0, 0, 16.0), 0.75 + PI / 2, false)
-	_block("jipe", Vector3(1.75, 1.45, 3.9), Vector3(22.5, 0, 9.5), 0.95, false)
 	park("quadri_areia", Vector3(9.69, 0, 20.4), 0.45)
 	park("moto", Vector3(11.22, 0, 19.65), 0.45)
+	park("jipe_militar", Vector3(21.6, 0, 9.0), 0.95)
 	_prop("pneus", Vector3(13.2, 0, 20.4), 0.3)
 	_gear("bau_municao", Vector3(14.6, 0, 19.6), 2.4)
 	_block("barril", Vector3(0.6, 0.9, 0.6), Vector3(19.9, 0, 13.0), 0.4, false)
@@ -518,12 +518,12 @@ func come_home() -> void:
 	heli.solid(false)
 	for i in [2, 1, 0]:
 		heli.take(Game.squad[i], true)
-	heli.roll(0, heli.global_transform * Vector3(-8.6, 1.85, 3.6))
+	heli.roll(0, heli.global_transform * Vector3(-9.0, 1.85, 1.6))
 	await _pause(0.6)
 	for i in 3:
 		if not Game.skip:
 			heli.unload(Game.squad[i], to[i][0], to[i][1])
-			await _pause(1.5)
+			await _pause(1.25)
 	while not Game.skip and Game.squad.any(func(o: Operative) -> bool: return o.mount != null):
 		await get_tree().physics_frame
 	await _pause(0.5)
@@ -545,7 +545,7 @@ func come_home() -> void:
 func places() -> Array:
 	if returning: # acabaram de descer
 		var out := []
-		for p: Vector3 in [Vector3(-4.6, 0.05, -3.6), Vector3(-4.0, 0.05, -1.6), Vector3(-4.9, 0.05, 0.4)]:
+		for p: Vector3 in [Vector3(-5.0, 0.05, -5.6), Vector3(-4.4, 0.05, -3.4), Vector3(-5.2, 0.05, -1.2)]:
 			out.append([PAD + p.rotated(Vector3.UP, PAD_YAW), PAD_YAW + 1.3])
 		return out
 	return [[Vector3(-4.0, 0.05, 6.2), 1.3], [start + Vector3.UP * 0.05, 0.0], [Vector3(-6.4, 0.05, 4.4), PI]]

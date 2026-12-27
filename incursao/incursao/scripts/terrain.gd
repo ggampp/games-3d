@@ -77,6 +77,7 @@ static func plan(m: Dictionary) -> void:
 		[m.get("rides", ["quadri"])[0], START + Vector3(-6.9, 0, -6.0), -0.30 * f], ["moto", START + Vector3(-4.7, 0, -7.6), -0.30 * f]]
 	for v: Array in plot.parked:
 		PARKED.append([v[0], warp(v[1], v[2]), v[3] * f])
+	PARKED.append(["jipe_militar", START + Vector3(5.4, 0, -5.4), 0.22]) # leva a equipe inteira
 	CARGOES = plot.cargoes.map(to_map) if "cargas" in Missions.goals(m) else []
 	PATHS = []
 	for line: Array in plot.trails:

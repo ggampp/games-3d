@@ -5,6 +5,8 @@ Protótipo em terceira pessoa para um jogador, feito no Godot 4.7. Para jogar, a
 | Tecla | Ação |
 |---|---|
 | W A S D / Shift / C | Mover / correr / agachar |
+| M | Mapa do lugar da missão, com o jogo parado; M ou Esc fecha |
+| N | Mostrar ou esconder o minimapa |
 | F2 | Gramado cheio, leve ou desligado |
 | B (na tela inicial ou na pausa) | Arsenal: escolher a arma principal e a secundária de cada personagem |
 | Mouse esquerdo / direito | Atirar / mirar |
@@ -12,7 +14,7 @@ Protótipo em terceira pessoa para um jogador, feito no Godot 4.7. Para jogar, a
 | Q | Habilidade: marcar (Batedora), morteiro (Líder), supressão (Pesado) |
 | Passar por cima | Recolher a munição deixada por inimigos |
 | E (segurar) | Interagir, reanimar, neutralizar por trás, embarcar no helicóptero |
-| E perto de moto ou quadriciclo | Subir; em cima dele, descer |
+| E perto de moto, quadriciclo ou jipe | Subir; em cima dele, descer |
 | W S A D dirigindo | Acelerar, frear e dar ré, virar. O mouse olha em volta |
 | Enter durante um voo | Pular a cena |
 | F | Líder: mandar avançar até o ponto mirado ou atacar o inimigo mirado |
@@ -32,7 +34,8 @@ Protótipo em terceira pessoa para um jogador, feito no Godot 4.7. Para jogar, a
 - Para acrescentar um inimigo: ponha o GLB em `../originais/personagens/inimigos/`, reduza com `models/fontes/inimigo/reduzir.gd`, junte com `models/fontes/personagens/empacotar.py`, dê esqueleto no Meshy (modelo Mixamo, com dedos) e passe em `models/fontes/personagens/preparar.py` com `--bracadeira`. Ele mostra as medidas para `HEIGHTS` e `FRONT`, em `scripts/rig.gd`; inclua o nome em `FOES` e confira com `res://tests/elenco.tscn`
 - `models/corpo_inimigo.glb`: a partir de "Tactical Operator", de bitstyler (comunidade do Meshy, CC0), com os scripts de `models/fontes/inimigo/`. A licença dos outros 11 inimigos ainda não foi conferida na página de cada modelo
 - Coletes, chapéu, lenço, mochila e as outras peças avulsas de roupa em `models/` eram dos corpos antigos e não são mais usadas pelo jogo
-- `models/` do cenário, da comunidade do Meshy (CC0): `barraca` (army_tent, de dividebytube), `tenda` (Weathered Canvas Shelter, de oatsananjinda.065), `caixa` (Weathered wooden crate, de meishancui), `caixa_municao` (Army Crate, de Artisan), `sacos` (Barricade Sandbag 1, de inepsa), `helicoptero`, `moto`, `moto_velha`, `moto_carga`, `quadri`, `quadri_areia` e `utilitario` (baixados em dezembro de 2026), `fogueira` (Campfire Circle, de kevg411), `ponte` (Old Wooden Bridge, de admin), `ponte_corda` (Rope Bridge at Dusk, de jumpylion87), `mesa_radio` (Field Radio Set, de theanh75), `samambaia` (Big tropical jungle fern plant, de Kava), `tronco` (Mossy Hollow Log, de RaBBiT_Studios) e `pedra` (detailed wide rock, de rezasotodeh2025). As tendas, camas, caixas e a cadeira (dezembro de 2026) estão listadas em `models/fontes/cenario/acampamento.txt`. Em `models/fontes/cenario/`, `objeto.py` reduz e prepara cada um, `veiculos.py` separa rodas e hélices para girarem, `sons_veiculos.py` gera os motores no ElevenLabs, `pontes.py` acerta o tamanho das pontes e `folhagem.py` cuida da samambaia
+- `models/` do cenário, da comunidade do Meshy (CC0): `barraca` (army_tent, de dividebytube), `tenda` (Weathered Canvas Shelter, de oatsananjinda.065), `caixa` (Weathered wooden crate, de meishancui), `caixa_municao` (Army Crate, de Artisan), `sacos` (Barricade Sandbag 1, de inepsa), `moto_velha`, `moto_carga` e `utilitario` (baixados em dezembro de 2026), `fogueira` (Campfire Circle, de kevg411), `ponte` (Old Wooden Bridge, de admin), `ponte_corda` (Rope Bridge at Dusk, de jumpylion87), `mesa_radio` (Field Radio Set, de theanh75), `samambaia` (Big tropical jungle fern plant, de Kava), `tronco` (Mossy Hollow Log, de RaBBiT_Studios) e `pedra` (detailed wide rock, de rezasotodeh2025). As tendas, camas, caixas e a cadeira (dezembro de 2026) estão listadas em `models/fontes/cenario/acampamento.txt`. Em `models/fontes/cenario/`, `objeto.py` reduz e prepara cada um, `veiculos.py` separa rodas e hélices para girarem, `sons_veiculos.py` gera os motores no ElevenLabs, `pontes.py` acerta o tamanho das pontes e `folhagem.py` cuida da samambaia
+- Veículos nossos: `helicoptero`, `moto`, `quadri`, `quadri_areia` e `jipe_militar`, feitos no Meshy a partir de imagens do Muse. `models/fontes/veiculos/preparar.py` acerta tamanho e frente, separa rodas, volante e hélices, refaz as pás do rotor e pinta o quadriciclo de areia. Os originais ficam em `../originais/veiculos/nossos/`
 - Armas do arsenal: fuzis AK-47, AKM, AK-74, AK-105, Galil AR, HK33, SIG SG 550, Type 81, FN FAL, G3, M14 e SKS; submetralhadoras MP5 e Uzi; pistolas Beretta 92FS, Colt M1911, Glock 17 e Tokarev TT-33. Os inimigos usam as mesmas armas, sorteadas a cada partida. Modeladas no Sculta a partir das fichas de identificação da Small Arms Survey (smallarmssurvey.org), em `models/fontes/`. Dados em `scripts/arsenal.gd`
 - Armas da comunidade do Meshy: `carabina_furtiva` (Stealth Combat Rifle with Suppressor, de -X-ScornGames, CC0), `revolver` (Revolver Aesthetic, de Black_Ops_Research, CC0) e `fuzil_inimigo` (AR Style Rifle with Red Dot Sight; licença ainda não conferida na página do modelo). Em `scripts/rig.gd`, a tabela `WEAPONS` diz onde ficam cano, mãos e saída da cápsula
 - `scripts/rig.gd`: medidas de cada corpo; em `TEXTURES`, tecidos e metais recortados das fichas (`art/texturas/`)
@@ -96,6 +99,9 @@ Com o executável de console do Godot, nesta pasta. Acrescente `--audio-driver D
 - Temas: `--headless --path . res://tests/temas.tscn` confere os arquivos de todos os temas e fases; com janela, fotografa cada tema. `missoes` e `playtest -- bot` aceitam `tema=serra`
 - Retrato: `--headless --path . res://tests/retrato.tscn -- pasta` grava em texto tudo que cada mundo monta. Grave antes e depois de mexer na estrutura e compare as pastas: iguais, nada mudou no jogo
 - Motos, quadriciclos e voos: `--headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- guiar`, `-- voo`, `-- pular`, `-- resgate` e `-- patio` testam as regras. Com janela, `-- montar` mostra o gesto de subir e descer quadro a quadro; `-- fotos` mostra todos de perto; `-- cabine`, os bancos do helicóptero; `-- embarque 0`, entrar e sair pela porta quadro a quadro; `-- corda 4`, a chegada e a descida por corda na missão 4; `-- viagem 3`, da base ao mapa; `-- volta`, a equipe descendo na base; `-- cena 2`, os voos da missão 2; `-- estrada 3`, a direção na missão 3 e o tempo por quadro
+- Embarque vindo de doze direções: `-- cerco`, no mesmo teste
+- Jipe: `-- jipe`, no mesmo teste, leva a equipe inteira até a ponte; `-- montar jipe_militar` mostra o gesto
+- Mapa da missão: `--path . res://tests/mapa.tscn -- 3` (com `tema=serra`, outro tema)
 - Pesquisador amarrado e solto: `--path . res://tests/refem.tscn`
 - FPS com todos os inimigos de uma missão: `--path . res://tests/fps.tscn -- cheia normal 3` (sem `normal`, no Veterano; `partes` mostra o que pesa)
 - Ver qualquer GLB do disco: `--path . res://tests/olhar.tscn -- lado=900 arquivo.glb` (com `dentro`, vê uma tenda por dentro)
@@ -141,15 +147,19 @@ Serra Catarinense:
 
 **Dificuldade** (`Missions.LEVELS`): Fácil, Normal, Difícil e Veterano mudam quantos inimigos há, quanto machucam, quanto enxergam e quantos vêm no alarme. Escolhe-se no mapa, com W e S ou clicando.
 
+## Mapa da missão
+
+`scripts/field_map.gd` desenha o lugar a partir do terreno de verdade (`Relief`): relevo com curvas de nível a cada metro, rio, árvores, rastros e ponte (`shaders/mapa.gdshader`). O minimapa gira com a câmera; a tecla M abre a carta inteira. Só mostra o que a equipe sabe: antes de achar o acampamento, uma área provável; inimigos, só os marcados pela Batedora ou em combate por perto. Funciona em qualquer tema ou fase nova, sem arquivo a mais.
+
 ## Transporte
 
 **Helicóptero** (`scripts/heli.gd`). Escolhida a missão, o motor liga na base e a equipe corre para a porta, em fila; com os três a bordo, decola, visto de fora (`World._leave`), e cruza o mapa da Amazônia até a missão (`main.fly_map`, `Hud._trip`, `TRIP_SECS`). Lá ele não tem onde pousar: paira a `World.HOVER` metros, solta duas cordas, a equipe desce, corre para longe do rotor e ajoelha até ele ir embora (`World.insertion`). Enter pula cada parte.
 
 Na volta, 25 s depois que alguém entra na clareira de extração, ele pousa, todos embarcam e ele decola (`Game._board`). Quem está caído ou longe demais fica para trás depois de 14 s com o jogador a bordo; o pesquisador, nunca. A tela de resultado dura `END_SECS` (5 s, em `scripts/main.gd`) e leva direto à base, onde a equipe desce pela porta (`Base.come_home`). Nos testes, a chegada só acontece com `main.air` ligado.
 
-Os gestos estão em `scripts/heli_steps.gd`, em quadros-chave no espaço do helicóptero, tirados de vídeos oficiais de treino: entrar e sair ([3-126 de Infantaria](https://www.dvidshub.net/video/1008701/3-126-conducts-cold-load-training)) e corda ([Guarda Nacional de Maryland](https://dvidshub.net/video/398416/fast-rope-training)). Perto do rotor girando, anda-se curvado (`Rig.stoop`).
+Os gestos estão em `scripts/heli_steps.gd`. Entrar e sair são passos calculados (`Gait`): o peso vai para o pé de apoio, o calcanhar sobe antes de o pé sair, e na descida a ponta toca primeiro. A escada da porta tem dois degraus de 41 cm, altura em que o joelho da frente dobra perto de 120° ([Smutnick e Bohannon](https://csp.org.uk/node/2809)); em voo ela se recolhe. As medidas do modelo (piso, bancos, porta, degraus, cordas) são as constantes do começo de `heli_steps.gd` e `heli.gd`. Os vídeos de treino usados: entrar e sair ([3-126 de Infantaria](https://www.dvidshub.net/video/1008701/3-126-conducts-cold-load-training)) e corda ([Guarda Nacional de Maryland](https://dvidshub.net/video/398416/fast-rope-training)). Perto do rotor girando, anda-se curvado (`Rig.stoop`).
 
-**Motos e quadriciclos** (`scripts/vehicle.gd`). Dois ficam na clareira da chegada e dois na saída do acampamento, tomados do inimigo; os lugares estão em `World.PARKED`. Quem o jogador controla sempre dirige. Um companheiro vai na garupa e outro pega o segundo veículo, que segue o rastro do primeiro. Velocidade, aceleração, bancos, pedais e manoplas de cada modelo estão em `SPEC`; a postura de quem senta, em `Rig._sit`. Subir e descer segue o vídeo de referência (pé no pedal, corpo à frente, perna por trás do banco): os instantes estão em `Vehicle.step`.
+**Motos, quadriciclos e jipe** (`scripts/vehicle.gd`). Na clareira da chegada esperam um quadriciclo, uma moto e o jipe, que leva a equipe inteira (e o pesquisador) em um veículo só; outros dois ficam na saída do acampamento, tomados do inimigo; os lugares estão em `World.PARKED`. Quem o jogador controla sempre dirige. Um companheiro vai na garupa e outro pega o segundo veículo, que segue o rastro do primeiro. Velocidade, aceleração, bancos, pedais e manoplas de cada modelo estão em `SPEC`; a postura de quem senta, em `Rig._sit`. Subir e descer segue o vídeo de referência (pé no pedal, corpo à frente, perna por trás do banco): os instantes estão em `Vehicle.step`.
 
 - O motor atrai inimigos até uns 30 m, e quem dirige não atira: para lutar, desçam
 - Fora do rastro o mato segura; bater forte machuca; atropelar derruba

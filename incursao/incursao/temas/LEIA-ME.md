@@ -46,7 +46,7 @@ Copie um arquivo de `fases/`, dê o próximo número e mude os valores. Ela apar
 | `lay` | ajuste do traçado: `flip` -1 espelha; `start`, `river` e `camp` deslocam partida, pontes e acampamento, em metros |
 | `mix` | multiplica a quantidade de cada árvore do tema |
 | `tents`, `gear` | quatro barracas, e objetos como `[modelo, x, z, giro]`, a partir do centro do acampamento |
-| `rides` | veículo que espera na clareira da chegada |
+| `rides` | quadriciclo que espera na clareira da chegada, ao lado da moto e do jipe, que estão em todas |
 | `posts` | rondas a mais, só desta fase |
 | `say` | troca textos do objetivo: `{"refem": {"task": "..."}}`; as chaves estão em `objetivos.gd` |
 | `hostage`, `boss` | nome e corpo do refém; corpo e arma do chefe |

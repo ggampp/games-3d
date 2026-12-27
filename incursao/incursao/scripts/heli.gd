@@ -1,13 +1,14 @@
 class_name Heli
 extends Node3D
 ## Helicóptero de transporte: leva o esquadrão da base à missão e de volta. A porta fica do lado
-## esquerdo; lá dentro, quatro lugares no banco do meio, de frente para ela. Os gestos de entrar,
+## esquerdo; lá dentro, quatro lugares em um banco que vai de um lado ao outro, virado para a frente. Os gestos de entrar,
 ## sair e descer pela corda estão em heli_steps.gd.
 
-const DOOR := Vector3(-2.35, 0, HeliSteps.LANE) ## onde se embarca, no chão, ao lado da porta
-const FLOOR := 1.46 ## piso da cabine
-const BENCH := [Vector3(0.09, FLOOR, -2.72), Vector3(0.09, FLOOR, -2.04), Vector3(0.09, FLOOR, -1.34), Vector3(0.09, FLOOR, -0.72)]
-const HULL := [[Vector3(3.0, 2.6, 7.6), Vector3(0, 2.15, -3.2)], [Vector3(0.9, 1.4, 6.4), Vector3(0, 3.0, 3.7)]]
+const DOOR := Vector3(-2.75, 0, HeliSteps.LANE) ## onde se embarca, no chão, ao lado da porta
+const FLOOR := 1.22 ## piso da cabine
+const BENCH := [Vector3(0.98, FLOOR, -2.84), Vector3(0.33, FLOOR, -2.84), Vector3(-0.33, FLOOR, -2.84), Vector3(-0.98, FLOOR, -2.84)] ## do fundo para a porta
+const HULL := [[Vector3(2.9, 2.6, 8.6), Vector3(0, 2.1, -3.2)], [Vector3(0.9, 1.4, 6.6), Vector3(0, 3.0, 4.3)]]
+const GEAR := [2.25, 0.9, Vector3(0, 0.95, -1.3)] ## trem de pouso: raio, altura e lugar; redondo, para quem encosta escorregar
 const REACH := 2.6
 
 enum Mode { PARKED, ARRIVE, LEAVE, HOVER }
@@ -29,6 +30,7 @@ var film: Camera3D ## câmera das cenas de voo; nula fora delas
 var shot := -1
 var _rotor: Node3D
 var _tail: Node3D
+var _ladder: Node3D ## escada da porta: gira para baixo da barriga quando sai do chão
 var _outside: AudioStreamPlayer3D
 var _cabin: AudioStreamPlayer
 var _hull: StaticBody3D
@@ -72,6 +74,13 @@ func _ready() -> void:
 		c.shape = s
 		c.position = h[1]
 		_hull.add_child(c)
+	var legs := CylinderShape3D.new()
+	legs.radius = GEAR[0]
+	legs.height = GEAR[1]
+	var round_ := CollisionShape3D.new()
+	round_.shape = legs
+	round_.position = GEAR[2]
+	_hull.add_child(round_)
 	add_child(_hull)
 
 
@@ -82,16 +91,34 @@ func solid(on: bool) -> void:
 # --- lugares ------------------------------------------------------------------------
 
 func seat_xf(i: int) -> Transform3D:
-	return global_transform * Transform3D(Basis(Vector3.UP, PI * 0.5), BENCH[i])
+	return global_transform * Transform3D(Basis.IDENTITY, BENCH[i])
 
 
 func pose(_i: int) -> Dictionary:
-	return {"hip": Vector3(0, 0.55, 0.0), "feet": [Vector3(-0.15, 0.11, -0.44), Vector3(0.15, 0.11, -0.44)], "bend": 0.10, "style": "banco"}
+	return {"hip": Vector3(0, HeliSteps.SEAT, 0.0), "feet": [Vector3(-0.15, 0.11, -0.44), Vector3(0.15, 0.11, -0.44)], "bend": 0.10, "style": "banco"}
 
 
 func door() -> Vector3:
 	var p := global_transform * DOOR
 	return Vector3(p.x, Vehicle.height(p), p.z)
+
+
+## Por onde ir a pé até a porta: quem está do outro lado ou atrás dá a volta pelo nariz ou pela lateral.
+func round_to_door(from: Vector3) -> Vector3:
+	var p := global_transform.affine_inverse() * from
+	var to := DOOR
+	if p.x > -1.9 and p.z > -8.2 and p.z < 8.0: # encostado no casco ou do lado de lá
+		if p.x < 0.0: # atrás da porta, do lado certo: afasta-se da lateral
+			to = Vector3(-3.2, 0, minf(p.z, 1.6))
+		else:
+			to = Vector3(maxf(p.x, 2.9), 0, -8.9) if p.z < 2.0 or p.x < 2.4 else Vector3(3.4, 0, 0)
+	elif p.x > -1.9 and p.z <= -8.2: # já no nariz
+		to = Vector3(-3.0, 0, -8.6)
+	elif p.x > -2.9 and p.z > -2.6: # logo atrás do trem de pouso
+		to = Vector3(-3.4, 0, p.z - 0.6)
+	elif p.x > -1.9: # atrás da cauda
+		to = Vector3(-3.4, 0, 6.0)
+	return global_transform * to
 
 
 func on_ground() -> bool:
@@ -116,7 +143,7 @@ func step_spot(_i: int, who: Soldier) -> Vector3:
 	var k := maxi(0, line.find(who))
 	if k == 0 and not _door_free(HeliSteps.NEAR):
 		k = 1
-	var p := global_transform * Vector3(-2.16 - 0.85 * k, 0, HeliSteps.LANE - 0.30 * k)
+	var p := global_transform * Vector3(HeliSteps.WAIT_X - 0.85 * k, 0, HeliSteps.LANE - 0.30 * k)
 	return Vector3(p.x, Vehicle.height(p), p.z)
 
 
@@ -143,14 +170,14 @@ func _ground_at(x: float, z: float) -> float:
 
 
 func way_in(who: Soldier, i: int) -> Dictionary:
-	return HeliSteps.enter(i, who.rig, _ground_at(-2.16, HeliSteps.LANE))
+	return HeliSteps.enter(i, who.rig, _ground_at(HeliSteps.WAIT_X, HeliSteps.LANE))
 
 
 ## Desce pela porta e, já no chão, corre até `at` e ajoelha virado para `yaw`.
 func unload(who: Soldier, at: Vector3, yaw: float) -> void:
 	var i := seats.find(who)
 	if i >= 0:
-		who.get_off(HeliSteps.leave(i, who.rig, _ground_at(-2.3, HeliSteps.LANE)), at, yaw)
+		who.get_off(HeliSteps.leave(i, who.rig, _ground_at(-2.8, HeliSteps.LANE)), at, yaw)
 
 
 ## Desce pela corda `n`.
@@ -180,10 +207,11 @@ func put_down(who: Soldier, at: Vector3, yaw: float) -> void:
 
 # --- estribo e cordas ---------------------------------------------------------------------
 
-## O modelo tem a soleira a mais de um metro do chão e nenhum degrau: ganha um estribo e as lanças das cordas.
+## O modelo tem a soleira a mais de um metro do chão e nenhum degrau: ganha uma escada de dois, que se
+## recolhe em voo, e as lanças das cordas.
 func _fittings() -> void:
 	var steel := Rig._textured("metal")
-	var bar := func(a: Vector3, b: Vector3, r: float) -> void:
+	var bar := func(on: Node3D, a: Vector3, b: Vector3, r: float) -> void:
 		var c := CylinderMesh.new()
 		c.top_radius = r
 		c.bottom_radius = r
@@ -194,20 +222,25 @@ func _fittings() -> void:
 		m.mesh = c
 		m.material_override = steel
 		m.transform = Transform3D(Basis(Quaternion(Vector3.UP, (b - a).normalized())), (a + b) * 0.5)
-		add_child(m)
-	var s := HeliSteps.STEP
-	for z: float in [-0.42, 0.42]:
-		bar.call(Vector3(-1.22, 1.02, s.z + z), Vector3(s.x, s.y - 0.03, s.z + z), 0.022)
-		bar.call(Vector3(-1.05, 0.90, s.z + z), Vector3(s.x + 0.12, s.y - 0.03, s.z + z), 0.016)
-	var tread := BoxMesh.new()
-	tread.size = Vector3(0.24, 0.035, 1.0)
-	var t := MeshInstance3D.new()
-	t.mesh = tread
-	t.material_override = steel
-	t.position = s + Vector3(0, -0.018, 0)
-	add_child(t)
+		on.add_child(m)
+	_ladder = Node3D.new()
+	_ladder.position = Vector3(-1.38, 1.08, HeliSteps.LANE) # dobradiça, na beira da soleira
+	add_child(_ladder)
+	var low: Vector3 = HeliSteps.TREADS[0] - _ladder.position
+	var high: Vector3 = HeliSteps.TREADS[1] - _ladder.position
+	for z: float in [-0.36, 0.36]:
+		bar.call(_ladder, Vector3(0, 0, z), Vector3(low.x + 0.02, low.y - 0.03, z), 0.024)
+		bar.call(_ladder, Vector3(high.x, high.y - 0.02, z), Vector3(0.10, -0.22, z), 0.014)
+	for h: Vector3 in [low, high]:
+		var tread := BoxMesh.new()
+		tread.size = Vector3(0.25, 0.035, 0.76)
+		var m := MeshInstance3D.new()
+		m.mesh = tread
+		m.material_override = steel
+		m.position = Vector3(h.x, h.y - 0.018, 0)
+		_ladder.add_child(m)
 	for r: Vector3 in HeliSteps.ROPES:
-		bar.call(Vector3(-0.95, 3.22, r.z), r + Vector3(-0.05, 0.07, 0), 0.032)
+		bar.call(self, Vector3(-1.15, 3.12, r.z), r + Vector3(-0.05, 0.05, 0), 0.032)
 
 
 ## Joga as cordas: caem até o chão, e a sobra se amontoa.
@@ -342,6 +375,8 @@ func _physics_process(delta: float) -> void:
 				solid(true)
 			elif film == null:
 				queue_free()
+	var up := 1.0 if mode != Mode.PARKED and global_position.y - ground > 1.2 else 0.0
+	_ladder.rotation.z = move_toward(_ladder.rotation.z, up * 2.3, delta * (60.0 if mode == Mode.ARRIVE and t < 0.1 else 2.2))
 	_rope_step(delta)
 	_wash(delta)
 	var inside := shot == 1 and film != null or hum
@@ -443,7 +478,7 @@ func _process(delta: float) -> void:
 	if shot == 1:
 		var c := Time.get_ticks_msec() * 0.001
 		film.fov = 52.0
-		film.global_transform = global_transform * Transform3D.IDENTITY.translated(Vector3(-2.9 + 0.07 * sin(c * 0.8), 2.62 + 0.05 * sin(c * 1.1), -3.15 + 0.10 * sin(c * 0.5))).looking_at(Vector3(0.1, 2.12, -1.95), Vector3.UP)
+		film.global_transform = global_transform * Transform3D.IDENTITY.translated(Vector3(-2.5 + 0.07 * sin(c * 0.8), 2.45 + 0.05 * sin(c * 1.1), -5.0 + 0.10 * sin(c * 0.5))).looking_at(Vector3(0.0, 1.95, -2.9), Vector3.UP)
 	elif shot == 2: # voa ao lado, um pouco à frente e acima, e se deixa ficar para trás aos poucos
 		var c := Time.get_ticks_msec() * 0.001
 		var turn_ := Basis(Vector3.UP, rotation.y)

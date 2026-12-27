@@ -15,7 +15,7 @@ const GEAR := {
 	"carga": Vector3(2.0, 1.5, 1.5), "beliche": Vector3(2.05, 1.6, 0.98), "beliche_velho": Vector3(2.05, 1.6, 1.1),
 	"cama_ferro": Vector3(2.1, 0.62, 0.88), "cama_rustica": Vector3(0.98, 0.45, 1.9), "cama_velha": Vector3(1.8, 0.45, 0.8), "cama_rede": Vector3(1.0, 0.8, 1.2),
 }
-const LANDING := [Vector3(-5.2, 0, -1.8), Vector3(-4.4, 0, 0.6), Vector3(-5.6, 0, 3.0)] ## para onde cada um corre ao descer
+const LANDING := [Vector3(-5.0, 0, -3.0), Vector3(-4.4, 0, -0.6), Vector3(-5.6, 0, 2.0)] ## para onde cada um corre ao descer
 const FACING := [1.1, -0.2, 2.4] ## para que lado cada um faz a segurança
 const HOVER := 8.0 ## a que altura ele paira para a equipe descer
 
@@ -372,7 +372,7 @@ func insertion() -> void:
 	if not Game.skip:
 		h.roll(3)
 		h.drop_ropes()
-		await _pause(1.1)
+		await _pause(0.4) # o primeiro ainda leva dois segundos até a porta
 	for o: Array in [[0, 1, 1.3], [1, 0, 1.9], [2, 1, 0.0]]: # quem, por qual corda, e quanto espera o próximo
 		if not Game.skip:
 			h.rope_down(Game.squad[o[0]], o[1], START + LANDING[o[0]], FACING[o[0]])
@@ -451,7 +451,7 @@ func _vehicles() -> void:
 	for p: Array in PARKED:
 		park(p[0], p[1], p[2])
 		var s := BoxShape3D.new() # a IA dá a volta em quem está estacionado
-		s.size = Vector3(0.9, 1.4, 2.1)
+		s.size = Vector3(1.9, 1.6, 3.8) if Vehicle.SPEC[p[0]].has("car") else Vector3(0.9, 1.4, 2.1)
 		_collider(s, Relief.on(p[1], 0.7), p[2], Game.L_NAV)
 
 

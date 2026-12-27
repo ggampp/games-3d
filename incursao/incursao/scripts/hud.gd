@@ -13,7 +13,7 @@ const FACES := {"batedora": Rect2(0, 0, 160, 160), "lider": Rect2(160, 0, 160, 1
 const HELP := [
 	["W A S D", "Mover e dirigir"], ["Shift / C", "Correr / agachar"], ["Mouse", "Mirar e atirar"], ["R", "Recarregar"], ["X", "Trocar de arma"],
 	["1  2  3", "Trocar de personagem"], ["Q", "Habilidade do personagem"], ["E", "Interagir, subir e descer"],
-	["F", "Líder: mandar avançar ou atacar"], ["G", "Equipe: seguir ou esperar"], ["F2", "Gramado: cheio, leve ou sem"], ["Esc", "Pausar"],
+	["F", "Líder: mandar avançar ou atacar"], ["G", "Equipe: seguir ou esperar"], ["M / N", "Mapa da missão / minimapa"], ["Esc / F2", "Pausar / gramado"],
 ]
 
 var main: Node
@@ -86,6 +86,7 @@ func _draw() -> void:
 		4: _arsenal()
 		5: _map()
 		6: _loading()
+		7: FieldMap.full(self)
 
 
 func _cover_art() -> void:
@@ -165,6 +166,7 @@ func _play() -> void:
 		_base()
 	else:
 		_objective()
+		FieldMap.mini(self)
 	_squad()
 	if p.mount is Vehicle:
 		_dash(p.mount)
@@ -378,7 +380,7 @@ func _squad() -> void:
 			var k := o.hp / o.max_hp
 			draw_rect(Rect2(bar.position, Vector2(bar.size.x * k, 7)), RED if k < 0.35 else Color(0.62, 0.70, 0.36))
 			if o.mount:
-				state = "A bordo" if o.aboard() else ("Dirigindo" if o.seat == 0 else "Na garupa")
+				state = "A bordo" if o.aboard() else ("Dirigindo" if o.seat == 0 else ("No jipe" if o.mount.car else "Na garupa"))
 			elif o.hidden_in_bush and o.crouching:
 				state = "Escondido"
 			elif on:

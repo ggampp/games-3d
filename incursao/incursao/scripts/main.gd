@@ -1,7 +1,7 @@
 extends Node3D
 ## Monta a missão e controla título, pausa e reinício.
 
-enum Screen { TITLE, PLAY, PAUSE, END, ARSENAL, MAP, LOADING }
+enum Screen { TITLE, PLAY, PAUSE, END, ARSENAL, MAP, LOADING, FIELD }
 
 static var skip_title := false
 static var mode := "base" ## "base", "missao" ou "campo", o campo de tiro
@@ -181,12 +181,22 @@ func _unhandled_input(event: InputEvent) -> void:
 				_restart()
 		Screen.MAP:
 			_map_input(event)
+		Screen.FIELD:
+			if event.is_action_pressed("map") or event.is_action_pressed("pause"):
+				play()
+			elif event.is_action_pressed("minimap"):
+				FieldMap.show_mini = not FieldMap.show_mini
 		Screen.PLAY:
 			if event.is_action_pressed("pause"):
 				_pause()
 			if Game.flying:
 				Game.skip = Game.skip or event.is_action_pressed("confirm")
 				return
+			if mode == "missao" and event.is_action_pressed("map"):
+				open_field_map()
+				return
+			if mode == "missao" and event.is_action_pressed("minimap"):
+				FieldMap.show_mini = not FieldMap.show_mini
 			if mode == "campo":
 				_range_input(event)
 			if event.is_action_pressed("swap") and Game.player.active() and mode != "base":
@@ -271,6 +281,14 @@ func open_map() -> void:
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	screen = Screen.MAP
+
+
+## Durante a missão: a carta do lugar, com o jogo parado.
+func open_field_map() -> void:
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Sfx.play("click", -4.0)
+	screen = Screen.FIELD
 
 
 func _map_input(event: InputEvent) -> void:
