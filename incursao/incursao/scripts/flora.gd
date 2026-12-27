@@ -641,6 +641,7 @@ func _camp_trees() -> Array[Vector2]:
 			free = free and Vector2(v[1].x, v[1].z).distance_to(p) > 3.0
 		for c: Vector3 in CARGOES:
 			free = free and Vector2(c.x, c.z).distance_to(p) > 3.4
+		free = free and tread_dist(p) > 2.8
 		if free:
 			out.append(p)
 	return out
@@ -1028,7 +1029,7 @@ func _hiding_spots() -> void:
 			var d := sqrt(rng.randf()) * r
 			var k := rng.randf_range(0.8, 1.15) * (1.35 if belt else 1.0)
 			var at := Vector2(p.x + cos(a) * d, p.y + sin(a) * d)
-			var gap := path_dist(at)
+			var gap := minf(path_dist(at), tread_dist(at) - 0.7)
 			if gap < 1.5: # passagem: mato baixo, que se atravessa vendo o outro lado
 				if gap < 0.8 and fine:
 					small_of.pop_back()

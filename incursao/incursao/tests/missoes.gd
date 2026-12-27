@@ -92,6 +92,16 @@ func _check() -> void:
 		"combustivel": check("três depósitos ao alcance", Game.depots.size() == 3 and Game.depots.all(func(d: Dictionary) -> bool: return Game.flat_dist(Game.on_nav(d.pos), d.pos) < 2.4), Game.depots.map(func(d: Dictionary) -> float: return Game.flat_dist(Game.on_nav(d.pos), d.pos)))
 		"cargas", "amostras": check("três tarefas ao alcance", Game.tasks.size() == 3 and Game.tasks.all(func(t: Dictionary) -> bool: return Game.flat_dist(Game.on_nav(t.pos), t.pos) < 2.2 and length(_from, Game.on_nav(t.pos)) < 330.0), Game.tasks.map(func(t: Dictionary) -> Array: return [Game.flat_dist(Game.on_nav(t.pos), t.pos), length(_from, Game.on_nav(t.pos))]))
 		"refem": check("o pesquisador está na tenda", Game.world.hostage != null and Game.flat_dist(Game.world.hostage.global_position, World.DATA_POS) < 1.0)
+		"escavadeira":
+			var end := Game.machine.global_position
+			var off := World.TREADS.slice(0, -4).filter(func(p: Vector2) -> bool: return Game.flat_dist(Game.on_nav(Vector3(p.x, 0, p.y)), Vector3(p.x, 0, p.y)) > 0.8)
+			check("anda-se por toda a marca da esteira", World.TREADS.size() > 20 and off.is_empty(), [World.TREADS.size(), off])
+			var trail := Game.world.path_dist(World.TREADS[0])
+			check("a marca começa na trilha e acaba longe dela", trail < 3.0 and Game.world.path_dist(World.TREADS[-1]) > 15.0, [trail, Game.world.path_dist(World.TREADS[-1])])
+			var side := Game.on_nav(end + Game.machine.global_basis.x * 3.2)
+			check("chega-se ao lado da máquina", Game.flat_dist(side, end) < 5.2 and length(_from, side) < 330.0, [Game.flat_dist(side, end), length(_from, side)])
+			var over := Game.world.breaks.recs.filter(func(r: Dictionary) -> bool: return r.kind == "arvore" and Game.flat_dist(r.pos, end) < 4.5)
+			check("nenhum tronco dentro da máquina", over.is_empty(), over.map(func(r: Dictionary) -> Vector3: return r.pos))
 		"chefe": check("há um chefe no acampamento", Game.boss != null and Game.flat_dist(Game.boss.global_position, World.CAMP) < 20.0)
 
 
@@ -177,6 +187,27 @@ func _stage() -> void:
 			Game.player.global_position = World.EXTRACTION + Vector3.UP * 0.1
 			await wait(0.5)
 			check("sem ele na clareira, o helicóptero não vem", Game.extract_left == Game.EXTRACT_TIME)
+		"escavadeira":
+			var m := Game.machine
+			var from := Game.player.global_position
+			check("escondida, a marca da tela segue o rastro", not m.found and Game.flat_dist(Game.objective_pos(), m.global_position) > 10.0, Game.objective_text())
+			m.arm()
+			check("sem tirar a palha não se arma a carga", m.state == Machine.State.HIDDEN)
+			Game.player.global_position = Relief.on(m.global_position - m.global_basis.x * 6.0, 0.1)
+			await wait(0.3)
+			check("de perto, a equipe a vê", m.found and Game.objective_pos() == m.global_position)
+			m.uncover()
+			await wait(2.0)
+			check("a palha cai e ela aparece", m.state == Machine.State.BARE and m._fall < 0.0, Game.objective_text())
+			m.arm()
+			await wait(1.0)
+			check("com a carga armada, a missão ainda espera", m.state == Machine.State.ARMED and Game.phase == Game.Phase.DATA, Game.objective_text())
+			for o in Game.squad:
+				o.global_position = from
+			await wait(Machine.FUSE)
+			check("a carga a destrói", m.state == Machine.State.BURNT and m._rec.broken)
+			var q := PhysicsRayQueryParameters3D.create(m.global_position + m.global_basis.x * 5.0 + Vector3.UP, m.global_position + Vector3.UP, Game.L_WORLD)
+			check("a carcaça continua no lugar", not m.get_world_3d().direct_space_state.intersect_ray(q).is_empty())
 		"chefe": Game.boss.hurt(9999.0, Game.player.global_position)
 		"cargas", "amostras":
 			Game.task_done(Game.tasks[0])

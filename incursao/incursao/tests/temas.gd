@@ -8,7 +8,7 @@ const NEED := ["name", "tagline", "bases", "trees", "camp_trees", "trail_tree"]
 const BASE_NEED := ["id", "name", "state", "region", "at", "clima", "mata", "captain", "medic"]
 const MAP_NEED := ["west", "north", "scale", "grid", "rivers", "coast", "border", "country", "sea", "states", "towns", "lands", "foreign"]
 const PHASE_NEED := ["id", "name", "place", "at", "goal", "clima", "when", "level", "foes", "seed", "task", "brief"]
-const PHASE_MAY := ["tents", "tag", "gear", "rides", "lay", "mix", "posts", "waves", "say", "hostage", "boss", "tracado", "acampamento", "convoy", "base", "mata", "water"]
+const PHASE_MAY := ["tents", "tag", "gear", "rides", "lay", "mix", "posts", "waves", "say", "hostage", "boss", "tracado", "acampamento", "convoy", "base", "mata", "water", "treads"]
 const PLOT_NEED := ["start", "camp", "extraction", "bridge", "rope", "camp_id", "turn", "trails", "parked", "cargoes", "ammo", "sandbags", "routes", "extra", "thin", "elite", "defense", "hiding", "backup", "gates"]
 
 var fails := 0
@@ -96,6 +96,8 @@ func _theme(t: String, ids: Dictionary) -> void:
 			bad.append("mata ou água que não existe")
 		if not World.CLIMAS.has(m.clima):
 			bad.append("clima " + m.clima)
+		if ("escavadeira" in Missions.goals(m)) != (m.get("treads", []).size() > 2):
+			bad.append("marca da esteira sem escavadeira, ou o contrário")
 		for g: String in Missions.goals(m):
 			if not Missions._texts.has(g):
 				bad.append("objetivo " + g)

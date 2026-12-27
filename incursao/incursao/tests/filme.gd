@@ -294,6 +294,8 @@ func _mission() -> void:
 			continue
 		if at == 5 and Game.phase != Game.Phase.EXTRACT:
 			goals[5] = Game.objective_pos()
+			if Game.machine and Game.machine.state == Machine.State.ARMED: # longe da carga
+				goals[5] = Vector3(World.TREADS[-14].x, 0, World.TREADS[-14].y)
 		if Game.world.hostage and Game.phase == Game.Phase.EXTRACT and at >= 6 and Game.flat_dist(Game.world.hostage.global_position, p.global_position) > 12.0:
 			walk(Vector3.ZERO)
 			continue
@@ -304,7 +306,7 @@ func _mission() -> void:
 				walk(Vector3.ZERO)
 				Input.action_press("interact")
 				continue
-		if Game.phase == Game.Phase.DATA and at == 5 and p.interact.get("label", "") in Missions.goals(World.mission).map(func(g: String) -> String: return Missions.say(g, "label")):
+		if Game.phase == Game.Phase.DATA and at == 5 and p.interact.get("label", "") in Missions.goals(World.mission).map(func(g: String) -> String: return Missions.say(g, "label")) + [Missions.say("escavadeira", "arm")]:
 			walk(Vector3.ZERO)
 			once("cumpre o objetivo")
 			Input.action_press("interact")

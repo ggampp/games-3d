@@ -9,7 +9,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from malha import ler, soltas
 
 # nome no jogo: arquivo, comprimento em metros, onde fica o meio do corpo (z do original), lado da textura
-LISTA = {'jipe_militar': ('jipe', 3.55, 0.0, 2048), 'quadri': ('quadriciclo', 2.15, 0.0, 2048), 'quadri_areia': ('quadriciclo', 2.15, 0.0, 2048), 'moto': ('moto', 2.12, 0.0, 2048), 'helicoptero': ('helicoptero', 17.0, -0.0295, 2048)}
+LISTA = {'jipe_militar': ('jipe', 3.55, 0.0, 2048), 'quadri': ('quadriciclo', 2.15, 0.0, 2048), 'quadri_areia': ('quadriciclo', 2.15, 0.0, 2048), 'moto': ('moto', 2.12, 0.0, 2048), 'helicoptero': ('helicoptero', 17.0, -0.0295, 2048), 'escavadeira': ('escavadeira', 6.4, 0.0, 2048)}
+FRENTE_Z = ('escavadeira',) # nestes, a frente do Meshy veio em +Z; nos outros, em -X
 
 
 def circulo(p):
@@ -37,6 +38,7 @@ def rodas(v, ix, g, onde):
 
 
 def separar(nome, v, ix, g, e):
+    if nome == 'escavadeira': return [] # não anda: uma peça só
     m = v[ix]; c = np.array([(m[g == k].reshape(-1, 3).min(0) + m[g == k].reshape(-1, 3).max(0)) / 2 for k in range(g.max() + 1)])
     lo = np.array([m[g == k].reshape(-1, 3).min(0) for k in range(g.max() + 1)]); hi = np.array([m[g == k].reshape(-1, 3).max(0) for k in range(g.max() + 1)])
     if nome == 'moto': return rodas(v, ix, g, {'roda_f': (-.3355 * e, 0, .0345 * e, .167 * e), 'roda_t': (.3335 * e, 0, .0345 * e, .167 * e)})
@@ -111,9 +113,9 @@ if __name__ == '__main__':
     de, para, so = sys.argv[1], sys.argv[2], sys.argv[3:]
     for nome, (orig, comp, meio, lado) in LISTA.items():
         if so and nome not in so: continue
-        v, nr, uv, ix, im = ler(f'{de}/{orig}.glb'); g = soltas(v, ix); e = comp / (v[:, 0].max() - v[:, 0].min())
+        v, nr, uv, ix, im = ler(f'{de}/{orig}.glb'); g = soltas(v, ix); z = nome in FRENTE_Z; e = comp / np.ptp(v[:, 2 if z else 0])
         im = areia(im) if nome == 'quadri_areia' else im
-        gira = lambda a: np.stack([-a[:, 2], a[:, 1], a[:, 0]], 1) # a frente do Meshy veio em -X
+        gira = (lambda a: a * [-1, 1, -1]) if z else (lambda a: np.stack([-a[:, 2], a[:, 1], a[:, 0]], 1)) # a frente fica em -Z
         nr = gira(nr); w = gira(v - [0, v[:, 1].min(), meio]) * e
         print(f'{nome}: {np.ptp(w[:, 0]):.2f} x {np.ptp(w[:, 1]):.2f} x {np.ptp(w[:, 2]):.2f} m, {len(ix)} faces')
         moveis = separar(nome, w, ix, g, e); fora = np.zeros(len(ix), bool)
