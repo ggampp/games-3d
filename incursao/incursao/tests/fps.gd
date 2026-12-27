@@ -1,7 +1,7 @@
 extends Node
 ## Mede o FPS com inimigos ativos: em pé, caindo todos juntos, deitados e em tiroteio.
 ## godot --path . res://tests/fps.tscn [-- limite trilha acampamento]
-## cheia: a missão 8 com todos os inimigos (`-- cheia normal 3`: a 3, no Normal; `partes`: o que pesa; `tema=serra` antes de `cheia` muda o tema)
+## cheia: a missão 8 com todos os inimigos (`-- cheia normal 3`: a 3, no Normal; `partes`: o que pesa)
 ## limite: com os 60 quadros do jogo. Sem nome de lugar, mede os dois.
 
 const N := 6

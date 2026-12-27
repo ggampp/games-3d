@@ -1,5 +1,5 @@
 extends Node
-## Mapa da missão. Regras e fotos: godot --path . res://tests/mapa.tscn -- 3 [tema=serra]   Salva res://shots/mapa_<tema>_3.png:
+## Mapa da missão. Regras e fotos: godot --path . res://tests/mapa.tscn -- 3   Salva res://shots/mapa_<tema>_3.png:
 ## minimapa no começo, carta antes e depois de achar o acampamento, minimapa em combate; e o tempo que ele leva.
 
 var fails := 0

@@ -12,16 +12,19 @@ const GATE := Vector3(-19.5, 0, 21.5)
 const PAD_R := 6.6
 const PAD_YAW := 0.42 ## a porta fica virada para o pátio
 
+static var leaving := false ## a equipe veio de outra base só para partir: o helicóptero já liga
 static var returning := false ## voltando de uma missão: a equipe começa ao lado do helicóptero
 
 var main: Node ## quem abre as telas
+var here: Dictionary ## a base em que se está: uma de tema.gd
 var _flag: MeshInstance3D
 var _seated := [] ## [aparência, lugar, rumo, altura do assento]
 
 
 func build() -> void:
 	start = Vector3(1.5, 0, 11)
-	clima = Themes.now.base.clima
+	here = Themes.post
+	clima = here.clima
 	_begin()
 	_light()
 	_ground()
@@ -41,6 +44,11 @@ func build() -> void:
 
 
 # --- terreno --------------------------------------------------------------------------
+
+## Cada base tem a sua mata em volta.
+func _seed() -> int:
+	return Themes.post.get("seed", 0)
+
 
 func _lay(gm: Material) -> void:
 	_mesh(_box_mesh(Vector3(180, 4, 260)), gm, Vector3(0, -2, 0))
@@ -68,7 +76,6 @@ func _is_clear(x: float, z: float, path_gap: float, _extra := 0.0) -> bool:
 
 ## Capitão na mesa do mapa, rondas e quem cuida das armas e do helicóptero.
 func spawn_garrison() -> void:
-	var here: Dictionary = Themes.now.base
 	var staff := {"guarnicao": Themes.now.staff.soldier, "capitao": Themes.now.staff.officer}
 	for g: Array in [
 			["capitao", "mk18", here.captain, 2.5, [Vector3(-2.3, 0, -6.6)]],

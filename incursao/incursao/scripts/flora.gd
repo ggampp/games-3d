@@ -9,6 +9,7 @@ var _lods := [] ## [MultiMesh, malha de perto, malha de longe, centro do bloco]
 var _lod_at := {} ## bloco de 30 m -> os de `_lods` que estão nele
 var _lod_i := 0
 var _boulder_skin: BaseMaterial3D
+var _feet: Array[Vector2] = [] ## sumaúmas: debaixo delas o mato é ralo
 
 
 ## Mato que desce até a água, nas duas margens.
@@ -22,6 +23,8 @@ func _riverside() -> void:
 		var x := dice.randf_range(-reach, reach)
 		var side := -1.0 if i % 2 else 1.0
 		var off := dice.randf_range(3.9, 7.4)
+		if mata.beach > 0.0 and dice.randf() < 0.85: # na praia só há areia
+			continue
 		if minf(absf(x - BRIDGE_X), absf(x - ROPE_X)) < 3.2:
 			continue
 		var p := Relief.on(Vector3(x, 0, 10.0 + side * off), -0.03)
@@ -40,7 +43,7 @@ func _riverside() -> void:
 ## Perto a malha cheia, longe a simples. A cada quadro confere os blocos em volta de quem olha, e
 ## mais alguns do resto do mapa, para o caso de a câmera ter saltado de lugar.
 func _swap_lods() -> void:
-	if Game.camera == null or _lods.is_empty():
+	if Game.camera == null or _lods.is_empty() or Engine.get_process_frames() % 4 != 0:
 		return
 	var eye := Game.camera.eye()
 	var turn: Array = []
@@ -158,7 +161,7 @@ func _umbrella_crown() -> ArrayMesh:
 		var yaw := TAU * i / 7.0 + rng.randf_range(-0.3, 0.3)
 		var out := Vector3(cos(yaw), 0, sin(yaw)) * (rng.randf_range(1.2, 2.3) if i < 7 else 0.0)
 		var tip := out + Vector3.UP * rng.randf_range(0.7, 2.0)
-		st.set_color(Color(0.20, 0.18, 0.13, 0.0))
+		st.set_color(Color(0.095, 0.085, 0.065, 0.0))
 		st.set_uv(Vector2(0.5, 0.2))
 		for k in 3: # galho
 			var a := TAU * k / 3.0
@@ -202,7 +205,7 @@ func _bamboo() -> ArrayMesh:
 		var bend := rng.randf_range(0.6, 2.2)
 		var at := func(t: float) -> Vector3: return root + out * bend * t * t + Vector3.UP * h * (t - 0.12 * t * t * t)
 		var shade := rng.randf_range(0.8, 1.2)
-		st.set_color(Color(0.21 * shade, 0.25 * shade, 0.07 * shade, 0.0))
+		st.set_color(Color(0.13 * shade, 0.17 * shade, 0.055 * shade, 0.0))
 		for k in 5:
 			var t := k / 5.0
 			var t2 := (k + 1) / 5.0
@@ -228,6 +231,215 @@ func _bamboo() -> ArrayMesh:
 			_card(st, p, d * l, d.cross(Vector3.UP).normalized().rotated(d, rng.randf_range(-0.9, 0.9)) * l * 0.5,
 				(d + Vector3.UP).normalized(), 0.35, Vector2(t * t, t * t))
 	return st.commit()
+
+
+## Copa de tronco fino: um punhado de galhos folhudos em volta da ponta.
+func _pole_crown() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 15:
+		var t := i / 14.0
+		var yaw := i * 2.4 + rng.randf_range(-0.3, 0.3)
+		var out := Vector3(cos(yaw), lerpf(0.1, 1.3, t) + rng.randf_range(-0.35, 0.45), sin(yaw)).normalized()
+		var l := rng.randf_range(1.25, 1.75) * lerpf(1.0, 0.75, t)
+		var s := rng.randf_range(0.8, 1.15) * lerpf(0.75, 1.1, t)
+		st.set_color(Color(s, s, s))
+		_card(st, Vector3.UP * lerpf(-1.5, 0.2, t * t), out * l, out.cross(Vector3.UP).normalized().rotated(out, rng.randf_range(-1.3, 1.3)) * l * 0.55,
+			(out + Vector3.UP * 0.8).normalized(), 0.55, Vector2(0.2, 0.8))
+	return st.commit()
+
+
+## Copa da sumaúma: larga e rasa, em andares de galhos muito acima das outras.
+func _giant_crown() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 88:
+		var yaw := i * 2.4
+		var far := sqrt((i + 0.5) / 88.0) * 7.0
+		var at := Vector3(cos(yaw) * far, 2.6 * (1.0 - far * far / 60.0) + rng.randf_range(-1.6, 0.6), sin(yaw) * far)
+		var out := Vector3(cos(yaw), rng.randf_range(-0.05, 0.5), sin(yaw)).normalized()
+		var l := rng.randf_range(2.3, 3.3)
+		var s := rng.randf_range(0.7, 1.1)
+		st.set_color(Color(s, s, s))
+		_card(st, at - out * l * 0.4, out * l, out.cross(Vector3.UP).normalized().rotated(out, rng.randf_range(-0.6, 0.6)) * l * 0.55,
+			(at.normalized() + Vector3.UP).normalized(), 0.5, Vector2(0.4, 0.9))
+	st.set_uv2(Vector2.ZERO) # galhos que saem do tronco
+	for i in 7:
+		var a := TAU * i / 7.0 + rng.randf_range(-0.3, 0.3)
+		_stick(st, Vector3.DOWN * 0.6, Vector3(cos(a) * 4.6, 1.5, sin(a) * 4.6), 0.20, 0.05, Color(0.085, 0.070, 0.050, 0.0), 0.2)
+	return st.commit()
+
+
+## Vara de seção triangular entre dois pontos, sem foto: galho, cipó, estipe.
+func _stick(st: SurfaceTool, from: Vector3, to: Vector3, thick: float, thin: float, tone: Color, sway := 0.0) -> void:
+	var d := (to - from).normalized()
+	var x := d.cross(Vector3(0.31, 0.2, 0.93)).normalized()
+	var y := x.cross(d)
+	st.set_color(tone)
+	st.set_uv2(Vector2.ZERO)
+	for m in 3:
+		var a := x * cos(TAU * m / 3.0) + y * sin(TAU * m / 3.0)
+		var b := x * cos(TAU * (m + 1) / 3.0) + y * sin(TAU * (m + 1) / 3.0)
+		st.set_normal((a + b).normalized())
+		st.set_uv(Vector2(0.5, sway))
+		for v: Vector3 in [from + a * thick, to + a * thin, from + b * thick, from + b * thick, to + a * thin, to + b * thin]:
+			st.add_vertex(v)
+
+
+## Touceira de açaí: estipes finos que se curvam, cada um com a sua coroa de folhas caídas.
+func _acai() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 5:
+		var yaw := TAU * i / 5.0 + rng.randf_range(-0.4, 0.4)
+		var out := Vector3(cos(yaw), 0, sin(yaw))
+		var root := out * rng.randf_range(0.12, 0.35)
+		var h := rng.randf_range(6.0, 11.0)
+		var bend := rng.randf_range(0.5, 1.6)
+		var at := func(t: float) -> Vector3: return root + out * bend * t * t + Vector3.UP * h * t
+		for k in 4:
+			_stick(st, at.call(k / 4.0), at.call((k + 1) / 4.0), lerpf(0.075, 0.05, k / 4.0), lerpf(0.075, 0.05, (k + 1) / 4.0), Color(0.105, 0.090, 0.066, 0.0), 0.05 * k)
+		var top: Vector3 = at.call(1.0)
+		for k in 9:
+			var a := TAU * k / 9.0 + rng.randf_range(-0.2, 0.2)
+			var d := Vector3(cos(a), rng.randf_range(0.2, 0.9), sin(a)).normalized()
+			var l := rng.randf_range(1.5, 2.1)
+			var s := rng.randf_range(0.8, 1.15)
+			st.set_color(Color(s, s, s))
+			_card(st, top, d * l, d.cross(Vector3.UP).normalized() * l * 0.27, (d + Vector3.UP).normalized(), 0.9, Vector2(0.3, 0.7))
+	return st.commit()
+
+
+## Coroa de babaçu: folhas de cinco metros, quase de pé, que só vergam na ponta.
+func _babacu_crown() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 15:
+		var high := i % 3
+		_frond(st, TAU * i / 15.0 + rng.randf_range(-0.15, 0.15), rng.randf_range(2.6, 3.4) * (0.75 + 0.25 * high), 1.55,
+			[6.6, 5.6, 4.2][high] * rng.randf_range(0.9, 1.1), [2.4, 2.8, 3.0][high], 5, rng.randf_range(0.85, 1.15))
+	return st.commit()
+
+
+## Moita de folha miúda, que nasce do chão: o que fecha a mata até a altura do peito.
+func _shrub(count: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in count:
+		var yaw := TAU * i / count + rng.randf_range(-0.35, 0.35)
+		var d := Vector3(cos(yaw), rng.randf_range(0.7, 1.7), sin(yaw)).normalized()
+		var l := rng.randf_range(0.95, 1.40)
+		var s := rng.randf_range(0.75, 1.15)
+		st.set_color(Color(s, s, s))
+		_card(st, Vector3(d.x, 0, d.z) * 0.04, d * l, d.cross(Vector3.UP).normalized().rotated(d, rng.randf_range(-0.5, 0.5)) * l * (0.48 if count > 4 else 0.62),
+			(d + Vector3.UP * 0.7).normalized(), 0.22, Vector2(0.0, 0.9))
+	return st.commit()
+
+
+## Muda: haste fina de quatro metros com galhos folhudos da metade para cima.
+func _sapling(count: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lean := Vector3(rng.randf_range(-0.3, 0.3), 0, rng.randf_range(-0.3, 0.3))
+	var at := func(t: float) -> Vector3: return lean * t * t + Vector3.UP * 4.0 * t
+	for k in 2:
+		_stick(st, at.call(k * 0.5), at.call(k * 0.5 + 0.5), 0.022 - k * 0.007, 0.015 - k * 0.007, Color(0.060, 0.048, 0.030, 0.0), 0.1 + 0.3 * k)
+	for i in count:
+		var t := lerpf(0.30, 1.0, i / float(count - 1))
+		var yaw := i * 2.4 + rng.randf_range(-0.3, 0.3)
+		var d := Vector3(cos(yaw), rng.randf_range(-0.15, 1.1) + 1.4 * maxf(0.0, t - 0.8), sin(yaw)).normalized()
+		var l := rng.randf_range(0.65, 1.30) * (1.0 if count > 5 else 1.3)
+		var s := rng.randf_range(0.8, 1.15)
+		st.set_color(Color(s, s, s))
+		_card(st, at.call(t), d * l, d.cross(Vector3.UP).normalized().rotated(d, rng.randf_range(-1.3, 1.3)) * l * 0.5, (d + Vector3.UP).normalized(), 0.45, Vector2(0.3 * t, 0.3 + 0.6 * t))
+	return st.commit()
+
+
+## Cipós que descem de uma copa, com uma alça de um tronco a outro.
+func _liana() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 4:
+		var a := rng.randf() * TAU
+		var top := Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.3, 1.5) + Vector3.UP * rng.randf_range(7.5, 9.5)
+		var foot := Vector3(top.x * 0.8, rng.randf_range(0.0, 3.2), top.z * 0.8)
+		var side := Vector3(-sin(a), 0, cos(a)) * rng.randf_range(0.15, 0.5)
+		if i == 0: # a alça
+			foot = top + Vector3(-sin(a), 0, cos(a)) * 5.0 + Vector3.DOWN * 1.5
+			side = Vector3.DOWN * 4.0
+		var wave := rng.randf() * TAU
+		var last := top
+		for k in range(1, 8):
+			var t := k / 7.0
+			var p := top.lerp(foot, t) + side * (4.0 * t * (1.0 - t) if i == 0 else sin(t * 7.0 + wave) * t)
+			var tone := rng.randf_range(0.8, 1.1)
+			_stick(st, last, p, 0.020, 0.020, Color(0.055 * tone, 0.042 * tone, 0.028 * tone, 0.0), 0.5 * minf(t, 1.0 - t) + 0.3 * t * float(i > 0))
+			last = p
+		if i > 1: # folhas de trepadeira no meio
+			for k in 3:
+				var p := top.lerp(foot, 0.25 + 0.25 * k)
+				var d := Vector3(rng.randf_range(-1, 1), -0.8, rng.randf_range(-1, 1)).normalized()
+				st.set_color(Color(0.9, 0.9, 0.9))
+				_card(st, p, d * 0.7, d.cross(Vector3.UP).normalized() * 0.32, (d + Vector3.UP * 1.5).normalized(), 0.05, Vector2(0.3, 0.5))
+	return st.commit()
+
+
+## Raiz em tábua da sumaúma: lâminas que saem do tronco e descem até o chão. Medidas em metros.
+const FINS := 5
+func _buttress() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const N := 7
+	for side: float in [-1.0, 1.0]:
+		var n := Vector3(0, 0.12, side).normalized()
+		for i in N:
+			var rows := []
+			for t: float in [float(i) / N, float(i + 1) / N]:
+				var x := lerpf(0.7, 4.6, t)
+				rows.append([x, 5.4 * pow(1.0 - t, 1.75) + 0.12, 0.16 * (1.0 - 0.65 * t)]) # distância, altura e meia espessura
+			st.set_normal(n)
+			var turn := [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]
+			if side < 0.0: # a outra face da lâmina também olha para fora
+				turn.reverse()
+			for v: Array in turn:
+				var r: Array = rows[v[0]]
+				var s := 0.62 + 0.35 * float(v[1])
+				st.set_color(Color(s, s, s))
+				st.set_uv(Vector2(r[0] * 0.5, r[1] * 0.5 * v[1]))
+				st.add_vertex(Vector3(r[0], -0.5 if v[1] == 0 else r[1], side * r[2] * (1.35 if v[1] == 0 else 0.55)))
+	for i in N: # o fio de cima
+		var a := Vector2(lerpf(0.7, 4.6, float(i) / N), 5.4 * pow(1.0 - float(i) / N, 1.75) + 0.12)
+		var b := Vector2(lerpf(0.7, 4.6, float(i + 1) / N), 5.4 * pow(1.0 - float(i + 1) / N, 1.75) + 0.12)
+		var wa := 0.16 * (1.0 - 0.65 * i / N) * 0.55
+		var wb := 0.16 * (1.0 - 0.65 * (i + 1) / N) * 0.55
+		st.set_normal(Vector3(0.5, 0.86, 0))
+		st.set_color(Color(1, 1, 1))
+		for v: Vector3 in [Vector3(a.x, a.y, -wa), Vector3(a.x, a.y, wa), Vector3(b.x, b.y, -wb), Vector3(b.x, b.y, -wb), Vector3(a.x, a.y, wa), Vector3(b.x, b.y, wb)]:
+			st.set_uv(Vector2(v.x * 0.5, v.y * 0.5))
+			st.add_vertex(v)
+	return st.commit()
+
+
+## As lâminas em volta de cada sumaúma, que também barram bala e gente: servem de abrigo.
+func _buttresses(giants: Array) -> void:
+	var list: Array[Transform3D] = []
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 16 + _seed()
+	for g: Array in giants:
+		var turn := dice.randf() * TAU
+		for k in FINS:
+			var yaw := turn + TAU * k / FINS + dice.randf_range(-0.22, 0.22)
+			var s := dice.randf_range(0.85, 1.1) * float(g[1])
+			var b := Basis(Vector3.UP, yaw)
+			var foot: Vector3 = g[0]
+			foot.y = minf(foot.y, Relief.on(foot + b.x * 4.0 * s).y) + 0.05
+			list.append(Transform3D(b * Basis.from_scale(Vector3(s, s, s)), foot))
+			for part: Array in [[1.8, 1.5, 2.5], [3.3, 1.5, 0.9]]: # duas caixas seguem o perfil da lâmina: distância, comprimento, altura
+				var box := BoxShape3D.new()
+				box.size = Vector3(part[1], part[2], 0.24) * s
+				_collider(box, foot + b.x * float(part[0]) * s + Vector3.UP * float(part[2]) * 0.5 * s, yaw)
+	if list:
+		_scatter(_buttress(), breaks.species.sumauma.bark, list, 90.0, true)
 
 
 ## Tronco unitário (altura 1, raio 1) com gomos na raiz.
@@ -256,7 +468,7 @@ func _trunk(prof: Array, sides: int, flute: Array) -> ArrayMesh:
 ## Desenha muitas cópias divididas em blocos, para descartar o que está fora da tela.
 ## Devolve onde ficou cada uma, [MultiMesh, índice], para poder tirá-la depois.
 ## Com `lite`, os blocos distantes trocam para essa malha mais simples.
-func _scatter(mesh: Mesh, material: Material, xforms: Array[Transform3D], far: float, shadows: bool, lite: Mesh = null) -> Array:
+func _scatter(mesh: Mesh, material: Material, xforms: Array[Transform3D], far: float, shadows: bool, lite: Mesh = null, tag := "") -> Array:
 	var chunks := {}
 	var refs := []
 	refs.resize(xforms.size())
@@ -290,6 +502,8 @@ func _scatter(mesh: Mesh, material: Material, xforms: Array[Transform3D], far: f
 				_lod_at[key] = []
 			_lod_at[key].append(_lods[-1])
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if tag:
+			n.set_meta("mato", tag) # para tests/mata.tscn medir cada um
 		add_child(n)
 	return refs
 
@@ -355,7 +569,9 @@ func tree_parts(id: String, tone := Color.WHITE, tint := Color(0.13, 0.22, 0.06)
 	bark.set_shader_parameter("skin", load("res://art/arvores/%s_casca.png" % id))
 	bark.set_shader_parameter("bump", load("res://art/arvores/%s_casca_n.png" % id))
 	bark.set_shader_parameter("noise_tex", noise_tex)
-	bark.set_shader_parameter("moss", 0.35)
+	bark.set_shader_parameter("moss", 0.45)
+	var tan: Color = TREES[id].get("bark", Color.WHITE)
+	bark.set_shader_parameter("tone", Vector3(tan.r, tan.g, tan.b))
 	out.bark = bark
 	return out
 
@@ -379,11 +595,15 @@ func tree_species(all := false) -> Dictionary:
 				"palmeira": s.crown = _palm_crown()
 				"embauba": s.crown = _umbrella_crown()
 				"bambu": s.crown = _bamboo()
+				"linheira": s.crown = _pole_crown()
+				"sumauma": s.crown = _giant_crown()
+				"acai": s.crown = _acai()
+				"babacu": s.crown = _babacu_crown()
 			s.crown_leve = s.crown
 			s.leaf = _photo_leaf(t.photo, t.tone, t.leaf, t.sway)
 			var size: float = (t.crown[0] + t.crown[1]) * 0.5
 			s.crown0 = Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3.ZERO)
-			if kind != "bambu":
+			if not t.has("clump"):
 				var r: float = (t.r[0] + t.r[1]) * 0.5
 				var h: float = (t.h[0] + t.h[1]) * 0.5
 				s.casca = _trunk(t.profile, t.sides, t.flute)
@@ -401,9 +621,9 @@ func tree_species(all := false) -> Dictionary:
 	return out
 
 
-## Espécies de que este mundo precisa mesmo que o tema não use.
+## Espécies de que este mundo precisa mesmo que a parte delas no tema seja zero.
 func _also() -> Array:
-	return Themes.now.camp_trees
+	return Themes.now.camp_trees + mata.poles.keys() + (["sumauma"] if mata.giants > 0 else [])
 
 
 ## Árvores em volta e na beira do acampamento: vistas de fora, as copas o escondem.
@@ -448,7 +668,7 @@ func _trees() -> void:
 	var ring := placed.size()
 	var tries := 0
 	var more := wide()
-	while placed.size() < int(450.0 * more) and tries < int(9000.0 * more):
+	while placed.size() < int(450.0 * more * float(mata.trees)) and tries < int(9000.0 * more):
 		tries += 1
 		var p := Vector2(rng.randf_range(-HALF_X, HALF_X), rng.randf_range(NORTH, SOUTH))
 		if not _is_clear(p.x, p.y, 2.3):
@@ -471,10 +691,22 @@ func _trees() -> void:
 			p.y = SOUTH + rng.randf_range(0, 18) if a == 2 else NORTH - rng.randf_range(0, 18)
 		if p.y < 3.0 or p.y > 17.0:
 			placed.append(p)
-	var mix: Dictionary = mission.get("mix", {})
+	var mix := {} # a parte de cada espécie: a do tema, vezes a da mata, vezes a da fase
 	var total := 0.0
 	for k: String in breaks.species:
-		total += TREES[k].share * float(mix.get(k, 1.0))
+		mix[k] = float(TREES[k].share) * float(mata.mix.get(k, 1.0)) * float(mission.get("mix", {}).get(k, 1.0))
+		total += mix[k]
+	var giants := _spots(int(float(mata.giants) * more), 6.4, 5.6, placed, 11, 5.0)
+	var poles := [] # [lugar, espécie]
+	for k: String in mata.poles:
+		for p: Vector2 in _spots(int(float(mata.poles[k]) * more), 0.75 if TREES[k].has("pole") else 1.5, 1.7, placed, hash(k)):
+			poles.append([p, k])
+	var plain := placed.size()
+	for p: Vector2 in giants:
+		placed.append(p)
+	for a: Array in poles:
+		placed.append(a[0])
+	var big := [] # sumaúmas: [lugar, raio]
 	var rooted := {} # espécie -> [lugar, raio] das que têm raiz à mostra
 	for i in placed.size():
 		var p := placed[i]
@@ -482,13 +714,15 @@ func _trees() -> void:
 		var kind := ""
 		for k: String in breaks.species:
 			kind = k
-			pick -= TREES[k].share * float(mix.get(k, 1.0))
+			pick -= mix[k]
 			if pick < 0.0:
 				break
 		if TREES[kind].get("thick", false) and i < inside and path_dist(p) < 4.0: # tronco largo demais para a beira do rastro
 			kind = Themes.now.trail_tree
 		if i < ring: # copas largas, que se fecham por cima das barracas
 			kind = Themes.now.camp_trees[i % Themes.now.camp_trees.size()]
+		if i >= plain:
+			kind = "sumauma" if i < plain + giants.size() else poles[i - plain - giants.size()][1]
 		var t: Dictionary = TREES[kind]
 		var h: float = dice.randf_range(t.h[0], t.h[1])
 		var spin := Basis(Vector3.UP, dice.randf() * TAU)
@@ -500,7 +734,7 @@ func _trees() -> void:
 			r = h * float(t.r)
 			trunk = Transform3D(spin * Basis.from_scale(Vector3(h, h, h)), pos + Vector3.DOWN * h * 0.008)
 			crown = trunk
-			if t.get("roots", false) and i < inside:
+			if t.get("roots", false) and (i < inside or i >= plain):
 				if not rooted.has(kind):
 					rooted[kind] = []
 				rooted[kind].append([pos, r])
@@ -508,19 +742,62 @@ func _trees() -> void:
 			var wide: float = dice.randf_range(t.r[0], t.r[1])
 			var s: float = dice.randf_range(t.crown[0], t.crown[1])
 			trunk = Transform3D(spin * Basis.from_scale(Vector3(wide, h, wide)), pos)
-			crown = Transform3D(spin * Basis.from_scale(Vector3(s, s, s)), pos + Vector3.UP * (h - 0.3) if kind != "bambu" else pos)
-			if kind != "bambu":
+			crown = Transform3D(spin * Basis.from_scale(Vector3(s, s, s)), pos + Vector3.UP * (h - 0.3) if not t.has("clump") else pos)
+			if kind == "sumauma":
+				big.append([pos, wide])
+			if not t.has("clump"):
 				r = wide * 1.05
 		var id := forest.plant(kind, trunk, crown)
-		if i < inside:
+		if i < inside or i >= plain:
 			var shape := CylinderShape3D.new()
 			shape.radius = r
 			shape.height = 6.0
 			var spot := Vector3(p.x, r, p.y)
-			breaks.add_tree(kind, _collider(shape, pos + Vector3.UP * 3.05), trunk, crown, id, r, spot)
-			Game.covers.append(spot)
+			# a malha aguenta 65 mil vértices: no mapa comprido, tronco fino longe da estrada fica fora dela
+			var lost: bool = i >= plain and p.y > SWELL_FROM and path_dist(p) > 7.0
+			breaks.add_tree(kind, _collider(shape, pos + Vector3.UP * 3.05, 0.0, Game.L_WORLD, lost), trunk, crown, id, r, spot)
+			if not t.has("pole"): # fino demais para servir de abrigo
+				Game.covers.append(spot)
 	_roots(rooted)
+	for g: Array in big:
+		_feet.append(Vector2(g[0].x, g[0].z))
+	_buttresses(big)
 	breaks.warm_up()
+
+
+## Lugares livres na área jogável, a `gap` metros do rastro e a `apart` de tudo que já foi plantado.
+## `wide`: folga a mais em volta das clareiras, para o que se espalha pelo chão.
+func _spots(count: int, gap: float, apart: float, taken: Array[Vector2], salt: int, wide := 0.0) -> Array[Vector2]:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 40 + _seed() + salt
+	var cells := {} # blocos de 6 m, para só conferir os vizinhos
+	var key := func(p: Vector2) -> Vector2i: return Vector2i(floori(p.x / 6.0), floori(p.y / 6.0))
+	for p in taken:
+		var c: Vector2i = key.call(p)
+		if not cells.has(c):
+			cells[c] = []
+		cells[c].append(p)
+	var out: Array[Vector2] = []
+	for i in count * 8:
+		if out.size() >= count:
+			break
+		var p := Vector2(dice.randf_range(-HALF_X, HALF_X), dice.randf_range(NORTH, SOUTH))
+		if not _is_clear(p.x, p.y, gap, wide) or road_at(p).z < 3.7: # beira de estrada livre para o jipe
+			continue
+		var c: Vector2i = key.call(p)
+		var free := true
+		for dz in [-1, 0, 1]:
+			for dx in [-1, 0, 1]:
+				for q: Vector2 in cells.get(c + Vector2i(dx, dz), []):
+					if q.distance_squared_to(p) < apart * apart:
+						free = false
+						break
+		if free:
+			out.append(p)
+			if not cells.has(c):
+				cells[c] = []
+			cells[c].append(p)
+	return out
 
 
 ## Deita o último bloco posto sobre a rampa em que ele está; `length` é o quanto ele se estende.
@@ -627,22 +904,74 @@ func _undergrowth() -> void:
 	var fern_lite := _plant(6, 0.95, 0.46, 0.80, 0.75, 1)
 	var broad_lite := _plant(5, 1.5, 0.46, 1.7, 1.25, 2)
 	var broad := _plant(7, 1.5, 0.36, 1.7, 1.25, 4)
+	# malha, malha de longe, quantas, distância do rastro, foto, até onde aparece, tamanhos, altura e raio para as balas, cor
+	var dark := Color(0.98, 1.20, 0.74)
 	var sets := [
-		[fern, int(3300 * float(Themes.now.plants.fern) * wide()), 0.55, "samambaia", 44.0, 0.6, 1.3],
-		[broad, int(1300 * float(Themes.now.plants.broad) * wide()), 1.25, "folha_larga", 60.0, 0.7, 1.35],
+		[fern, fern_lite, mata.fern * float(Themes.now.plants.fern), 0.55, "samambaia", 44.0, 0.6, 1.3, 0.65, 0.45, Color(0.46, 0.58, 0.54), "samambaia"],
+		[broad, broad_lite, mata.broad * float(Themes.now.plants.broad), 1.25, "folha_larga", 60.0, 0.7, 1.35, 1.3, 0.7, Color(0.46, 0.58, 0.54), "folha larga"],
+		[_shrub(8), _shrub(4), mata.shrub, 0.50, "ramo_a", 48.0, 0.45, 1.25, 1.0, 0.6, dark, "moita"],
+		[_sapling(11), _sapling(5), mata.sapling, 0.85, "ramo_a", 62.0, 0.55, 1.5, 2.4, 0.5, dark, "muda"],
+		[_plant(9, 1.9, 0.62, 2.3, 1.9, 4), _plant(6, 1.9, 0.72, 2.3, 1.9, 2), mata.palmlet, 1.15, "palma", 56.0, 0.55, 1.25, 1.5, 0.9, Color(0.72, 0.95, 0.60), "palmeirinha"],
 	]
 	for s: Array in sets:
 		var list: Array[Transform3D] = []
-		for i: int in s[1]:
+		for i: int in int(float(s[2]) * wide()):
 			var x := rng.randf_range(-HALF_X - 8.0, HALF_X + 8.0)
 			var z := rng.randf_range(NORTH - 8.0, SOUTH + 8.0)
-			if _is_clear(x, z, s[2], -1.0):
-				var k := rng.randf_range(s[5], s[6])
+			if _is_clear(x, z, s[3], -1.0) and (i % 4 == 0 or not _feet.any(func(f: Vector2) -> bool: return f.distance_squared_to(Vector2(x, z)) < 22.0)):
+				var k := rng.randf_range(s[6], s[7])
 				list.append(_yaw_xf(Relief.on(Vector3(x, 0, z), -0.03), Vector3(k, k, k)))
-		var refs := _scatter(s[0], _low(_photo_leaf(s[3], _hue(0.46, 0.58, 0.54), Color(0.13, 0.25, 0.07), 0.08)), list, s[4], false, fern_lite if s[0] == fern else broad_lite)
+		var refs := _scatter(s[0], _low(_photo_leaf(s[4], s[10] * (Themes.now.plants.tone as Color), Color(0.13, 0.25, 0.07), 0.08)), list, s[5], false, s[1], s[11])
 		for i in list.size():
 			var k := list[i].basis.y.length()
-			breaks.add_plant(refs[i][0], refs[i][1], list[i].origin, k * (0.65 if s[0] == fern else 1.3), k * (0.45 if s[0] == fern else 0.7))
+			breaks.add_plant(refs[i][0], refs[i][1], list[i].origin, k * float(s[8]), k * float(s[9]))
+	_palm_litter()
+	_vines()
+
+
+## Folha de palmeira seca caída no chão, deitada na rampa.
+func _palm_litter() -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 17 + _seed()
+	var list: Array[Transform3D] = []
+	for i in int(float(mata.litter) * wide()):
+		var p := Vector3(dice.randf_range(-HALF_X, HALF_X), 0, dice.randf_range(NORTH, SOUTH))
+		if not _is_clear(p.x, p.z, -0.4, -1.0):
+			continue
+		var k := dice.randf_range(0.6, 1.25)
+		p = Relief.on(p, 0.03)
+		var turn := Relief.lean(p, 0.8) if Relief.grid else Basis.IDENTITY
+		list.append(Transform3D(turn * Basis(Vector3.UP, dice.randf() * TAU) * Basis.from_scale(Vector3(k, k * dice.randf_range(0.5, 1.3), k)), p))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_frond(st, 0.0, 1.9, 0.75, 0.28, 0.26, 3, 1.2)
+	var dry := _photo_leaf("palma", Color(1.15, 0.72, 0.50), Color(0.24, 0.17, 0.10), 0.0)
+	_scatter(st.commit(), dry, list, 26.0, false, null, "palha")
+
+
+## Cipós pendurados perto das árvores grandes.
+func _vines() -> void:
+	if forest == null or mata.vines == 0:
+		return
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 18 + _seed()
+	var hosts: Array[Vector3] = []
+	for r: Dictionary in breaks.recs:
+		if r.kind == "arvore" and not TREES[r.species].has("pole") and path_dist(Vector2(r.pos.x, r.pos.z)) > 1.6:
+			hosts.append(Vector3(r.cover.x, r.cover.y, r.cover.z))
+	if hosts.is_empty():
+		return
+	var lists: Array = [[], []]
+	for i in int(float(mata.vines) * wide()):
+		var c := hosts[dice.randi() % hosts.size()]
+		var a := dice.randf() * TAU
+		var p := Relief.on(Vector3(c.x + cos(a) * (c.y + 0.5), 0, c.z + sin(a) * (c.y + 0.5)))
+		var k := dice.randf_range(0.8, 1.35)
+		lists[i % 2].append(Transform3D(Basis(Vector3.UP, dice.randf() * TAU) * Basis.from_scale(Vector3(k, k, k)), p))
+	for l: Array in lists:
+		var xf: Array[Transform3D] = []
+		xf.assign(l)
+		_scatter(_liana(), _photo_leaf("ramo_a", Color(0.9, 1.1, 0.7), Color(0.13, 0.22, 0.06), 0.03), xf, 46.0, false, null, "cipó")
 
 
 ## Parede de mata além dos limites, para esconder o fim do mapa.
@@ -660,12 +989,13 @@ func _backdrop() -> void:
 			continue
 		var k := rng.randf_range(2.2, 4.2)
 		list.append(_yaw_xf(Relief.on(Vector3(x, 0, z), -0.1), Vector3(k, k * 1.25, k)))
-	_scatter(_plant(8, 1.5, 0.45, 1.9, 1.1, 4), _photo_leaf("folha_larga", _hue(0.36, 0.46, 0.48), Color(0.10, 0.19, 0.06), 0.05), list, 110.0, false, _plant(6, 1.5, 0.55, 1.9, 1.1, 1))
+	_scatter(_shrub(9), _photo_leaf("ramo_a", Color(0.80, 1.0, 0.64) * (Themes.now.plants.tone as Color), Color(0.10, 0.19, 0.06), 0.05), list, 110.0, false, _shrub(5), "fundo")
 
 
 ## Moitas altas onde agachar esconde a equipe de verdade.
 func _hiding_spots() -> void:
 	var tall := _plant(11, 0.8, 0.26, 1.75, 0.75, 4)
+	var leafy := _shrub(9)
 	var spots: Array[Vector2] = []
 	for p: Vector2 in plot.hiding:
 		var at := to_map(p)
@@ -683,6 +1013,8 @@ func _hiding_spots() -> void:
 			spots.append(p)
 	var list: Array[Transform3D] = []
 	var owner_of := []
+	var small: Array[Transform3D] = [] # folha miúda: três de cada quatro
+	var small_of := []
 	for n in spots.size():
 		var p := spots[n]
 		var belt := n >= ring and n < ring + 47
@@ -690,14 +1022,25 @@ func _hiding_spots() -> void:
 		Game.bushes.append(Vector3(p.x, r, p.y))
 		var bush := {"spot": Vector3(p.x, r, p.y), "left": int(r * 9.0), "total": int(r * 9.0)}
 		for i in int(r * 9.0):
-			owner_of.append(bush)
+			var fine := i % 4 != 0
+			(small_of if fine else owner_of).append(bush)
 			var a := rng.randf() * TAU
 			var d := sqrt(rng.randf()) * r
 			var k := rng.randf_range(0.8, 1.15) * (1.35 if belt else 1.0)
 			var at := Vector2(p.x + cos(a) * d, p.y + sin(a) * d)
-			if path_dist(at) < 0.6: # passagem
-				k *= 0.55
-			list.append(_yaw_xf(Relief.on(Vector3(at.x, 0, at.y), -0.03), Vector3(k, k, k)))
-	var refs := _scatter(tall, _low(_photo_leaf("folha_larga", _hue(0.34, 0.42, 0.40), Color(0.30, 0.36, 0.09), 0.1)), list, 75.0, false, _plant(7, 0.8, 0.36, 1.75, 0.75, 1))
+			var gap := path_dist(at)
+			if gap < 1.5: # passagem: mato baixo, que se atravessa vendo o outro lado
+				if gap < 0.8 and fine:
+					small_of.pop_back()
+					continue
+				k *= 0.42
+			if fine: # mais alta que a moita comum
+				small.append(_yaw_xf(Relief.on(Vector3(at.x, 0, at.y), -0.03), Vector3(k * 1.25, k * 1.6, k * 1.25)))
+			else:
+				list.append(_yaw_xf(Relief.on(Vector3(at.x, 0, at.y), -0.03), Vector3(k, k, k)))
+	var refs := _scatter(tall, _low(_photo_leaf("folha_larga", _hue(0.34, 0.42, 0.40), Color(0.30, 0.36, 0.09), 0.1)), list, 75.0, false, _plant(7, 0.8, 0.36, 1.75, 0.75, 1), "esconderijo")
+	var fine_refs := _scatter(leafy, _low(_photo_leaf("ramo_a", Color(0.98, 1.20, 0.74) * (Themes.now.plants.tone as Color), Color(0.13, 0.25, 0.07), 0.08)), small, 75.0, false, _shrub(4), "esconderijo")
+	for i in small.size():
+		breaks.add_plant(fine_refs[i][0], fine_refs[i][1], small[i].origin, 1.2 * small[i].basis.y.length(), 0.5, small_of[i])
 	for i in list.size():
 		breaks.add_plant(refs[i][0], refs[i][1], list[i].origin, 1.6 * list[i].basis.y.length(), 0.4, owner_of[i])

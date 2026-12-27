@@ -12,6 +12,7 @@ const WHOLE := ["trees"] ## dicionários que o tema troca por inteiro, em vez de
 static var id := ""
 static var _all := []
 static var now := {} ## padrao.gd completado pelo tema
+static var post := {} ## a base em uso: uma de now.bases
 
 
 ## A constante de um arquivo de dados.
@@ -39,6 +40,7 @@ static func use(which: String) -> void:
 		return
 	id = which
 	now = join(sheet(COMMON + "padrao.gd", "PADRAO"), sheet(FOLDER + id + "/tema.gd", "TEMA"))
+	post = now.bases[0]
 	now.map = sheet(FOLDER + id + "/mapa.gd", "MAPA")
 	World.CLIMAS = join(sheet(COMMON + "climas.gd", "CLIMAS"), now.climas)
 	World.TREES = {}
@@ -85,9 +87,22 @@ static func title_of(which: String) -> String:
 	return sheet(FOLDER + which + "/tema.gd", "TEMA").name
 
 
-## Nome da base deste tema.
+## Nome da base em uso.
 static func home() -> String:
-	return now.base.name
+	return post.name
+
+
+## A base de onde uma fase parte: a que ela diz na chave "base", senão a primeira do tema.
+static func base_of(m: Dictionary) -> Dictionary:
+	for b: Dictionary in now.bases:
+		if b.id == m.get("base", ""):
+			return b
+	return now.bases[0]
+
+
+## Passa a usar outra base do tema.
+static func move_to(base_id: String) -> void:
+	post = base_of({"base": base_id})
 
 
 ## Som, traçado ou acampamento da biblioteca comum; o tema pode ter os seus, em pastas de mesmo nome.

@@ -1,7 +1,7 @@
 extends RefCounted
 
 const FASE := {
-	"id": "branco", "name": "Rota do Contrabando", "place": "Vale do Rio Branco, Roraima", "at": Vector2(-60.9, 1.35),
+	"id": "branco", "base": "jacamim", "mata": "galeria", "water": "branca", "name": "Rota do Contrabando", "place": "Vale do Rio Branco, Roraima", "at": Vector2(-60.9, 1.35),
 	"tracado": "estrada", "goal": "cargas", "rides": ["quadri_areia", "moto", "jipe_militar"], "clima": "sol", "when": "Manhã de sol", "level": 2, "foes": 21, "seed": 211,
 	"lay": {"flip": 1.0, "start": 8.0, "river": -4.0, "camp": -5.0}, "mix": {"palmeira": 1.6, "bambu": 1.8, "antigo": 0.6},
 	"tents": ["barraca_pau", "barraca_remendada", "barraca_domo", "barraca_remendada"], "gear": [["toldo", -13.5, 13.0, 0.3], ["carga", 15.8, -4.4, 1.2], ["caixa_reforcada", -14.0, 12.6, 0.9], ["cama_rustica", -18.2, -0.4, 1.5]],

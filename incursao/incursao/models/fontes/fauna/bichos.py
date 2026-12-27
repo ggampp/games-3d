@@ -12,6 +12,7 @@ AQUI=os.path.dirname(os.path.abspath(__file__)); JOGO=os.path.join(AQUI,'..','..
 B={'sapo':('sapo','+z',0.10,512,0,0.26),'esquilo':('quatro','+z',0.42,512,0.25,0.22),'sagui':('quatro','+z',0.62,512,None,0.20),
  'jaguatirica':('quatro','+z',1.25,1024,None,0.22),'quati':('quatro','+z',0.95,1024,0.17,0.30),'tatu':('quatro','+z',0.80,1024,None,0.20),'paca':('quatro','+z',0.75,1024,0,0.26),
  'mico':('quatro','+x',0.62,512,None,0.20),'prego':('quatro','+z',0.95,1024,None,0.14),'cheiro':('quatro','+z',0.72,512,None,0.14),'bugio':('quatro','+z',1.25,1024,None,0.14),
+ 'queixada':('quatro','+z',1.05,1024,0,0.30),'aranha':('quatro','-x',1.15,1024,None,0.18),'veado':('quatro','+z',1.12,1024,0,0.26),'onca':('quatro','+z',1.85,1024,None,0.20),
  'saira':('ave','+z',0.17,512,0,0),'arara':('ave','+z',0.80,1024,0,0),'tucano':('ave','+x',0.44,1024,0,0),'galo':('ave','+z',0.36,512,0,0),'harpia':('ave','+x',0.98,1024,0,0),
  'saira_voo':('voo','+z',0.28,512,0,0),'arara_voo':('voo','+z',1.10,1024,0,0),'tucano_voo':('voo','+z',0.95,1024,0,0),'galo_voo':('voo','+z',0.56,512,0,0),'harpia_voo':('voo','+z',2.05,1024,0,0)}
 def abre(p):
@@ -33,7 +34,7 @@ def abre(p):
 S=lambda a,b,x: (lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
 def faz(nome,pasta):
     tipo,olha,tam,lado,cauda,cab=B[nome]; V,N,T,I,im=abre(f'{pasta}/{nome}.glb')
-    R=np.array([[-1,0,0],[0,1,0],[0,0,-1.]]) if olha=='+z' else np.array([[0,0,1],[0,1,0],[-1.,0,0]]); V=V@R.T; N=N@R.T
+    R=np.array([[-1,0,0],[0,1,0],[0,0,-1.]]) if olha=='+z' else np.array([[0,0,-1],[0,1,0],[1.,0,0]]) if olha=='-x' else np.array([[0,0,1],[0,1,0],[-1.,0,0]]); V=V@R.T; N=N@R.T
     L=np.ptp(V,0); V*=tam/{'voo':L[0],'ave':L[1]}.get(tipo,L[2]); V[:,1]-=V[:,1].min(); V[:,[0,2]]-=(V[:,[0,2]].max(0)+V[:,[0,2]].min(0))/2
     x,y,z=V.T; C=np.zeros((len(V),4)); info={'tipo':tipo,'alt':round(float(y.max()),4),'comp':round(float(np.ptp(z)),4)}; zf,zt=z.min(),z.max(); comp=zt-zf
     if tipo=='voo':
@@ -59,8 +60,8 @@ def faz(nome,pasta):
         C[:,0]=(pata+0.5)/4; C[:,1]=g; C[:,2]=S(zc-comp*0.03,zt,z)*(z>zc-comp*0.03) if zt-zc>comp*0.04 else 0
         if nome=='esquilo': C[:,2]=S(0,0.55,(z-zc)/(zt-zc)*0.5+np.clip((y-h*0.5)/h,0,1)*0.6)*(z>zc)
         if nome=='quati': C[:,2]=np.clip((y-0.30)/(y.max()-0.30),0,1)*S(zc-0.02,zc+0.06,z) # cauda em pé: cresce com a altura
-        if nome=='sapo': # dedos colados uns nos outros viram fios quando a perna estica
-            q=C[I]; longe=(np.ptp(np.floor(q[...,0]*4),axis=1)>0)&(q[...,1].max(1)>0.3)&(np.ptp(V[I],axis=1).max(1)>0.004); I=I[~longe]
+        if nome in ('sapo','onca','aranha'): # dedos colados uns nos outros viram fios quando a perna estica
+            q=C[I]; longe=(np.ptp(np.floor(q[...,0]*4),axis=1)>0)&(q[...,1].max(1)>0.3)&(np.ptp(V[I],axis=1).max(1)>(0.004 if nome=='sapo' else 0.0)); I=I[~longe]
         pz=zf+comp*cab; C[:,3]=(1-S(pz-comp*0.05,pz+comp*0.06,z))*(1-g); py=float(np.median(y[(np.abs(z-pz)<comp*0.05)&(y>barriga)]))
         ty=float(np.median(y[np.abs(z-zc)<comp*0.03])) if zt-zc>comp*0.04 else h*0.7
         info.update(quadril=[round(quadril,4),round(fz,4),round(tz,4)],rabo=[round(ty,4),round(float(zc),4)],pescoco=[round(py,4),round(float(pz),4)],barriga=round(barriga,4))

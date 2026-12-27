@@ -55,9 +55,12 @@ O jogo é só para PC, mas usa o renderizador `mobile` do Godot de propósito: n
 - Rio: `shaders/water.gdshader`. A profundidade vem de um mapa montado em `_bed_map()`, não da tela, e o reflexo é desenhado, para não pesar
 - Retratos da equipe: `art/retratos.webp`, gerados no Muse a partir das fichas
 - Chão: `shaders/ground.gdshader`; casca: `bark.gdshader`; folhagem com foto: `foliage.gdshader`; sombra sob os pés: `contact.gdshader`
+- Tipos de mata: `temas/comum/matas.gd` diz o que há em cada um (terra firme, várzea, igapó, tabocal, garimpo, cocais, galeria, escudo, praia): árvores grandes, sumaúmas, troncos finos, moitas, mudas, palmeirinhas, cipós, palha, capim, cor da terra e da água. A fase escolhe com `mata` e pode trocar a água com `water`. O que cada mata é de verdade está em `../referencia/floresta/`. Confira com `res://tests/mata.tscn -- 1 13` (com `partes`, quanto custa cada camada)
+- Plantas montadas em código, em `scripts/flora.gd`: linheira (`_pole_crown`), sumaúma com raiz em tábua (`_giant_crown`, `_buttresses`), açaí, babaçu, moita (`_shrub`), muda (`_sapling`) e cipó (`_liana`). Mato colado na câmera se desfaz, para não tapar a vista (`perto`, em `foliage.gdshader`)
+- Água: branca, preta, clara ou de garimpo (`AGUAS`, em `matas.gd`)
 - Árvores: `scripts/forest.gd` desenha em três níveis. Até `NEAR` (17 m), o modelo com galhos; até `FAR` (46 m), uma versão leve; daí em diante, uma imagem escolhida entre 8 lados. O que está fora da visão só faz sombra
 - Para mudar ou acrescentar uma árvore: ponha o GLB em `../originais/arvores/`, inclua a linha em `models/fontes/arvores/gerar.sh` e rode-o (cria malhas e texturas), acrescente a espécie em `temas/comum/arvores.gd` e a parte dela no `tema.gd`, e gere a imagem de longe com `res://models/fontes/arvores/imagens.tscn`. Confira com `res://tests/arvores.tscn`
-- A chave `trees` do tema é a porcentagem de cada espécie. O pinheiro só nasce na Serra Catarinense, porque não combina com mata tropical
+- A chave `trees` do tema é a porcentagem de cada espécie.; a da mata e a da fase (`mix`) multiplicam por cima
 - Chão: folhiço e musgo, terra batida nos rastros, rocha onde a rampa passa de uns 40% e cascalho nas estradas. A máscara que `_ground()` monta diz ao shader onde fica cada coisa (R rastro, G meio do rastro, B estrada, A rocha), e o capim não nasce na rocha. Manchas de 200 m (`n0`) impedem que o chão se repita visto do alto
 - Mapa comprido (`temas/comum/tracados/estrada.gd`): 200 por 1.060 m, com 1 km de estrada de terra entre morros de até 12 m (`_swell()`), rochedos nas encostas (`_boulders()`) e a clareira da chegada 800 m ao sul do rastro. Cabe no mesmo orçamento porque tudo é local: as árvores ficam em blocos de 24 m (`Forest._cells`) e só as de perto são conferidas a cada quadro, o mato troca de malha em volta de quem olha (`Flora._lod_at`), e relevo e máscara são calculados em várias linhas ao mesmo tempo. Carga: 4 s, contra 1,5 s do mapa original
 - Terrain3D (addon de terreno, medido em 2026-12-27 com `res://tests/terreno3d.tscn`, em 1 km² só de chão): com o shader dele, 15 a 23 ms na UHD 770, contra 5 a 8 ms do nosso; com o shader leve dele, 9 a 12 ms; com a malha dele e a nossa pintura, o mesmo que o nosso. Não entrou no jogo. O teste só mede o Terrain3D com o addon em `addons/terrain_3d`
@@ -67,9 +70,9 @@ O jogo é só para PC, mas usa o renderizador `mobile` do Godot de propósito: n
 
 ## Animais
 
-63 bichos de 16 espécies vivem no mapa e reagem a gente: aves levantam voo quando alguém chega perto, da equipe ou inimigo, então um bando no ar entrega movimento. Depois de um tiro a mata se cala por alguns segundos.
+85 bichos de 20 espécies vivem no mapa e reagem a gente: aves levantam voo quando alguém chega perto, da equipe ou inimigo, então um bando no ar entrega movimento. Depois de um tiro a mata se cala por alguns segundos.
 
-- `scripts/fauna.gd`: onde os bichos podem pousar e andar. Quantos são e onde vivem está na chave `fauna` do tema
+- `scripts/fauna.gd`: onde os bichos podem pousar e andar. Quantos são e onde vivem está na chave `fauna` do tema. Queixada, macaco-aranha, veado-mateiro e onça-pintada (dezembro de 2026) usam a voz de outro bicho em outro tom (`voice`)
 - `scripts/bicho.gd`: comportamento e voz de cada espécie (tabela `SPECIES`: `fear` é a distância do susto, `call` o intervalo entre as chamadas)
 - `shaders/bicho.gdshader`: anda, galopa, salta, cava e bate asas, sem esqueleto. As partes vêm marcadas na cor dos vértices
 - Modelos: imagens feitas no Muse a partir das fichas em `../originais/fauna/`, modelos no Meshy. `models/fontes/fauna/bichos.py` os prepara (tamanho, frente, patas, cauda, asas)
@@ -100,14 +103,17 @@ Com o executável de console do Godot, nesta pasta. Acrescente `--audio-driver D
 - Troca de armas, quadro a quadro: `--path . res://tests/saque.tscn -- lider batedora pesado` (com `parado`, sem mirar; com `posturas`, a outra arma no corpo correndo, agachado e caído). O gesto, a bandoleira e o coldre estão em `scripts/carry.gd`
 - Regras em três partes, para rodar ao mesmo tempo: `res://tests/playtest.tscn -- corpos`, `-- jogo` e `-- quebra` (sem nada, todas). O robô joga qualquer missão com `-- bot 1 missao=3 nivel=2`
 - Base e mapa: `--path . res://tests/base.tscn`. Missões: `--path . res://tests/missoes.tscn -- 2` (fotos, caminhos, objetivo e FPS da segunda)
-- Temas: `--headless --path . res://tests/temas.tscn` confere os arquivos de todos os temas e fases; com janela, fotografa cada tema. `missoes` e `playtest -- bot` aceitam `tema=serra`
+- Mata: `--path . res://tests/mata.tscn -- 1 13` fotografa seis lugares de cada fase e mede a placa (com `partes`, o que cada camada custa)
+- Bases: `--headless --fixed-fps 60 --path . res://tests/bases.tscn` monta as nove, muda de estado e parte para uma fase de outro; com janela, salva `shots/bases.jpg`
+- Temas: `--headless --path . res://tests/temas.tscn` confere os arquivos de todos os temas e fases; com janela, fotografa o tema
 - Retrato: `--headless --path . res://tests/retrato.tscn -- pasta` grava em texto tudo que cada mundo monta. Grave antes e depois de mexer na estrutura e compare as pastas: iguais, nada mudou no jogo
 - Motos, quadriciclos e voos: `--headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- guiar`, `-- voo`, `-- pular`, `-- resgate` e `-- patio` testam as regras. Com janela, `-- montar` mostra o gesto de subir e descer quadro a quadro; `-- fotos` mostra todos de perto; `-- cabine`, os bancos do helicóptero; `-- embarque 0`, entrar e sair pela porta quadro a quadro; `-- corda 4`, a chegada e a descida por corda na missão 4; `-- viagem 3`, da base ao mapa; `-- volta`, a equipe descendo na base; `-- cena 2`, os voos da missão 2; `-- estrada 3`, a direção na missão 3 e o tempo por quadro
 - Embarque vindo de doze direções: `-- cerco`, no mesmo teste
-- Reforços dirigindo: `-- comboio 1` (com `tema=serra`, outro tema), no mesmo teste; com janela, salva `shots/comboio_<tema>_1.jpg`
+- Reforços dirigindo: `-- comboio 1`, no mesmo teste; com janela, salva `shots/comboio_<tema>_1.jpg`
 - Jipe: `-- jipe`, no mesmo teste, leva a equipe inteira até a ponte; `-- montar jipe_militar` mostra o gesto
-- Mapa da missão: `--path . res://tests/mapa.tscn -- 3` (com `tema=serra`, outro tema)
-- Mapa comprido: `--headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- comprido 2` confere a estrada (livre de árvores, rampa, comprimento) e leva o jipe por ela inteira. Com janela, mede o quadro na viagem e salva `shots/comprido_<tema>_2.jpg` e `_relevo.jpg`; com `relevo` no fim, só as fotos do relevo; com `tema=serra`, outro tema
+- Mapa da missão: `--path . res://tests/mapa.tscn -- 3`
+- Mapa comprido: `--headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- comprido 2` confere a estrada (livre de árvores, rampa, comprimento) e leva o jipe por ela inteira. Com janela, mede o quadro na viagem e salva `shots/comprido_<tema>_2.jpg` e `_relevo.jpg`; com `relevo` no fim, só as fotos do relevo
+- Malha de navegação: aguenta 65 mil vértices. No mapa comprido, tronco fino a mais de 7 m da estrada fica fora dela (`off_nav`, em `Flora._trees`); `perfil` diz quantos há
 - Tempo de montagem de cada etapa do mapa: `--headless --path . res://tests/perfil.tscn -- 2` (com `tracado=estrada`, qualquer fase no mapa comprido)
 - Pesquisador amarrado e solto: `--path . res://tests/refem.tscn`
 - FPS com todos os inimigos de uma missão: `--path . res://tests/fps.tscn -- cheia normal 3` (sem `normal`, no Veterano; `partes` mostra o que pesa)
@@ -130,28 +136,57 @@ Com o executável de console do Godot, nesta pasta. Acrescente `--audio-driver D
 
 ## Base e missões
 
-Há dois temas: **Amazônia** (Base Harpia, 9 fases) e **Serra Catarinense** (Base Araucária, 4 fases, com geada e neve). A e D trocam de tema na tela de título ou na pausa da base; a escolha fica guardada, e cada fase tem o seu tempo.
+O jogo se passa inteiro na Amazônia: nove bases, uma por estado, e 39 fases. Cada fase parte da base do seu estado (chave `base`), e cada base tem hora, mata, capitão e nome próprios (`bases`, em `temas/amazonia/tema.gd`). No mapa, A e D trocam de missão, Q e E trocam de estado, e um clique em qualquer alfinete também. Escolher uma missão de outro estado leva a equipe para a base de lá, e o helicóptero já liga. No título e na pausa da base, A e D trocam de base. A escolha e o tempo de cada fase ficam guardados.
+
+Os lugares das bases e das fases 16 a 39 foram conferidos em dezembro de 2026 contra as camadas de terras indígenas e de unidades de conservação do INPE (TerraBrasilis), com folga de uns 6 km. O teste `temas` cobra ao menos 54 pontos entre dois alfinetes.
 
 O jogo começa na base (`scripts/base.gd`). Na mesa do mapa ou no helicóptero, E abre o mapa da região (`scripts/chart.gd`, com rios e fronteiras em longitude e latitude aproximadas). A bancada abre o arsenal e o portão leva ao campo de tiro. Há alojamento, enfermaria, refeitório, depósito e oficina, em que se entra. A bandeira (4,5 por 3,15 m, mastro de 12 m) é desenhada por `models/fontes/cenario/bandeira.py` nas proporções da Lei 5.700; o pano e o vento estão em `shaders/bandeira.gdshader`. `res://tests/base.tscn -- bandeira` a fotografa de perto.
 
 Cada fase é um arquivo em `temas/<tema>/fases/`: lugar, traçado, semente do terreno, clima, objetivo, inimigos, barracas e objetos do acampamento. Para criar outra, copie um e mude os valores ([guia](temas/LEIA-ME.md)). Tempo e dificuldade de cada uma ficam em `user://progresso.cfg`.
 
-1. Alto Rio Negro, neblina: copiar os dados
-2. Médio Tapajós, sol: queimar três depósitos de combustível, com carga ou a tiros
-3. Vale do Javari, noite: soltar o pesquisador, amarrado em uma cadeira (`scripts/hostage.gd`), e levá-lo até a clareira
-4. Rio Madeira, chuva: neutralizar o chefe
-5. Rio Branco, sol: marcar três cargas de contrabando, duas delas fora do acampamento (`World.CARGOES`)
-6. Médio Juruá, neblina: recuperar três lotes de amostras
-7. Trombetas, chuva: ocupar o posto e resistir a três ondas (`Game._defend`, `World.send_wave`)
-8. Alto Juruena, tempestade à noite: dados, combustível e chefe, em ordem (`goal` com mais de um item)
-9. Tumucumaque, fim de tarde: queimar o combustível dos aviões e copiar o plano de voo, no traçado `encosta`
+| Base | Nº | Fase | Mata | Quando | Objetivo |
+|---|---|---|---|---|---|
+| Base Harpia, AM | 1 | Eco no Rio Negro | igapo | amanhecer com neblina | Copiar os dados da tenda de comando |
+|  | 3 | Noite no Javari | terra firme | noite de lua | Libertar o pesquisador e levá-lo até a extração |
+|  | 4 | Tempestade no Madeira | varzea | tarde de chuva | Neutralizar o chefe da madeireira |
+|  | 6 | Laboratório no Juruá | tabocal | madrugada com neblina | Recuperar três lotes de amostras roubadas |
+|  | 10 | O Caderno de Maués | garimpo | manhã, rio amarelo | Copiar o livro da cantina e tirar Elias de lá |
+|  | 11 | Arroto no Madeira | varzea | tarde de chuva | Queimar o diesel que alimenta as dragas |
+|  | 15 | O Estrado | varzea | inverno, mata alagada | Copiar o caderno do estrado |
+| Base Arara, PA | 2 | Garimpo em Chamas | garimpo | meio-dia, sol forte | Destruir os três depósitos de combustível |
+|  | 7 | Cerco no Trombetas | escudo | fim de tarde, chuva | Chegar ao posto e resistir a três ondas |
+|  | 9 | Pista Fantasma | escudo | fim de tarde | Queimar o combustível dos aviões e copiar o plano de voo |
+|  | 12 | O Barranco | garimpo | meio-dia, sol a pino | Neutralizar o dono do barranco |
+| Base Envira, AC | 13 | O Canal Seco | tabocal | verão, água na canela | Marcar os fardos no igarapé seco |
+|  | 16 | O Tabocal | tabocal | tempo de chuva | Copiar o caderno de quem tira a madeira |
+|  | 17 | A Praia do Purus | praia | verão, noite de lua | Tirar Nilo do acampamento da praia |
+|  | 18 | O Ramal | terra firme | fim de tarde | Neutralizar o chefe do ramal |
+| Base Mutum, RO | 14 | Verão no Jamari | praia | verão, rio no osso | Queimar o diesel deixado na areia |
+|  | 19 | O Machado no Osso | escudo | verão, rio baixo | Recuperar três lotes de amostras roubadas |
+|  | 20 | O Furo | varzea | inverno, noite de temporal | Copiar o caderno do estrado |
+|  | 21 | O Ramal do Mutum | galeria | tarde de chuva | Neutralizar o chefe da serraria clandestina |
+| Base Jacamim, RR | 5 | Rota do Contrabando | galeria | manhã de sol | Marcar três cargas para apreensão |
+|  | 22 | Igapó do Anauá | igapo | manhã de névoa | Copiar o caderno do igapó |
+|  | 23 | Mata de Galeria | galeria | verão, sol forte | Queimar o diesel escondido na galeria |
+|  | 24 | Noite no Caroebe | terra firme | noite fechada | Tirar Dora do acampamento |
+| Base Anhuma, MT | 8 | Operação Harpia | terra firme | noite de tempestade | Copiar os dados, queimar o combustível e neutralizar o chefe |
+|  | 25 | Praia do Teles Pires | praia | verão, sol forte | Marcar três fardos na praia |
+|  | 26 | Cerco no Aripuanã | escudo | tarde de chuva | Ocupar o posto e resistir a três ondas |
+|  | 27 | O Córrego | terra firme | madrugada com neblina | Recuperar três lotes de amostras roubadas |
+| Base Ararajuba, AP | 28 | Igarapé do Jari | escudo | manhã de névoa | Copiar o caderno da balsa |
+|  | 29 | Barranco do Araguari | escudo | tempo de chuva | Queimar o diesel do barranco |
+|  | 30 | Cheia da Foz | varzea | inverno, noite de temporal | Tirar Caetano do estrado |
+|  | 31 | A Moita | escudo | fim de tarde | Recuperar três lotes de amostras roubadas |
+| Base Babaçu, MA | 32 | O Babaçu | cocais | manhã de sol | Marcar três fardos no palmeiral |
+|  | 33 | O Pindaré | cocais | primeira chuva, rio baixo | Queimar o diesel deixado na margem |
+|  | 34 | O Ramal dos Cocais | cocais | fim de tarde | Neutralizar o chefe do ramal |
+|  | 35 | Noite nos Cocais | cocais | noite de lua | Copiar o caderno das cargas |
+| Base Curió, TO | 36 | Igarapé do Bico | varzea | inverno, noite de temporal | Copiar o caderno do estrado |
+|  | 37 | Praia do Tocantins | praia | verão, sol forte | Marcar três fardos na praia |
+|  | 38 | A Galeria | galeria | madrugada com neblina | Recuperar três lotes de amostras roubadas |
+|  | 39 | O Ramal do Bico | galeria | noite de lua | Tirar Luzia do acampamento |
 
-Serra Catarinense:
-
-1. São Joaquim, geada: copiar os registros da quadrilha
-2. Alto Uruguai, neblina: marcar três cargas na fronteira (`encosta`)
-3. Cambará do Sul, neve: libertar o guarda-parque (`encosta`, espelhado)
-4. Campos de Lages, noite de neve: queimar o combustível e neutralizar o dono da serraria
+O número é o do arquivo, e o que os testes pedem. Objetivos com regra própria: `scripts/hostage.gd` (refém), `World.CARGOES` (cargas), `Game._defend` e `World.send_wave` (defesa); `goal` com mais de um item é cumprido em ordem.
 
 **Dificuldade** (`Missions.LEVELS`): Fácil, Normal, Difícil e Veterano mudam quantos inimigos há, quanto machucam, quanto enxergam e quantos vêm no alarme. Escolhe-se no mapa, com W e S ou clicando.
 

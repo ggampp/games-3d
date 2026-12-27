@@ -788,7 +788,7 @@ func _bot_run() -> void:
 	# uma partida por processo: passe "bot 1", "bot 2"... e rode em paralelo
 	var won := 0
 	var args := Array(OS.get_cmdline_user_args())
-	for a: String in args.duplicate(): # "bot 1 tema=serra missao=3 nivel=2"
+	for a: String in args.duplicate(): # "bot 1 missao=3 nivel=2"
 		if a.begins_with("nivel="):
 			Missions.hard = int(a.trim_prefix("nivel="))
 			Missions.save()
@@ -896,6 +896,7 @@ func _bot() -> void:
 	var at := 0
 	var last_log := 0.0
 	var seen := "ninguém"
+	var jam := 0
 	var limit := 420.0
 	if World.ROADS: # mapa comprido: primeiro a estrada, de jipe
 		await _bot_drive()
@@ -983,6 +984,10 @@ func _bot() -> void:
 			Game.camera.yaw = atan2(-dir.x, -dir.z)
 			Game.camera.pitch = -0.08
 			Input.action_press("forward")
+			jam = jam + 1 if p.velocity.length() < 0.4 else maxi(0, jam - 2)
+			if jam > 60: # preso atrás de algo que a malha não conhece, como uma moto largada na trilha: contorna
+				Input.action_press("right" if (jam / 90) % 2 == 0 else "left")
+				Game.camera.yaw += 0.9 if (jam / 90) % 2 == 1 else -0.9
 	for a in ["forward", "left", "right", "fire", "aim", "interact"]:
 		Input.action_release(a)
 

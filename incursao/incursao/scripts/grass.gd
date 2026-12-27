@@ -35,6 +35,7 @@ func setup(mask: Texture2D, noise: Texture2D, land: Rect2) -> void:
 		if Relief.grid:
 			m.set_shader_parameter("relevo", relief)
 		m.set_shader_parameter("tile", l[0])
+		m.set_shader_parameter("cobre", Terrain.mata.grass)
 		var hue: Dictionary = Themes.now.grass
 		for k: Array in [["baixo", hue.low], ["alto", hue.high], ["seco", hue.dry], ["altura", hue.tall]]:
 			m.set_shader_parameter(k[0], k[1])

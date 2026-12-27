@@ -1,12 +1,15 @@
 shader_type spatial;
 render_mode ambient_light_disabled, cull_disabled;
 #include "res://shaders/ambiente.gdshaderinc"
-// Rio barrento. A profundidade vem do mapa `leito` (R = metros / 2, G = perto de pedra ou estaca),
+// Rio: branco, preto, claro ou de garimpo (temas/comum/matas.gd). A profundidade vem do mapa `leito` (R = metros / 2, G = perto de pedra ou estaca),
 // não da tela: na placa integrada, ler profundidade e cena custaria uma cópia da imagem por quadro.
 // O reflexo é desenhado: copas escuras embaixo e céu claro no alto, partidos pelas ondas.
 uniform sampler2D leito : filter_linear, repeat_disable, hint_default_black;
 uniform sampler2D ondas : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform vec3 raso = vec3(0.075, 0.055, 0.026); // cor da água na beira e no meio
+uniform vec3 fundo = vec3(0.020, 0.021, 0.011);
+uniform float turva = 4.2; // quanto ela esconde o leito
 uniform vec4 area = vec4(-90.0, 3.0, 180.0, 14.0); // canto e tamanho do mapa, em x e z
 varying vec3 wpos;
 
@@ -34,9 +37,9 @@ void fragment() {
 	float open = smoothstep(0.30, 0.75, r.y + (crown - 0.5) * 0.9);
 	vec3 sky = mix(vec3(0.045, 0.062, 0.030), vec3(0.62, 0.68, 0.64), open);
 
-	vec3 silt = mix(vec3(0.075, 0.055, 0.026), vec3(0.020, 0.021, 0.011), smoothstep(0.1, 0.9, depth));
+	vec3 silt = mix(raso, fundo, smoothstep(0.1, 0.9, depth));
 	silt *= 0.85 + 0.4 * slow;
-	float body = 1.0 - exp(-max(depth, 0.0) * 4.2); // quanto a água esconde o fundo
+	float body = 1.0 - exp(-max(depth, 0.0) * turva); // quanto a água esconde o fundo
 	// espuma fina: risco na beira e esteira atrás das pedras, sempre rasgada
 	float torn = texture(noise_tex, wpos.xz * vec2(0.55, 1.3) - vec2(t * 2.4, 0.0)).r;
 	float lace = texture(noise_tex, wpos.xz * vec2(1.7, 2.3) - vec2(t * 3.5, 0.3)).r;

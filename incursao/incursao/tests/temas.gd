@@ -1,14 +1,14 @@
 extends Node
 ## Confere cada tema de res://temas/: chaves obrigatórias, nomes que existem, fases completas e mapa.
-## Diz o que falta e onde. godot --headless --path . res://tests/temas.tscn [-- serra]
+## Diz o que falta e onde. godot --headless --path . res://tests/temas.tscn [-- amazonia]
 ## Com janela, salva também res://shots/tema_<id>.png: título, mapa, base e a primeira fase.
-## `-- capa serra 3` refaz a imagem de título do tema com a equipe na fase 3.
+## `-- capa amazonia 3` refaz a imagem de título do tema com a equipe na fase 3.
 
-const NEED := ["name", "tagline", "base", "trees", "camp_trees", "trail_tree"]
-const BASE_NEED := ["name", "at", "clima", "captain", "medic"]
+const NEED := ["name", "tagline", "bases", "trees", "camp_trees", "trail_tree"]
+const BASE_NEED := ["id", "name", "state", "region", "at", "clima", "mata", "captain", "medic"]
 const MAP_NEED := ["west", "north", "scale", "grid", "rivers", "coast", "border", "country", "sea", "states", "towns", "lands", "foreign"]
 const PHASE_NEED := ["id", "name", "place", "at", "goal", "clima", "when", "level", "foes", "seed", "task", "brief"]
-const PHASE_MAY := ["tents", "tag", "gear", "rides", "lay", "mix", "posts", "waves", "say", "hostage", "boss", "tracado", "acampamento", "convoy"]
+const PHASE_MAY := ["tents", "tag", "gear", "rides", "lay", "mix", "posts", "waves", "say", "hostage", "boss", "tracado", "acampamento", "convoy", "base", "mata", "water"]
 const PLOT_NEED := ["start", "camp", "extraction", "bridge", "rope", "camp_id", "turn", "trails", "parked", "cargoes", "ammo", "sandbags", "routes", "extra", "thin", "elite", "defense", "hiding", "backup", "gates"]
 
 var fails := 0
@@ -24,7 +24,7 @@ func _ready() -> void:
 		_theme(t, ids)
 	_choice()
 	DirAccess.remove_absolute(Missions.file)
-	if only.size() > 1 and only[0] == "capa": # -- capa serra 3: fotografa a equipe na fase 3 para a tela de título
+	if only.size() > 1 and only[0] == "capa": # -- capa amazonia 3: fotografa a equipe na fase 3 para a tela de título
 		await _cover(only[1], int(only[2]) - 1 if only.size() > 2 else 0)
 	elif DisplayServer.get_name() != "headless":
 		for t: String in Themes.all():
@@ -44,7 +44,22 @@ func _theme(t: String, ids: Dictionary) -> void:
 	Themes.use(t)
 	var raw: Dictionary = Themes.sheet(Themes.FOLDER + t + "/tema.gd", "TEMA")
 	var norm: Dictionary = Themes.sheet(Themes.COMMON + "padrao.gd", "PADRAO")
-	check(t + ": chaves obrigatórias", NEED.filter(func(k: String) -> bool: return not raw.has(k)) + BASE_NEED.filter(func(k: String) -> bool: return not raw.base.has(k)))
+	check(t + ": chaves obrigatórias", NEED.filter(func(k: String) -> bool: return not raw.has(k)))
+	var kinds: Dictionary = Themes.sheet(Themes.COMMON + "matas.gd", "MATAS")
+	var posts: Array = raw.bases.map(func(b: Dictionary) -> String: return b.id)
+	for b: Dictionary in raw.bases:
+		var lack: Array = BASE_NEED.filter(func(k: String) -> bool: return not b.has(k))
+		if posts.count(b.id) > 1:
+			lack.append("id repetido")
+		if not World.CLIMAS.has(b.clima) or not kinds.has(b.mata):
+			lack.append("clima ou mata que não existe")
+		check("%s: base %s, com %d fases" % [t, b.name, Missions.of_base(b.id).size()], lack + (["menos de quatro fases"] if Missions.of_base(b.id).size() < 4 else []))
+	var waters: Dictionary = Themes.sheet(Themes.COMMON + "matas.gd", "AGUAS")
+	for k: String in kinds:
+		var full := Themes.join(kinds.terra_firme, kinds[k])
+		var odd: Array = kinds[k].keys().filter(func(x: String) -> bool: return not kinds.terra_firme.has(x)) + (full.poles.keys() + full.mix.keys()).filter(func(x: String) -> bool: return not World.TREES.has(x))
+		if odd or not waters.has(full.water):
+			check("mata " + k, odd + [full.water])
 	check(t + ": nenhuma chave desconhecida", raw.keys().filter(func(k: String) -> bool: return k not in NEED and not norm.has(k)))
 	check(t + ": espécies de árvore existem", (raw.trees.keys() + Themes.now.camp_trees + [Themes.now.trail_tree]).filter(func(k: String) -> bool: return not World.TREES.has(k)))
 	check(t + ": corpos existem", (Themes.now.foes + Themes.now.elite + Themes.now.staff.values() + [Themes.now.boss.look, Themes.now.hostage.look] + Themes.now.squad.values().map(func(s: Dictionary) -> String: return s.get("body", "lider"))).filter(func(k: String) -> bool: return not Rig.HEIGHTS.has(k)))
@@ -57,9 +72,17 @@ func _theme(t: String, ids: Dictionary) -> void:
 		if lack:
 			check("%s: clima %s completo" % [t, c], lack)
 	check(t + ": o mapa tem tudo", MAP_NEED.filter(func(k: String) -> bool: return not Themes.now.map.has(k)))
-	var frame := Rect2(Vector2(40, 60), Chart.SIZE - Vector2(590, 130)) # a ficha cobre o lado direito
-	check(t + ": base e fases à vista no mapa", ([Missions.BASE] + Missions.LIST.map(func(m: Dictionary) -> Vector2: return m.at)).filter(func(p: Vector2) -> bool: return not frame.has_point(Chart.to_px(p))))
+	var frame := Rect2(Vector2(40, 60), Chart.SIZE - Vector2(100, 70)) # o mapa desliza para tirar o leste de baixo da ficha
+	check(t + ": base e fases à vista no mapa", (raw.bases.map(func(b: Dictionary) -> Vector2: return b.at) + Missions.LIST.map(func(m: Dictionary) -> Vector2: return m.at)).filter(func(p: Vector2) -> bool: return not frame.has_point(Chart.to_px(p))))
 	check(t + ": tem fases", Missions.LIST.size() > 0)
+	var close := []
+	for a: Dictionary in Missions.LIST:
+		for b: Dictionary in Missions.LIST:
+			if a.id < b.id and Chart.to_px(a.at).distance_to(Chart.to_px(b.at)) < 54.0:
+				close.append([a.id, b.id])
+	check(t + ": alfinetes separados o bastante para clicar", close)
+	var seeds: Array = Missions.LIST.map(func(m: Dictionary) -> int: return m.seed)
+	check(t + ": cada fase com a sua semente", seeds.filter(func(s: int) -> bool: return seeds.count(s) > 1))
 	for m: Dictionary in Missions.LIST:
 		var who := "%s/%s" % [t, m.get("id", "?")]
 		var bad: Array = PHASE_NEED.filter(func(k: String) -> bool: return not m.has(k)).map(func(k: String) -> String: return "falta " + k)
@@ -67,6 +90,10 @@ func _theme(t: String, ids: Dictionary) -> void:
 		if ids.has(m.id):
 			bad.append("id repetido")
 		ids[m.id] = true
+		if m.get("base", posts[0]) not in posts:
+			bad.append("base " + m.base)
+		if not kinds.has(m.get("mata", Themes.now.mata)) or not waters.has(m.get("water", "branca")):
+			bad.append("mata ou água que não existe")
 		if not World.CLIMAS.has(m.clima):
 			bad.append("clima " + m.clima)
 		for g: String in Missions.goals(m):
@@ -98,22 +125,23 @@ func _theme(t: String, ids: Dictionary) -> void:
 		check("fase " + who, bad)
 
 
-## Trocar de tema guarda a escolha e não apaga os tempos do outro.
+## Trocar de base (e de tema, quando há mais de um) guarda a escolha e não apaga os tempos.
 func _choice() -> void:
 	Themes.use(Themes.FIRST)
 	Missions.restore()
 	Missions.done(0, 100.0)
 	var was: String = Missions.LIST[0].id
+	Themes.move_to(Themes.now.bases[-1].id)
+	Missions.save()
 	Themes.use(Themes.all()[-1])
 	Missions.save()
-	Missions.done(0, 90.0)
 	Themes.id = ""
 	Missions.restore()
-	check("o tema escolhido fica guardado", Themes.id == Themes.all()[-1] and Missions.best.has(Missions.LIST[0].id))
+	check("a base escolhida fica guardada", Themes.id == Themes.all()[-1] and (Themes.all().size() > 1 or Themes.post == Themes.now.bases[-1]))
 	Themes.use(Themes.FIRST)
 	Missions.save()
 	Missions.restore()
-	check("os tempos do outro tema continuam lá", Missions.best.get(was, 0.0) == 100.0)
+	check("os tempos continuam lá", Missions.best.get(was, 0.0) == 100.0)
 
 
 func _photos(t: String) -> void:

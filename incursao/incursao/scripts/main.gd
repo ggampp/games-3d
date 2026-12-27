@@ -31,6 +31,10 @@ func _ready() -> void:
 		mode = "missao"
 	Game.reset()
 	Missions.restore()
+	if mode == "missao":
+		Themes.post = Themes.base_of(Missions.LIST[mission])
+	elif Themes.base_of(Missions.LIST[mission]) != Themes.post: # outra base: outras fases
+		mission = Missions.of_base(Themes.post.id)[0]
 	World.plan(Missions.LIST[mission] if mode == "missao" else {})
 	Arsenal.chosen = {}
 	if not auto: # os testes usam sempre as armas de origem
@@ -81,12 +85,16 @@ func _ready() -> void:
 	if mode == "base" and Base.returning:
 		(world as Base).come_home()
 	Base.returning = false
+	var leave_now := mode == "base" and Base.leaving # a fase escolhida parte daqui, e a equipe acabou de chegar para ela
+	Base.leaving = false
 	if mode == "missao" and air:
 		world.insertion()
 	if skip_title:
 		play()
 	else:
 		get_tree().paused = true
+	if leave_now:
+		launch()
 
 
 func _process(delta: float) -> void:
@@ -156,7 +164,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif event.is_action_pressed("range"):
 				go("campo")
 			elif event.is_action_pressed("left") or event.is_action_pressed("right"):
-				set_theme(1 if event.is_action_pressed("right") else -1)
+				_next_place(1 if event.is_action_pressed("right") else -1)
 			elif go_:
 				play()
 		Screen.ARSENAL:
@@ -171,7 +179,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif event.is_action_pressed("range"):
 				go("campo" if mode == "base" else "base")
 			elif mode == "base" and (event.is_action_pressed("left") or event.is_action_pressed("right")):
-				set_theme(1 if event.is_action_pressed("right") else -1)
+				_next_place(1 if event.is_action_pressed("right") else -1)
 			elif event is InputEventKey and event.pressed and event.physical_keycode == KEY_F10:
 				get_tree().quit()
 		Screen.END:
@@ -244,6 +252,36 @@ func fly_map() -> void:
 	go("missao")
 
 
+## Título e pausa da base: A e D trocam de base; com mais de um tema instalado, trocam de tema.
+func _next_place(step: int) -> void:
+	if Themes.all().size() > 1:
+		set_theme(step)
+	elif Themes.now.bases.size() > 1 and screen != Screen.LOADING:
+		var title := screen == Screen.TITLE
+		pick_base(step)
+		go("base", title)
+
+
+## Próxima base do mapa, com a primeira fase dela que ainda não foi cumprida.
+func pick_base(step: int) -> void:
+	var ids: Array = Themes.now.bases.map(func(b: Dictionary) -> String: return b.id)
+	Themes.move_to(ids[posmod(ids.find(Themes.post.id) + step, ids.size())])
+	var here := Missions.of_base(Themes.post.id)
+	var left := here.filter(func(i: int) -> bool: return not Missions.best.has(Missions.LIST[i].id))
+	mission = left[0] if left else here[0]
+	Missions.save()
+	Sfx.play("click", -4.0)
+
+
+## Escolhe uma fase, e com ela a base de onde se parte.
+func pick_mission(i: int) -> void:
+	mission = i
+	if Themes.base_of(Missions.LIST[i]) != Themes.post:
+		Themes.post = Themes.base_of(Missions.LIST[i])
+		Missions.save()
+	Sfx.play("click", -4.0)
+
+
 ## Passa ao próximo tema instalado (ou ao anterior) e monta a base dele. A escolha fica guardada.
 func set_theme(step: int) -> void:
 	var all := Themes.all()
@@ -293,6 +331,9 @@ func open_field_map() -> void:
 
 func _map_input(event: InputEvent) -> void:
 	var step := int(event.is_action_pressed("right")) - int(event.is_action_pressed("left"))
+	var state := int(event.is_action_pressed("interact") or event.is_action_pressed("char_next")) - int(event.is_action_pressed("ability"))
+	if state != 0:
+		pick_base(state)
 	var tougher := int(event.is_action_pressed("forward")) - int(event.is_action_pressed("back"))
 	if tougher != 0:
 		set_level(Missions.hard + tougher)
@@ -303,12 +344,15 @@ func _map_input(event: InputEvent) -> void:
 			return
 		step = int(event.button_index == MOUSE_BUTTON_WHEEL_DOWN) - int(event.button_index == MOUSE_BUTTON_WHEEL_UP)
 	if step != 0:
-		mission = posmod(mission + step, Missions.LIST.size())
-		Sfx.play("click", -4.0)
+		var here := Missions.of_base(Themes.post.id)
+		pick_mission(here[posmod(here.find(mission) + step, here.size())])
 	elif event.is_action_pressed("confirm"):
 		launch()
 	elif event.is_action_pressed("pause"):
-		play()
+		if (Game.world as Base).here != Themes.post: # outro estado: a equipe se muda para a base dele
+			go("base")
+		else:
+			play()
 
 
 ## Dificuldade: vale para a próxima missão e fica guardada.
@@ -322,6 +366,10 @@ func set_level(to: int) -> void:
 
 
 func launch() -> void:
+	if (Game.world as Base).here != Themes.post: # a fase é de outro estado: parte-se da base de lá
+		Base.leaving = true
+		go("base")
+		return
 	Sfx.play("radio", -4.0)
 	air = true
 	play()

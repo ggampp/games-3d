@@ -24,6 +24,8 @@ var font: SystemFont
 var bold: SystemFont
 var messages: Array[Dictionary] = []
 var icons := {}
+var seen := Rect2() ## onde está o mapa das missões, enquanto se aproxima de um estado
+const SHEET := 504.0 ## largura da ficha da missão, à direita do mapa
 
 
 func _ready() -> void:
@@ -105,7 +107,7 @@ func _title() -> void:
 	_text(bold, Vector2(72, h * 0.78), Themes.now.title, 150, BONE)
 	_text(font, Vector2(80, h * 0.78 + 48), Themes.now.tagline, 23, DIM)
 	_text(bold, Vector2(80, h * 0.78 + 122), "Enter para entrar na base", 36, AMBER)
-	if Themes.all().size() > 1:
+	if Themes.all().size() > 1 or Themes.now.bases.size() > 1:
 		_theme_choice(Vector2(80, h * 0.78 + 84))
 	_text(bold, Vector2(80, h * 0.78 + 160), "B para escolher as armas      T para o campo de tiro", 24, BONE)
 	for i in HELP.size():
@@ -114,8 +116,12 @@ func _title() -> void:
 		_text(font, p + Vector2(0, 19), HELP[i][1], 18, BONE)
 
 
-## Os temas instalados, com o atual aceso.
+## Os temas instalados, com o atual aceso; com um tema só, a base em que se entra.
 func _theme_choice(at: Vector2) -> void:
+	if Themes.all().size() < 2:
+		_text(font, at, "A D  base:", 21, DIM)
+		_text(bold, at + Vector2(108, 0), "%s, %s" % [Themes.home(), Themes.post.state], 23, AMBER)
+		return
 	_text(font, at, "A D  tema:", 21, DIM)
 	at.x += 108
 	for t: String in Themes.all():
@@ -454,13 +460,30 @@ func _base() -> void:
 		_text(font, s + Vector2(-110, 28), "%s  %d m" % [i.title, roundi(far)], 18, BONE, HORIZONTAL_ALIGNMENT_CENTER, 220)
 
 
+## O mapa se aproxima do estado escolhido e desliza para nada dele ficar debaixo da ficha.
 func _map_rect() -> Rect2:
+	if main.screen == main.Screen.MAP and seen.size.x > 0.0:
+		return seen
 	var k := maxf(size.x / Chart.SIZE.x, size.y / Chart.SIZE.y)
 	return Rect2(Vector2.ZERO, Chart.SIZE * k)
 
 
+## Onde o mapa tem de estar para a base em uso e as fases dela ficarem à vista, com espaço para os nomes.
+func _map_goal() -> Rect2:
+	var k := maxf(size.x / Chart.SIZE.x, size.y / Chart.SIZE.y)
+	var box := Rect2(Chart.to_px(Themes.post.at), Vector2.ZERO)
+	for i: int in Missions.of_base(Themes.post.id):
+		box = box.expand(Chart.to_px(Missions.LIST[i].at))
+	var room := Vector2(size.x - SHEET - 260.0, size.y - 330.0)
+	var zoom := clampf(minf(room.x / maxf(box.size.x, 1.0), room.y / maxf(box.size.y, 1.0)), k, k * 2.0)
+	var at := Vector2((size.x - SHEET) * 0.5, size.y * 0.52) - box.get_center() * zoom
+	var full := Chart.SIZE * zoom
+	return Rect2(Vector2(clampf(at.x, size.x - SHEET - full.x, 0.0), clampf(at.y, size.y - full.y, 0.0)), full)
+
+
 func _map_pin(lonlat: Vector2) -> Vector2:
-	return Chart.to_px(lonlat) * _map_rect().size.x / Chart.SIZE.x
+	var r := _map_rect()
+	return r.position + Chart.to_px(lonlat) * r.size.x / Chart.SIZE.x
 
 
 func _launch_button() -> Rect2:
@@ -481,15 +504,27 @@ func map_click(at: Vector2) -> bool:
 			main.set_level(i)
 			return false
 	var best := 46.0
+	var pick := -1
 	for i in Missions.LIST.size():
 		var d := _map_pin(Missions.LIST[i].at).distance_to(at)
 		if d < best:
 			best = d
-			main.mission = i
+			pick = i
+	if pick >= 0:
+		main.pick_mission(pick)
+		return false
+	for b: Dictionary in Themes.now.bases:
+		if b != Themes.post and _map_pin(b.at).distance_to(at) < 30.0:
+			main.pick_mission(Missions.of_base(b.id)[0])
+			break
 	return false
 
 
 func _map() -> void:
+	var to := _map_goal()
+	var step := 1.0 if seen.size.x == 0.0 else 1.0 - exp(-get_process_delta_time() * 6.0)
+	seen = Rect2(seen.position.lerp(to.position, step), seen.size.lerp(to.size, step))
+	draw_rect(Rect2(Vector2.ZERO, size), Themes.now.map_colors.sea)
 	draw_texture_rect(Chart.picture(self), _map_rect(), false)
 	var shade := Color(SHADE, 0.82)
 	var none := Color(shade, 0.0)
@@ -498,8 +533,20 @@ func _map() -> void:
 	var m: Dictionary = Missions.LIST[main.mission]
 	var t := Time.get_ticks_msec() * 0.001
 	# rota do helicóptero até a missão escolhida
-	var home := _map_pin(Missions.BASE)
+	var home := _map_pin(Themes.post.at)
 	var goal := _map_pin(m.at)
+	var mine := Missions.of_base(Themes.post.id)
+	for b: Dictionary in Themes.now.bases: # as outras bases: apagadas, à espera
+		if b != Themes.post:
+			var p := _map_pin(b.at)
+			draw_circle(p, 9, Color(0.05, 0.06, 0.03, 0.8))
+			draw_colored_polygon([p + Vector2(0, -7), p + Vector2(6, 5), p + Vector2(-6, 5)], Color(BONE, 0.55))
+			_tag(p + Vector2(0, -14), b.name.trim_prefix("Base "), 15, Color(BONE, 0.55))
+	for i in Missions.LIST.size(): # as fases dos outros estados são só pontos
+		if i not in mine:
+			var p := _map_pin(Missions.LIST[i].at)
+			draw_circle(p, 6.0, Color(0.05, 0.06, 0.03, 0.8))
+			draw_circle(p, 4.0, Color(0.42, 0.56, 0.22) if Missions.best.has(Missions.LIST[i].id) else Color(0.62, 0.58, 0.46, 0.8))
 	var bow := (goal - home).orthogonal() * 0.10
 	var last := home
 	for i in 41:
@@ -513,7 +560,7 @@ func _map() -> void:
 	draw_circle(home, 11, Color(0.05, 0.06, 0.03, 0.9))
 	draw_colored_polygon([home + Vector2(0, -9), home + Vector2(8, 6), home + Vector2(-8, 6)], BONE)
 	_tag(home + Vector2(0, -20), Themes.home(), 19, BONE)
-	for i in Missions.LIST.size():
+	for i: int in mine:
 		var x: Dictionary = Missions.LIST[i]
 		var p := _map_pin(x.at)
 		var on: bool = i == main.mission
@@ -521,21 +568,26 @@ func _map() -> void:
 			draw_arc(p, 24.0 + 5.0 * sin(t * 4.0), 0, TAU, 40, Color(AMBER, 0.8), 2.5, true)
 		draw_circle(p, 16.0, Color(0.05, 0.06, 0.03, 0.92))
 		draw_circle(p, 13.0, AMBER if on else Color(0.62, 0.58, 0.46))
-		draw_string(bold, p + Vector2(-16, 8), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 32, 22, Color(0.08, 0.07, 0.03))
+		draw_string(bold, p + Vector2(-16, 8), str(mine.find(i) + 1), HORIZONTAL_ALIGNMENT_CENTER, 32, 22, Color(0.08, 0.07, 0.03))
 		_tag(p + Vector2(0, 40 if x.get("tag", 1) > 0 else -30), x.name, 21, BONE if on else DIM)
 		if Missions.best.has(x.id): # já cumprida
 			draw_circle(p + Vector2(14, -13), 9.0, Color(0.42, 0.56, 0.22))
 			draw_polyline([p + Vector2(10, -13), p + Vector2(13, -10), p + Vector2(19, -17)], BONE, 2.5, true)
 	# ficha da missão
-	var left := size.x - 504
-	draw_rect(Rect2(left, 0, 504, size.y), Color(0.035, 0.045, 0.025, 0.90))
+	var left := size.x - SHEET
+	draw_rect(Rect2(left, 0, SHEET, size.y), Color(0.035, 0.045, 0.025, 0.93))
 	draw_rect(Rect2(left, 0, 4, size.y), AMBER)
-	var at := Vector2(left + 34, 92)
+	var done := mine.filter(func(i: int) -> bool: return Missions.best.has(Missions.LIST[i].id)).size()
+	_text(bold, Vector2(left + 34, 46), Themes.post.region, 24, BONE)
+	_text(font, Vector2(left + 34, 46), "%s   %d de %d" % [Themes.home(), done, mine.size()], 18, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 434)
+	draw_rect(Rect2(left + 34, 60, 434, 1), Color(BONE, 0.2))
+	var at := Vector2(left + 34, 96)
 	_text(font, at, m.place, 21, AMBER)
 	_text(bold, at + Vector2(0, 48), m.name, 44, BONE)
 	var y := at.y + 96
-	draw_multiline_string(font, Vector2(at.x, y), m.brief, HORIZONTAL_ALIGNMENT_LEFT, 434, 22, -1, BONE)
-	y += font.get_multiline_string_size(m.brief, HORIZONTAL_ALIGNMENT_LEFT, 434, 22).y + 26
+	var px := 22 if String(m.brief).length() < 235 else 18
+	draw_multiline_string(font, Vector2(at.x, y), m.brief, HORIZONTAL_ALIGNMENT_LEFT, 434, px, -1, BONE)
+	y += font.get_multiline_string_size(m.brief, HORIZONTAL_ALIGNMENT_LEFT, 434, px).y + 26
 	var clock := "Ainda não cumprida"
 	if Missions.best.has(m.id):
 		clock = "Cumprida em %d:%02d, no %s" % [int(Missions.best[m.id]) / 60, int(Missions.best[m.id]) % 60, Missions.LEVELS[Missions.peak.get(m.id, 1)].name]
@@ -569,7 +621,7 @@ func _map() -> void:
 	var b := _launch_button()
 	draw_rect(b, AMBER)
 	draw_string(bold, b.position + Vector2(0, 41), "Partir", HORIZONTAL_ALIGNMENT_CENTER, b.size.x, 32, Color(0.08, 0.07, 0.03))
-	_text(font, Vector2(64, size.y - 30), "A D: missão     W S: dificuldade     Enter: partir     Esc: voltar à base", 20, AMBER)
+	_text(font, Vector2(64, size.y - 30), "A D: missão     Q E: estado     W S: dificuldade     Enter: partir     Esc: voltar à base", 20, AMBER)
 
 
 func _tag(at: Vector2, text: String, px: int, c: Color) -> void:
@@ -582,7 +634,7 @@ func _trip() -> void:
 	var m: Dictionary = Missions.LIST[main.mission]
 	var u: float = main.trip
 	var k := smoothstep(0.0, 1.0, u)
-	var a := Chart.to_px(Missions.BASE)
+	var a := Chart.to_px(Themes.post.at)
 	var b := Chart.to_px(m.at)
 	var bow := (b - a).orthogonal() * 0.10
 	var on := func(x: float) -> Vector2: return a.lerp(b, x) + bow * sin(x * PI)

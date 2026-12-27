@@ -4,7 +4,6 @@ extends RefCounted
 ## temas/<tema>/fases/; o que cada chave quer dizer está em temas/LEIA-ME.md.
 
 static var LIST := [] ## fichas das fases, na ordem
-static var BASE := Vector2.ZERO ## longitude e latitude da base
 static var _texts := {} ## temas/comum/objetivos.gd
 
 
@@ -25,15 +24,19 @@ static var best := {} ## id -> menor tempo, em segundos
 
 static func fill(sheets: Array) -> void:
 	LIST = sheets
-	BASE = Themes.now.base.at
 	_texts = Themes.sheet(Themes.COMMON + "objetivos.gd", "OBJETIVOS")
 
 
 static func distance(i: int) -> int:
 	var a: Vector2 = LIST[i].at * PI / 180.0
-	var b := BASE * PI / 180.0
+	var b: Vector2 = Themes.base_of(LIST[i]).at * PI / 180.0
 	var h := pow(sin((a.y - b.y) * 0.5), 2.0) + cos(a.y) * cos(b.y) * pow(sin((a.x - b.x) * 0.5), 2.0)
 	return int(roundf(12742.0 * asin(sqrt(h)) / 10.0) * 10.0)
+
+
+## As fases de uma base, na ordem do mapa: posições em LIST.
+static func of_base(base_id: String) -> Array:
+	return range(LIST.size()).filter(func(i: int) -> bool: return Themes.base_of(LIST[i]).id == base_id)
 
 
 static func level() -> Dictionary:
@@ -58,6 +61,8 @@ static func restore() -> void:
 	var ok := f.load(file) == OK
 	var t_: Variant = f.get_value("opcoes", "tema", Themes.FIRST) if ok else Themes.FIRST
 	Themes.use(t_ if t_ is String else Themes.FIRST)
+	var b_: Variant = f.get_value("opcoes", "base", "") if ok else ""
+	Themes.move_to(b_ if b_ is String else "")
 	if not ok:
 		return
 	var h: Variant = f.get_value("opcoes", "dificuldade", 1)
@@ -82,6 +87,7 @@ static func save() -> void:
 	f.load(file) # os tempos das fases dos outros temas continuam lá
 	f.set_value("opcoes", "dificuldade", hard)
 	f.set_value("opcoes", "tema", Themes.id)
+	f.set_value("opcoes", "base", Themes.post.id)
 	for k: String in best:
 		f.set_value("tempos", k, best[k])
 		f.set_value("dificuldades", k, peak.get(k, 1))

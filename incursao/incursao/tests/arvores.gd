@@ -2,7 +2,7 @@ extends Node3D
 ## Vitrine das árvores convertidas: de perto, na versão média e em imagem. Salva res://shots/arvore_<nome>.png.
 ## godot --path . res://tests/arvores.tscn [-- carvalho antigo ...]
 
-const NAMES := ["antigo", "canforeira", "carvalho", "frondosa", "realista", "sentinela", "vermelha", "pinheiro"]
+const NAMES := ["antigo", "canforeira", "carvalho", "frondosa", "realista", "sentinela"]
 
 
 func _ready() -> void:

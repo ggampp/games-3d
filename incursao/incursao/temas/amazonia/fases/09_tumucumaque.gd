@@ -1,7 +1,7 @@
 extends RefCounted
 
 const FASE := {
-	"id": "tumucumaque", "name": "Pista Fantasma", "place": "Tumucumaque, norte do Pará", "at": Vector2(-54.6, 1.35),
+	"id": "tumucumaque", "base": "arara", "mata": "escudo", "name": "Pista Fantasma", "place": "Tumucumaque, norte do Pará", "at": Vector2(-54.6, 1.35),
 	"tracado": "estrada_encosta",
 	"tents": ["tenda_lona", "barraca_domo", "barraca_pau", "barraca"], "gear": [["toldo", -13.5, 13.0, 0.3], ["carga", 15.8, -4.4, 1.2], ["caixa_metal", -14.0, 12.8, 0.9], ["beliche_velho", -17.6, -0.6, 1.5]],
 	"goal": ["combustivel", "dados"], "clima": "tarde", "when": "Fim de tarde", "level": 3, "foes": 23, "seed": 1013,

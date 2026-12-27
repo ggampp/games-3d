@@ -4,10 +4,21 @@ extends RefCounted
 const TEMA := {
 	"name": "Amazônia",
 	"tagline": "Três operadores. A maior floresta do mundo.",
-	"base": {"name": "Base Harpia", "at": Vector2(-60.35, -2.75), "clima": "tarde", "captain": "Capitão Moura", "medic": "Tenente Prado"},
+	## Uma base por estado da Amazônia Legal. Cada fase diz a sua na chave "base"; `seed` e `mata` mudam a mata em volta do pátio.
+	"bases": [
+		{"id": "harpia", "name": "Base Harpia", "state": "AM", "region": "AMAZONAS", "at": Vector2(-60.35, -2.75), "clima": "tarde", "mata": "terra_firme", "seed": 0, "captain": "Capitão Moura", "medic": "Tenente Prado"},
+		{"id": "arara", "name": "Base Arara", "state": "PA", "region": "PARÁ", "at": Vector2(-57.00, -1.30), "clima": "neblina", "mata": "escudo", "seed": 31, "captain": "Capitão Lemos", "medic": "Tenente Farias"},
+		{"id": "envira", "name": "Base Envira", "state": "AC", "region": "ACRE", "at": Vector2(-68.60, -10.15), "clima": "sol", "mata": "tabocal", "seed": 62, "captain": "Capitão Queiroz", "medic": "Tenente Braga"},
+		{"id": "mutum", "name": "Base Mutum", "state": "RO", "region": "RONDÔNIA", "at": Vector2(-62.80, -10.50), "clima": "tarde", "mata": "galeria", "seed": 93, "captain": "Capitão Vale", "medic": "Tenente Dias"},
+		{"id": "jacamim", "name": "Base Jacamim", "state": "RR", "region": "RORAIMA", "at": Vector2(-59.55, 1.80), "clima": "sol", "mata": "galeria", "seed": 124, "captain": "Capitão Reis", "medic": "Tenente Paiva"},
+		{"id": "anhuma", "name": "Base Anhuma", "state": "MT", "region": "MATO GROSSO", "at": Vector2(-57.10, -10.30), "clima": "tarde", "mata": "terra_firme", "seed": 155, "captain": "Capitão Bento", "medic": "Tenente Cruz"},
+		{"id": "ararajuba", "name": "Base Ararajuba", "state": "AP", "region": "AMAPÁ", "at": Vector2(-50.75, 1.45), "clima": "sol", "mata": "escudo", "seed": 186, "captain": "Capitão Pires", "medic": "Tenente Nunes"},
+		{"id": "babacu", "name": "Base Babaçu", "state": "MA", "region": "MARANHÃO", "at": Vector2(-45.60, -2.10), "clima": "tarde", "mata": "cocais", "seed": 217, "captain": "Capitão Serra", "medic": "Tenente Lago"},
+		{"id": "curio", "name": "Base Curió", "state": "TO", "region": "TOCANTINS", "at": Vector2(-47.95, -8.85), "clima": "neblina", "mata": "galeria", "seed": 248, "captain": "Capitão Ramos", "medic": "Tenente Melo"},
+	],
 	## Quanto há de cada espécie de temas/comum/arvores.gd, em porcentagem. As fases mudam isso com `mix`.
-	"trees": {"realista": 15.0, "canforeira": 13.0, "frondosa": 12.0, "carvalho": 12.0, "sentinela": 9.0, "antigo": 5.0, "vermelha": 2.0, "palmeira": 15.0, "embauba": 9.0, "bambu": 8.0},
-	"camp_trees": ["frondosa", "canforeira", "carvalho"], # copas largas, que se fecham por cima das barracas
+	"trees": {"realista": 20.0, "canforeira": 17.0, "frondosa": 12.0, "carvalho": 5.0, "sentinela": 8.0, "antigo": 6.0, "palmeira": 8.0, "embauba": 9.0, "bambu": 4.0},
+	"camp_trees": ["frondosa", "canforeira", "realista"], # copas largas, que se fecham por cima das barracas
 	"trail_tree": "canforeira", # no lugar das de tronco largo, à beira do rastro
 	## Animais: espécie, quantos por grupo, onde ficam os grupos (no traçado original).
 	"fauna": [
@@ -27,5 +38,9 @@ const TEMA := {
 		["prego", 3, [Vector2(-14, 46)]],
 		["cheiro", 5, [Vector2(20, 26)]],
 		["bugio", 2, [Vector2(-32, 34)]],
+		["queixada", 6, [Vector2(-30, 56), Vector2(32, 38)]],
+		["aranha", 3, [Vector2(14, 72), Vector2(-18, 30)]],
+		["veado", 1, [Vector2(22, 80), Vector2(-26, 6), Vector2(34, -36)]],
+		["onca", 1, [Vector2(-40, 74)]],
 	],
 }
