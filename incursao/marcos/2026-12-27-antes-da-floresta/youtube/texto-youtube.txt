@@ -1,0 +1,37 @@
+TÍTULO
+INCURSÃO: 3 operadores contra o crime na Amazônia | Gameplay do meu jogo em Godot
+
+DESCRIÇÃO
+Três operadores, nove missões e a maior floresta do mundo. Este é o INCURSÃO, meu jogo de ação tática em terceira pessoa ambientado na Amazônia, ainda em desenvolvimento.
+
+Neste vídeo, a equipe desce de helicóptero no Alto Rio Negro, invade um posto clandestino e foge com os dados. Depois, um passeio pelas outras missões: sol, neblina, chuva, noite e tempestade.
+
+Este vídeo é um marco: mostra o jogo como ele está hoje, antes de uma grande reforma da floresta. O próximo vai mostrar a diferença.
+
+O que já dá para fazer:
+• Trocar entre três personagens: Batedora, Líder e Pesado, cada um com sua habilidade
+• Chegar de helicóptero e descer por corda
+• Dirigir jipe, quadriciclo e moto
+• Quebrar caixas, troncos, barricadas e móveis em pedaços
+• Encontrar 16 espécies de animais, que fogem quando alguém se aproxima
+
+O que você mudaria primeiro na floresta? Conte nos comentários.
+
+CAPÍTULOS
+0:00 Base Harpia
+0:21 Eco no Rio Negro
+3:06 Garimpo em Chamas (Tapajós)
+3:31 Noite no Javari
+4:05 Tempestade no Madeira
+4:43 Rota do Contrabando (Rio Branco)
+5:05 Laboratório no Juruá
+5:37 Cerco no Trombetas
+6:13 Operação Harpia (Juruena)
+6:41 Pista Fantasma (Tumucumaque)
+
+Feito em Godot 4.7. Gravado em 1080p a 60 quadros, com o som do próprio jogo. As partidas são jogadas pelo robô de testes do jogo. Lugares, missões e personagens são fictícios ou usados de forma fictícia.
+
+#gamedev #godot #jogobrasileiro
+
+TAGS
+incursão, jogo brasileiro, jogo na amazônia, gamedev brasil, godot, godot 4, jogo indie, indie game, jogo de tiro, terceira pessoa, jogo tático, amazônia, floresta amazônica, gameplay, desenvolvimento de jogos, devlog, tactical shooter, amazon jungle game
