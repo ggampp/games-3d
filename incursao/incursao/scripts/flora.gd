@@ -926,8 +926,45 @@ func _undergrowth() -> void:
 		for i in list.size():
 			var k := list[i].basis.y.length()
 			breaks.add_plant(refs[i][0], refs[i][1], list[i].origin, k * float(s[8]), k * float(s[9]))
+	if ROADS:
+		_verge(sets)
 	_palm_litter()
 	_vines()
+
+
+## O mato que toma a trilha dos veículos: fecha as beiras, cresce no lombo entre as rodas e, aqui e ali,
+## uma muda alta no meio do caminho. Tudo deita quando um carro passa (Breakables.run_over).
+func _verge(sets: Array) -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 19 + _seed()
+	var lists := {0: [], 2: [], 3: []} # samambaia, moita e muda, os mesmos desenhos do resto da mata
+	var put := func(which: int, i: int, off: float, k: float) -> void:
+		var d := (Road.line[mini(i + 1, Road.line.size() - 1)] - Road.line[maxi(i - 1, 0)]).normalized()
+		var p := Road.line[i] + Vector2(-d.y, d.x) * off
+		if p.distance_to(Vector2(START.x, START.z)) > START_R + 1.0:
+			lists[which].append(_yaw_xf(Vector3(p.x, Ragdoll.ground(Vector3(p.x, 0, p.y)) - 0.03, p.y), Vector3(k, k, k)))
+	var tall := 30
+	for i in range(8, Road.line.size() - 8):
+		for side: float in [-1.0, 1.0]:
+			var thick := 0.5 + 0.5 * _hill.get_noise_2d(Road.line[i].x * 2.0 + side * 60.0, Road.line[i].y * 2.0) * 2.0 # ora fecha, ora abre
+			if dice.randf() < 0.16 + 0.34 * thick:
+				var which: int = [0, 2, 2, 3][dice.randi() % 4]
+				put.call(which, i, side * dice.randf_range(1.35, 2.7), dice.randf_range(0.40, 0.90) * (0.75 if which == 3 else 1.0))
+		if dice.randf() < 0.13: # no lombo do meio
+			put.call([0, 2, 3][dice.randi() % 3], i, dice.randf_range(-0.22, 0.22), dice.randf_range(0.22, 0.42))
+		tall -= 1
+		if tall <= 0: # arvorezinha nova bem na passagem
+			tall = dice.randi_range(26, 70)
+			for n in dice.randi_range(1, 3):
+				put.call(3, clampi(i + n * 2, 0, Road.line.size() - 1), dice.randf_range(-0.95, 0.95), dice.randf_range(0.85, 1.35))
+	for w: int in lists:
+		var s: Array = sets[w]
+		var list: Array[Transform3D] = []
+		list.assign(lists[w])
+		var refs := _scatter(s[0], _low(_photo_leaf(s[4], s[10] * (Themes.now.plants.tone as Color), Color(0.13, 0.25, 0.07), 0.08)), list, s[5], false, s[1], "beira")
+		for i in list.size():
+			var k := list[i].basis.y.length()
+			breaks.add_plant(refs[i][0], refs[i][1], list[i].origin, k * float(s[8]), k * float(s[9]))
 
 
 ## Folha de palmeira seca caída no chão, deitada na rampa.

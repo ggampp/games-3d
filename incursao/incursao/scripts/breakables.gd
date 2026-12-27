@@ -1332,6 +1332,87 @@ func mow(from: Vector3, to: Vector3) -> void:
 				shown += 1
 
 
+## Um veículo passa por cima: a muda deita para a frente e para o lado de fora, o mato baixo dobra e volta
+## a meio caminho, e o tronco fino parte. Devolve que fração da velocidade isso custou.
+func run_over(pos: Vector3, fwd: Vector3, half: float, front: float, speed: float, heavy: bool) -> float:
+	var right := fwd.cross(Vector3.UP)
+	var nose := pos + fwd * front * 0.5
+	var lost := 0.0
+	for dz in [-1, 0, 1]:
+		for dx in [-1, 0, 1]:
+			var key := Vector2i(floori(nose.x / CELL) + dx, floori(nose.z / CELL) + dz)
+			for p: Dictionary in plants.get(key, []):
+				if p.has("bent") or p.mm == null:
+					continue
+				var d: Vector3 = p.pos - pos
+				var along := d.dot(fwd)
+				var side := d.dot(right)
+				if along < -front or along > front or absf(side) > half + 0.12:
+					continue
+				lost += _bend(p, (fwd + right * clampf(side, -0.6, 0.6) * 0.9).normalized(), speed)
+			if heavy and speed > 2.2:
+				for rec: Dictionary in _thin_trees().get(key, []):
+					if rec.broken:
+						continue
+					var d: Vector3 = rec.pos - pos
+					if d.dot(fwd) > 0.0 and d.dot(fwd) < front + 0.35 and absf(d.dot(right)) < half + 0.15:
+						hurt(rec, 99999.0, fwd, rec.pos + Vector3.UP * 0.6)
+						Sfx.play_at("muda", rec.pos, 3.0)
+						lost += 0.22
+	return minf(lost, 0.35)
+
+
+var _thin := {} ## quadrado do mapa -> troncos finos, que o jipe parte
+var _thin_of := -1
+
+
+func _thin_trees() -> Dictionary:
+	if _thin_of < 0:
+		_thin_of = recs.size()
+		for r: Dictionary in recs:
+			if r.kind == "arvore" and World.TREES[r.species].has("pole"):
+				var key := Vector2i(floori(r.pos.x / CELL), floori(r.pos.z / CELL))
+				if not _thin.has(key):
+					_thin[key] = []
+				_thin[key].append(r)
+	return _thin
+
+
+var _bending: Array[Dictionary] = []
+var flattened := 0 ## mudas deitadas por veículos, para os testes
+
+
+func _bend(p: Dictionary, to: Vector3, speed: float) -> float:
+	p.bent = true
+	var tall: float = p.h
+	var young := tall > 1.05 # muda com caule de pau: quebra e fica no chão
+	var axis := Vector3.UP.cross(to).normalized()
+	_bending.append({"p": p, "xf": (p.mm as MultiMesh).get_instance_transform(p.i), "axis": axis, "t": 0.0, "secs": clampf(0.55 - speed * 0.03, 0.16, 0.5),
+		"down": _dice.randf_range(1.42, 1.54) if young else _dice.randf_range(1.15, 1.40), "stay": 1.0 if young else _dice.randf_range(0.45, 0.75)})
+	if young:
+		flattened += 1
+		_spray(p.pos + Vector3.UP * tall * 0.5, to, Color(0.20, 0.32, 0.09), 4, 2.4, true)
+		Sfx.play_at("muda", p.pos, linear_to_db(clampf(tall / 2.6, 0.35, 1.1)))
+		return 0.014 * tall
+	Sfx.play_at("folhagem", p.pos, -10.0)
+	return 0.004
+
+
+func _process(delta: float) -> void:
+	for i in range(_bending.size() - 1, -1, -1):
+		var b := _bending[i]
+		b.t += delta
+		var u: float = b.t / b.secs
+		var turn: float = b.down * minf(1.0, u * u)
+		if u > 1.0: # bate no chão, quica um pouco e, se é mato, levanta em parte
+			var after: float = b.t - b.secs
+			turn = lerpf(b.down, b.down * b.stay, smoothstep(0.0, 1.6, after)) - 0.10 * exp(-after * 6.0) * absf(sin(after * 13.0))
+			if after > 1.7:
+				_bending.remove_at(i)
+		var xf: Transform3D = b.xf
+		(b.p.mm as MultiMesh).set_instance_transform(b.p.i, Transform3D(Basis(b.axis as Vector3, turn) * xf.basis, xf.origin))
+
+
 func _mow(p: Dictionary, bite: int, show_leaves := true) -> void:
 	p.lives -= bite
 	if show_leaves:

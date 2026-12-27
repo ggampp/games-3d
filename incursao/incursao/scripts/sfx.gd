@@ -15,6 +15,7 @@ const RECORDED := {
 	"asas": 0.0, "asas_grandes": 0.0, "folhagem": 0.0,
 	"agua": -9.0, "mergulho": -3.0, # travessia do rio
 	"moto_liga": -7.0, "moto_desliga": -9.0, "quadri_liga": -7.0, "quadri_desliga": -9.0, "derrapa": -6.0, "batida": -2.0, # os laços do motor ficam em vehicle.gd
+	"jipe_liga": -6.0, "jipe_desliga": -9.0, "suspensao": -5.0, "poca": -4.0, "muda": -4.0,
 	"heli_liga": 0.0, "heli_desliga": 0.0,
 	"corda_joga": 0.0, "corda_desce": -1.0, "corda_chega": -4.0, "corda_cai": -1.0,
 	"passo_terra": -9.0, "passo_folha": -9.0, "passo_tabua": -10.0, "passo_piso": -12.0, "corre_terra": -7.0, "corre_folha": -8.0, # um passo por arquivo

@@ -2,7 +2,8 @@ class_name Vehicle
 extends CharacterBody3D
 ## Moto, quadriciclo ou jipe. Quem o jogador controla sempre dirige; um companheiro vai na garupa (no
 ## jipe cabem todos), e outro pode vir atrás em um segundo veículo, seguindo o rastro do primeiro.
-## O corpo não toca o chão: a altura e a inclinação saem do terreno debaixo de cada roda.
+## A colisão segue o relevo; por cima dela a carroceria (`frame`) anda em molas, que é o que lhe dá peso:
+## afunda, empina ao arrancar, mergulha ao frear e joga nas curvas, e cada roda acompanha o chão sozinha.
 
 ## Medidas no espaço do modelo: frente em -Z, chão em zero. `seats` são os quadris de quem dirige
 ## e da garupa; `feet`, os tornozelos; `grip`, a manopla direita. No jipe (`car`), `feet` é o pé direito a
@@ -19,11 +20,12 @@ const SPEC := {
 		"seats": [Vector3(0, 0.95, 0.16), Vector3(0, 0.98, 0.56)], "feet": [Vector3(0.38, 0.45, -0.06), Vector3(0.40, 0.45, 0.20)], "grip": Vector3(0.38, 1.135, -0.25), "lamp": Vector3(0, 0.78, -1.02)},
 	"quadri_areia": {"name": "quadriciclo", "engine": "quadri", "top": 10.5, "accel": 5.6, "turn": 6.5, "base": 1.37, "wide": 0.50, "noise": 30.0,
 		"seats": [Vector3(0, 0.95, 0.16), Vector3(0, 0.98, 0.56)], "feet": [Vector3(0.38, 0.45, -0.06), Vector3(0.40, 0.45, 0.20)], "grip": Vector3(0.38, 1.135, -0.25), "lamp": Vector3(0, 0.78, -1.02)},
-	"jipe_militar": {"name": "jipe", "car": true, "engine": "quadri", "pitch": 0.72, "top": 15.0, "accel": 5.4, "turn": 6.2, "tight": 2.4, "base": 2.185, "wide": 0.72, "noise": 40.0, "long": 3.55, "balls": [-1.0, 1.0],
-		"seats": [Vector3(-0.42, 1.00, 0.22), Vector3(0.42, 1.00, 0.22), Vector3(-0.27, 1.10, 1.27), Vector3(0.27, 1.10, 1.27)],
+	"jipe_militar": {"name": "jipe", "car": true, "engine": "jipe", "top": 15.0, "accel": 5.4, "turn": 6.2, "tight": 2.4, "base": 2.185, "wide": 0.72, "noise": 40.0, "long": 3.55, "balls": [-1.0, 1.0],
+		"seats": [Vector3(-0.42, 1.00, 0.20), Vector3(0.42, 1.00, 0.20), Vector3(-0.24, 1.09, 1.20), Vector3(0.36, 1.09, 1.20)],
 		"feet": [Vector3(0.12, 0.73, -0.62), Vector3(0.12, 0.73, -0.62), Vector3(0.11, 0.86, -0.50), Vector3(0.11, 0.86, -0.50)],
 		"enter": [0.02, 0.02, 0.50, 0.50], "sill": [0.72, 0.92], "hold": [Vector3(0.68, 1.45, -0.42), Vector3(0.65, 1.52, 0.72)], "out": 1.10,
-		"grip": Vector3(-0.408, 1.323, -0.228), "lamp": Vector3(0, 0.95, -1.72)},
+		"grip": Vector3(-0.408, 1.323, -0.228), "lamp": Vector3(0, 0.95, -1.72),
+		"upright": Vector3(0.20, 1.50, 1.10), "deck": 0.73, "bar": Vector3(0, 1.86, 0.76), "rack": Transform3D(Basis(Vector3(1, 0, 0), Vector3(0, 0.26, 0.966), Vector3(0, -0.966, 0.26)), Vector3(0.0, 0.92, 0.36))},
 }
 const HELM := Vector3(0, 0.589, 0.808) ## eixo do volante do jipe
 const REACH := 2.6 ## de que distância se sobe
@@ -49,8 +51,16 @@ var _roll := 0.0
 var _rest := 0.0 ## tombada no descanso lateral
 var _rise := 0.0 ## velocidade vertical
 var _floor := 0.0
-var _bob := 0.0
-var _bob_v := 0.0
+var _sag := Vector3.ZERO ## molas: altura (m), arfagem e rolagem (rad) da carroceria sobre as rodas...
+var _sag_v := Vector3.ZERO ## ...e a velocidade de cada uma
+var _was_speed := 0.0
+var _push := 0.0 ## aceleração para a frente, amaciada
+var _swing := 0.0 ## aceleração para o lado, na curva
+var _was_rise := 0.0
+var _rough := 0.0 ## quanto o chão está sacudindo as rodas
+var _thud := 0.0 ## tempo até a próxima batida de mola poder soar
+var _spray := 0.0
+var _track := 0.0 ## bitola; zero nas motos
 var _rpm := 0.0
 var _loops: Array[AudioStreamPlayer3D] = []
 var _on := 0.0 ## motor: 0 desligado, 1 ligado
@@ -96,10 +106,16 @@ func setup(k: String, at: Vector3, yaw: float) -> void:
 	frame.add_child(body)
 	for w: Node in body.get_children():
 		if String(w.name).begins_with("roda"):
-			_wheels.append({"node": w, "r": (w as Node3D).position.y, "front": String(w.name).begins_with("roda_f")})
+			var c: Vector3 = (w as Node3D).position
+			_wheels.append({"node": w, "r": c.y, "front": String(w.name).begins_with("roda_f"), "at": Vector3(c.x, 0, c.z), "e": 0.0, "wet": false})
+			_track = maxf(_track, absf(c.x) * 2.0)
+	if bikes:
+		_track = 0.0
 	_helm = body.get_node_or_null("volante")
 	for m: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		m.visibility_range_end = 95.0
+	if car:
+		_backs = _seat_backs(body)
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(2.7, 4.9) if car else Vector2(1.5 if bikes else 2.0, 3.0)
 	plane.material = ShaderMaterial.new()
@@ -110,9 +126,9 @@ func setup(k: String, at: Vector3, yaw: float) -> void:
 	_spot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_spot.visibility_range_end = 40.0
 	add_child(_spot)
-	for id: String in ["lenta", "acelera"]:
+	for id: String in ["%s_lenta" % spec.engine, "%s_acelera" % spec.engine, "pneu"]:
 		var p := AudioStreamPlayer3D.new()
-		p.stream = load("res://sons/%s_%s_1.ogg" % [spec.engine, id])
+		p.stream = load("res://sons/%s_1.ogg" % id)
 		p.stream.loop = true
 		p.unit_size = 9.0
 		p.max_distance = 170.0
@@ -122,6 +138,51 @@ func setup(k: String, at: Vector3, yaw: float) -> void:
 	_yaw = yaw
 	position = at
 	_settle(true)
+
+
+var _backs: Array[MeshInstance3D] = [] ## encostos dos bancos da frente: motorista e carona
+static var _cut := {} ## as três partes da carroceria do jipe, cortada uma vez só
+
+
+## O modelo é uma peça só: separa dele os encostos da frente, para poderem sumir.
+func _seat_backs(body: Node3D) -> Array[MeshInstance3D]:
+	var whole: MeshInstance3D = body.get_node("corpo") if body.get_node_or_null("corpo") is MeshInstance3D else body.get_node("corpo").find_children("*", "MeshInstance3D", true, false)[0]
+	if not _cut.has(kind):
+		var a := whole.mesh.surface_get_arrays(0)
+		var vs: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var to := Transform3D.IDENTITY # do modelo para o carro
+		var n: Node3D = whole
+		while n != body:
+			to = n.transform * to
+			n = n.get_parent()
+		var parts := [PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
+		var box := AABB(Vector3(0.12, 0.93, 0.36), Vector3(0.56, 0.50, 0.325))
+		for i in range(0, idx.size(), 3):
+			var c := to * ((vs[idx[i]] + vs[idx[i + 1]] + vs[idx[i + 2]]) / 3.0)
+			var part := 0
+			if box.has_point(Vector3(absf(c.x), c.y, c.z)):
+				part = 1 if c.x < 0.0 else 2
+			parts[part].append_array([idx[i], idx[i + 1], idx[i + 2]])
+		var made := []
+		for p: PackedInt32Array in parts:
+			var b := a.duplicate()
+			b[Mesh.ARRAY_INDEX] = p
+			var m := ArrayMesh.new()
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b)
+			m.surface_set_material(0, whole.get_active_material(0))
+			made.append(m)
+		_cut[kind] = made
+	whole.mesh = _cut[kind][0]
+	var out: Array[MeshInstance3D] = []
+	for k in 2:
+		var n := MeshInstance3D.new()
+		n.name = "encosto_%d" % k
+		n.mesh = _cut[kind][k + 1]
+		n.visibility_range_end = 95.0
+		whole.add_child(n)
+		out.append(n)
+	return out
 
 
 # --- quem está em cima --------------------------------------------------------------
@@ -145,17 +206,30 @@ func seat_xf(i: int) -> Transform3D:
 	return frame.global_transform * Transform3D(Basis.IDENTITY, Vector3(spec.seats[i].x, 0, spec.seats[i].z))
 
 
+## Mochila grande não cabe entre o encosto e a tampa: quem a leva atrás vai de pé, seguro na barra.
+func stands(i: int) -> bool:
+	return car and i > 1 and seats[i] != null and float(Rig.PACK.get(seats[i].rig.kind, 0.0)) > 0.15
+
+
 ## Postura de cada lugar, no espaço de quem senta. Ver Rig.sit.
 func pose(i: int) -> Dictionary:
 	var hip: Vector3 = spec.seats[i]
 	var o := Vector3(hip.x, 0, hip.z)
+	if stands(i):
+		var at: Vector3 = spec.upright * Vector3(signf(hip.x), 1, 1) - o
+		var bar: Vector3 = spec.bar - o
+		return {"hip": at, "feet": [Vector3(at.x - 0.17, spec.deck, at.z - 0.10), Vector3(at.x + 0.17, spec.deck, at.z + 0.10)], "bend": 0.16, "style": "guiao", "chest": true, "standing": true,
+			"hands": [Vector3(at.x - 0.27, bar.y, bar.z), Vector3(at.x + 0.27, bar.y, bar.z)]}
 	if car:
+		if seats[i]: # com mochila, senta-se mais na ponta do banco
+			hip.z -= 0.9 * minf(0.11, float(Rig.PACK.get(seats[i].rig.kind, 0.0)))
 		var f: Vector3 = spec.feet[i]
 		var way := {"hip": hip - o, "feet": [f * Vector3(-1, 1, 1), f], "bend": 0.04, "style": "banco"}
 		if i == 0: # as mãos acompanham o volante
 			var hub: Vector3 = spec.grip - o
 			way.style = "guiao"
 			way.bend = 0.10
+			way.rack = spec.rack.translated(-o) # o fuzil vai em pé entre os bancos, e não nas costas
 			way.hands = []
 			for s: float in [-1.0, 1.0]:
 				var a := turn * 0.8
@@ -441,6 +515,7 @@ func _physics_process(delta: float) -> void:
 		brake = 1.0
 	_drive(gas, steer, brake, delta)
 	_engine(delta)
+	_touch(delta)
 	if d:
 		_run_over()
 		if trail.is_empty() or Game.flat_dist(trail[-1], global_position) > CRUMB:
@@ -455,6 +530,7 @@ func _drive(push: float, steer: float, brake: float, delta: float) -> void:
 		_rail = false
 		turn = move_toward(turn, clampf(_bend * 0.7, -1.0, 1.0), delta * 4.0)
 		_roll = lerpf(_roll, atan(speed * _bend / 9.8) * -0.85 if bikes else 0.0, 1.0 - exp(-delta * 7.0))
+		_swing = speed * _bend
 		velocity = forward() * speed
 		_settle(false, delta)
 		_spin_wheels(delta)
@@ -479,7 +555,9 @@ func _drive(push: float, steer: float, brake: float, delta: float) -> void:
 	var rate := minf(absf(speed) / float(spec.get("tight", 1.25)), float(spec.turn) / maxf(absf(speed), 1.0)) * turn * signf(speed) # curva aberta quando corre
 	rate = clampf(rate, -2.3, 2.3) * lerpf(0.25, 1.0, grip)
 	_yaw = wrapf(_yaw - rate * delta, -PI, PI)
-	_roll = lerpf(_roll, atan(speed * rate / 9.8) * -0.85 if bikes else speed * rate * 0.008, 1.0 - exp(-delta * 7.0))
+	_roll = lerpf(_roll, atan(speed * rate / 9.8) * -0.85 if bikes else 0.0, 1.0 - exp(-delta * 7.0))
+	_swing = speed * rate
+	speed -= speed * minf(0.40, _rough * 0.17) * grip * delta # buraco come velocidade
 	_ford(delta)
 	var fwd := forward()
 	var was := global_position
@@ -502,8 +580,6 @@ func _drive(push: float, steer: float, brake: float, delta: float) -> void:
 		_mud = 0.5
 		Sfx.play_at("derrapa", global_position, -10.0)
 	_mud -= delta
-	if push > 0.5 and absf(speed) > 1.0 and fmod(_mud, 0.16) < delta and grip > 0.0 and wet() < 1.5:
-		Fx.puff(global_position - fwd * 0.9 + Vector3.UP * 0.12, Game.world.dust(Color(0.40, 0.34, 0.24, 0.16)), 3.0, 0.5)
 	_spin_wheels(delta)
 
 
@@ -515,16 +591,58 @@ func _spin_wheels(delta: float) -> void:
 		(w.node as Node3D).basis = Basis(Vector3.UP, -turn * 0.42 * (1.0 - 0.6 * minf(1.0, absf(speed) / 9.0)) if w.front else 0.0) * Basis(Vector3.RIGHT, w.spin)
 
 
+## O que as rodas fazem no chão: marca, poeira no seco, barro espirrado na poça e as mudas que derrubam.
+func _touch(delta: float) -> void:
+	if absf(speed) < 0.4 or _rise != 0.0 and global_position.y - _floor > 0.06:
+		return
+	var turned := Basis(Vector3.UP, _yaw)
+	var far := Game.camera == null or Game.camera.eye().distance_to(global_position) > 60.0
+	_spray -= delta
+	var puff := _spray <= 0.0 and absf(speed) > 2.5 and not far
+	if puff:
+		_spray = lerpf(0.20, 0.09, clampf(absf(speed) / 12.0, 0.0, 1.0))
+	for i in _wheels.size():
+		var w := _wheels[i]
+		var at: Vector3 = global_position + turned * (w.at as Vector3)
+		var floor_: String = Game.world.floor_of(at)
+		var pool := Road.water(at.x, at.z) if not far else 0.0
+		if w.front and absf(turn) < 0.12: # em linha reta, a de trás passa por cima
+			pass
+		elif not far and floor_ in ["terra", "folha"]:
+			Game.world.marks().roll("%d/%d" % [get_instance_id(), i], at, turned.x, 0.085 if car else (0.10 if not bikes else 0.055), 0.0 if pool > 0.005 else 1.0)
+		if pool > 0.015 and absf(speed) > 1.2:
+			if not w.wet:
+				w.wet = true
+				Sfx.play_at("poca", at, linear_to_db(clampf(absf(speed) / 8.0, 0.25, 1.1)))
+				Fx.mud(at + Vector3.UP * pool, clampf(absf(speed) / 7.0, 0.3, 1.5))
+			elif puff:
+				Fx.mud(at + Vector3.UP * pool, clampf(absf(speed) / 11.0, 0.2, 0.9))
+		else:
+			w.wet = false
+			if puff and not w.front and wet() < 1.3 and floor_ == "terra":
+				Fx.puff(at + Vector3.UP * 0.15 - forward() * 0.2, Game.world.dust(Color(0.44, 0.34, 0.22, 0.10 + 0.012 * absf(speed))), 5.5, 0.9)
+	if absf(speed) > 0.8 and Game.world.breaks:
+		var lost: float = Game.world.breaks.run_over(global_position, forward() * signf(speed), 0.78 if car else (0.52 if not bikes else 0.34), 1.95 if car else 1.05, absf(speed), car)
+		if lost > 0.0:
+			speed *= 1.0 - lost
+			_sag_v += Vector3(0.25, 0.35, 0.0) * lost * 4.0
+
+
 func wet() -> float:
 	return Game.world.wet if Game.world else 0.0
 
 
-## Altura e inclinação pelo chão debaixo das rodas; em lombada, sai do chão e cai.
+## O relevo largo, sem os buracos e sulcos da trilha: é ele que a colisão segue.
+static func _level(p: Vector3) -> float:
+	return height(p) - (Road.dent(p.x, p.z) if Relief.grid and (p.z < World.BANK_N or p.z > World.BANK_S) else 0.0)
+
+
+## Altura e inclinação pelo relevo debaixo dos eixos; em lombada, sai do chão e cai.
 func _settle(snap: bool, delta := 0.016) -> void:
 	var half := forward() * float(spec.base) * 0.5
 	var at := global_position if is_inside_tree() else position
-	var hf := height(at + half)
-	var hr := height(at - half)
+	var hf := _level(at + half)
+	var hr := _level(at - half)
 	var y := (hf + hr) * 0.5
 	var want := atan2(hf - hr, float(spec.base))
 	if snap:
@@ -538,19 +656,16 @@ func _settle(snap: bool, delta := 0.016) -> void:
 			_rise -= Soldier.GRAVITY * delta
 			at.y += _rise * delta
 			if at.y <= y:
-				_bob_v += _rise * 0.35
-				if _rise < -4.0:
-					Sfx.play_at("batida", at, -16.0)
+				_sag_v.x += _rise * 0.45
+				if _rise < -3.0:
+					_bump(-_rise * 0.35)
 				at.y = y
 				_rise = climb
 			_pitch = lerpf(_pitch, want, 1.0 - exp(-delta * 3.0))
 		else:
-			_bob_v -= clampf(climb - _rise, -3.0, 3.0) * 0.10
 			at.y = lerpf(at.y, y, 1.0 - exp(-delta * 25.0))
 			_rise = climb if absf(speed) > 0.1 else 0.0
 			_pitch = lerpf(_pitch, want, 1.0 - exp(-delta * 12.0))
-		_bob_v += (-190.0 * _bob - 13.0 * _bob_v) * delta
-		_bob = clampf(_bob + _bob_v * delta, -0.09, 0.09)
 	if is_inside_tree():
 		global_position = at
 	else:
@@ -559,13 +674,80 @@ func _settle(snap: bool, delta := 0.016) -> void:
 	# descanso lateral: a moto parada e vazia fica tombada para a esquerda
 	var d := driver()
 	_rest = lerpf(_rest, 0.14 if bikes and (d == null or d._hop > 0.0 and (d._hop if not d._off else 1.0 - d._hop) > 0.55) else 0.0, 1.0 if snap else 1.0 - exp(-delta * 5.0))
-	var side := 0.0
-	if Relief.grid and not bikes: # quadriciclo acompanha a inclinação de lado
-		var half_ := 0.7 if car else 0.4
-		var r := Basis(Vector3.UP, _yaw).x * half_
-		side = atan2(height(at + r) - height(at - r), half_ * 2.0)
-	frame.rotation.z = _roll + _rest + side
-	frame.position.y = _bob
+	_springs(at, snap, delta)
+
+
+## Molas: a carroceria persegue o plano das quatro rodas com atraso e balanço; as rodas, o chão.
+func _springs(at: Vector3, snap: bool, delta: float) -> void:
+	var turned := Basis(Vector3.UP, _yaw)
+	var goal := Vector3.ZERO # para onde a carroceria iria sem inércia: altura, arfagem, rolagem
+	var axle := [0.0, 0.0]
+	var side := [0.0, 0.0]
+	var shake := 0.0
+	var each := 2.0 / _wheels.size() # rodas por eixo, ao contrário
+	for w in _wheels:
+		var p: Vector3 = at + turned * (w.at as Vector3)
+		var e := height(p) - (at.y - (w.at as Vector3).z * tan(_pitch))
+		var felt := clampf(e, -0.32, 0.32)
+		if Relief.grid and absf(speed) > 0.3: # torrões e raízes miúdas, que se sentem e não se veem
+			felt += 0.016 * Road.grit(p.x, p.z) * clampf(absf(speed) / 4.0, 0.0, 1.0)
+		shake += absf(felt - float(w.get("felt", felt))) / delta / _wheels.size()
+		w.felt = felt
+		w.e = e
+		goal.x += felt / _wheels.size()
+		axle[0 if w.front else 1] += felt * each
+		if _track > 0.0:
+			side[0 if (w.at as Vector3).x < 0.0 else 1] += felt * 0.5
+	goal.y = atan2(axle[0] - axle[1], float(spec.base))
+	goal.z = atan2(side[1] - side[0], _track) if _track > 0.0 else 0.0
+	if snap:
+		_sag = goal
+		_sag_v = Vector3.ZERO
+		_was_speed = speed
+		_was_rise = _rise
+		_push = 0.0
+		_rough = 0.0
+	else:
+		_rough = lerpf(_rough, minf(shake, 3.0), 1.0 - exp(-delta * 4.0))
+		_push = lerpf(_push, clampf((speed - _was_speed) / delta, -14.0, 14.0), 1.0 - exp(-delta * 9.0))
+		_was_speed = speed
+		var heave := clampf((_rise - _was_rise) / delta, -25.0, 25.0)
+		_was_rise = _rise
+		var stiff := Vector3(115.0, 88.0, 74.0) if car else (Vector3(240.0, 190.0, 1.0) if bikes else Vector3(175.0, 130.0, 120.0))
+		var damp := Vector3(6.6, 5.4, 4.8) if car else (Vector3(12.0, 10.0, 1.0) if bikes else Vector3(9.0, 7.5, 7.0))
+		var force := Vector3(-0.5 * heave, _push * (0.52 if car else 0.9), _swing * (0.62 if car else 0.5) if _track > 0.0 else 0.0)
+		_sag_v += ((goal - _sag) * stiff - _sag_v * damp + force) * delta
+		_sag += _sag_v * delta
+		var room := 0.12 if car else 0.09 # fim de curso
+		if absf(_sag.x - goal.x) > room:
+			var hit := absf(_sag_v.x)
+			_sag.x = goal.x + signf(_sag.x - goal.x) * room
+			_sag_v.x *= -0.15
+			if hit > 0.55:
+				_bump(hit)
+		_sag.y = clampf(_sag.y, -0.30, 0.30)
+		_sag.z = clampf(_sag.z, -0.30, 0.30)
+		_thud -= delta
+	for i in _backs.size(): # a mochila grande toma o lugar do encosto
+		_backs[i].visible = seats[i] == null or seats[i].mount != self or float(Rig.PACK.get(seats[i].rig.kind, 0.0)) <= 0.15
+	frame.position.y = _sag.x
+	frame.rotation = Vector3(_sag.y, 0, _roll + _rest + _sag.z)
+	var up := 0.15 if car else 0.09
+	var down := 0.22 if car else 0.12
+	for w in _wheels:
+		var o: Vector3 = w.at
+		var arch := _sag.x - o.z * _sag.y + o.x * _sag.z # onde a carroceria está em cima dela
+		(w.node as Node3D).position.y = float(w.r) + clampf(float(w.e) - arch, -down, up)
+
+
+## A mola chegou ao fim: pancada seca, que sacode a câmera e segura o carro.
+func _bump(power: float) -> void:
+	if _thud > 0.0:
+		return
+	_thud = 0.22
+	Sfx.play_at("suspensao", global_position + Vector3.UP * 0.4, linear_to_db(clampf(power * 0.75, 0.2, 1.2)))
+	if Game.player and Game.player.mount == self:
+		Game.camera.kick(clampf(power * 0.55, 0.15, 1.3))
 
 
 ## Água funda afoga o motor: o veículo para na beira.
@@ -584,7 +766,7 @@ func _ford(_delta: float) -> void:
 
 func _crash(lost: float) -> void:
 	Sfx.play_at("batida", global_position, linear_to_db(clampf(lost / 7.0, 0.3, 1.2)))
-	_bob_v += 0.6
+	_sag_v += Vector3(0.3, -1.3, 0.0) # o nariz mergulha
 	for s in seats:
 		if s == Game.player:
 			Game.camera.kick(minf(lost * 0.35, 3.0))
@@ -748,6 +930,14 @@ func _engine(delta: float) -> void:
 			p.stop()
 		p.volume_db = linear_to_db(maxf(0.0001, k)) + (-7.0 if i == 0 else lerpf(-8.0, -3.0, maxf(0.0, gas)))
 		p.pitch_scale = (0.94 + 0.9 * _rpm if i == 0 else 0.62 + 0.62 * _rpm) * float(spec.get("pitch", 1.0))
+	var roll := _loops[2] # os pneus no chão
+	var rolling := smoothstep(0.8, 9.0, v) * (1.0 if _rise == 0.0 or global_position.y - _floor < 0.05 else 0.2)
+	if rolling > 0.01 and not roll.playing:
+		roll.play(randf() * 3.0)
+	elif rolling <= 0.01 and roll.playing:
+		roll.stop()
+	roll.volume_db = linear_to_db(maxf(0.0001, rolling)) - (6.0 if car else 11.0)
+	roll.pitch_scale = 0.75 + 0.035 * v
 	if on and driver() and Game.phase not in [Game.Phase.BASE, Game.Phase.ENDED]:
 		_noise -= delta
 		if _noise <= 0.0 and driver() is not Enemy: # o motor deles não os assusta

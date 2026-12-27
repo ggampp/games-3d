@@ -13,7 +13,7 @@ static var level := 0 ## 0 cheio, 1 leve, 2 desligado; F2 alterna
 var _layers: Array[MultiMeshInstance3D] = []
 
 
-func setup(mask: Texture2D, noise: Texture2D, land: Rect2) -> void:
+func setup(mask: Texture2D, noise: Texture2D, land: Rect2, way: Texture2D = null) -> void:
 	var relief: Texture2D = Relief.texture() if Relief.grid else null
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 5
@@ -29,6 +29,8 @@ func setup(mask: Texture2D, noise: Texture2D, land: Rect2) -> void:
 		var m := ShaderMaterial.new()
 		m.shader = Terrain.shade("grass")
 		m.set_shader_parameter("path_mask", mask)
+		if way:
+			m.set_shader_parameter("trilha", way)
 		m.set_shader_parameter("noise_tex", noise)
 		m.set_shader_parameter("map_min", land.position)
 		m.set_shader_parameter("map_size", land.size)
