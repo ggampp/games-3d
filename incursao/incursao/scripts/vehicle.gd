@@ -1,24 +1,32 @@
 class_name Vehicle
 extends CharacterBody3D
-## Moto ou quadriciclo. Quem o jogador controla sempre dirige; um companheiro vai na garupa, e
-## outro pode vir atrás em um segundo veículo, seguindo o rastro do primeiro.
+## Moto, quadriciclo ou jipe. Quem o jogador controla sempre dirige; um companheiro vai na garupa (no
+## jipe cabem todos), e outro pode vir atrás em um segundo veículo, seguindo o rastro do primeiro.
 ## O corpo não toca o chão: a altura e a inclinação saem do terreno debaixo de cada roda.
 
 ## Medidas no espaço do modelo: frente em -Z, chão em zero. `seats` são os quadris de quem dirige
-## e da garupa; `feet`, os tornozelos; `grip`, a manopla direita.
+## e da garupa; `feet`, os tornozelos; `grip`, a manopla direita. No jipe (`car`), `feet` é o pé direito a
+## partir do meio do banco, `sill` a altura por cima de que se passa, `enter` o z por onde se entra em cada
+## lugar, `hold` onde a mão se apoia ao entrar, `out` a que distância do meio se fica em pé.
 const SPEC := {
-	"moto": {"name": "moto", "engine": "moto", "top": 13.5, "accel": 7.0, "turn": 9.0, "base": 1.47, "wide": 0.34, "noise": 34.0,
-		"seats": [Vector3(0, 0.97, 0.24), Vector3(0, 1.01, 0.62)], "feet": [Vector3(0.27, 0.40, 0.06), Vector3(0.24, 0.47, 0.42)], "grip": Vector3(0.40, 1.185, -0.25), "lamp": Vector3(0, 0.95, -0.58)},
+	"moto": {"name": "moto", "engine": "moto", "top": 13.5, "accel": 7.0, "turn": 9.0, "base": 1.42, "wide": 0.34, "noise": 34.0,
+		"seats": [Vector3(0, 1.02, 0.20), Vector3(0, 1.05, 0.56)], "feet": [Vector3(0.23, 0.44, 0.13), Vector3(0.22, 0.51, 0.46)], "grip": Vector3(0.39, 1.185, -0.21), "lamp": Vector3(0, 0.98, -0.58)},
 	"moto_velha": {"name": "moto", "engine": "moto", "top": 12.5, "accel": 6.2, "turn": 8.5, "base": 1.52, "wide": 0.32, "noise": 34.0,
 		"seats": [Vector3(0, 0.88, 0.27), Vector3(0, 0.92, 0.62)], "feet": [Vector3(0.25, 0.42, 0.14), Vector3(0.23, 0.44, 0.48)], "grip": Vector3(0.38, 1.065, -0.27), "lamp": Vector3(0, 0.86, -0.62)},
 	"moto_carga": {"name": "moto de carga", "engine": "moto", "top": 11.5, "accel": 5.4, "turn": 7.5, "base": 1.37, "wide": 0.38, "noise": 34.0,
 		"seats": [Vector3(0, 0.92, 0.28)], "feet": [Vector3(0.32, 0.40, 0.10)], "grip": Vector3(0.46, 1.02, -0.16), "lamp": Vector3(0, 0.88, -0.55)},
-	"quadri": {"name": "quadriciclo", "engine": "quadri", "top": 10.5, "accel": 5.6, "turn": 6.5, "base": 1.27, "wide": 0.50, "noise": 30.0,
-		"seats": [Vector3(0, 0.92, 0.08), Vector3(0, 0.99, 0.50)], "feet": [Vector3(0.34, 0.43, -0.12), Vector3(0.36, 0.43, 0.20)], "grip": Vector3(0.36, 1.105, -0.31), "lamp": Vector3(0, 0.80, -0.95)},
-	"quadri_areia": {"name": "quadriciclo", "engine": "quadri", "top": 10.5, "accel": 5.6, "turn": 6.5, "base": 1.59, "wide": 0.50, "noise": 30.0, "raise": 0.19, "hubs": [Vector3(0.45, 0.30, -0.765), Vector3(0.42, 0.30, 0.83)],
-		"seats": [Vector3(0, 0.82, 0.20), Vector3(0, 0.90, 0.58)], "feet": [Vector3(0.30, 0.42, -0.02), Vector3(0.32, 0.44, 0.32)], "grip": Vector3(0.36, 1.02, -0.31), "lamp": Vector3(0, 0.80, -0.95)},
+	"quadri": {"name": "quadriciclo", "engine": "quadri", "top": 10.5, "accel": 5.6, "turn": 6.5, "base": 1.37, "wide": 0.50, "noise": 30.0,
+		"seats": [Vector3(0, 0.95, 0.16), Vector3(0, 0.98, 0.56)], "feet": [Vector3(0.38, 0.45, -0.06), Vector3(0.40, 0.45, 0.20)], "grip": Vector3(0.38, 1.135, -0.25), "lamp": Vector3(0, 0.78, -1.02)},
+	"quadri_areia": {"name": "quadriciclo", "engine": "quadri", "top": 10.5, "accel": 5.6, "turn": 6.5, "base": 1.37, "wide": 0.50, "noise": 30.0,
+		"seats": [Vector3(0, 0.95, 0.16), Vector3(0, 0.98, 0.56)], "feet": [Vector3(0.38, 0.45, -0.06), Vector3(0.40, 0.45, 0.20)], "grip": Vector3(0.38, 1.135, -0.25), "lamp": Vector3(0, 0.78, -1.02)},
+	"jipe_militar": {"name": "jipe", "car": true, "engine": "quadri", "pitch": 0.72, "top": 15.0, "accel": 5.4, "turn": 6.2, "tight": 2.4, "base": 2.185, "wide": 0.72, "noise": 40.0, "long": 3.55, "balls": [-1.0, 1.0],
+		"seats": [Vector3(-0.42, 1.00, 0.22), Vector3(0.42, 1.00, 0.22), Vector3(-0.27, 1.10, 1.27), Vector3(0.27, 1.10, 1.27)],
+		"feet": [Vector3(0.12, 0.73, -0.62), Vector3(0.12, 0.73, -0.62), Vector3(0.11, 0.86, -0.50), Vector3(0.11, 0.86, -0.50)],
+		"enter": [0.02, 0.02, 0.50, 0.50], "sill": [0.72, 0.92], "hold": [Vector3(0.68, 1.45, -0.42), Vector3(0.65, 1.52, 0.72)], "out": 1.10,
+		"grip": Vector3(-0.408, 1.323, -0.228), "lamp": Vector3(0, 0.95, -1.72)},
 }
-const REACH := 2.3 ## de que distância se sobe
+const HELM := Vector3(0, 0.589, 0.808) ## eixo do volante do jipe
+const REACH := 2.6 ## de que distância se sobe
 const STEP_SECS := 1.7 ## duração do gesto de subir
 const CRUMB := 0.7 ## metros entre dois pontos do rastro
 
@@ -32,6 +40,8 @@ var gone := 0 ## pontos do rastro já esquecidos
 var gas := 0.0
 var frame: Node3D ## o que inclina nas curvas e balança
 var bikes := false
+var car := false
+var _helm: Node3D ## volante
 var _wheels: Array[Dictionary] = []
 var _yaw := 0.0
 var _pitch := 0.0
@@ -64,10 +74,11 @@ func setup(k: String, at: Vector3, yaw: float) -> void:
 	spec = SPEC[k]
 	seats.resize(spec.seats.size())
 	bikes = k.begins_with("moto")
+	car = spec.has("car")
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	collision_layer = Game.L_VEHICLE
 	collision_mask = Game.L_WORLD | Game.L_BARRIER
-	for z: float in [-0.62, 0.62]:
+	for z: float in spec.get("balls", [-0.62, 0.62]):
 		var s := SphereShape3D.new()
 		s.radius = spec.wide
 		var c := CollisionShape3D.new()
@@ -77,24 +88,15 @@ func setup(k: String, at: Vector3, yaw: float) -> void:
 	frame = Node3D.new()
 	add_child(frame)
 	var body: Node3D = (load("res://models/%s.glb" % k) as PackedScene).instantiate()
-	body.position.y = spec.get("raise", 0.0)
 	frame.add_child(body)
-	if spec.has("hubs"): # veio sem rodas: usa as do outro quadriciclo
-		var donor: Node3D = (load("res://models/quadri.glb") as PackedScene).instantiate()
-		for i in 4:
-			var w: Node3D = donor.get_node(["roda_fe", "roda_fd", "roda_te", "roda_td"][i])
-			w.owner = null
-			w.reparent(frame, false)
-			w.position = spec.hubs[i / 2] * Vector3(-1 if i % 2 == 0 else 1, 1, 1)
-			_wheels.append({"node": w, "r": 0.30, "front": i < 2})
-		donor.free()
 	for w: Node in body.get_children():
 		if String(w.name).begins_with("roda"):
 			_wheels.append({"node": w, "r": (w as Node3D).position.y, "front": String(w.name).begins_with("roda_f")})
+	_helm = body.get_node_or_null("volante")
 	for m: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		m.visibility_range_end = 95.0
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(1.5 if bikes else 2.0, 3.0)
+	plane.size = Vector2(2.7, 4.9) if car else Vector2(1.5 if bikes else 2.0, 3.0)
 	plane.material = ShaderMaterial.new()
 	plane.material.shader = load("res://shaders/contact.gdshader")
 	_spot = MeshInstance3D.new()
@@ -130,13 +132,25 @@ func free_seat() -> int:
 
 ## Onde fica quem senta em `i`: a origem do personagem é o chão debaixo do banco.
 func seat_xf(i: int) -> Transform3D:
-	return frame.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0, spec.seats[i].z))
+	return frame.global_transform * Transform3D(Basis.IDENTITY, Vector3(spec.seats[i].x, 0, spec.seats[i].z))
 
 
 ## Postura de cada lugar, no espaço de quem senta. Ver Rig.sit.
 func pose(i: int) -> Dictionary:
 	var hip: Vector3 = spec.seats[i]
-	var o := Vector3(0, 0, hip.z)
+	var o := Vector3(hip.x, 0, hip.z)
+	if car:
+		var f: Vector3 = spec.feet[i]
+		var way := {"hip": hip - o, "feet": [f * Vector3(-1, 1, 1), f], "bend": 0.04, "style": "banco"}
+		if i == 0: # as mãos acompanham o volante
+			var hub: Vector3 = spec.grip - o
+			way.style = "guiao"
+			way.bend = 0.10
+			way.hands = []
+			for s: float in [-1.0, 1.0]:
+				var a := turn * 0.8
+				way.hands.append(hub + Basis(Vector3.RIGHT, -0.63) * Vector3(cos(a) * s, -sin(a) * s, 0) * 0.20)
+		return way
 	var foot: Vector3 = spec.feet[i] - o
 	var out := {"hip": hip - o, "feet": [foot * Vector3(-1, 1, 1), foot], "bend": 0.30 if bikes else 0.20}
 	if i == 0:
@@ -153,7 +167,7 @@ func pose(i: int) -> Dictionary:
 
 func offer(who: Soldier) -> Dictionary:
 	if seats[0] == null:
-		return {"label": "Subir %s" % ("no quadriciclo" if not bikes else "na moto"), "time": 0.15, "action": mount.bind(who, 0)}
+		return {"label": "Subir %s" % ("no jipe" if car else ("no quadriciclo" if not bikes else "na moto")), "time": 0.15, "action": mount.bind(who, 0)}
 	return {}
 
 
@@ -191,13 +205,15 @@ func leave(who: Soldier, tossed := false) -> void:
 		_on = 0.0
 	if not tossed: # pela esquerda, como no vídeo; a garupa desce pelo outro lado
 		var sides := [-1, 1] if i == 0 else [1, -1]
+		if car: # cada um pela sua porta
+			sides = [door_side(i)]
 		for s: int in sides:
-			if _free(seat_xf(i) * Vector3(s * step_wide(), 0, 0.10)):
+			if _free(seat_xf(i) * stand(i, s)):
 				who.step_off(s)
 				return
 	var spot := global_position
 	for way: Vector3 in [Vector3(-1.05, 0, 0.1), Vector3(1.05, 0, 0.1), Vector3(-0.9, 0, 1.3), Vector3(0.9, 0, 1.3), Vector3(0, 0, 1.9)]:
-		spot = global_position + Basis(Vector3.UP, _yaw) * way
+		spot = global_position + Basis(Vector3.UP, _yaw) * (way * Vector3(1.45, 1, 1.45) if car else way)
 		if _free(spot):
 			break
 	spot.y = height(spot) + 0.05
@@ -226,15 +242,39 @@ func step_wide() -> float:
 	return 0.62 if bikes else 0.86
 
 
-## Onde ficar em pé para subir no lugar `i`, do lado em que a pessoa já está.
+## Onde fica quem está em pé ao lado do lugar `i`, no espaço de quem senta nele.
+func stand(i: int, side: int) -> Vector3:
+	if car:
+		return Vector3(side * float(spec.out) - spec.seats[i].x, 0, spec.enter[i] - spec.seats[i].z)
+	return Vector3(side * step_wide(), 0, 0.10)
+
+
+## No jipe, o lado da porta de cada lugar: -1 esquerda, 1 direita.
+func door_side(i: int) -> int:
+	return -1 if spec.seats[i].x < 0.0 else 1
+
+
+## Onde ficar em pé para subir no lugar `i`, do lado em que a pessoa já está; no jipe, do lado da porta,
+## dando a volta pela frente ou por trás.
 func step_spot(i: int, who: Soldier) -> Vector3:
 	var xf := seat_xf(i).orthonormalized()
+	if car:
+		var s_ := float(door_side(i))
+		var p := global_transform.orthonormalized().affine_inverse() * who.global_position
+		var end := float(spec.long) * 0.5 + 0.55
+		if p.x * s_ < 0.75 and absf(p.z) < end - 0.15: # do outro lado: primeiro até a ponta mais perto
+			return global_transform * Vector3(signf(p.x) * maxf(absf(p.x), 1.3), 0, end * (1.0 if p.z > 0.0 else -1.0))
+		if p.x * s_ < 0.75:
+			return global_transform * Vector3(s_ * 1.3, 0, p.z)
+		return xf * stand(i, int(s_))
 	var s := -1.0 if (xf.affine_inverse() * who.global_position).x < 0.0 else 1.0
 	return xf * Vector3(s * step_wide(), 0, 0.10)
 
 
 ## Postura em um instante do gesto: `u` 0 em pé ao lado, 1 sentado.
 func step(i: int, u: float, side: int, rig: Rig) -> Dictionary:
+	if car:
+		return _step_in(i, u, side, rig)
 	var end := pose(i)
 	var s := float(side)
 	var near := 0 if side < 0 else 1 # a perna que pisa no pedal
@@ -282,12 +322,58 @@ func step(i: int, u: float, side: int, rig: Rig) -> Dictionary:
 		"bend": cubic_interpolate(b[4], c[4], a[4], d[4], w) * out, "swing": 1 - near if u > 0.3 and u < 0.86 else -1}
 
 
-## Dá o guidão a quem está na garupa.
-func swap() -> void:
+## Entrar no jipe, sem portas: a mão de fora se apoia, o pé de dentro passa por cima da soleira e pisa no
+## assoalho, o quadril escorrega para o banco e a outra perna vem por último. Sair é o caminho de volta.
+func _step_in(i: int, u: float, side: int, rig: Rig) -> Dictionary:
+	var end := pose(i)
+	var s := float(side)
+	var into := 1 if side < 0 else 0 # o pé de dentro
+	var hip: Vector3 = end.hip
+	var last_in: Vector3 = end.feet[into]
+	var last_out: Vector3 = end.feet[1 - into]
+	var p := stand(i, side)
+	var x := p.x
+	var z := p.z
+	var tall := rig.hip_height()
+	var a := rig.ankle_h
+	var over: float = spec.sill[i / 2] + a
+	var planted := Vector3(x + s * 0.10, a, z + 0.04)
+	# instante, quadril, pé de fora, pé de dentro, tronco, inclinação dos dois pés
+	var keys := [
+		[0.00, Vector3(x, tall - 0.02, z), planted, Vector3(x - s * 0.11, a, z - 0.02), 0.06, 0.0, 0.0],
+		[0.14, Vector3(x + s * 0.04, tall - 0.04, z), planted, Vector3(x - s * 0.13, a + 0.08, z - 0.03), 0.14, 0.0, -0.45],
+		[0.30, Vector3(x * 0.94, tall - 0.05, z), planted, Vector3(x * 0.56, over + 0.13, z - 0.16), 0.26, 0.0, 0.0],
+		[0.46, Vector3(x * 0.72, lerpf(tall, hip.y, 0.30), z * 0.85), planted, Vector3(x * 0.22 + last_in.x * 0.6, last_in.y + 0.02, lerpf(z - 0.20, last_in.z, 0.6)), 0.40, -0.30, 0.0],
+		[0.64, Vector3(x * 0.24, hip.y + 0.13, z * 0.45), Vector3(x * 0.90, a + 0.17, z * 0.8), last_in, 0.42, -0.75, 0.0],
+		[0.78, Vector3(x * 0.05, hip.y + 0.03, 0.02), Vector3(x * 0.62, over + 0.14, lerpf(z, last_out.z, 0.45)), last_in, 0.30, -0.40, 0.0],
+		[0.90, hip + Vector3.UP * 0.01, Vector3(lerpf(x, last_out.x, 0.80), maxf(over, last_out.y) + 0.08, last_out.z * 0.95), last_in, 0.16, 0.0, 0.0],
+		[1.00, hip, last_out, last_in, float(end.bend), 0.0, 0.0]]
+	var k := 0
+	while k < keys.size() - 2 and u > keys[k + 1][0]:
+		k += 1
+	var b: Array = keys[k]
+	var c: Array = keys[k + 1]
+	var before: Array = keys[maxi(k - 1, 0)]
+	var after: Array = keys[mini(k + 2, keys.size() - 1)]
+	var w := clampf((u - b[0]) / (c[0] - b[0]), 0.0, 1.0)
+	var feet := [Vector3.ZERO, Vector3.ZERO]
+	var toes := [0.0, 0.0]
+	for n in 2:
+		var f := into if n else 1 - into
+		feet[f] = (b[2 + n] as Vector3).cubic_interpolate(c[2 + n], before[2 + n], after[2 + n], w) if b[2 + n] != c[2 + n] else b[2 + n]
+		toes[f] = lerpf(b[5 + n], c[5 + n], w)
+	var held: Vector3 = spec.hold[mini(i / 2, 1)] * Vector3(s, 1, 1) - Vector3(spec.seats[i].x, 0, spec.seats[i].z)
+	return {"hip": (b[1] as Vector3).cubic_interpolate(c[1], before[1], after[1], w), "feet": feet, "toes": toes, "turns": [0.0, 0.0],
+		"bend": cubic_interpolate(b[4], c[4], before[4], after[4], w), "style": "porta", "hand": 1 - into, "hands": [held, held],
+		"grip": smoothstep(0.04, 0.22, u) * (1.0 - smoothstep(0.80, 0.96, u))}
+
+
+## Dá o guidão a quem está no lugar `k`.
+func swap(k := 1) -> void:
 	var a := seats[0]
-	seats[0] = seats[1]
-	seats[1] = a
-	for i in 2:
+	seats[0] = seats[k]
+	seats[k] = a
+	for i in [0, k]:
 		if seats[i]:
 			seats[i].board(self, i, true)
 
@@ -369,7 +455,7 @@ func _drive(push: float, steer: float, brake: float, delta: float) -> void:
 		speed = move_toward(speed, 0.0, (1.6 + 0.22 * absf(speed)) * grip * delta)
 	speed -= 6.0 * sin(_pitch) * grip * delta if absf(speed) > 0.4 or push != 0.0 else 0.0
 	turn = move_toward(turn, clampf(steer, -1.0, 1.0), delta * (5.0 if steer != 0.0 else 7.0))
-	var rate := minf(absf(speed) / 1.25, float(spec.turn) / maxf(absf(speed), 1.0)) * turn * signf(speed) # curva aberta quando corre
+	var rate := minf(absf(speed) / float(spec.get("tight", 1.25)), float(spec.turn) / maxf(absf(speed), 1.0)) * turn * signf(speed) # curva aberta quando corre
 	rate = clampf(rate, -2.3, 2.3) * lerpf(0.25, 1.0, grip)
 	_yaw = wrapf(_yaw - rate * delta, -PI, PI)
 	_roll = lerpf(_roll, atan(speed * rate / 9.8) * -0.85 if bikes else speed * rate * 0.008, 1.0 - exp(-delta * 7.0))
@@ -399,6 +485,8 @@ func _drive(push: float, steer: float, brake: float, delta: float) -> void:
 
 
 func _spin_wheels(delta: float) -> void:
+	if _helm:
+		_helm.basis = Basis(HELM, -turn * 0.8)
 	for w in _wheels:
 		w.spin = fmod(w.get("spin", 0.0) - speed / w.r * delta, TAU)
 		(w.node as Node3D).basis = Basis(Vector3.UP, -turn * 0.42 * (1.0 - 0.6 * minf(1.0, absf(speed) / 9.0)) if w.front else 0.0) * Basis(Vector3.RIGHT, w.spin)
@@ -450,8 +538,9 @@ func _settle(snap: bool, delta := 0.016) -> void:
 	_rest = lerpf(_rest, 0.14 if bikes and (d == null or d._hop > 0.0 and (d._hop if not d._off else 1.0 - d._hop) > 0.55) else 0.0, 1.0 if snap else 1.0 - exp(-delta * 5.0))
 	var side := 0.0
 	if Relief.grid and not bikes: # quadriciclo acompanha a inclinação de lado
-		var r := Basis(Vector3.UP, _yaw).x * 0.4
-		side = atan2(height(at + r) - height(at - r), 0.8)
+		var half_ := 0.7 if car else 0.4
+		var r := Basis(Vector3.UP, _yaw).x * half_
+		side = atan2(height(at + r) - height(at - r), half_ * 2.0)
 	frame.rotation.z = _roll + _rest + side
 	frame.position.y = _bob
 
@@ -460,7 +549,7 @@ func _settle(snap: bool, delta := 0.016) -> void:
 func _ford(_delta: float) -> void:
 	if not Relief.grid or absf(global_position.z - 10.0) > 8.0 or speed == 0.0:
 		return
-	var nose := global_position + forward() * (float(spec.base) * 0.5 + 0.35) * signf(speed)
+	var nose := global_position + forward() * (float(spec.base) * 0.5 + (0.55 if car else 0.35)) * signf(speed)
 	var on_rope := absf(nose.x - World.ROPE_X) < 1.3 and nose.z > World.BANK_N and nose.z < World.BANK_S
 	if height(nose) < Relief.WATER - 0.22 or on_rope:
 		speed = 0.0
@@ -484,7 +573,7 @@ func _crash(lost: float) -> void:
 func _run_over() -> void:
 	if absf(speed) < 4.5:
 		return
-	var nose := global_position + forward() * 0.9 * signf(speed)
+	var nose := global_position + forward() * (1.7 if car else 0.9) * signf(speed)
 	for e in Game.enemies:
 		if not e.dead and Game.flat_dist(e.global_position, nose) < 0.55 + spec.wide and absf(e.global_position.y - global_position.y) < 1.5:
 			var blow := absf(speed) * 13.0
@@ -504,7 +593,7 @@ func _follow(delta: float) -> Vector3:
 		_ghost = false
 		return Vector3(0, 0, 1)
 	var gap := Game.flat_dist(lead.global_position, global_position)
-	if gap < 4.6 or lead.trail.size() < 2:
+	if gap < (6.0 if lead.car or car else 4.6) or lead.trail.size() < 2:
 		_stuck = 0.0
 		return Vector3(0, 0, 1)
 	var near := 0
@@ -574,13 +663,13 @@ func _engine(delta: float) -> void:
 		elif k <= 0.01 and not on and p.playing:
 			p.stop()
 		p.volume_db = linear_to_db(maxf(0.0001, k)) + (-7.0 if i == 0 else lerpf(-8.0, -3.0, maxf(0.0, gas)))
-		p.pitch_scale = 0.94 + 0.9 * _rpm if i == 0 else 0.62 + 0.62 * _rpm
+		p.pitch_scale = (0.94 + 0.9 * _rpm if i == 0 else 0.62 + 0.62 * _rpm) * float(spec.get("pitch", 1.0))
 	if on and driver() and Game.phase not in [Game.Phase.BASE, Game.Phase.ENDED]:
 		_noise -= delta
 		if _noise <= 0.0:
 			_noise = 0.45
 			Game.noise(global_position, lerpf(10.0, spec.noise, clampf(_rpm, 0.0, 1.0)))
-	var dark: bool = Game.world != null and Game.world.clima == "noite"
+	var dark: bool = Game.world != null and World.CLIMAS[Game.world.clima].get("lamps", false)
 	var lit := on and dark and driver() == Game.player # um farol só: cada luz pesa na placa de vídeo integrada
 	if lit and _lamp == null:
 		_lamp = SpotLight3D.new()

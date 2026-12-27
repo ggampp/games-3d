@@ -56,7 +56,7 @@ func build() -> void:
 	start = Vector3(0, 0, LINE + 0.7)
 	_begin()
 	_light()
-	env.fog_density = 0.0035 # os alvos de 90 m precisam aparecer
+	_haze(CLIMAS[clima].merged({"density": 0.0035, "mist": 0.0}, true)) # os alvos de 90 m precisam aparecer
 	wet = 0.0
 	_ground()
 	_trees()
@@ -90,6 +90,10 @@ func _mask_at(p: Vector2) -> float:
 
 func _camp_trees() -> Array[Vector2]:
 	return []
+
+
+func _also() -> Array:
+	return super() + ["carvalho", "antigo", "bambu"] # as da mesa de testes
 
 
 func path_dist(p: Vector2) -> float:

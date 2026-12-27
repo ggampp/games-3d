@@ -1,0 +1,57 @@
+extends RefCounted
+## Serra catarinense no inverno: pinheiros, geada, neve fina e vento. Usa só o que o jogo já tem.
+
+const TEMA := {
+	"name": "Serra Catarinense",
+	"tagline": "Três operadores. O inverno mais frio do Brasil.",
+	"base": {"name": "Base Araucária", "at": Vector2(-50.25, -27.62), "clima": "frio", "captain": "Capitão Siqueira", "medic": "Tenente Vidal"},
+	"cover": "res://art/capas/serra.webp",
+	"backdrop": "res://art/capas/serra_fundo.webp",
+	"colors": {"bone": Color(0.90, 0.93, 0.95), "amber": Color(0.55, 0.80, 0.95), "ink": Color(0.045, 0.060, 0.080, 0.78), "dim": Color(0.90, 0.93, 0.95, 0.82), "shade": Color(0.025, 0.035, 0.050)},
+	"map_colors": {"abroad": Color(0.080, 0.095, 0.110), "land": Color(0.125, 0.155, 0.165), "light": Color(0.26, 0.33, 0.34, 0.13), "dark": Color(0.02, 0.03, 0.05, 0.13), "sea": Color(0.035, 0.075, 0.115), "border": Color(0.55, 0.80, 0.95, 0.55)},
+	"words": {"follow": "Siga o rastro entre os pinheiros, para o norte. A Batedora descobre o acampamento de longe com Q."},
+
+	"trees": {"pinheiro": 52.0, "carvalho": 12.0, "sentinela": 12.0, "realista": 8.0, "vermelha": 8.0, "canforeira": 4.0, "bambu": 4.0},
+	"camp_trees": ["pinheiro", "carvalho", "canforeira"],
+	"trail_tree": "pinheiro",
+	"hills": 1.3,
+	"ridge": 0.30,
+	"ambience": "vento",
+	"ground": {"tone": Vector3(0.96, 0.94, 0.98), "moss_tone": Vector3(1.10, 0.92, 0.72)},
+	"grass": {"low": Vector3(0.050, 0.048, 0.022), "high": Vector3(0.175, 0.170, 0.070), "dry": Vector3(0.300, 0.255, 0.120), "tall": 1.2},
+	"plants": {"tone": Color(1.20, 0.98, 0.80), "fern": 0.55, "broad": 0.30},
+
+	"climas": {
+		"frio": {"sun": Vector3(-30, 128, 0), "color": Color(1.0, 0.93, 0.82), "energy": 3.5, "top": Color(0.26, 0.46, 0.74), "horizon": Color(0.82, 0.88, 0.94),
+			"ambient": 1.4, "exposure": 1.10, "fog": Color(0.68, 0.75, 0.82), "fog_energy": 0.7, "density": 0.0035, "tom": Vector3(0.98, 1.02, 1.10), "shafts": 0.4, "wet": 0.2, "sight": 1.05, "hearing": 1.0, "snow": 0.30,
+			"clouds": 0.38, "cloud": Color(1.0, 0.99, 0.97), "belly": Color(0.60, 0.68, 0.78), "veil": 0.05, "mist": 0.008, "mist_high": 1.8, "glare": 0.7, "wind": 0.0022,
+			"shadows": Color(0.0, 0.005, 0.014), "lights": Color(1.0, 0.99, 0.965), "saturation": 1.06, "contrast": 1.1},
+		"geada": {"sun": Vector3(-17, 118, 0), "color": Color(1.0, 0.76, 0.62), "energy": 3.3, "top": Color(0.34, 0.44, 0.66), "horizon": Color(0.95, 0.78, 0.74),
+			"ambient": 1.4, "exposure": 1.18, "fog": Color(0.80, 0.70, 0.72), "fog_energy": 0.7, "density": 0.005, "tom": Vector3(0.96, 0.94, 1.08), "shafts": 0.8, "wet": 0.3, "sight": 1.0, "hearing": 1.15, "snow": 0.62,
+			"clouds": 0.45, "cloud": Color(1.0, 0.84, 0.76), "belly": Color(0.56, 0.52, 0.64), "veil": 0.08, "mist": 0.026, "mist_high": 1.4, "glare": 1.6, "wind": 0.001,
+			"shadows": Color(0.004, 0.002, 0.016), "lights": Color(1.0, 0.96, 0.94), "saturation": 1.06, "contrast": 1.1},
+		"neve": {"sun": Vector3(-56, 160, 0), "color": Color(0.86, 0.91, 1.0), "energy": 1.1, "top": Color(0.52, 0.57, 0.63), "horizon": Color(0.74, 0.78, 0.82),
+			"ambient": 1.3, "exposure": 1.10, "fog": Color(0.70, 0.75, 0.80), "fog_energy": 0.8, "density": 0.012, "tom": Vector3(0.80, 0.87, 0.97), "shafts": 0.0, "wet": 0.4, "sight": 0.80, "hearing": 0.75, "falls": "neve", "snow": 1.0,
+			"clouds": 0.92, "cloud": Color(0.88, 0.91, 0.95), "belly": Color(0.46, 0.51, 0.57), "veil": 0.2, "mist": 0.022, "mist_high": 2.2, "glare": 0.35, "wind": 0.003,
+			"shadows": Color(0.0, 0.005, 0.014), "lights": Color(0.97, 0.99, 1.0), "saturation": 0.9, "contrast": 1.1},
+		"noite_fria": {"sun": Vector3(-46, 205, 0), "color": Color(0.62, 0.76, 1.0), "energy": 1.05, "top": Color(0.015, 0.025, 0.06), "horizon": Color(0.08, 0.11, 0.17),
+			"ambient": 1.1, "exposure": 1.7, "fog": Color(0.10, 0.14, 0.21), "fog_energy": 0.5, "density": 0.006, "tom": Vector3(0.25, 0.32, 0.46), "shafts": 0.0, "wet": 0.3, "sight": 0.62, "hearing": 1.15, "falls": "neve", "snow": 0.85, "lamps": true,
+			"clouds": 0.5, "cloud": Color(0.22, 0.28, 0.42), "belly": Color(0.035, 0.050, 0.090), "veil": 0.05, "mist": 0.02, "mist_high": 1.5, "glare": 0.1, "wind": 0.0016,
+			"shadows": Color(0.0, 0.004, 0.018), "lights": Color(0.94, 0.98, 1.0), "saturation": 1.0, "contrast": 1.08, "stars": 1.0},
+	},
+
+	"foes": ["jaqueta", "camuflado", "russo", "vanguarda", "veterano", "sobrevivente", "barbudo", "colono", "rua", "inimigo", "escolta", "digital"],
+	"boss": {"look": "russo", "gun": "g3"},
+	"hostage": {"name": "Nilo", "look": "aventureiro"},
+	"fauna": [
+		["quati", 4, [Vector2(14, 82), Vector2(-28, -8)]],
+		["esquilo", 1, [Vector2(-9, 84), Vector2(15, 60), Vector2(24, -8)]],
+		["tatu", 1, [Vector2(-8, 70), Vector2(22, 28), Vector2(30, -52)]],
+		["paca", 1, [Vector2(-16, 58), Vector2(-24, 22), Vector2(26, -20)]],
+		["saira", 3, [Vector2(7, 80), Vector2(6, -10)]],
+		["tucano", 2, [Vector2(5, 62)]],
+		["cheiro", 5, [Vector2(20, 26)]],
+		["bugio", 2, [Vector2(-32, 34)]],
+		["harpia", 1, [Vector2(5, 60)]],
+	],
+}

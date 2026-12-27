@@ -234,7 +234,7 @@ func _rules() -> void:
 	# animais: todos vivos, no chão e fora dos troncos; fogem de gente e de tiro
 	var fauna := Game.world.fauna
 	var born := 0
-	for p: Array in Fauna.PACKS:
+	for p: Array in Themes.now.fauna:
 		born += int(p[1]) * (p[2] as Array).size()
 	var lost := []
 	for b in fauna.all:
@@ -749,9 +749,14 @@ func _bot_run() -> void:
 	# uma partida por processo: passe "bot 1", "bot 2"... e rode em paralelo
 	var won := 0
 	var args := Array(OS.get_cmdline_user_args())
-	for a: String in args.duplicate(): # "bot 1 missao=3 nivel=2"
+	for a: String in args.duplicate(): # "bot 1 tema=serra missao=3 nivel=2"
 		if a.begins_with("nivel="):
 			Missions.hard = int(a.trim_prefix("nivel="))
+			Missions.save()
+			args.erase(a)
+		if a.begins_with("tema="):
+			Missions.file = "user://progresso_teste_%s.cfg" % a.trim_prefix("tema=")
+			Themes.use(a.trim_prefix("tema="))
 			Missions.save()
 			args.erase(a)
 		if a.begins_with("missao="):
@@ -782,12 +787,81 @@ func _bot_run() -> void:
 	check("o robô vence a partida", won > 0)
 
 
+## Mapa comprido: o robô sobe no jipe com a equipe, segue a estrada e para 60 m antes do fim, para
+## o motor não acordar o acampamento.
+func _bot_drive() -> void:
+	var p := Game.player
+	while Game.flying or p.aboard():
+		await get_tree().physics_frame
+	var jeep: Vehicle = Game.vehicles.filter(func(v: Vehicle) -> bool: return v.car)[0]
+	p.global_position = jeep.global_transform * Vector3(-1.7, 0.1, 0.3)
+	for i in 24:
+		await get_tree().physics_frame
+	Input.action_press("interact")
+	for i in 24:
+		await get_tree().physics_frame
+	Input.action_release("interact")
+	for i in 720:
+		await get_tree().physics_frame
+		if Game.squad.all(func(o: Operative) -> bool: return o.mount == jeep and o._hop <= 0.0):
+			break
+	check("a equipe sobe no jipe", jeep.driver() == p and Game.squad.all(func(o: Operative) -> bool: return o.mount == jeep))
+	var road: Array = World.ROADS[0]
+	var left := 0.0
+	var to: Array[Vector3] = []
+	for i in range(road.size() - 1, 1, -1): # de trás para a frente, até sobrar 60 m
+		left += road[i].distance_to(road[i - 1])
+		if left > 60.0:
+			to.push_front(Vector3(road[i - 1].x, 0, road[i - 1].y))
+	var i := 0
+	var t := 0.0
+	while i < to.size() and t < 200.0 and jeep.driver() == p:
+		var d: Vector3 = to[i] - jeep.global_position
+		if Vector2(d.x, d.z).length() < 2.6:
+			i += 1
+			continue
+		var off := wrapf(atan2(-d.x, -d.z) - jeep._yaw, -PI, PI)
+		Input.action_release("left")
+		Input.action_release("right")
+		if absf(off) > 0.05:
+			Input.action_press("left" if off > 0.0 else "right", clampf(absf(off) * 2.2, 0.2, 1.0))
+		var want := lerpf(jeep.spec.top, 2.5, smoothstep(0.15, 0.9, absf(off)))
+		if jeep.speed < want:
+			Input.action_release("back")
+			Input.action_press("forward")
+		else:
+			Input.action_release("forward")
+		t += 1.0 / 60.0
+		await get_tree().physics_frame
+	for a: String in ["forward", "left", "right"]:
+		Input.action_release(a)
+	Input.action_press("back")
+	while jeep.speed > 0.3:
+		await get_tree().physics_frame
+	Input.action_release("back")
+	check("o jipe leva a equipe pela estrada", i == to.size(), "%d de %d pontos em %d s" % [i, to.size(), t])
+	Input.action_press("interact")
+	for k in 6:
+		await get_tree().physics_frame
+	Input.action_release("interact")
+	for k in 420:
+		await get_tree().physics_frame
+		if Game.squad.all(func(o: Operative) -> bool: return o.mount == null):
+			break
+	check("todos descem no fim da estrada", Game.squad.all(func(o: Operative) -> bool: return o.mount == null))
+
+
 func _bot() -> void:
-	var goals := [World.warp(8, 72), World.warp(6, 36), Vector3(World.BRIDGE_X, 0, 18), Vector3(World.BRIDGE_X, 0, 1), World.warp(2, -26), World.DATA_POS, World.warp(28, -62), World.EXTRACTION]
+	var on := func(line: int, k: int) -> Vector3: return Vector3(World.PATHS[line][k].x, 0, World.PATHS[line][k].y) # pontos do rastro
+	var goals := [on.call(0, 2), on.call(0, 4), Vector3(World.BRIDGE_X, 0, 18), Vector3(World.BRIDGE_X, 0, 1), on.call(0, -2), World.DATA_POS, on.call(2, 1), World.EXTRACTION]
 	var at := 0
 	var last_log := 0.0
 	var seen := "ninguém"
-	while Game.phase != Game.Phase.ENDED and Game.elapsed < 420.0:
+	var limit := 420.0
+	if World.ROADS: # mapa comprido: primeiro a estrada, de jipe
+		await _bot_drive()
+		limit += Game.elapsed
+	while Game.phase != Game.Phase.ENDED and Game.elapsed < limit:
 		await get_tree().physics_frame
 		var p := Game.player
 		if Game.elapsed - last_log > 30.0:
@@ -849,7 +923,7 @@ func _bot() -> void:
 				Input.action_release("forward")
 				Input.action_press("interact")
 				continue
-		if Game.phase == Game.Phase.DATA and at == 5 and p.interact.get("label", "") in ["Copiar dados inimigos", "Armar carga explosiva", "Cortar as cordas do pesquisador", "Prender o rastreador na carga", "Pegar o lote de amostras"]:
+		if Game.phase == Game.Phase.DATA and at == 5 and p.interact.get("label", "") in Missions.goals(World.mission).map(func(g: String) -> String: return Missions.say(g, "label")):
 			Input.action_release("forward")
 			Input.action_press("interact")
 			continue
@@ -864,8 +938,8 @@ func _bot() -> void:
 				Input.action_release("forward")
 			continue
 		var dir := p._nav_dir(goal)
-		if dir == Vector3.ZERO and Game.boarding: # a porta fica fora da malha, rente ao casco
-			dir = ((goal - p.global_position) * Vector3(1, 0, 1)).normalized()
+		if Game.boarding and Game.flat_dist(Game.heli.global_position, p.global_position) < 9.6: # a malha não sabe do helicóptero
+			dir = ((Game.heli.round_to_door(p.global_position) - p.global_position) * Vector3(1, 0, 1)).normalized()
 		if dir != Vector3.ZERO:
 			Game.camera.yaw = atan2(-dir.x, -dir.z)
 			Game.camera.pitch = -0.08

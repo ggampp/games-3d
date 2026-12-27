@@ -1,27 +1,8 @@
 class_name Fauna
 extends Node3D
-## Os animais do mapa: onde nascem, onde podem pousar e andar, e o que os assusta.
+## Os animais do mapa, que o tema escolhe (chave "fauna"): onde nascem, onde podem pousar e andar, e o que os assusta.
 ## Bicho levantando voo entrega que há gente por perto, da equipe ou inimiga.
 
-## espécie, quantos por grupo, onde ficam os grupos
-const PACKS := [
-	["sapo", 3, [Vector2(6, 15), Vector2(-40, 5)]],
-	["esquilo", 1, [Vector2(-9, 84), Vector2(15, 60), Vector2(-14, 36), Vector2(24, -8), Vector2(-30, -26)]],
-	["saira", 3, [Vector2(7, 80), Vector2(-9, 50), Vector2(6, -10)]],
-	["sagui", 3, [Vector2(16, 48)]],
-	["jaguatirica", 1, [Vector2(-34, 62)]],
-	["quati", 4, [Vector2(14, 82), Vector2(-28, -8)]],
-	["tatu", 1, [Vector2(-8, 70), Vector2(22, 28), Vector2(30, -52)]],
-	["paca", 1, [Vector2(-16, 58), Vector2(20, 40), Vector2(-24, 22), Vector2(26, -20)]],
-	["arara", 2, [Vector2(-10, 94), Vector2(20, 0)]],
-	["tucano", 2, [Vector2(5, 62), Vector2(-20, -16)]],
-	["galo", 2, [Vector2(-17, 78)]],
-	["harpia", 1, [Vector2(5, 60)]],
-	["mico", 3, [Vector2(-6, 88)]],
-	["prego", 3, [Vector2(-14, 46)]],
-	["cheiro", 5, [Vector2(20, 26)]],
-	["bugio", 2, [Vector2(-32, 34)]],
-]
 const CELL := 4.0
 
 var all: Array[Bicho] = []
@@ -58,7 +39,7 @@ func setup(f: Forest) -> void:
 			_low.append(Relief.on(Vector3(b.x, 0, b.z), 1.45))
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 77
-	for p: Array in PACKS:
+	for p: Array in Themes.now.fauna:
 		for at: Vector2 in p[2]:
 			var group: Array[Bicho] = []
 			for i: int in p[1]:
@@ -153,7 +134,7 @@ func _find_limbs() -> void:
 		local[kind] = pts
 	for i in forest._x.size():
 		var o := forest._trunk[i].origin
-		if absf(o.x) > 66.0 or absf(o.z) > 106.0:
+		if absf(o.x) > World.HALF_X - 4.0 or o.z < World.NORTH + 4.0 or o.z > World.SOUTH - 4.0:
 			continue
 		_solid.append(i)
 		for p: Vector3 in local[forest._kind[i]]:
@@ -259,7 +240,7 @@ func trunk_point(i: int, side: float, high: float) -> Vector3:
 # --- chão -------------------------------------------------------------------------------
 
 func open_at(p: Vector3, gap := 0.2) -> bool:
-	if absf(p.x) > 66.0 or p.z > 104.0 or p.z < -106.0 or absf(p.z - 10.0) < 6.0 or Game.flat_dist(p, World.CAMP) < 21.0:
+	if absf(p.x) > World.HALF_X - 4.0 or p.z > World.SOUTH - 6.0 or p.z < World.NORTH + 4.0 or absf(p.z - 10.0) < 6.0 or Game.flat_dist(p, World.CAMP) < 21.0:
 		return false
 	for c: Vector3 in _trunks.get(Vector2i(floori(p.x / CELL), floori(p.z / CELL)), []):
 		if Vector2(c.x - p.x, c.z - p.z).length() < c.y + gap:
@@ -288,7 +269,7 @@ func clear_spot(at: Vector3, dice: RandomNumberGenerator, reach: float) -> Vecto
 ## Barro molhado na beira do rio, logo acima da água.
 func bank_point(at: Vector3, dice: RandomNumberGenerator, reach := 2.0) -> Vector3:
 	var side := 1.0 if at.z >= 10.0 else -1.0
-	var x := clampf(at.x + dice.randf_range(-reach, reach), -64.0, 64.0)
+	var x := clampf(at.x + dice.randf_range(-reach, reach), 6.0 - World.HALF_X, World.HALF_X - 6.0)
 	var z := 10.0 + side * 6.4
 	while absf(z - 10.0) > 1.5 and Relief.at(x, z) > Relief.WATER + dice.randf_range(0.05, 0.30):
 		z -= side * 0.08

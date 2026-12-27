@@ -5,6 +5,8 @@ Protótipo em terceira pessoa para um jogador, feito no Godot 4.7. Para jogar, a
 | Tecla | Ação |
 |---|---|
 | W A S D / Shift / C | Mover / correr / agachar |
+| M | Mapa do lugar da missão, com o jogo parado; M ou Esc fecha |
+| N | Mostrar ou esconder o minimapa |
 | F2 | Gramado cheio, leve ou desligado |
 | B (na tela inicial ou na pausa) | Arsenal: escolher a arma principal e a secundária de cada personagem |
 | Mouse esquerdo / direito | Atirar / mirar |
@@ -12,7 +14,7 @@ Protótipo em terceira pessoa para um jogador, feito no Godot 4.7. Para jogar, a
 | Q | Habilidade: marcar (Batedora), morteiro (Líder), supressão (Pesado) |
 | Passar por cima | Recolher a munição deixada por inimigos |
 | E (segurar) | Interagir, reanimar, neutralizar por trás, embarcar no helicóptero |
-| E perto de moto ou quadriciclo | Subir; em cima dele, descer |
+| E perto de moto, quadriciclo ou jipe | Subir; em cima dele, descer |
 | W S A D dirigindo | Acelerar, frear e dar ré, virar. O mouse olha em volta |
 | Enter durante um voo | Pular a cena |
 | F | Líder: mandar avançar até o ponto mirado ou atacar o inimigo mirado |
@@ -24,18 +26,21 @@ Protótipo em terceira pessoa para um jogador, feito no Godot 4.7. Para jogar, a
 
 - `scripts/operative.gd`: atributos, armas e habilidades da equipe (tabela `DATA`)
 - `scripts/enemy.gd`: visão, dano e comportamento dos inimigos
-- `scripts/world.gd`: mapa, trilhas, acampamento, patrulhas e reforços
+- `temas/`: temas e fases, em arquivos de dados. O guia para criar outros está em [temas/LEIA-ME.md](temas/LEIA-ME.md)
+- `scripts/themes.gd`: carrega o tema escolhido; `scripts/missions.gd`, as fases dele, a dificuldade e o progresso
+- O mundo é montado em três camadas: `scripts/terrain.gd` (traçado, clima, chão, rio), `scripts/flora.gd` (árvores e mato) e `scripts/world.gd` (acampamento, objetivos, helicóptero, patrulhas e reforços)
 - `models/`: armas e equipamento em `.glb`. O texto que gera cada peça está em `models/fontes/`; depois de editar, rode `models/fontes/gerar.sh nome` (usa o Sculta 0.5.0 via `npx`)
 - `models/corpo_*.glb`: um corpo por personagem, já com roupa e equipamento. `batedora` (Lara), `lider` (Rafael) e `pesado` (Jorge) saíram das fichas em `../originais/personagens/equipe/`, pelo Meshy; os outros são aparências dos inimigos, sorteadas sem repetir (lista `FOES` em `scripts/rig.gd`)
 - Para acrescentar um inimigo: ponha o GLB em `../originais/personagens/inimigos/`, reduza com `models/fontes/inimigo/reduzir.gd`, junte com `models/fontes/personagens/empacotar.py`, dê esqueleto no Meshy (modelo Mixamo, com dedos) e passe em `models/fontes/personagens/preparar.py` com `--bracadeira`. Ele mostra as medidas para `HEIGHTS` e `FRONT`, em `scripts/rig.gd`; inclua o nome em `FOES` e confira com `res://tests/elenco.tscn`
 - `models/corpo_inimigo.glb`: a partir de "Tactical Operator", de bitstyler (comunidade do Meshy, CC0), com os scripts de `models/fontes/inimigo/`. A licença dos outros 11 inimigos ainda não foi conferida na página de cada modelo
 - Coletes, chapéu, lenço, mochila e as outras peças avulsas de roupa em `models/` eram dos corpos antigos e não são mais usadas pelo jogo
-- `models/` do cenário, da comunidade do Meshy (CC0): `barraca` (army_tent, de dividebytube), `tenda` (Weathered Canvas Shelter, de oatsananjinda.065), `caixa` (Weathered wooden crate, de meishancui), `caixa_municao` (Army Crate, de Artisan), `sacos` (Barricade Sandbag 1, de inepsa), `helicoptero`, `moto`, `moto_velha`, `moto_carga`, `quadri`, `quadri_areia` e `utilitario` (baixados em dezembro de 2026), `fogueira` (Campfire Circle, de kevg411), `ponte` (Old Wooden Bridge, de admin), `ponte_corda` (Rope Bridge at Dusk, de jumpylion87), `mesa_radio` (Field Radio Set, de theanh75), `samambaia` (Big tropical jungle fern plant, de Kava), `tronco` (Mossy Hollow Log, de RaBBiT_Studios) e `pedra` (detailed wide rock, de rezasotodeh2025). As tendas, camas, caixas e a cadeira (dezembro de 2026) estão listadas em `models/fontes/cenario/acampamento.txt`. Em `models/fontes/cenario/`, `objeto.py` reduz e prepara cada um, `veiculos.py` separa rodas e hélices para girarem, `sons_veiculos.py` gera os motores no ElevenLabs, `pontes.py` acerta o tamanho das pontes e `folhagem.py` cuida da samambaia
+- `models/` do cenário, da comunidade do Meshy (CC0): `barraca` (army_tent, de dividebytube), `tenda` (Weathered Canvas Shelter, de oatsananjinda.065), `caixa` (Weathered wooden crate, de meishancui), `caixa_municao` (Army Crate, de Artisan), `sacos` (Barricade Sandbag 1, de inepsa), `moto_velha`, `moto_carga` e `utilitario` (baixados em dezembro de 2026), `fogueira` (Campfire Circle, de kevg411), `ponte` (Old Wooden Bridge, de admin), `ponte_corda` (Rope Bridge at Dusk, de jumpylion87), `mesa_radio` (Field Radio Set, de theanh75), `samambaia` (Big tropical jungle fern plant, de Kava), `tronco` (Mossy Hollow Log, de RaBBiT_Studios) e `pedra` (detailed wide rock, de rezasotodeh2025). As tendas, camas, caixas e a cadeira (dezembro de 2026) estão listadas em `models/fontes/cenario/acampamento.txt`. Em `models/fontes/cenario/`, `objeto.py` reduz e prepara cada um, `veiculos.py` separa rodas e hélices para girarem, `sons_veiculos.py` gera os motores no ElevenLabs, `pontes.py` acerta o tamanho das pontes e `folhagem.py` cuida da samambaia
+- Veículos nossos: `helicoptero`, `moto`, `quadri`, `quadri_areia` e `jipe_militar`, feitos no Meshy a partir de imagens do Muse. `models/fontes/veiculos/preparar.py` acerta tamanho e frente, separa rodas, volante e hélices, refaz as pás do rotor e pinta o quadriciclo de areia. Os originais ficam em `../originais/veiculos/nossos/`
 - Armas do arsenal: fuzis AK-47, AKM, AK-74, AK-105, Galil AR, HK33, SIG SG 550, Type 81, FN FAL, G3, M14 e SKS; submetralhadoras MP5 e Uzi; pistolas Beretta 92FS, Colt M1911, Glock 17 e Tokarev TT-33. Os inimigos usam as mesmas armas, sorteadas a cada partida. Modeladas no Sculta a partir das fichas de identificação da Small Arms Survey (smallarmssurvey.org), em `models/fontes/`. Dados em `scripts/arsenal.gd`
 - Armas da comunidade do Meshy: `carabina_furtiva` (Stealth Combat Rifle with Suppressor, de -X-ScornGames, CC0), `revolver` (Revolver Aesthetic, de Black_Ops_Research, CC0) e `fuzil_inimigo` (AR Style Rifle with Red Dot Sight; licença ainda não conferida na página do modelo). Em `scripts/rig.gd`, a tabela `WEAPONS` diz onde ficam cano, mãos e saída da cápsula
 - `scripts/rig.gd`: medidas de cada corpo; em `TEXTURES`, tecidos e metais recortados das fichas (`art/texturas/`)
 - `sons/`: gravações feitas no ElevenLabs, com variações numeradas (`fuzil_1.ogg`, `fuzil_2.ogg`); acrescente outro número e o jogo passa a sortear também. Volumes em `RECORDED`, no `scripts/sfx.gd`
-- Árvores: a tabela `TREES` em `scripts/world.gd` define as espécies, a porcentagem de cada uma e as fotos de folha e casca. Gramado: `scripts/grass.gd`
+- Árvores: `temas/comum/arvores.gd` define as espécies e as fotos de folha e casca; a porcentagem de cada uma está no `tema.gd`. Gramado: `scripts/grass.gd`
 - `art/armas/`: desenhos das armas na tela; rode `res://tests/icones.tscn` depois de mudar um modelo
 - Cenário que quebra: `scripts/breakables.gd`. A tabela `KINDS` diz quanto cada coisa aguenta (um tiro de fuzil tira uns 30) e `PIECES`, em quantos pedaços se parte. Árvore tomba e deixa o toco; a ponte não quebra, para a missão nunca ficar sem caminho
 - `scripts/hud.gd`: interface; `scripts/controls.gd`: teclas
@@ -45,22 +50,25 @@ Protótipo em terceira pessoa para um jogador, feito no Godot 4.7. Para jogar, a
 O jogo é só para PC, mas usa o renderizador `mobile` do Godot de propósito: na Intel UHD 770, o `forward_plus` leva o dobro do tempo por quadro (32 ms contra 16 em 1080p) antes de ligar qualquer efeito.
 
 - `art/mata/`: fotos de chão, casca e folhas geradas no Muse; `models/fontes/mata/texturas.py` tira a emenda, cria o relevo (`*_n.png`) e recorta as folhas do fundo magenta
-- Luz, céu, névoa e cor: `_light()` em `scripts/world.gd`. Luz ambiente da mata: `shaders/ambiente.gdshaderinc`
-- Terreno: `_rise()` em `scripts/world.gd` diz a altura de cada ponto (trilhas, acampamento e clareira ficam em zero) e `_bed()` cava o rio. `scripts/relief.gd` guarda a grade de 1 m que colisão, navegação, grama, pés e quedas consultam. Para pôr algo no chão, use `Relief.on(ponto)`, e `Ragdoll.ground(ponto)` se puder ser em cima de uma ponte
+- Luz, céu, névoa e cor: `_light()` em `scripts/terrain.gd`, com os valores de `temas/comum/climas.gd`. Nuvens e montanhas do horizonte (chave `ridge` do tema): `shaders/ceu.gdshader`. A névoa da mata é a de `mata_nevoa`, em `shaders/ambiente.gdshaderinc`; a do Godot fica só para os objetos comuns. Na chuva, os shaders da mata são compilados com `CHUVA`. Fotos e tempo da placa por clima: `tests/clima.tscn`. Luz ambiente da mata: `shaders/ambiente.gdshaderinc`
+- Terreno: `_rise()` em `scripts/terrain.gd` diz a altura de cada ponto (trilhas, acampamento e clareira ficam em zero) e `_bed()` cava o rio. `scripts/relief.gd` guarda a grade de 1 m que colisão, navegação, grama, pés e quedas consultam. Para pôr algo no chão, use `Relief.on(ponto)`, e `Ragdoll.ground(ponto)` se puder ser em cima de uma ponte
 - Rio: `shaders/water.gdshader`. A profundidade vem de um mapa montado em `_bed_map()`, não da tela, e o reflexo é desenhado, para não pesar
 - Retratos da equipe: `art/retratos.webp`, gerados no Muse a partir das fichas
 - Chão: `shaders/ground.gdshader`; casca: `bark.gdshader`; folhagem com foto: `foliage.gdshader`; sombra sob os pés: `contact.gdshader`
 - Árvores: `scripts/forest.gd` desenha em três níveis. Até `NEAR` (17 m), o modelo com galhos; até `FAR` (46 m), uma versão leve; daí em diante, uma imagem escolhida entre 8 lados. O que está fora da visão só faz sombra
-- Para mudar ou acrescentar uma árvore: ponha o GLB em `../originais/arvores/`, inclua a linha em `models/fontes/arvores/gerar.sh` e rode-o (cria malhas e texturas), acrescente a espécie em `TREES`, no `scripts/world.gd`, e gere a imagem de longe com `res://models/fontes/arvores/imagens.tscn`. Confira com `res://tests/arvores.tscn`
-- `share` em `TREES` é a porcentagem de cada espécie. O pinheiro está pronto, mas com 0, porque não combina com mata tropical
-- Mata fechada: não há estrada, só um rastro que some e volta (`_mask_at()`). `THICKET_R` é o raio do cinturão de mato alto do acampamento, que barra a visão dos dois lados (`Game.thicket()`)
-- `LOD_AT` em `scripts/world.gd`: distância em que as moitas trocam para a malha simples. Menor é mais leve
+- Para mudar ou acrescentar uma árvore: ponha o GLB em `../originais/arvores/`, inclua a linha em `models/fontes/arvores/gerar.sh` e rode-o (cria malhas e texturas), acrescente a espécie em `temas/comum/arvores.gd` e a parte dela no `tema.gd`, e gere a imagem de longe com `res://models/fontes/arvores/imagens.tscn`. Confira com `res://tests/arvores.tscn`
+- A chave `trees` do tema é a porcentagem de cada espécie. O pinheiro só nasce na Serra Catarinense, porque não combina com mata tropical
+- Chão: folhiço e musgo, terra batida nos rastros, rocha onde a rampa passa de uns 40% e cascalho nas estradas. A máscara que `_ground()` monta diz ao shader onde fica cada coisa (R rastro, G meio do rastro, B estrada, A rocha), e o capim não nasce na rocha. Manchas de 200 m (`n0`) impedem que o chão se repita visto do alto
+- Mapa comprido (`temas/comum/tracados/estrada.gd`): 200 por 1.060 m, com 1 km de estrada de terra entre morros de até 12 m (`_swell()`), rochedos nas encostas (`_boulders()`) e a clareira da chegada 800 m ao sul do rastro. Cabe no mesmo orçamento porque tudo é local: as árvores ficam em blocos de 24 m (`Forest._cells`) e só as de perto são conferidas a cada quadro, o mato troca de malha em volta de quem olha (`Flora._lod_at`), e relevo e máscara são calculados em várias linhas ao mesmo tempo. Carga: 4 s, contra 1,5 s do mapa original
+- Terrain3D (addon de terreno, medido em 2026-12-27 com `res://tests/terreno3d.tscn`, em 1 km² só de chão): com o shader dele, 15 a 23 ms na UHD 770, contra 5 a 8 ms do nosso; com o shader leve dele, 9 a 12 ms; com a malha dele e a nossa pintura, o mesmo que o nosso. Não entrou no jogo. O teste só mede o Terrain3D com o addon em `addons/terrain_3d`
+- Mata fechada: fora das estradas dos mapas compridos, só há um rastro que some e volta (`_mask_at()`). `THICKET_R` é o raio do cinturão de mato alto do acampamento, que barra a visão dos dois lados (`Game.thicket()`)
+- `LOD_AT` em `scripts/flora.gd`: distância em que as moitas trocam para a malha simples. Menor é mais leve
 
 ## Animais
 
 63 bichos de 16 espécies vivem no mapa e reagem a gente: aves levantam voo quando alguém chega perto, da equipe ou inimigo, então um bando no ar entrega movimento. Depois de um tiro a mata se cala por alguns segundos.
 
-- `scripts/fauna.gd`: quantos são e onde vivem (tabela `PACKS`), onde podem pousar e andar
+- `scripts/fauna.gd`: onde os bichos podem pousar e andar. Quantos são e onde vivem está na chave `fauna` do tema
 - `scripts/bicho.gd`: comportamento e voz de cada espécie (tabela `SPECIES`: `fear` é a distância do susto, `call` o intervalo entre as chamadas)
 - `shaders/bicho.gdshader`: anda, galopa, salta, cava e bate asas, sem esqueleto. As partes vêm marcadas na cor dos vértices
 - Modelos: imagens feitas no Muse a partir das fichas em `../originais/fauna/`, modelos no Meshy. `models/fontes/fauna/bichos.py` os prepara (tamanho, frente, patas, cauda, asas)
@@ -91,11 +99,18 @@ Com o executável de console do Godot, nesta pasta. Acrescente `--audio-driver D
 - Troca de armas, quadro a quadro: `--path . res://tests/saque.tscn -- lider batedora pesado` (com `parado`, sem mirar; com `posturas`, a outra arma no corpo correndo, agachado e caído). O gesto, a bandoleira e o coldre estão em `scripts/carry.gd`
 - Regras em três partes, para rodar ao mesmo tempo: `res://tests/playtest.tscn -- corpos`, `-- jogo` e `-- quebra` (sem nada, todas). O robô joga qualquer missão com `-- bot 1 missao=3 nivel=2`
 - Base e mapa: `--path . res://tests/base.tscn`. Missões: `--path . res://tests/missoes.tscn -- 2` (fotos, caminhos, objetivo e FPS da segunda)
+- Temas: `--headless --path . res://tests/temas.tscn` confere os arquivos de todos os temas e fases; com janela, fotografa cada tema. `missoes` e `playtest -- bot` aceitam `tema=serra`
+- Retrato: `--headless --path . res://tests/retrato.tscn -- pasta` grava em texto tudo que cada mundo monta. Grave antes e depois de mexer na estrutura e compare as pastas: iguais, nada mudou no jogo
 - Motos, quadriciclos e voos: `--headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- guiar`, `-- voo`, `-- pular`, `-- resgate` e `-- patio` testam as regras. Com janela, `-- montar` mostra o gesto de subir e descer quadro a quadro; `-- fotos` mostra todos de perto; `-- cabine`, os bancos do helicóptero; `-- embarque 0`, entrar e sair pela porta quadro a quadro; `-- corda 4`, a chegada e a descida por corda na missão 4; `-- viagem 3`, da base ao mapa; `-- volta`, a equipe descendo na base; `-- cena 2`, os voos da missão 2; `-- estrada 3`, a direção na missão 3 e o tempo por quadro
+- Embarque vindo de doze direções: `-- cerco`, no mesmo teste
+- Jipe: `-- jipe`, no mesmo teste, leva a equipe inteira até a ponte; `-- montar jipe_militar` mostra o gesto
+- Mapa da missão: `--path . res://tests/mapa.tscn -- 3` (com `tema=serra`, outro tema)
+- Mapa comprido: `--headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- comprido 2` confere a estrada (livre de árvores, rampa, comprimento) e leva o jipe por ela inteira. Com janela, mede o quadro na viagem e salva `shots/comprido_<tema>_2.jpg` e `_relevo.jpg`; com `relevo` no fim, só as fotos do relevo; com `tema=serra`, outro tema
+- Tempo de montagem de cada etapa do mapa: `--headless --path . res://tests/perfil.tscn -- 2` (com `tracado=estrada`, qualquer fase no mapa comprido)
 - Pesquisador amarrado e solto: `--path . res://tests/refem.tscn`
 - FPS com todos os inimigos de uma missão: `--path . res://tests/fps.tscn -- cheia normal 3` (sem `normal`, no Veterano; `partes` mostra o que pesa)
 - Ver qualquer GLB do disco: `--path . res://tests/olhar.tscn -- lado=900 arquivo.glb` (com `dentro`, vê uma tenda por dentro)
-- Rio a pé: `--path . res://tests/rio.tscn` atravessa andando, fotografa, luta dentro d'água e mede o quadro. A água segura o passo, impede de correr e agachar, faz barulho e molha a roupa (`_water` em `scripts/soldier.gd`). A IA prefere a ponte quando está perto: `river.travel_cost` em `scripts/world.gd`
+- Rio a pé: `--path . res://tests/rio.tscn` atravessa andando, fotografa, luta dentro d'água e mede o quadro. A água segura o passo, impede de correr e agachar, faz barulho e molha a roupa (`_water` em `scripts/soldier.gd`). A IA prefere a ponte quando está perto: `river.travel_cost`, em `World._split_river`
 - Arsenal: `--path . res://tests/arsenal.tscn` mostra cada personagem e testa os cliques. O avatar em 3D está em `scripts/stage.gd`; o fundo é `art/arsenal_fundo.webp`, tirado com `res://tests/fundo.tscn`
 - Tiro de joelho no chão: `--path . res://tests/joelho.tscn -- lider russo` (com `maos`, as mãos na pistola de perto)
 - Personagens na sombra e ao sol: `--path . res://tests/luz.tscn` (com `-- variantes`, compara tons). A luz do corpo está em `shaders/corpo.gdshader`: `tone` escurece ou clareia, `wash` tira cor
@@ -112,9 +127,11 @@ Com o executável de console do Godot, nesta pasta. Acrescente `--audio-driver D
 
 ## Base e missões
 
-O jogo começa na Base Harpia (`scripts/base.gd`), perto de Manaus. Na mesa do mapa ou no helicóptero, E abre o mapa da Amazônia (`scripts/amazonia.gd`, com rios e fronteiras em longitude e latitude aproximadas). A bancada abre o arsenal e o portão leva ao campo de tiro. Há alojamento, enfermaria, refeitório, depósito e oficina, em que se entra. A bandeira (4,5 por 3,15 m, mastro de 12 m) é desenhada por `models/fontes/cenario/bandeira.py` nas proporções da Lei 5.700; o pano e o vento estão em `shaders/bandeira.gdshader`. `res://tests/base.tscn -- bandeira` a fotografa de perto.
+Há dois temas: **Amazônia** (Base Harpia, 9 fases) e **Serra Catarinense** (Base Araucária, 4 fases, com geada e neve). A e D trocam de tema na tela de título ou na pausa da base; a escolha fica guardada, e cada fase tem o seu tempo.
 
-Cada missão é uma ficha em `scripts/missions.gd`: lugar, traçado (`lay`), semente do terreno, clima, objetivo, inimigos (`foes`), barracas e objetos do acampamento (`tents`, `gear`). Para criar outra, copie uma ficha e mude os valores; os climas estão em `World.CLIMAS`. Tempo e dificuldade de cada uma ficam em `user://progresso.cfg`.
+O jogo começa na base (`scripts/base.gd`). Na mesa do mapa ou no helicóptero, E abre o mapa da região (`scripts/chart.gd`, com rios e fronteiras em longitude e latitude aproximadas). A bancada abre o arsenal e o portão leva ao campo de tiro. Há alojamento, enfermaria, refeitório, depósito e oficina, em que se entra. A bandeira (4,5 por 3,15 m, mastro de 12 m) é desenhada por `models/fontes/cenario/bandeira.py` nas proporções da Lei 5.700; o pano e o vento estão em `shaders/bandeira.gdshader`. `res://tests/base.tscn -- bandeira` a fotografa de perto.
+
+Cada fase é um arquivo em `temas/<tema>/fases/`: lugar, traçado, semente do terreno, clima, objetivo, inimigos, barracas e objetos do acampamento. Para criar outra, copie um e mude os valores ([guia](temas/LEIA-ME.md)). Tempo e dificuldade de cada uma ficam em `user://progresso.cfg`.
 
 1. Alto Rio Negro, neblina: copiar os dados
 2. Médio Tapajós, sol: queimar três depósitos de combustível, com carga ou a tiros
@@ -124,8 +141,20 @@ Cada missão é uma ficha em `scripts/missions.gd`: lugar, traçado (`lay`), sem
 6. Médio Juruá, neblina: recuperar três lotes de amostras
 7. Trombetas, chuva: ocupar o posto e resistir a três ondas (`Game._defend`, `World.send_wave`)
 8. Alto Juruena, tempestade à noite: dados, combustível e chefe, em ordem (`goal` com mais de um item)
+9. Tumucumaque, fim de tarde: queimar o combustível dos aviões e copiar o plano de voo, no traçado `encosta`
+
+Serra Catarinense:
+
+1. São Joaquim, geada: copiar os registros da quadrilha
+2. Alto Uruguai, neblina: marcar três cargas na fronteira (`encosta`)
+3. Cambará do Sul, neve: libertar o guarda-parque (`encosta`, espelhado)
+4. Campos de Lages, noite de neve: queimar o combustível e neutralizar o dono da serraria
 
 **Dificuldade** (`Missions.LEVELS`): Fácil, Normal, Difícil e Veterano mudam quantos inimigos há, quanto machucam, quanto enxergam e quantos vêm no alarme. Escolhe-se no mapa, com W e S ou clicando.
+
+## Mapa da missão
+
+`scripts/field_map.gd` desenha o lugar a partir do terreno de verdade (`Relief`): relevo com curvas de nível a cada metro, rio, árvores, rastros e ponte (`shaders/mapa.gdshader`). O minimapa gira com a câmera; a tecla M abre a carta inteira. Só mostra o que a equipe sabe: antes de achar o acampamento, uma área provável; inimigos, só os marcados pela Batedora ou em combate por perto. Funciona em qualquer tema ou fase nova, sem arquivo a mais.
 
 ## Transporte
 
@@ -133,9 +162,9 @@ Cada missão é uma ficha em `scripts/missions.gd`: lugar, traçado (`lay`), sem
 
 Na volta, 25 s depois que alguém entra na clareira de extração, ele pousa, todos embarcam e ele decola (`Game._board`). Quem está caído ou longe demais fica para trás depois de 14 s com o jogador a bordo; o pesquisador, nunca. A tela de resultado dura `END_SECS` (5 s, em `scripts/main.gd`) e leva direto à base, onde a equipe desce pela porta (`Base.come_home`). Nos testes, a chegada só acontece com `main.air` ligado.
 
-Os gestos estão em `scripts/heli_steps.gd`, em quadros-chave no espaço do helicóptero, tirados de vídeos oficiais de treino: entrar e sair ([3-126 de Infantaria](https://www.dvidshub.net/video/1008701/3-126-conducts-cold-load-training)) e corda ([Guarda Nacional de Maryland](https://dvidshub.net/video/398416/fast-rope-training)). Perto do rotor girando, anda-se curvado (`Rig.stoop`).
+Os gestos estão em `scripts/heli_steps.gd`. Entrar e sair são passos calculados (`Gait`): o peso vai para o pé de apoio, o calcanhar sobe antes de o pé sair, e na descida a ponta toca primeiro. A escada da porta tem dois degraus de 41 cm, altura em que o joelho da frente dobra perto de 120° ([Smutnick e Bohannon](https://csp.org.uk/node/2809)); em voo ela se recolhe. As medidas do modelo (piso, bancos, porta, degraus, cordas) são as constantes do começo de `heli_steps.gd` e `heli.gd`. Os vídeos de treino usados: entrar e sair ([3-126 de Infantaria](https://www.dvidshub.net/video/1008701/3-126-conducts-cold-load-training)) e corda ([Guarda Nacional de Maryland](https://dvidshub.net/video/398416/fast-rope-training)). Perto do rotor girando, anda-se curvado (`Rig.stoop`).
 
-**Motos e quadriciclos** (`scripts/vehicle.gd`). Dois ficam na clareira da chegada e dois na saída do acampamento, tomados do inimigo; os lugares estão em `World.PARKED`. Quem o jogador controla sempre dirige. Um companheiro vai na garupa e outro pega o segundo veículo, que segue o rastro do primeiro. Velocidade, aceleração, bancos, pedais e manoplas de cada modelo estão em `SPEC`; a postura de quem senta, em `Rig._sit`. Subir e descer segue o vídeo de referência (pé no pedal, corpo à frente, perna por trás do banco): os instantes estão em `Vehicle.step`.
+**Motos, quadriciclos e jipe** (`scripts/vehicle.gd`). Na clareira da chegada esperam um quadriciclo, uma moto e o jipe, que leva a equipe inteira (e o pesquisador) em um veículo só; outros dois ficam na saída do acampamento, tomados do inimigo; os lugares estão em `World.PARKED`. Quem o jogador controla sempre dirige. Um companheiro vai na garupa e outro pega o segundo veículo, que segue o rastro do primeiro. Velocidade, aceleração, bancos, pedais e manoplas de cada modelo estão em `SPEC`; a postura de quem senta, em `Rig._sit`. Subir e descer segue o vídeo de referência (pé no pedal, corpo à frente, perna por trás do banco): os instantes estão em `Vehicle.step`.
 
 - O motor atrai inimigos até uns 30 m, e quem dirige não atira: para lutar, desçam
 - Fora do rastro o mato segura; bater forte machuca; atropelar derruba

@@ -3,10 +3,10 @@ extends RefCounted
 ## Alturas do terreno, em uma grade de 1 m. Tudo o que toca o chão pergunta a ela: colisão,
 ## navegação, grama, pés, corpos caídos e destroços. Sem grade montada (campo de tiro), é plano.
 
-const X0 := -90
-const Z0 := -130
-const NX := 181
-const NZ := 261
+static var X0 := -90 ## canto da grade; o tamanho vem do traçado da fase (Terrain.plan)
+static var Z0 := -130
+static var NX := 181
+static var NZ := 261
 const WATER := -0.85 ## nível do rio
 const STEEP := 0.62 ## subida máxima por metro: acima disso ninguém anda direito
 
@@ -17,13 +17,28 @@ static func clear() -> void:
 	grid = PackedFloat32Array()
 
 
+## Diz que parte do mundo a grade cobre, em metros inteiros.
+static func frame(land: Rect2) -> void:
+	X0 = int(land.position.x)
+	Z0 = int(land.position.y)
+	NX = int(land.size.x) + 1
+	NZ = int(land.size.y) + 1
+
+
 ## Preenche a grade com `rise(Vector2) -> float`.
 static func fill(rise: Callable) -> void:
-	var g := PackedFloat32Array()
-	g.resize(NX * NZ)
-	for j in NZ:
+	var rows := [] # uma linha por tarefa: o mapa comprido tem seis vezes mais pontos
+	rows.resize(NZ)
+	var task := WorkerThreadPool.add_group_task(func(j: int) -> void:
+		var row := PackedFloat32Array()
+		row.resize(NX)
 		for i in NX:
-			g[j * NX + i] = rise.call(Vector2(X0 + i, Z0 + j))
+			row[i] = rise.call(Vector2(X0 + i, Z0 + j))
+		rows[j] = row, NZ)
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	var g := PackedFloat32Array()
+	for row: PackedFloat32Array in rows:
+		g.append_array(row)
 	# amansa o que ficou íngreme, na ida e na volta; o leito do rio fica como está
 	for back in 2:
 		var s := 1 if back == 0 else -1
@@ -54,6 +69,14 @@ static func at(x: float, z: float) -> float:
 	fz -= j
 	var k := j * NX + i
 	return lerpf(lerpf(grid[k], grid[k + 1], fx), lerpf(grid[k + NX], grid[k + NX + 1], fx), fz)
+
+
+## O ponto mais alto do mapa.
+static func top() -> float:
+	var high := 0.0
+	for h in grid:
+		high = maxf(high, h)
+	return high
 
 
 static func normal(x: float, z: float, step := 0.5) -> Vector3:

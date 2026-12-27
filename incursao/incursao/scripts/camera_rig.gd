@@ -71,7 +71,7 @@ func _process(delta: float) -> void:
 	var scout := Game.player.id == "batedora"
 	var big := Game.player.id == "pesado" # a mochila ocupa mais tela
 	arm.position.x = lerpf(arm.position.x, (0.5 if aim else 0.62) * (1.5 if big else 1.0), k)
-	arm.spring_length = lerpf(arm.spring_length, (1.35 if aim else (4.6 if car else 3.0)) * (1.3 if big else 1.0), k)
+	arm.spring_length = lerpf(arm.spring_length, (1.35 if aim else ((5.6 if car.car else 4.6) if car else 3.0)) * (1.3 if big else 1.0), k)
 	if Relief.grid and absf(global_position.z - 10.0) < 9.0 and pitch > 0.0: # olhando para cima, não mergulha no rio
 		var above := global_position.y - Relief.WATER - 0.18
 		arm.spring_length = minf(arm.spring_length, maxf(0.5, above / sin(maxf(pitch, 0.01))))

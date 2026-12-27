@@ -23,6 +23,9 @@ void fragment() {
 	vec3 b = texture(ondas, wpos.xz * vec2(0.42, 0.62) + bend - vec2(t * 2.1, t * 0.2)).rgb;
 	vec2 wave = (a.rg - 0.5) * 0.9 + (b.rg - 0.5) * 0.6;
 	wave *= 0.35 + 0.65 * smoothstep(0.05, 0.6, depth) + bed.g * 0.8;
+#ifdef CHUVA
+	wave += mata_pingos(wpos.xz, TIME) * 0.5 * smoothstep(26.0, 8.0, distance(CAMERA_POSITION_WORLD, wpos));
+#endif
 	vec3 n = normalize(vec3(wave.x * 0.55, 1.0, wave.y * 0.55));
 	vec3 view = normalize(CAMERA_POSITION_WORLD - wpos);
 	float fres = 0.03 + 0.97 * pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 3.6);
@@ -47,4 +50,5 @@ void fragment() {
 	ROUGHNESS = mix(0.10, 0.9, foam);
 	SPECULAR = 0.5 * (1.0 - foam);
 	ALPHA = clamp(max(max(body, fres), foam * 0.85) * smoothstep(0.0, 0.05, depth), 0.0, 1.0);
+	FOG = mata_nevoa(wpos - CAMERA_POSITION_WORLD, CAMERA_POSITION_WORLD);
 }

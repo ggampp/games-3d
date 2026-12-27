@@ -1,16 +1,24 @@
 extends Node
 ## Cada missão de Missions.LIST: fotos, caminhos e o que o objetivo precisa.
-## godot --path . res://tests/missoes.tscn [-- 2]   (o número é uma missão só, a partir de 1)
-## Salva res://shots/missao_<n>.png.
+## godot --path . res://tests/missoes.tscn [-- 2 [nivel] [tema=serra]]   (o número é uma missão só, a partir de 1)
+## Salva res://shots/missao_<n>.png, ou <tema>_<n>.png nos outros temas.
 
 var fails := 0
 
 
 func _ready() -> void:
 	seed(5)
-	var args := OS.get_cmdline_user_args()
+	var args := Array(OS.get_cmdline_user_args())
+	var theme := Themes.FIRST
+	for a: String in args.duplicate():
+		if a.begins_with("tema="):
+			theme = a.trim_prefix("tema=")
+			args.erase(a)
 	Missions.file = "user://progresso_teste.cfg"
+	Missions.file = "user://progresso_teste_%s.cfg" % theme
+	Themes.use(theme)
 	Missions.hard = 1
+	Missions.save()
 	if args.size() > 1: # `-- 5 3`: missão 5 no Veterano
 		Missions.save()
 		Missions.hard = int(args[1])
@@ -31,6 +39,12 @@ func _ready() -> void:
 		for e in Game.enemies:
 			e.process_mode = Node.PROCESS_MODE_DISABLED
 		await wait(0.4)
+		var map := get_viewport().find_world_3d().navigation_map # a malha do mapa comprido leva mais uns instantes para valer
+		for k in 400:
+			if NavigationServer3D.map_get_closest_point(map, World.START).distance_to(World.START) < 5.0:
+				break
+			OS.delay_msec(5)
+			await get_tree().physics_frame
 		_check()
 		if DisplayServer.get_name() != "headless":
 			await _photos(i)
@@ -41,8 +55,24 @@ func _ready() -> void:
 	get_tree().quit(1 if fails else 0)
 
 
+var _from := Vector3.ZERO ## de onde se anda até o acampamento: a chegada ou, no mapa comprido, o fim da estrada
+
+
 func _check() -> void:
-	check("caminho até o acampamento", length(World.START, World.DATA_POS) < 300.0, length(World.START, World.DATA_POS))
+	_from = World.START
+	if World.ROADS: # mapa comprido: a pé se anda do fim da estrada em diante; ela mesma é conferida aos pedaços
+		var road: Array = World.ROADS[0]
+		var cut := 0
+		var total := 0.0
+		for i in range(1, road.size() - 2, 2):
+			var a := Vector3(road[i].x, 0, road[i].y)
+			var b := Vector3(road[i + 2].x, 0, road[i + 2].y)
+			total += a.distance_to(b)
+			cut += 1 if length(a, b) > a.distance_to(b) * 1.6 else 0
+		check("a estrada inteira está na malha de navegação", cut == 0, "%d trechos cortados em %d m" % [cut, total])
+		check("a chegada fica a mais de 700 m do rastro", Game.flat_dist(World.START, Vector3(road[-1].x, 0, road[-1].y)) > 700.0)
+		_from = Vector3(road[-1].x, 0, road[-1].y)
+	check("caminho até o acampamento", length(_from, World.DATA_POS) < 300.0, length(_from, World.DATA_POS))
 	check("caminho até a extração", length(World.DATA_POS, World.EXTRACTION) < 140.0, length(World.DATA_POS, World.EXTRACTION))
 	check("os inimigos previstos, em lugar onde se anda", Game.enemies.size() == mini(Missions.foes(World.mission), 14 if Game.goal() == "defesa" else 99) and Game.enemies.all(func(e: Enemy) -> bool: return e.route.all(func(p: Vector3) -> bool: return Game.flat_dist(Game.on_nav(p), p) < 2.5)), [Game.enemies.size(), Game.enemies.filter(func(e: Enemy) -> bool: return not e.route.all(func(p: Vector3) -> bool: return Game.flat_dist(Game.on_nav(p), p) < 2.5)).map(func(e: Enemy) -> Array: return e.route)])
 	check("a ponte leva de um lado a outro", length(Vector3(World.BRIDGE_X, 0, 18), Vector3(World.BRIDGE_X, 0, 2)) < 18.0, length(Vector3(World.BRIDGE_X, 0, 18), Vector3(World.BRIDGE_X, 0, 2)))
@@ -53,14 +83,14 @@ func _check() -> void:
 		q.transform = Transform3D(Basis(Vector3.UP, v._yaw), v.global_position + Vector3.UP * 0.75)
 		q.collision_mask = Game.L_WORLD | Game.L_BARRIER
 		return not v.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty() or Game.flat_dist(Game.on_nav(v.global_position), v.global_position) > 2.0)
-	check("quatro veículos, em lugar livre e alcançável", Game.vehicles.size() == 4 and tight.is_empty(), tight.map(func(v: Vehicle) -> Array:
+	check("cinco veículos, em lugar livre e alcançável", Game.vehicles.size() == 5 and tight.is_empty(), tight.map(func(v: Vehicle) -> Array:
 		var near := Game.world.breaks.recs.filter(func(r: Dictionary) -> bool: return Game.flat_dist(r.pos, v.global_position) < 3.5)
 		return [v.kind, v.global_position, Game.flat_dist(Game.on_nav(v.global_position), v.global_position), near.map(func(r: Dictionary) -> Array: return [r.kind, r.pos])]))
 	var poles := Game.world.breaks.recs.filter(func(r: Dictionary) -> bool: return r.kind == "arvore" and minf(Game.flat_dist(r.pos, World.START), Game.flat_dist(r.pos, World.EXTRACTION)) < 8.5)
 	check("nenhum tronco onde o helicóptero pousa", poles.is_empty(), poles.map(func(r: Dictionary) -> Vector3: return r.pos))
 	match Game.goal():
 		"combustivel": check("três depósitos ao alcance", Game.depots.size() == 3 and Game.depots.all(func(d: Dictionary) -> bool: return Game.flat_dist(Game.on_nav(d.pos), d.pos) < 2.4), Game.depots.map(func(d: Dictionary) -> float: return Game.flat_dist(Game.on_nav(d.pos), d.pos)))
-		"cargas", "amostras": check("três tarefas ao alcance", Game.tasks.size() == 3 and Game.tasks.all(func(t: Dictionary) -> bool: return Game.flat_dist(Game.on_nav(t.pos), t.pos) < 2.2 and length(World.START, Game.on_nav(t.pos)) < 330.0), Game.tasks.map(func(t: Dictionary) -> Array: return [Game.flat_dist(Game.on_nav(t.pos), t.pos), length(World.START, Game.on_nav(t.pos))]))
+		"cargas", "amostras": check("três tarefas ao alcance", Game.tasks.size() == 3 and Game.tasks.all(func(t: Dictionary) -> bool: return Game.flat_dist(Game.on_nav(t.pos), t.pos) < 2.2 and length(_from, Game.on_nav(t.pos)) < 330.0), Game.tasks.map(func(t: Dictionary) -> Array: return [Game.flat_dist(Game.on_nav(t.pos), t.pos), length(_from, Game.on_nav(t.pos))]))
 		"refem": check("o pesquisador está na tenda", Game.world.hostage != null and Game.flat_dist(Game.world.hostage.global_position, World.DATA_POS) < 1.0)
 		"chefe": check("há um chefe no acampamento", Game.boss != null and Game.flat_dist(Game.boss.global_position, World.CAMP) < 20.0)
 
@@ -99,7 +129,7 @@ func _photos(i: int) -> void:
 		im.convert(Image.FORMAT_RGB8)
 		im.resize(800, 450, Image.INTERPOLATE_LANCZOS)
 		sheet.blit_rect(im, Rect2i(0, 0, 800, 450), Vector2i(n % 2 * 800, n / 2 * 450))
-	sheet.save_png("res://shots/missao_%d.png" % (i + 1))
+	sheet.save_png("res://shots/%s_%d.png" % ["missao" if Themes.id == Themes.FIRST else Themes.id, i + 1])
 	Engine.max_fps = 0
 	var t := Time.get_ticks_usec()
 	for f in 200:

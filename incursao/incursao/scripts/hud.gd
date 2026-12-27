@@ -2,16 +2,18 @@ class_name Hud
 extends Control
 ## Toda a interface, desenhada em código.
 
-const BONE := Color(0.93, 0.90, 0.80)
-const AMBER := Color(0.94, 0.66, 0.13)
-const RED := Color(0.86, 0.24, 0.15)
-const INK := Color(0.055, 0.065, 0.04, 0.78)
-const DIM := Color(0.93, 0.90, 0.80, 0.82)
+# cores do tema; ver _ready
+static var BONE := Color(0.93, 0.90, 0.80)
+static var AMBER := Color(0.94, 0.66, 0.13)
+static var RED := Color(0.86, 0.24, 0.15)
+static var INK := Color(0.055, 0.065, 0.04, 0.78)
+static var DIM := Color(0.93, 0.90, 0.80, 0.82)
+static var SHADE := Color(0.03, 0.04, 0.02) ## fundo escuro das telas
 const FACES := {"batedora": Rect2(0, 0, 160, 160), "lider": Rect2(160, 0, 160, 160), "pesado": Rect2(320, 0, 160, 160)} ## em art/retratos.webp
 const HELP := [
 	["W A S D", "Mover e dirigir"], ["Shift / C", "Correr / agachar"], ["Mouse", "Mirar e atirar"], ["R", "Recarregar"], ["X", "Trocar de arma"],
 	["1  2  3", "Trocar de personagem"], ["Q", "Habilidade do personagem"], ["E", "Interagir, subir e descer"],
-	["F", "Líder: mandar avançar ou atacar"], ["G", "Equipe: seguir ou esperar"], ["F2", "Gramado: cheio, leve ou sem"], ["Esc", "Pausar"],
+	["F", "Líder: mandar avançar ou atacar"], ["G", "Equipe: seguir ou esperar"], ["M / N", "Mapa da missão / minimapa"], ["Esc / F2", "Pausar / gramado"],
 ]
 
 var main: Node
@@ -28,9 +30,15 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
-	art = load("res://art/equipe.webp")
+	BONE = Themes.color("bone")
+	AMBER = Themes.color("amber")
+	RED = Themes.color("red")
+	INK = Themes.color("ink")
+	DIM = Themes.color("dim")
+	SHADE = Themes.color("shade")
+	art = load(Themes.now.cover)
 	faces = load("res://art/retratos.webp")
-	backdrop = load("res://art/arsenal_fundo.webp")
+	backdrop = load(Themes.now.backdrop)
 	font = SystemFont.new()
 	font.font_names = PackedStringArray(["Bahnschrift", "DIN Alternate", "Roboto Condensed", "Arial"])
 	bold = font.duplicate()
@@ -64,19 +72,21 @@ func _draw() -> void:
 		0: _title()
 		1: _play()
 		2:
-			draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.04, 0.02, 0.8))
+			draw_rect(Rect2(Vector2.ZERO, size), Color(SHADE, 0.8))
 			_text(bold, Vector2(120, 190), "Pausa", 84, BONE)
 			_help(Vector2(120, 270))
 			if Game.phase == Game.Phase.RANGE:
 				_text(font, Vector2(120, size.y - 90), "Enter: continuar      B: arsenal      R: recomeçar o campo      T: voltar à base      F10: sair", 24, AMBER)
 			elif Game.phase == Game.Phase.BASE:
 				_text(font, Vector2(120, size.y - 90), "Enter: continuar      B: arsenal      T: campo de tiro      F10: sair", 24, AMBER)
+				_theme_choice(Vector2(120, size.y - 136))
 			else:
 				_text(font, Vector2(120, size.y - 90), "Enter: continuar      B: arsenal      R: reiniciar a missão      T: abandonar e voltar à base      F10: sair", 24, AMBER)
 		3: _end()
 		4: _arsenal()
 		5: _map()
 		6: _loading()
+		7: FieldMap.full(self)
 
 
 func _cover_art() -> void:
@@ -88,18 +98,30 @@ func _cover_art() -> void:
 func _title() -> void:
 	_cover_art()
 	var h := size.y
-	var clear := Color(0.03, 0.04, 0.02, 0.0)
-	var solid := Color(0.03, 0.04, 0.02, 0.96)
+	var clear := Color(SHADE, 0.0)
+	var solid := Color(SHADE, 0.96)
 	draw_polygon([Vector2(0, h * 0.42), Vector2(size.x, h * 0.42), Vector2(size.x, h * 0.78), Vector2(0, h * 0.78)], [clear, clear, solid, solid])
 	draw_rect(Rect2(0, h * 0.78, size.x, h * 0.22), solid)
-	_text(bold, Vector2(72, h * 0.78), "Incursão", 150, BONE)
-	_text(font, Vector2(80, h * 0.78 + 48), "Três operadores. A maior floresta do mundo.", 23, DIM)
+	_text(bold, Vector2(72, h * 0.78), Themes.now.title, 150, BONE)
+	_text(font, Vector2(80, h * 0.78 + 48), Themes.now.tagline, 23, DIM)
 	_text(bold, Vector2(80, h * 0.78 + 122), "Enter para entrar na base", 36, AMBER)
+	if Themes.all().size() > 1:
+		_theme_choice(Vector2(80, h * 0.78 + 84))
 	_text(bold, Vector2(80, h * 0.78 + 160), "B para escolher as armas      T para o campo de tiro", 24, BONE)
 	for i in HELP.size():
 		var p := Vector2(size.x - 860 + (i / 4) * 275, h * 0.78 + 26 + (i % 4) * 44)
 		_text(bold, p, HELP[i][0], 20, AMBER)
 		_text(font, p + Vector2(0, 19), HELP[i][1], 18, BONE)
+
+
+## Os temas instalados, com o atual aceso.
+func _theme_choice(at: Vector2) -> void:
+	_text(font, at, "A D  tema:", 21, DIM)
+	at.x += 108
+	for t: String in Themes.all():
+		var label: String = Themes.title_of(t)
+		_text(bold, at, label, 23, AMBER if t == Themes.id else Color(BONE, 0.45))
+		at.x += bold.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x + 26
 
 
 func _help(at: Vector2) -> void:
@@ -111,7 +133,7 @@ func _help(at: Vector2) -> void:
 
 func _end() -> void:
 	_cover_art()
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.04, 0.02, 0.84))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(SHADE, 0.84))
 	var y := size.y * 0.42
 	_text(bold, Vector2(120, y), "Missão cumprida" if Game.victory else "Missão fracassada", 110, BONE if Game.victory else RED)
 	_text(font, Vector2(126, y + 56), Game.end_text, 30, BONE)
@@ -133,7 +155,7 @@ func _play() -> void:
 	if Game.flying:
 		_flight()
 		return
-	var shade := Color(0.03, 0.04, 0.02, 0.72)
+	var shade := Color(SHADE, 0.72)
 	var none := Color(shade, 0.0)
 	draw_polygon([Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x, 150), Vector2(0, 150)], [shade, shade, none, none])
 	draw_polygon([Vector2(0, size.y - 190), Vector2(size.x, size.y - 190), size, Vector2(0, size.y)], [none, none, shade, shade])
@@ -144,6 +166,7 @@ func _play() -> void:
 		_base()
 	else:
 		_objective()
+		FieldMap.mini(self)
 	_squad()
 	if p.mount is Vehicle:
 		_dash(p.mount)
@@ -164,7 +187,7 @@ func _flight() -> void:
 	draw_rect(Rect2(0, size.y - h, size.x, h), Color.BLACK)
 	var m: Dictionary = World.mission if World.mission else Missions.LIST[main.mission]
 	if Game.phase == Game.Phase.BASE and not Game.boarding and Game.heli and Game.heli.on_ground():
-		_text(bold, Vector2(64, size.y - h - 58), "Base Harpia", 46, BONE)
+		_text(bold, Vector2(64, size.y - h - 58), Themes.home(), 46, BONE)
 		_text(font, Vector2(66, size.y - h - 26), "Missão cumprida. De volta à base.", 22, DIM)
 	elif Game.phase != Game.Phase.EXTRACT:
 		_text(bold, Vector2(64, size.y - h - 58), m.name, 46, BONE)
@@ -213,7 +236,7 @@ func _objective() -> void:
 	_text(bold, Vector2(40, 58), Game.objective_text(), 32, BONE)
 	var sub := "%d m" % int(Game.flat_dist(Game.objective_pos(), Game.player.global_position))
 	if Game.phase == Game.Phase.LOCATE:
-		sub = "Siga o rastro no mato, para o norte. A Batedora descobre o acampamento de longe com Q."
+		sub = Game.way_hint()
 	elif Game.boarding:
 		var in_ := Game.crew().filter(func(s: Soldier) -> bool: return s.aboard()).size()
 		sub = "%d de %d a bordo" % [in_, Game.crew().size()]
@@ -357,7 +380,7 @@ func _squad() -> void:
 			var k := o.hp / o.max_hp
 			draw_rect(Rect2(bar.position, Vector2(bar.size.x * k, 7)), RED if k < 0.35 else Color(0.62, 0.70, 0.36))
 			if o.mount:
-				state = "A bordo" if o.aboard() else ("Dirigindo" if o.seat == 0 else "Na garupa")
+				state = "A bordo" if o.aboard() else ("Dirigindo" if o.seat == 0 else ("No jipe" if o.mount.car else "Na garupa"))
 			elif o.hidden_in_bush and o.crouching:
 				state = "Escondido"
 			elif on:
@@ -411,7 +434,7 @@ func _gun_icon(model: String, box: Rect2, c: Color) -> void:
 
 ## Na base: onde fica cada posto, com nome e distância.
 func _base() -> void:
-	_text(bold, Vector2(40, 58), "Base Harpia", 32, BONE)
+	_text(bold, Vector2(40, 58), Themes.home(), 32, BONE)
 	if Game.boarding:
 		_text(font, Vector2(40, 88), "%s: embarque no helicóptero. %d de 3 a bordo." % [Missions.LIST[main.mission].name, Game.crew().filter(func(s: Soldier) -> bool: return s.aboard()).size()], 21, AMBER)
 	else:
@@ -432,12 +455,12 @@ func _base() -> void:
 
 
 func _map_rect() -> Rect2:
-	var k := maxf(size.x / Amazonia.SIZE.x, size.y / Amazonia.SIZE.y)
-	return Rect2(Vector2.ZERO, Amazonia.SIZE * k)
+	var k := maxf(size.x / Chart.SIZE.x, size.y / Chart.SIZE.y)
+	return Rect2(Vector2.ZERO, Chart.SIZE * k)
 
 
 func _map_pin(lonlat: Vector2) -> Vector2:
-	return Amazonia.to_px(lonlat) * _map_rect().size.x / Amazonia.SIZE.x
+	return Chart.to_px(lonlat) * _map_rect().size.x / Chart.SIZE.x
 
 
 func _launch_button() -> Rect2:
@@ -467,8 +490,8 @@ func map_click(at: Vector2) -> bool:
 
 
 func _map() -> void:
-	draw_texture_rect(Amazonia.picture(self), _map_rect(), false)
-	var shade := Color(0.03, 0.04, 0.02, 0.82)
+	draw_texture_rect(Chart.picture(self), _map_rect(), false)
+	var shade := Color(SHADE, 0.82)
 	var none := Color(shade, 0.0)
 	draw_polygon([Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x, 120), Vector2(0, 120)], [shade, shade, none, none])
 	_text(bold, Vector2(64, 78), "Escolha a missão", 52, BONE)
@@ -489,7 +512,7 @@ func _map() -> void:
 	draw_circle(home.lerp(goal, fly) + bow * sin(fly * PI), 5.0, BONE)
 	draw_circle(home, 11, Color(0.05, 0.06, 0.03, 0.9))
 	draw_colored_polygon([home + Vector2(0, -9), home + Vector2(8, 6), home + Vector2(-8, 6)], BONE)
-	_tag(home + Vector2(0, -20), "Base Harpia", 19, BONE)
+	_tag(home + Vector2(0, -20), Themes.home(), 19, BONE)
 	for i in Missions.LIST.size():
 		var x: Dictionary = Missions.LIST[i]
 		var p := _map_pin(x.at)
@@ -559,21 +582,21 @@ func _trip() -> void:
 	var m: Dictionary = Missions.LIST[main.mission]
 	var u: float = main.trip
 	var k := smoothstep(0.0, 1.0, u)
-	var a := Amazonia.to_px(Missions.BASE)
-	var b := Amazonia.to_px(m.at)
+	var a := Chart.to_px(Missions.BASE)
+	var b := Chart.to_px(m.at)
 	var bow := (b - a).orthogonal() * 0.10
 	var on := func(x: float) -> Vector2: return a.lerp(b, x) + bow * sin(x * PI)
 	var here: Vector2 = on.call(k)
 	# perto da base, afasta para mostrar a rota inteira e fecha de novo na chegada
-	var fit := maxf(size.x / Amazonia.SIZE.x, size.y / Amazonia.SIZE.y)
+	var fit := maxf(size.x / Chart.SIZE.x, size.y / Chart.SIZE.y)
 	var wide := clampf(minf(size.x * 0.62 / maxf(absf(b.x - a.x), 1.0), size.y * 0.52 / maxf(absf(b.y - a.y), 1.0)), fit, fit * 1.75)
 	var zoom := lerpf(fit * 1.95, wide, smoothstep(0.0, 0.25, u) * (1.0 - smoothstep(0.72, 1.0, u)))
 	var look := here.lerp((a + b) * 0.5, 0.75 * smoothstep(0.0, 0.25, u) * (1.0 - smoothstep(0.72, 1.0, u)))
 	var half := size * 0.5 / zoom
-	look = look.clamp(half, Amazonia.SIZE - half)
+	look = look.clamp(half, Chart.SIZE - half)
 	var pin := func(p: Vector2) -> Vector2: return (p - look) * zoom + size * 0.5
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.04, 0.02))
-	draw_texture_rect(Amazonia.picture(self), Rect2(pin.call(Vector2.ZERO), Amazonia.SIZE * zoom), false)
+	draw_rect(Rect2(Vector2.ZERO, size), SHADE)
+	draw_texture_rect(Chart.picture(self), Rect2(pin.call(Vector2.ZERO), Chart.SIZE * zoom), false)
 	var last: Vector2 = pin.call(a)
 	for i in range(1, 121): # o que já voou, cheio; o que falta, tracejado
 		var x := i / 120.0
@@ -588,7 +611,7 @@ func _trip() -> void:
 	var goal: Vector2 = pin.call(b)
 	draw_circle(home, 13, Color(0.05, 0.06, 0.03, 0.9))
 	draw_colored_polygon([home + Vector2(0, -10), home + Vector2(9, 7), home + Vector2(-9, 7)], BONE)
-	_tag(home + Vector2(0, -24), "Base Harpia", 24, BONE)
+	_tag(home + Vector2(0, -24), Themes.home(), 24, BONE)
 	draw_arc(goal, 24.0 + 6.0 * sin(t * 4.0), 0, TAU, 40, Color(AMBER, 0.9), 3.0, true)
 	draw_circle(goal, 15, Color(0.05, 0.06, 0.03, 0.92))
 	draw_circle(goal, 11, AMBER)
@@ -604,7 +627,7 @@ func _trip() -> void:
 	var h := size.y * 0.085
 	draw_rect(Rect2(0, 0, size.x, h), Color.BLACK)
 	draw_rect(Rect2(0, size.y - h, size.x, h), Color.BLACK)
-	var shade := Color(0.03, 0.04, 0.02, 0.88)
+	var shade := Color(SHADE, 0.88)
 	draw_polygon([Vector2(0, size.y - h - 210), Vector2(size.x, size.y - h - 210), Vector2(size.x, size.y - h), Vector2(0, size.y - h)], [Color(shade, 0.0), Color(shade, 0.0), shade, shade])
 	_text(font, Vector2(66, size.y - h - 112), "%s.  %s" % [m.place, m.when], 24, AMBER)
 	_text(bold, Vector2(64, size.y - h - 54), m.name, 58, BONE)
@@ -657,17 +680,17 @@ func _loading() -> void:
 	if main.trip >= 0.0:
 		_trip()
 		return
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.04, 0.02))
+	draw_rect(Rect2(Vector2.ZERO, size), SHADE)
 	if main.mode == "missao":
 		var m: Dictionary = Missions.LIST[main.mission]
-		draw_texture_rect(Amazonia.picture(self), _map_rect(), false, Color(0.45, 0.45, 0.45))
-		draw_rect(Rect2(0, size.y * 0.52, size.x, size.y * 0.48), Color(0.03, 0.04, 0.02, 0.86))
+		draw_texture_rect(Chart.picture(self), _map_rect(), false, Color(0.45, 0.45, 0.45))
+		draw_rect(Rect2(0, size.y * 0.52, size.x, size.y * 0.48), Color(SHADE, 0.86))
 		_text(font, Vector2(120, size.y * 0.62), m.place, 26, AMBER)
 		_text(bold, Vector2(116, size.y * 0.62 + 84), m.name, 92, BONE)
 		_text(font, Vector2(120, size.y * 0.62 + 136), m.task, 28, BONE)
 		_text(font, Vector2(120, size.y * 0.62 + 190), "Voando para a área da missão...", 22, DIM)
 	else:
-		_text(bold, Vector2(120, size.y * 0.55), "Base Harpia" if main.mode == "base" else "Campo de tiro", 84, BONE)
+		_text(bold, Vector2(120, size.y * 0.55), Themes.home() if main.mode == "base" else "Campo de tiro", 84, BONE)
 		_text(font, Vector2(124, size.y * 0.55 + 50), "Preparando...", 22, DIM)
 
 
@@ -681,7 +704,7 @@ func _arsenal() -> void:
 	draw_texture_rect(backdrop, Rect2((size - ts * k) * 0.5, ts * k), false)
 	if main.stage:
 		draw_texture_rect(main.stage.get_texture(), Rect2(Vector2.ZERO, size), false)
-	var shade := Color(0.03, 0.04, 0.02, 0.85)
+	var shade := Color(SHADE, 0.85)
 	var none := Color(shade, 0.0)
 	draw_polygon([Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x, 130), Vector2(0, 130)], [shade, shade, none, none])
 	draw_polygon([Vector2(0, size.y - 170), Vector2(size.x, size.y - 170), size, Vector2(0, size.y)], [none, none, shade, shade])

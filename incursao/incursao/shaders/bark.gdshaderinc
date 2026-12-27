@@ -13,6 +13,8 @@ varying vec3 local;
 varying vec3 wpos;
 varying float high; // altura acima da raiz
 
+varying vec4 nevoa_aqui;
+
 void vertex() {
 #ifdef CORTE
 	local = VERTEX;
@@ -21,6 +23,7 @@ void vertex() {
 	high = wpos.y - MODEL_MATRIX[3].y;
 	TANGENT = normalize(cross(vec3(0.0, 1.0, 0.0), NORMAL));
 	BINORMAL = cross(NORMAL, TANGENT);
+	nevoa_aqui = mata_nevoa(wpos - CAMERA_POSITION_WORLD, CAMERA_POSITION_WORLD);
 }
 
 void fragment() {
@@ -35,8 +38,11 @@ void fragment() {
 	vec3 c = texture(skin, uv).rgb * tone * COLOR.rgb;
 	c = mix(c, vec3(0.085, 0.120, 0.030) * (0.5 + n.b), green * 0.75);
 	ALBEDO = c * (0.55 + 0.6 * n.b) * mix(0.55, 1.0, smoothstep(-0.05, 0.7, high)); // escurece rente ao chão
+	ALBEDO = mata_neve(ALBEDO, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y, spot);
+	ALBEDO *= mix(1.0, MOLHA * 0.85, 0.5 + 0.5 * spot);
 	ROUGHNESS = 0.92;
 	vec2 t = n.rg * 2.0 - 1.0;
 	NORMAL = normalize(NORMAL + TANGENT * t.x * 1.2 - BINORMAL * t.y * 1.2);
-	EMISSION = mata_ambiente(ALBEDO, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
+	EMISSION = mata_ambiente(ALBEDO, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y) + mata_brilho(0.5, dot(NORMAL, VIEW), n.b * 0.7); // a água desce pelo tronco
+	FOG = nevoa_aqui;
 }

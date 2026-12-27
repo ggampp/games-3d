@@ -37,10 +37,12 @@ void fragment() {
 	if (t.a * (1.0 + far * 0.30) < 0.45) { discard; }
 	vec3 n = texture(lado, uv).rgb * 2.0 - 1.0;
 	n = normalize(vec3(n.x * yaw_cs.x + n.z * yaw_cs.y, n.y, -n.x * yaw_cs.y + n.z * yaw_cs.x));
-	vec3 c = t.rgb * shade;
+	vec3 c = mata_neve_folha(t.rgb * shade, abs(n.y), 0.55);
+	c *= MOLHA;
 	ALBEDO = c;
 	BACKLIGHT = c * vec3(0.40, 0.46, 0.20);
 	ROUGHNESS = 0.8;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	EMISSION = mata_ambiente(c, n.y);
+	EMISSION = mata_ambiente(c, n.y) + mata_brilho(abs(n.y), 0.6, min(0.7, c.g * 5.0));
+	FOG = mata_nevoa(mat3(INV_VIEW_MATRIX) * VERTEX, CAMERA_POSITION_WORLD);
 }

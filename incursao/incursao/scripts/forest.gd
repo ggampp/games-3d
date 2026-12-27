@@ -21,6 +21,9 @@ var _z := PackedFloat32Array()
 var _r := PackedFloat32Array()
 var _state := PackedByteArray() ## 0 fora ou longe, 1 perto, 2 médio; soma 4 se faz sombra
 var _gone := PackedByteArray()
+const CELL := 24.0 ## lado dos blocos em que as árvores são guardadas, para só olhar as de perto
+var _cells := {} ## bloco -> árvores nele
+var _live := PackedInt32Array() ## as que estão à vista ou fazem sombra agora
 
 
 ## Largura e altura da moldura em que a árvore cabe, no tamanho de referência.
@@ -52,6 +55,10 @@ func plant(kind: String, trunk: Transform3D, crown: Transform3D) -> int:
 	_r.append(k.frame.x * crown.basis.x.length() / (species[kind].crown0 as Transform3D).basis.x.length() * 0.5)
 	_state.append(0)
 	_gone.append(0)
+	var cell := Vector2i(floori(trunk.origin.x / CELL), floori(trunk.origin.z / CELL))
+	if not _cells.has(cell):
+		_cells[cell] = PackedInt32Array()
+	_cells[cell].append(i)
 	k.ids.append(i)
 	k.dirty = true
 	k.moved = true
@@ -92,7 +99,7 @@ func _open(kind: String) -> void:
 		st.set_normal(Vector3.BACK)
 		st.add_vertex(Vector3((v.x - 0.5) * k.frame.x, v.y * k.frame.y, 0))
 	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/tree_far.gdshader")
+	m.shader = Terrain.shade("tree_far")
 	m.set_shader_parameter("cor", load("res://art/arvores/%s_longe.png" % kind))
 	m.set_shader_parameter("lado", load("res://art/arvores/%s_longe_n.png" % kind))
 	m.set_shader_parameter("near", FAR)
@@ -111,7 +118,8 @@ func _batch(mesh: Mesh, material: Material, shadow: int) -> MultiMesh:
 	n.multimesh = mm
 	n.material_override = material
 	n.cast_shadow = shadow as GeometryInstance3D.ShadowCastingSetting
-	n.custom_aabb = AABB(Vector3(-120, -5, -160), Vector3(240, 60, 320)) # quem decide o que aparece é este script
+	var land := Terrain.land().grow(30.0)
+	n.custom_aabb = AABB(Vector3(land.position.x, -5, land.position.y), Vector3(land.size.x, 80, land.size.y)) # quem decide o que aparece é este script
 	add_child(n)
 	return mm
 
@@ -139,7 +147,18 @@ func refresh(eye: Vector3, look: Vector3, wide: float) -> void:
 	var level := f.length() # 1 olhando reto, 0 olhando para o chão ou o céu
 	f = f.normalized() if level > 0.01 else Vector2.UP
 	var slope := (wide + 0.12) / maxf(level, 0.2)
-	for i in _x.size():
+	# só as árvores dos blocos em volta de quem olha podem aparecer; as outras, que apareciam, somem
+	var reach := FAR + 1.5
+	for i in _live:
+		if _state[i] and (absf(_x[i] - eye.x) > reach or absf(_z[i] - eye.z) > reach):
+			_state[i] = 0
+			kinds[_kind[i]].dirty = true
+	var close := PackedInt32Array()
+	for cz in range(floori((eye.z - reach) / CELL), floori((eye.z + reach) / CELL) + 1):
+		for cx in range(floori((eye.x - reach) / CELL), floori((eye.x + reach) / CELL) + 1):
+			close.append_array(_cells.get(Vector2i(cx, cz), PackedInt32Array()))
+	_live = PackedInt32Array()
+	for i in close:
 		if _gone[i]:
 			continue
 		var dx := _x[i] - eye.x
@@ -159,22 +178,27 @@ func refresh(eye: Vector3, look: Vector3, wide: float) -> void:
 		if now != was:
 			_state[i] = now
 			kinds[_kind[i]].dirty = true
+		if now:
+			_live.append(i)
+	var shown := {} ## espécie que mudou -> [perto, médias, com sombra]
+	for i in _live:
+		if kinds[_kind[i]].dirty:
+			if not shown.has(_kind[i]):
+				shown[_kind[i]] = [PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
+			var s := _state[i]
+			if s & 3:
+				shown[_kind[i]][(s & 3) - 1].append(i)
+			if s & 4:
+				shown[_kind[i]][2].append(i)
 	for kind: String in kinds:
 		var k: Dictionary = kinds[kind]
 		if not k.dirty:
 			continue
 		k.dirty = false
-		var near := PackedInt32Array()
-		var mid := PackedInt32Array()
-		var shadow := PackedInt32Array()
-		for i: int in k.ids:
-			var s := _state[i]
-			if s & 3 == 1:
-				near.append(i)
-			elif s & 3 == 2:
-				mid.append(i)
-			if s & 4:
-				shadow.append(i)
+		var lists: Array = shown.get(kind, [PackedInt32Array(), PackedInt32Array(), PackedInt32Array()])
+		var near: PackedInt32Array = lists[0]
+		var mid: PackedInt32Array = lists[1]
+		var shadow: PackedInt32Array = lists[2]
 		if near.size() + mid.size() > 1: # da frente para trás: o que está tapado nem é pintado
 			var by := {}
 			for i in near + mid:

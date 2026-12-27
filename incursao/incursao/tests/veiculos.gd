@@ -1,5 +1,5 @@
 extends Node
-## Motos, quadriciclos e helicóptero. Regras: godot --headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- guiar|voo|resgate|patio
+## Motos, quadriciclos, jipe e helicóptero. Regras: godot --headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- guiar|jipe|voo|cerco|resgate|patio|comprido 2
 ## Fotos: godot --path . res://tests/veiculos.tscn -- fotos   Salva res://shots/veiculos.png e voo.png.
 
 var fails := 0
@@ -11,6 +11,11 @@ func _ready() -> void:
 	Missions.file = "user://progresso_teste.cfg"
 	Arsenal.file = "user://arsenal_teste.cfg"
 	var part: String = (OS.get_cmdline_user_args() + PackedStringArray(["guiar"]))[0]
+	for a: String in OS.get_cmdline_user_args(): # "comprido 4 tema=serra"
+		if a.begins_with("tema="):
+			Missions.file = "user://progresso_teste_%s.cfg" % a.trim_prefix("tema=")
+			Themes.use(a.trim_prefix("tema="))
+			Missions.save()
 	await call("_" + part)
 	print("RESULTADO: %d falha(s)" % fails)
 	get_tree().quit(1 if fails else 0)
@@ -95,7 +100,7 @@ func steer(to: Array, limit: float) -> float:
 func _guiar() -> void:
 	await start("missao")
 	remove_enemies()
-	check("quatro veículos no mapa, em lugar livre", Game.vehicles.size() == 4 and Game.vehicles.all(func(v: Vehicle) -> bool: return _clear_spot(v)), Game.vehicles.map(func(v: Vehicle) -> Array: return [v.kind, _clear_spot(v)]))
+	check("cinco veículos no mapa, em lugar livre", Game.vehicles.size() == 5 and Game.vehicles.all(func(v: Vehicle) -> bool: return _clear_spot(v)), Game.vehicles.map(func(v: Vehicle) -> Array: return [v.kind, _clear_spot(v)]))
 	var quad := Game.vehicles[0]
 	var bike := Game.vehicles[1]
 	var lead := Game.player
@@ -178,6 +183,44 @@ func _guiar() -> void:
 	check("quem cai da moto fica no chão, e o comando passa a outro", pal.downed and pal.mount == null and Game.player != pal and absf(pal.global_position.y - Vehicle.height(pal.global_position)) < 0.3, pal.global_position.y - Vehicle.height(pal.global_position))
 
 
+## O jipe leva a equipe inteira: cada um pela sua porta, pela ponte e de volta ao chão.
+func _jipe() -> void:
+	await start("missao")
+	remove_enemies()
+	var car: Vehicle = Game.vehicles.filter(func(v: Vehicle) -> bool: return v.car)[0]
+	check("o jipe espera na clareira da chegada", Game.flat_dist(car.global_position, World.START) < World.START_R and _clear_spot(car))
+	var lead := Game.player
+	lead.global_position = car.global_transform * Vector3(1.7, 0.1, 0.3) # do lado do carona: precisa dar a volta
+	await wait(0.4)
+	check("perto dele aparece a opção de subir", lead.interact.get("label", "") == "Subir no jipe", lead.interact)
+	await press("interact", 0.4)
+	var through := 0
+	for i in 420:
+		await get_tree().physics_frame
+		for o in Game.squad:
+			var p := car.global_transform.affine_inverse() * o.global_position
+			if o.mount == null and absf(p.x) < 0.7 and absf(p.z) < 1.6:
+				through += 1
+	check("quem dirige dá a volta e assume o volante", car.driver() == lead)
+	check("os outros dois sobem no mesmo jipe", Game.squad.all(func(o: Operative) -> bool: return o.mount == car and o._hop <= 0.0), Game.squad.map(func(o: Operative) -> Array: return [o.id, o.mount != null, o.seat]))
+	check("ninguém atravessa a lataria", through < 20, through)
+	var line: Array = World.PATHS[0].slice(2, 6).map(func(p: Vector2) -> Vector3: return Vector3(p.x, 0, p.y))
+	line.push_front(Vector3(World.PATHS[0][1].x, 0, World.PATHS[0][1].y - 3.0))
+	var top := await steer(line, 32.0)
+	check("segue o rastro até a ponte", top > 7.0, [top, car.global_position])
+	top = await steer([Vector3(World.BRIDGE_X, 0, 19), Vector3(World.BRIDGE_X, 0, 10), Vector3(World.BRIDGE_X, 0, -2)], 16.0)
+	check("atravessa a ponte", top > 0.0 and car.global_position.z < 1.5 and car.global_position.y > -0.3, car.global_position)
+	Game.switch_to(Game.squad[0])
+	await wait(0.6)
+	check("trocar de personagem passa o volante", car.driver() == Game.squad[0] and Game.squad.all(func(o: Operative) -> bool: return o.mount == car))
+	await press("back", 1.2)
+	await press("interact", 0.1)
+	await wait(5.0)
+	check("E desce, e todos descem, no chão e fora do jipe", Game.squad.all(func(o: Operative) -> bool:
+		var p := car.global_transform.affine_inverse() * o.global_position
+		return o.mount == null and absf(o.global_position.y - Vehicle.height(o.global_position)) < 0.35 and (absf(p.x) > 0.7 or absf(p.z) > 1.7)), Game.squad.map(func(o: Operative) -> Array: return [o.mount == null, car.global_transform.affine_inverse() * o.global_position]))
+
+
 func _clear_spot(v: Vehicle) -> bool:
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = BoxShape3D.new()
@@ -195,6 +238,7 @@ func _voo() -> void:
 	check("ele paira sobre a clareira e solta duas cordas", Game.heli.mode == Heli.Mode.HOVER and Game.heli.ropes.size() == 2 and absf(Game.heli.global_position.y - Vehicle.height(World.START) - World.HOVER) < 0.6, Game.heli.global_position)
 	await wait(9.0)
 	check("todos descem pelas cordas e o comando volta", not Game.flying and Game.squad.all(func(o: Operative) -> bool: return o.mount == null and Game.flat_dist(o.global_position, World.START) < 9.0), [Game.flying, Game.squad.map(func(o: Operative) -> Vector3: return o.global_position)])
+	check("a luva chiou na corda de cada um e parou no chão", Game.squad.all(func(o: Operative) -> bool: return o._hiss != null and not o._hiss.playing))
 	check("ninguém percebeu a chegada", not Game.alarm and Game.enemies.all(func(e: Enemy) -> bool: return e.state != Enemy.State.COMBAT))
 	await wait(14.0)
 	check("o helicóptero vai embora", not is_instance_valid(Game.heli))
@@ -234,6 +278,41 @@ func _pular() -> void:
 		var was := Game.player.global_position
 		await press("forward", 1.0)
 		check("e anda", Game.player.global_position.distance_to(was) > 1.0 and not Game.skip)
+
+
+## Chegar à porta vindo de qualquer lado: os companheiros dão a volta no helicóptero sozinhos.
+func _cerco() -> void:
+	await start("missao")
+	remove_enemies()
+	Game.world.call_heli(0.4)
+	await wait(1.0)
+	var h := Game.heli
+	Game.phase = Game.Phase.EXTRACT
+	Game.extract_left = 0.0
+	Game.boarding = true
+	var lost := []
+	for k in 6: # dois companheiros de cada vez, em doze direções
+		for n in 2:
+			var o: Operative = [Game.squad[0], Game.squad[2]][n]
+			if o in h.seats:
+				h.vacate(o)
+			var a := (k + n * 6) * TAU / 12.0
+			o.land(h.global_position + Vector3(cos(a), 0, sin(a)) * 8.4, 0.0)
+			o._march = Vector3.INF
+			o._pending = null
+			o.collision_layer = Game.L_SQUAD
+		h.line.clear()
+		h.seats.fill(null)
+		Game.player.global_position = h.global_position + Vector3(0, 0.1, 25)
+		for i in 720:
+			await get_tree().physics_frame
+			if Game.squad[0].aboard() and Game.squad[2].aboard():
+				break
+		for n in 2:
+			var o: Operative = [Game.squad[0], Game.squad[2]][n]
+			if not o.aboard():
+				lost.append([(k + n * 6) * 30, (h.global_transform.affine_inverse() * o.global_position).snappedf(0.1)])
+	check("de doze direções, todos chegam à porta e embarcam", lost.is_empty(), lost)
 
 
 ## O pesquisador também embarca.
@@ -283,22 +362,22 @@ func _fotos() -> void:
 	add_child(cam)
 	var sheet := Image.create(1920, 1620, false, Image.FORMAT_RGB8)
 	var n := 0
-	var kinds := ["moto", "quadri", "moto_velha", "moto_carga", "quadri_areia"]
+	var kinds := ["moto", "quadri", "jipe_militar", "quadri_areia"]
 	for k: String in kinds:
 		var v := Game.world.park(k, Vector3(2.0, 0, 3.0), 0.0)
-		var who: Array = [Game.squad[1], Game.squad[0]] if n % 2 == 0 else [Game.squad[2], Game.squad[1]]
+		var who: Array = [Game.squad[1], Game.squad[0], Game.squad[2]] if n % 2 == 0 else [Game.squad[2], Game.squad[1]]
 		Game.switch_to(who[0])
-		for i in v.seats.size():
+		for i in mini(who.size(), v.seats.size()):
 			v.mount(who[i], i, true)
 		await wait(1.2)
 		for a in 2:
-			cam.look_at_from_position(v.global_position + [Vector3(4.4, 1.5, -1.6), Vector3(-2.6, 1.9, -3.8)][a], v.global_position + Vector3(0, 0.85, 0.1))
+			cam.look_at_from_position(v.global_position + ([Vector3(6.2, 1.9, -2.2), Vector3(-3.6, 2.6, -5.0)] if v.car else [Vector3(4.4, 1.5, -1.6), Vector3(-2.6, 1.9, -3.8)])[a], v.global_position + Vector3(0, 0.85, 0.1))
 			cam.make_current()
 			await wait(0.2)
 			var at := n * 2 + a
 			sheet.blit_rect(await _snap(640, 540), Rect2i(0, 0, 640, 540), Vector2i(at % 3 * 640, at / 3 * 540) if at < 9 else Vector2i(9999, 0))
-		for i in range(v.seats.size() - 1, -1, -1):
-			v.leave(who[i])
+		for i in range(mini(who.size(), v.seats.size()) - 1, -1, -1):
+			v.leave(who[i], true)
 		await wait(0.7)
 		Game.vehicles.erase(v)
 		v.queue_free()
@@ -316,7 +395,7 @@ func _montar() -> void:
 	var who := Game.player
 	who.global_position = v.global_position + Vector3(-1.3, 0.05, 0.5)
 	var cams: Array[Camera3D] = []
-	for p: Vector3 in [Vector3(-3.3, 1.5, 1.2), Vector3(-0.9, 1.7, 3.6)]:
+	for p: Vector3 in ([Vector3(-4.6, 2.2, -1.6), Vector3(-2.4, 2.2, 4.6)] if v.car else [Vector3(-3.3, 1.5, 1.2), Vector3(-0.9, 1.7, 3.6)]):
 		var c := Camera3D.new()
 		c.fov = 38
 		add_child(c)
@@ -341,7 +420,7 @@ func _montar() -> void:
 				sheet.blit_rect(im, Rect2i(0, 0, 240, 375), Vector2i(n * 240, (phase * 2 + c) * 375))
 				get_tree().paused = false
 			await wait(0.235)
-	sheet.save_png("res://shots/montar.png")
+	sheet.save_png("res://shots/montar_%s.png" % v.kind)
 
 
 ## Entrar e sair do helicóptero, quadro a quadro, de lado e por trás. `-- embarque 1` usa o lugar 1.
@@ -356,16 +435,16 @@ func _embarque() -> void:
 	var place := int((OS.get_cmdline_user_args() + PackedStringArray(["", "0"]))[1])
 	for i in place:
 		h.seats[i] = Game.squad[2]
-	who.global_position = h.global_transform * Vector3(-3.4, 0.05, -1.7)
+	who.global_position = h.global_transform * Vector3(-3.9, 0.05, -4.5)
 	var cams: Array[Camera3D] = []
-	for p: Array in [[Vector3(-5.6, 2.1, -3.6), 40.0], [Vector3(-4.9, 2.4, 0.9), 40.0]]:
+	for p: Array in [[Vector3(-2.6, 1.7, -8.9), 44.0], [Vector3(-6.0, 2.0, -2.2), 44.0]]:
 		var c := Camera3D.new()
 		c.fov = p[1]
 		h.add_child(c)
-		c.transform = Transform3D(Basis.IDENTITY, p[0]).looking_at(Vector3(-1.2, 1.5, -1.6), Vector3.UP)
+		c.transform = Transform3D(Basis.IDENTITY, p[0]).looking_at(Vector3(-1.35, 1.35, -4.2), Vector3.UP)
 		cams.append(c)
 	await wait(0.4)
-	var sheet := Image.create(2400, 1640, false, Image.FORMAT_RGB8)
+	var sheet := Image.create(3360, 1640, false, Image.FORMAT_RGB8)
 	for phase in 2:
 		if phase == 0:
 			h.take(who)
@@ -373,10 +452,10 @@ func _embarque() -> void:
 				await get_tree().physics_frame
 		else:
 			await wait(0.8)
-			h.unload(who, h.global_transform * Vector3(-5.5, 0, -1.0), 0.0)
-		var step := float(who._way.secs) / 9.6
+			h.unload(who, h.global_transform * Vector3(-6.2, 0, -4.0), 0.0)
+		var step := float(who._way.secs) / 13.6
 		print("gesto %d: %.1f s" % [phase, who._way.secs])
-		for n in 10:
+		for n in 14:
 			for c in 2:
 				cams[c].make_current()
 				get_tree().paused = true
@@ -480,6 +559,7 @@ func _volta() -> void:
 		await wait(0.85)
 		sheet.blit_rect(await _snap(640, 360), Rect2i(0, 0, 640, 360), Vector2i(i % 3 * 640, i / 3 * 360))
 	sheet.save_png("res://shots/volta_cena.png")
+	await wait(1.5)
 	check("todos no chão e o comando de volta", not Game.flying and Game.squad.all(func(o: Operative) -> bool: return o.mount == null and absf(o.global_position.y) < 0.2), Game.squad.map(func(o: Operative) -> Vector3: return o.global_position))
 
 
@@ -522,6 +602,122 @@ func _estrada() -> void:
 	sheet.save_png("res://shots/estrada_%d.png" % (mission + 1))
 
 
+## Mapa comprido: a estrada está livre, tem rampa que se sobe e o jipe a percorre inteira.
+## Com janela, mede o quadro durante a viagem e salva res://shots/comprido_<n>.jpg.
+func _comprido() -> void:
+	var mission := int((OS.get_cmdline_user_args() + PackedStringArray(["", "2"]))[1]) - 1
+	await start("missao", false, mission)
+	for e in Game.enemies:
+		e.process_mode = Node.PROCESS_MODE_DISABLED
+	check("o traçado da fase tem estrada", World.ROADS.size() > 0)
+	if World.ROADS.is_empty():
+		return
+	if "relevo" in OS.get_cmdline_user_args(): # só as fotos do relevo
+		await _relevo(mission)
+		return
+	var road: Array = World.ROADS[0]
+	var length := 0.0
+	var steep := 0.0
+	var tight := 99.0
+	for i in road.size() - 1:
+		length += road[i].distance_to(road[i + 1])
+		var n := int(road[i].distance_to(road[i + 1]))
+		for k in n:
+			var a: Vector2 = road[i].lerp(road[i + 1], float(k) / n)
+			var b: Vector2 = road[i].lerp(road[i + 1], float(k + 1) / n)
+			steep = maxf(steep, absf(Relief.at(a.x, a.y) - Relief.at(b.x, b.y)) / a.distance_to(b))
+	for r: Dictionary in Game.world.breaks.recs:
+		if r.kind in ["arvore", "bambu"]:
+			tight = minf(tight, World.road_at(Vector2(r.pos.x, r.pos.z)).z)
+	var afoot := length / float(Operative.DATA.lider.run)
+	check("a estrada passa de 900 m", length > 900.0, "%d m; correndo, %d s" % [length, afoot])
+	check("rampa que o jipe sobe", steep < 0.30, "%.2f m por metro" % steep)
+	check("nenhuma árvore a menos de 3,4 m do meio da estrada", tight > 3.4, "%.1f m" % tight)
+	var jeep: Vehicle = Game.vehicles.filter(func(v: Vehicle) -> bool: return v.car)[0]
+	Game.player.global_position = jeep.global_transform * Vector3(-1.7, 0.1, 0.3)
+	await wait(0.4)
+	await press("interact", 0.4)
+	for i in 600:
+		await get_tree().physics_frame
+		if Game.squad.all(func(o: Operative) -> bool: return o.mount == jeep and o._hop <= 0.0):
+			break
+	check("a equipe inteira sobe no jipe", jeep.driver() == Game.player and Game.squad.all(func(o: Operative) -> bool: return o.mount == jeep))
+	var line: Array = road.slice(2).map(func(p: Vector2) -> Vector3: return Vector3(p.x, 0, p.y))
+	var windowed := DisplayServer.get_name() != "headless"
+	var state := {"top": -2.0}
+	var drive := func() -> void: state.top = await steer(line, 240.0)
+	var from := Engine.get_physics_frames()
+	drive.call()
+	var sheet := Image.create(1920, 1080, false, Image.FORMAT_RGB8)
+	var shots := 0
+	var ms := []
+	var t := 0.0
+	var was := Time.get_ticks_usec()
+	if windowed:
+		Engine.max_fps = 0
+	while state.top == -2.0:
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		ms.append((now - was) / 1000.0)
+		t += (now - was) / 1e6
+		was = now
+		if windowed and shots < 4 and jeep.global_position.z < [800.0, 600.0, 400.0, 200.0][shots]:
+			sheet.blit_rect(await _snap(960, 540), Rect2i(0, 0, 960, 540), Vector2i(shots % 2 * 960, shots / 2 * 540))
+			shots += 1
+			was = Time.get_ticks_usec()
+	Engine.max_fps = 60
+	var took := (Engine.get_physics_frames() - from) / 60.0
+	var last: Vector2 = road[-1]
+	check("o jipe chega ao fim da estrada", state.top > 0.0 and Game.flat_dist(jeep.global_position, Vector3(last.x, 0, last.y)) < 6.0, "a %d m do fim" % Game.flat_dist(jeep.global_position, Vector3(last.x, 0, last.y)))
+	check("de jipe leva menos da metade do tempo", took < afoot * 0.5, "%d s de jipe, %d s correndo" % [took, afoot])
+	if windowed:
+		ms.sort()
+		print("%s %d, viagem inteira: %.1f ms por quadro na mediana, %.1f em 95%% dos quadros, pior %.1f; árvores perto %d, médias %d, imagens %d" % [Themes.id, mission + 1, ms[ms.size() / 2], ms[int(ms.size() * 0.95)], ms[-1],
+			Game.world.forest.count[0], Game.world.forest.count[1], Game.world.forest.count[2]])
+		sheet.save_jpg("res://shots/comprido_%s_%d.jpg" % [Themes.id, mission + 1], 0.9)
+		await _relevo(mission)
+
+
+## Fotos do relevo do mapa comprido: a encosta mais íngreme perto da estrada, um rochedo, a estrada
+## vista do alto e o mapa de cima. Salva res://shots/comprido_<n>_relevo.jpg.
+func _relevo(mission: int) -> void:
+	main.hud.visible = false
+	var cam := Camera3D.new()
+	cam.fov = 62
+	cam.far = 260.0
+	add_child(cam)
+	cam.make_current()
+	var steep := Vector3.ZERO
+	var least := 1.0
+	for z in range(200, 860, 3):
+		for x in range(-80, 81, 3):
+			var d := World.road_at(Vector2(x, z)).z
+			var n := Relief.normal(x, z, 1.0)
+			if d > 6.0 and d < 16.0 and n.y < least:
+				least = n.y
+				steep = Vector3(x, 0, z)
+	var rock: Dictionary = {}
+	for r: Dictionary in Game.world.breaks.recs:
+		if r.kind == "pedra" and r.pos.z > 200.0 and (r.node as Node3D).scale.x > 2.2:
+			rock = r
+	var road: Vector2 = World.ROADS[0][12]
+	var high := Vector3(road.x, Relief.at(road.x, road.y) + 38.0, road.y + 30.0)
+	var views := [
+		[Relief.on(steep, 1.7) + Relief.normal(steep.x, steep.z, 1.0) * Vector3(7, 0, 7), Relief.on(steep, 0.6)],
+		[Relief.on(rock.pos + Vector3(5.5, 0, 4.0), 2.2), rock.pos + Vector3.UP * 1.0] if rock else [high, Vector3(road.x, 0, road.y)],
+		[high, Vector3(road.x, Relief.at(road.x, road.y), road.y - 40.0)],
+		[Vector3(0, 150.0, 520.0), Vector3(0, 0, 519.0)],
+	]
+	var sheet := Image.create(1920, 1080, false, Image.FORMAT_RGB8)
+	for i in views.size():
+		Game.player.global_position = Relief.on(views[i][1] + Vector3(0, 0, 3.0)) # a grama e a mata seguem quem joga
+		cam.look_at_from_position(views[i][0], views[i][1])
+		await wait(0.8)
+		sheet.blit_rect(await _snap(960, 540), Rect2i(0, 0, 960, 540), Vector2i(i % 2 * 960, i / 2 * 540))
+	print("encosta mais íngreme perto da estrada: %.2f m por metro em %s" % [sqrt(1.0 / (least * least) - 1.0), steep])
+	sheet.save_jpg("res://shots/comprido_%s_%d_relevo.jpg" % [Themes.id, mission + 1], 0.9)
+
+
 ## Bancos da cabine de perto, no pátio da base.
 func _cabine() -> void:
 	await start("base")
@@ -534,10 +730,10 @@ func _cabine() -> void:
 	Game.heli.add_child(cam)
 	cam.make_current()
 	var sheet := Image.create(1920, 540, false, Image.FORMAT_RGB8)
-	var from := [Vector3(-3.7, 2.75, -3.9), Vector3(-2.2, 2.4, -2.6), Vector3(-2.0, 2.6, -1.0)]
+	var from := [Vector3(-3.6, 2.5, -6.4), Vector3(-1.9, 2.4, -5.2), Vector3(-0.2, 2.5, -5.4)]
 	for i in 3:
 		cam.position = from[i]
-		cam.transform = Transform3D(Basis.IDENTITY, from[i]).looking_at(Vector3(0.1, 2.2, -1.95), Vector3.UP)
+		cam.transform = Transform3D(Basis.IDENTITY, from[i]).looking_at(Vector3(0.0, 1.9, -2.9), Vector3.UP)
 		await wait(0.3)
 		sheet.blit_rect(await _snap(640, 540), Rect2i(0, 0, 640, 540), Vector2i(i * 640, 0))
 	sheet.save_png("res://shots/cabine.png")

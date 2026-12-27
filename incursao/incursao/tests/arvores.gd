@@ -13,6 +13,7 @@ func _ready() -> void:
 	world._begin()
 	world._light()
 	world.env.fog_enabled = false
+	RenderingServer.global_shader_parameter_set("nevoa", Vector3(0, 0, 2))
 	Relief.clear()
 	world._mesh(world._box_mesh(Vector3(200, 1, 200)), world.mat(Color(0.12, 0.09, 0.05)), Vector3(0, -0.5, 0))
 	var cam := Camera3D.new()

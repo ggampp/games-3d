@@ -34,6 +34,34 @@ mata_tom={
 "type": "vec3",
 "value": Vector3(1, 1, 1)
 }
+neve={
+"type": "float",
+"value": 0.0
+}
+ceu_anda={
+"type": "float",
+"value": 0.0
+}
+nevoa={
+"type": "vec3",
+"value": Vector3(0, 0, 2)
+}
+nevoa_cor={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+nevoa_sol={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+nevoa_rumo={
+"type": "vec3",
+"value": Vector3(0, 1, 0)
+}
+molhado={
+"type": "float",
+"value": 0.0
+}
 
 [rendering]
 

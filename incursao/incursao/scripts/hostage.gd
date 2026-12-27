@@ -1,6 +1,6 @@
 class_name Hostage
 extends Soldier
-## O pesquisador da missão do Javari: fica preso até alguém soltar, depois segue quem o
+## Quem se resgata (nome e corpo vêm da fase ou do tema): fica preso até alguém soltar, depois segue quem o
 ## jogador controla. Não luta. Se morrer, a missão acaba.
 
 const SEAT := 0.47 ## altura do assento da cadeira
@@ -19,11 +19,12 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	_setup("aventureiro", Game.L_SQUAD)
+	var who := Missions.hostage(World.mission)
+	_setup(who.look, Game.L_SQUAD)
 	rig.unarm()
 	_tie()
 	_icon = Label3D.new()
-	_icon.text = "Davi"
+	_icon.text = who.name
 	_icon.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_icon.no_depth_test = true
 	_icon.fixed_size = true
@@ -183,4 +184,4 @@ func hurt(amount: float, _from: Vector3) -> void:
 			(mount as Vehicle if mount else _pending).leave(self, true)
 		dead = true
 		_col.set_deferred("disabled", true)
-		Game.finish(false, "O pesquisador morreu.")
+		Game.finish(false, Missions.say("refem", "lost"))

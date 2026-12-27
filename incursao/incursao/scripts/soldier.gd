@@ -40,6 +40,7 @@ var _side := -1 ## por que lado sobe ou desce: -1 esquerda, 1 direita
 var _pending: Node3D ## veículo ou helicóptero a que está chegando a pé, com o lugar já guardado
 var _pending_t := 0.0
 var _way := {} ## gesto no helicóptero, em quadros-chave: ver HeliSteps
+var _hiss: AudioStreamPlayer3D ## luva deslizando na corda
 var _march := Vector3.INF ## recém-desembarcado: corre até aqui e ajoelha
 var _march_yaw := 0.0
 var _march_t := 0.0
@@ -107,7 +108,7 @@ func board(on: Node3D, i: int, quick := false) -> void:
 	seat = i
 	if on is Vehicle:
 		var car := on as Vehicle
-		_hop_secs = Vehicle.STEP_SECS * (1.0 if car.bikes else 0.85)
+		_hop_secs = Vehicle.STEP_SECS * (1.0 if car.bikes else (1.15 if car.car else 0.85))
 		var to := car.seat_xf(i).orthonormalized()
 		var moved := to.affine_inverse() * global_transform.orthonormalized()
 		_side = -1 if moved.origin.x < 0.0 else 1
@@ -216,7 +217,8 @@ func _approaching(delta: float) -> bool:
 		_move(d.normalized() if d.length() > 0.08 else Vector3.ZERO, clampf(d.length() * 4.0, 0.8, 3.0), delta)
 		_face(ship.global_basis.x if d.length() < 0.6 else d, delta, 10.0)
 		return true
-	if d.length() < 0.16 or _pending_t > 1.4:
+	var car := _pending as Vehicle
+	if d.length() < 0.16 and (not car.car or Game.flat_dist(car.seat_xf(seat) * car.stand(seat, car.door_side(seat)), global_position) < 0.25) or _pending_t > (5.5 if car.car else 1.4):
 		board(_pending, seat)
 		return true
 	_move(d.normalized(), clampf(d.length() * 5.0, 1.0, 3.4), delta)
@@ -229,7 +231,7 @@ func step_off(side: int) -> void:
 	_off = true
 	_side = side
 	_hop = 1.0
-	_hop_secs = Vehicle.STEP_SECS * (0.92 if (mount as Vehicle).bikes else 0.8)
+	_hop_secs = Vehicle.STEP_SECS * (0.92 if (mount as Vehicle).bikes else (1.0 if (mount as Vehicle).car else 0.8))
 
 
 ## Desce até `spot`; com `fling`, é arremessado.
@@ -257,7 +259,7 @@ func _carried(delta: float) -> bool:
 		velocity = car.velocity
 		if _off and _hop <= 0.0: # os dois pés no chão
 			var here := global_transform.orthonormalized()
-			var spot := here * Vector3(_side * car.step_wide(), 0, 0.10)
+			var spot := here * car.stand(seat, _side)
 			spot.y = Vehicle.height(spot) + 0.03
 			var to := Transform3D(Basis(Vector3.UP, car._yaw), spot)
 			mount = null
@@ -267,9 +269,9 @@ func _carried(delta: float) -> bool:
 			global_transform = to
 			car.vacate(self)
 		elif _hop > 0.0 or _off:
-			rig.ride = car.step(seat, _hop if _off else 1.0 - _hop, _side, rig)
+			_settle_in(car.step(seat, _hop if _off else 1.0 - _hop, _side, rig))
 		else:
-			rig.ride = car.pose(seat)
+			_settle_in(car.pose(seat))
 		return true
 	if mount is Heli:
 		var ship := mount as Heli
@@ -283,15 +285,18 @@ func _carried(delta: float) -> bool:
 		velocity = Vector3.ZERO
 		if _hop > 0.0:
 			rig.ride = now.pose
+			_rope_sound()
 		elif _off: # os dois pés no chão
 			var on := Transform3D(Basis(Vector3.UP, here.basis.get_euler().y), Vector3(here.origin.x, Vehicle.height(here.origin) + 0.03, here.origin.z))
 			mount = null
 			_off = false
+			velocity = -on.basis.z * float(_way.get("pace", 0.0)) # sai da escada já andando
 			_way = {}
 			rig.stand(on.affine_inverse() * here, 0.25)
 			global_transform = on
 			ship.vacate(self)
-			Sfx.play_at("terra", on.origin, -4.0)
+			if not _hiss: # pela corda, as botas já soaram ao tocar o chão
+				Sfx.play_at("terra", on.origin, -4.0)
 		else:
 			_way = {}
 			rig.sit(ship.pose(seat), ship.seat_xf(seat).orthonormalized().affine_inverse() * here, 0.40)
@@ -305,6 +310,33 @@ func _carried(delta: float) -> bool:
 	global_transform = to
 	velocity = Vector3.ZERO
 	return true
+
+
+## Segue a postura do veículo; quando ela muda de tipo (das mãos na porta para sentado), passa sem salto.
+func _settle_in(how: Dictionary) -> void:
+	if rig.ride and rig.ride.style != how.style:
+		rig.sit(how, Transform3D.IDENTITY, 0.30)
+	else:
+		rig.ride = how
+
+
+## As luvas chiam na corda enquanto ele desce, e as botas batem no chão.
+func _rope_sound() -> void:
+	if not _way.has("rope"):
+		return
+	var t := _way_t()
+	if _hiss == null and t > float(_way.slide) and t < float(_way.down):
+		_hiss = AudioStreamPlayer3D.new()
+		_hiss.stream = load("res://sons/corda_desce_1.ogg")
+		_hiss.unit_size = 9.0
+		_hiss.max_distance = 90.0
+		_hiss.position.y = 1.7
+		_hiss.pitch_scale = clampf(_hiss.stream.get_length() / (float(_way.down) - t + 0.1), 0.85, 1.35) # acaba com a descida
+		add_child(_hiss)
+		_hiss.play()
+	elif _hiss and _hiss.playing and t >= float(_way.down):
+		_hiss.stop()
+		Sfx.play_at("corda_chega", global_position + Vector3.UP * 0.2)
 
 
 ## Vai até o lugar que o espera, no helicóptero ou no comboio, e sobe; falso se não há nenhum.
@@ -326,7 +358,7 @@ static func embark(s: Soldier, delta: float, pace: float) -> bool:
 	if ride.is_empty() and gap < 3.4:
 		Game.heli.take(s)
 		return true
-	if gap < 1.7 and not ride.is_empty():
+	if not ride.is_empty() and gap < (3.0 if (ride[0] as Vehicle).car else 1.7):
 		if absf((ride[0] as Vehicle).speed) < 2.5:
 			(ride[0] as Vehicle).mount(s, ride[1])
 			return true
@@ -335,7 +367,9 @@ static func embark(s: Soldier, delta: float, pace: float) -> bool:
 	var dir := s._nav_dir(Game.on_nav(spot))
 	if gap < 3.0 or dir == Vector3.ZERO: # o último trecho é reto: a malha não chega à porta
 		dir = (spot - s.global_position) * Vector3(1, 0, 1)
-		dir = dir.normalized()
+	if ride.is_empty() and Game.flat_dist(Game.heli.global_position, s.global_position) < 9.6: # a malha não sabe do helicóptero: contorna o casco
+		dir = (Game.heli.round_to_door(s.global_position) - s.global_position) * Vector3(1, 0, 1)
+	dir = dir.normalized()
 	s._move((dir + s._separation(Game.squad) * 0.5).limit_length(1.0), pace if gap > 3.0 else 2.6, delta)
 	s._face(dir, delta)
 	return true
