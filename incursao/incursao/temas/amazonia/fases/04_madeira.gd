@@ -6,5 +6,5 @@ const FASE := {
 	"tracado": "estrada", "goal": "chefe", "clima": "chuva", "when": "Tarde de chuva", "level": 3, "foes": 21, "seed": 133,
 	"lay": {"flip": -1.0, "start": -10.0, "river": -5.0, "camp": 3.0}, "mix": {"sentinela": 1.6, "carvalho": 1.4, "bambu": 2.0},
 	"task": "Neutralizar o chefe da madeireira",
-	"brief": "Uma madeireira clandestina derruba a mata sob escolta armada. O chefe está no acampamento hoje. Neutralizem-no e saiam. A chuva abafa os passos, os de vocês e os deles. Vocês descem a 1 km, na estrada dos madeireiros: sigam por ela de jipe e deixem o motor longe.",
+	"brief": "Uma madeireira clandestina derruba a mata sob escolta armada. O chefe está no acampamento hoje. Neutralizem-no e saiam. A chuva abafa os passos, os de vocês e os deles. Vocês descem a 1 km, na estrada dos madeireiros, onde o apoio deixou um jipe: parem o motor longe.",
 }

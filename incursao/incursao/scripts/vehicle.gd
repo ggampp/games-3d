@@ -66,6 +66,11 @@ var _ghost := false ## preso: volta ao rastro sem colidir com nada
 var _warned := false
 var _spot: MeshInstance3D
 var _lamp: SpotLight3D
+var _route := PackedVector3Array() ## comboio inimigo: por onde vem, um ponto por metro
+var _leg := 0
+var _halt := false ## comboio inimigo: freia, e todos descem
+var _ahead: Vehicle ## quem vai na frente
+var _bend := 0.0 ## quanto vira no trilho, em radianos por segundo
 static var _hinted := false
 
 
@@ -126,6 +131,11 @@ func driver() -> Soldier:
 	return seats[0] if seats[0] and seats[0].mount == self else null
 
 
+## Há um inimigo em cima, ou descendo?
+func hostile() -> bool:
+	return seats.any(func(s: Soldier) -> bool: return s is Enemy)
+
+
 func free_seat() -> int:
 	return seats.find(null, 1)
 
@@ -166,7 +176,7 @@ func pose(i: int) -> Dictionary:
 
 
 func offer(who: Soldier) -> Dictionary:
-	if seats[0] == null:
+	if seats[0] == null and not hostile():
 		return {"label": "Subir %s" % ("no jipe" if car else ("no quadriciclo" if not bikes else "na moto")), "time": 0.15, "action": mount.bind(who, 0)}
 	return {}
 
@@ -230,6 +240,17 @@ func vacate(who: Soldier) -> void:
 		if _on > 0.0:
 			Sfx.play_at(spec.engine + "_desliga", global_position + Vector3.UP * 0.5)
 			_on = 0.0
+	collision_layer = Game.L_VEHICLE if seats.count(null) == seats.size() else 0
+
+
+## Quem estava no lugar deixou de existir.
+func forget(who: Soldier) -> void:
+	var i := seats.find(who)
+	if i < 0:
+		return
+	seats[i] = null
+	if seats[0] == null:
+		_on = 0.0
 	collision_layer = Game.L_VEHICLE if seats.count(null) == seats.size() else 0
 
 
@@ -412,7 +433,7 @@ func _physics_process(delta: float) -> void:
 			gas = Input.get_action_strength("forward") - Input.get_action_strength("back")
 			steer = Input.get_action_strength("right") - Input.get_action_strength("left")
 		else:
-			var order := _follow(delta)
+			var order := _arrive(delta) if d is Enemy else _follow(delta)
 			gas = order.x
 			steer = order.y
 			brake = order.z
@@ -432,8 +453,8 @@ func _physics_process(delta: float) -> void:
 func _drive(push: float, steer: float, brake: float, delta: float) -> void:
 	if _rail: # quem o moveu foi _follow
 		_rail = false
-		turn = move_toward(turn, 0.0, delta * 4.0)
-		_roll = lerpf(_roll, 0.0, 1.0 - exp(-delta * 7.0))
+		turn = move_toward(turn, clampf(_bend * 0.7, -1.0, 1.0), delta * 4.0)
+		_roll = lerpf(_roll, atan(speed * _bend / 9.8) * -0.85 if bikes else 0.0, 1.0 - exp(-delta * 7.0))
 		velocity = forward() * speed
 		_settle(false, delta)
 		_spin_wheels(delta)
@@ -571,7 +592,7 @@ func _crash(lost: float) -> void:
 
 ## Quem fica na frente de um veículo depressa é atropelado.
 func _run_over() -> void:
-	if absf(speed) < 4.5:
+	if absf(speed) < 4.5 or driver() is Enemy:
 		return
 	var nose := global_position + forward() * (1.7 if car else 0.9) * signf(speed)
 	for e in Game.enemies:
@@ -582,6 +603,66 @@ func _run_over() -> void:
 			e.hurt(blow, global_position)
 			speed *= 0.72
 			_crash(2.4)
+
+
+# --- comboio inimigo -------------------------------------------------------------------
+
+## Põe o veículo no ponto `from` do caminho, já andando, atrás de `ahead`.
+func ride_in(way: PackedVector3Array, from: int, ahead: Vehicle) -> void:
+	_route = way
+	_leg = from + 1
+	_ahead = ahead
+	_halt = false
+	var to := way[mini(from + 2, way.size() - 1)] - way[from]
+	_yaw = atan2(-to.x, -to.z)
+	global_position = way[from]
+	speed = spec.top * 0.6
+	_on = 1.0
+	_settle(true)
+
+
+## Alguém atirou neles ou viu a equipe: para onde está.
+func halt() -> void:
+	_halt = true
+
+
+## Inimigo ao guidão: vem pelo caminho e para quando vê a equipe, quando chega perto ou no fim.
+## Anda no trilho, sem colidir, para nunca ficar preso em uma árvore.
+func _arrive(delta: float) -> Vector3:
+	while _leg < _route.size() and Game.flat_dist(_route[_leg], global_position) < 2.6:
+		_leg += 1
+	if _leg >= _route.size():
+		_halt = true
+	for o in Game.squad:
+		if o.active() and Game.flat_dist(o.global_position, global_position) < 15.0:
+			_halt = true
+	for s in seats:
+		if s and (s as Enemy).target and Game.flat_dist((s as Enemy).target.global_position, global_position) < 32.0:
+			_halt = true
+	var room := INF
+	if _ahead and is_instance_valid(_ahead):
+		room = Game.flat_dist(_ahead.global_position, global_position)
+		if _ahead._halt and room < 6.5:
+			_halt = true
+	var want: float = 0.0 if _halt else float(spec.top) * 0.78
+	var off := 0.0
+	if not _halt:
+		var to := _route[_leg] - global_position
+		off = wrapf(atan2(-to.x, -to.z) - _yaw, -PI, PI)
+		want = minf(want * lerpf(1.0, 0.38, smoothstep(0.25, 1.0, absf(off))), maxf(0.0, (room - 4.5) * 2.0))
+	gas = 1.0 if want > speed + 0.3 else 0.0
+	speed = move_toward(speed, want, (float(spec.accel) if want > speed else 9.0) * delta)
+	if _halt and speed < 0.1:
+		speed = 0.0
+		for i in range(seats.size() - 1, -1, -1): # quem dirige desce por último
+			if seats[i]:
+				leave(seats[i])
+		return Vector3(0, 0, 1)
+	_bend = -clampf(off * 3.2, -2.2, 2.2) * minf(1.0, speed / 2.0)
+	_yaw = wrapf(_yaw - _bend * delta, -PI, PI)
+	global_position += forward() * speed * delta
+	_rail = true
+	return Vector3(gas, 0, 0)
 
 
 # --- companheiro ao guidão ------------------------------------------------------------
@@ -632,6 +713,7 @@ func _follow(delta: float) -> Vector3:
 		global_position = Vector3(step.x, global_position.y, step.z)
 		_yaw = lerp_angle(_yaw, atan2(-(to.x - step.x), -(to.z - step.z)), 1.0 - exp(-delta * 5.0))
 		speed = pace
+		_bend = 0.0
 		_ghost = _ghost and best > 0.45
 		_rail = true
 		_stuck = 0.0
@@ -666,7 +748,7 @@ func _engine(delta: float) -> void:
 		p.pitch_scale = (0.94 + 0.9 * _rpm if i == 0 else 0.62 + 0.62 * _rpm) * float(spec.get("pitch", 1.0))
 	if on and driver() and Game.phase not in [Game.Phase.BASE, Game.Phase.ENDED]:
 		_noise -= delta
-		if _noise <= 0.0:
+		if _noise <= 0.0 and driver() is not Enemy: # o motor deles não os assusta
 			_noise = 0.45
 			Game.noise(global_position, lerpf(10.0, spec.noise, clampf(_rpm, 0.0, 1.0)))
 	var dark: bool = Game.world != null and World.CLIMAS[Game.world.clima].get("lamps", false)

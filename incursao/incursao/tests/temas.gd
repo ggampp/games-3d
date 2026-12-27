@@ -8,7 +8,7 @@ const NEED := ["name", "tagline", "base", "trees", "camp_trees", "trail_tree"]
 const BASE_NEED := ["name", "at", "clima", "captain", "medic"]
 const MAP_NEED := ["west", "north", "scale", "grid", "rivers", "coast", "border", "country", "sea", "states", "towns", "lands", "foreign"]
 const PHASE_NEED := ["id", "name", "place", "at", "goal", "clima", "when", "level", "foes", "seed", "task", "brief"]
-const PHASE_MAY := ["tents", "tag", "gear", "rides", "lay", "mix", "posts", "waves", "say", "hostage", "boss", "tracado", "acampamento"]
+const PHASE_MAY := ["tents", "tag", "gear", "rides", "lay", "mix", "posts", "waves", "say", "hostage", "boss", "tracado", "acampamento", "convoy"]
 const PLOT_NEED := ["start", "camp", "extraction", "bridge", "rope", "camp_id", "turn", "trails", "parked", "cargoes", "ammo", "sandbags", "routes", "extra", "thin", "elite", "defense", "hiding", "backup", "gates"]
 
 var fails := 0
@@ -83,7 +83,7 @@ func _theme(t: String, ids: Dictionary) -> void:
 		for g: Array in m.get("gear", []):
 			if not ResourceLoader.exists("res://models/%s.glb" % g[0]):
 				bad.append("objeto " + g[0])
-		for k: String in m.get("rides", []):
+		for k: String in m.get("rides", []) + m.get("convoy", Themes.now.convoy):
 			if not Vehicle.SPEC.has(k):
 				bad.append("veículo " + k)
 		for k: String in m.get("mix", {}):
@@ -91,6 +91,8 @@ func _theme(t: String, ids: Dictionary) -> void:
 				bad.append("mix com árvore fora do tema: " + k)
 		World.plan(m)
 		bad += PLOT_NEED.filter(func(k: String) -> bool: return not World.plot.has(k)).map(func(k: String) -> String: return "traçado sem " + k)
+		if World.PARKED and World.ROADS.is_empty(): # perto do alvo, veículo pronto não faz sentido
+			bad.append("veículo parado em mapa sem estrada")
 		if World.plot.routes.size() + World.site.guards.size() + World.plot.extra.size() < Missions.MAX_FOES:
 			bad.append("traçado com menos de %d rondas" % Missions.MAX_FOES)
 		check("fase " + who, bad)

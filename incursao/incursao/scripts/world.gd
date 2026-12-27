@@ -25,6 +25,7 @@ var _looks: Array = [] ## monte de aparências dos inimigos
 var fauna: Fauna
 var _fire_light: OmniLight3D
 var heli: Heli
+var convoy: Array[Vehicle] = [] ## veículos em que os reforços virão, prontos e escondidos: montar na hora engasga
 
 
 func build() -> void:
@@ -456,6 +457,15 @@ func _vehicles() -> void:
 		_collider(s, Relief.on(p[1], 0.7), p[2], Game.L_NAV)
 
 
+	for k: String in mission.get("convoy", Themes.now.convoy):
+		var v := Vehicle.new()
+		v.setup(k, START, 0.0)
+		add_child(v)
+		v.visible = false
+		v.process_mode = Node.PROCESS_MODE_DISABLED
+		convoy.append(v)
+
+
 func park(kind: String, at: Vector3, yaw: float) -> Vehicle:
 	var v := Vehicle.new()
 	v.setup(kind, Vector3(at.x, Vehicle.height(at), at.z), yaw)
@@ -595,24 +605,100 @@ func spawn_garrison() -> void:
 		spawn_enemy(list[0], list, sidearms.pop_back() if i - out in site.sidearms else _draw_gun())
 
 
-func spawn_reinforcements() -> void:
+## Caminho de um comboio até perto do acampamento, um ponto por metro; vazio se a equipe o veria surgir.
+## Onde há estrada, vem por ela; nos mapas curtos, pelo rastro do sul ou pelo da clareira de extração.
+func _way_in() -> PackedVector3Array:
+	var ways := []
+	if ROADS:
+		ways.append(ROADS[0].slice(-4) + PATHS[0].slice(1))
+	else:
+		var back: Array = PATHS[2].duplicate()
+		back.reverse()
+		ways = [PATHS[0], back]
+	ways.shuffle()
+	for line: Array in ways:
+		var out := PackedVector3Array()
+		for i in line.size() - 1:
+			var n := maxi(1, roundi(line[i].distance_to(line[i + 1])))
+			for k in n:
+				var p: Vector2 = line[i].lerp(line[i + 1], float(k) / n)
+				out.append(Vector3(p.x, 0, p.y))
+		var last := out.size()
+		for i in out.size():
+			var gap := Game.flat_dist(out[i], CAMP)
+			if gap < CAMP_R - 2.0:
+				last = i
+				break
+			if gap < CAMP_R + 8.0 and Game.covers.any(func(c: Vector3) -> bool: return Vector2(c.x - out[i].x, c.z - out[i].z).length() < c.y + 1.2):
+				last = maxi(0, i - 4) # barricada na beira: a folga é a da freada
+				break
+		out = out.slice(0, last)
+		for v in Game.vehicles: # algum parado no caminho: começa depois dele ou acaba antes
+			for i in range(out.size() - 1, -1, -1):
+				if Game.flat_dist(out[i], v.global_position) < 3.2:
+					out = out.slice(i + 6) if i < out.size() / 2 else out.slice(0, maxi(0, i - 8))
+					break
+		if out.size() < 30:
+			continue
+		var from := Relief.on(out[0], 1.2)
+		if Game.squad.all(func(o: Operative) -> bool: return Game.flat_dist(o.global_position, from) > 42.0) and not Game.can_see(Game.player.head(), from):
+			return out
+	return PackedVector3Array()
+
+
+## Até `n` inimigos chegam em até `most` veículos do comboio, em fila. Devolve quem veio.
+func ride_in(n: int, most := 9) -> Array[Enemy]:
+	var out: Array[Enemy] = []
+	if convoy.is_empty() or n <= 0:
+		return out
+	var way := _way_in()
+	if way.is_empty():
+		return out
+	var line: Array[Vehicle] = []
+	var room := 0
+	while convoy and line.size() < most and room < n:
+		line.append(convoy.pop_front())
+		room += line[-1].seats.size()
+	for k in line.size():
+		var v := line[k]
+		v.visible = true
+		v.process_mode = Node.PROCESS_MODE_INHERIT
+		v.ride_in(way, (line.size() - 1 - k) * 7, line[k - 1] if k else null)
+		Game.vehicles.append(v)
+		for i in v.seats.size():
+			if out.size() == n:
+				break
+			var e := spawn_enemy(v.global_position, [World.CAMP] as Array[Vector3], _draw_gun())
+			e.hunter = true
+			e.alert(Game.player.global_position)
+			v.mount(e, i, true)
+			out.append(e)
+	return out
+
+
+## Devolve se alguém veio dirigindo; quem não coube nos veículos vem a pé.
+func spawn_reinforcements() -> bool:
+	var riding := ride_in(Missions.level().backup).size()
 	var far: Array[Vector3] = []
 	far.assign(plot.backup.map(to_map))
 	far.sort_custom(func(a: Vector3, b: Vector3) -> bool:
 		return Game.flat_dist(a, Game.player.global_position) > Game.flat_dist(b, Game.player.global_position))
-	for i: int in Missions.level().backup:
+	for i: int in int(Missions.level().backup) - riding:
 		var p := far[i % 2] + Vector3(rng.randf_range(-3, 3), 0, rng.randf_range(-3, 3))
 		p = Game.on_nav(p)
 		var e := spawn_enemy(p, [World.CAMP] as Array[Vector3], _draw_gun())
 		e.hunter = true
 		e.alert(Game.player.global_position)
+	return riding > 0
 
 
 ## Uma onda contra o posto, de dois lados que mudam a cada vez.
 func send_wave(count: int, wave: int) -> Array[Enemy]:
 	var gates: Array = plot.gates.map(to_map)
 	var out: Array[Enemy] = []
-	for i in count:
+	if wave > 1: # da segunda em diante, parte deles chega dirigindo
+		out = ride_in(count / 2, 2 if wave == 2 else 9)
+	for i in count - out.size():
 		var from: Vector3 = gates[(wave * 2 + i % (2 if wave < 3 else 3)) % gates.size()]
 		var p := Game.on_nav(from + Vector3(rng.randf_range(-4, 4), 0, rng.randf_range(-4, 4)))
 		var e := spawn_enemy(p, [World.CAMP] as Array[Vector3], _draw_gun(), Themes.now.elite[0] if wave == 3 and i % 4 == 0 else "")

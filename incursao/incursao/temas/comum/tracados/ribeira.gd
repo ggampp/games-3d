@@ -15,7 +15,7 @@ const TRACADO := {
 		[Vector2(-4, 54), Vector2(-26, 42), Vector2(-44, 28), Vector2(-48, 14), Vector2(-48, 4), Vector2(-42, -14), Vector2(-30, -34), Vector2(-18, -45)],
 		[Vector2(12, -50), Vector2(28, -62), Vector2(40, -78), Vector2(48, -92)],
 	],
-	"parked": [["moto_velha", 24.0, -55.6, -0.93], ["moto_carga", 26.6, -57.6, -0.93]], # veículos do inimigo: modelo, x, z, rumo
+	"rides": [], "parked": [], # veículos prontos, da equipe e do inimigo: só onde há estrada (ver estrada.gd)
 	"cargoes": [Vector2(-27.5, 47.5), Vector2(-40.5, -8.5), Vector2(9.5, -60.5)], # cargas de contrabando
 	"ammo": [Vector2(3.5, 88)], # munição fora do acampamento
 	"sandbags": [[9.6, -1.0, 0.0], [18.4, -1.0, 0.0]], # barricadas fora do acampamento

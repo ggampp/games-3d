@@ -46,7 +46,8 @@ Copie um arquivo de `fases/`, dê o próximo número e mude os valores. Ela apar
 | `lay` | ajuste do traçado: `flip` -1 espelha; `start`, `river` e `camp` deslocam partida, pontes e acampamento, em metros |
 | `mix` | multiplica a quantidade de cada árvore do tema |
 | `tents`, `gear` | quatro barracas, e objetos como `[modelo, x, z, giro]`, a partir do centro do acampamento |
-| `rides` | quadriciclo que espera na clareira da chegada, ao lado da moto e do jipe, que estão em todas |
+| `rides` | veículos prontos na clareira da chegada, até dois pequenos e o jipe: `["quadri_areia", "moto", "jipe_militar"]`. Só faz sentido onde há estrada; sem isto, vale o do traçado, e os mapas curtos não têm nenhum |
+| `convoy` | em que veículos os reforços chegam quando o alarme toca, na ordem; sem isto, os do tema, e `[]` os faz vir a pé |
 | `posts` | rondas a mais, só desta fase |
 | `say` | troca textos do objetivo: `{"refem": {"task": "..."}}`; as chaves estão em `objetivos.gd` |
 | `hostage`, `boss` | nome e corpo do refém; corpo e arma do chefe |
@@ -63,7 +64,7 @@ Para refazer a capa com uma foto da equipe em uma fase do próprio tema: `godot 
 
 **Clima próprio.** Copie um de `comum/climas.gd` para a chave `climas` do tema e mude os valores; o começo daquele arquivo explica cada um. Além da luz, um clima define as nuvens (`clouds`, `cloud`, `belly`), a névoa rente ao chão (`mist`, `mist_high`), o clarão que põe as árvores em silhueta (`glare`) e a cor de filme (`shadows`, `lights`, `saturation`, `contrast`). Com `"falls": "chuva"`, mata, roupa e objetos ficam molhados, a trilha enche e os pingos estouram no chão. Para ver e medir: `godot --path . res://tests/clima.tscn -- nome tema=serra 3`, que salva `shots/clima_nome_serra_3.jpg`.
 
-**Mapa comprido.** Um traçado pode ser feito sobre outro: `"base": "ribeira"` copia tudo dele, e o arquivo só diz o que muda. É assim que `estrada.gd` acrescenta 1 km de estrada ao traçado original. As chaves novas: `area` (onde se anda: x, z, largura e comprimento, em metros), `roads` (estradas de terra, sem árvores e com sulcos de roda), `swell` (altura dos morros que a estrada cruza) e `rough` (multiplica os morros pequenos da mata em volta). Sem `area`, o mapa tem 140 por 220 m. Para conferir: `godot --headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- comprido 2`, com o número de uma fase que use o traçado.
+**Mapa comprido.** Um traçado pode ser feito sobre outro: `"base": "ribeira"` copia tudo dele, e o arquivo só diz o que muda. É assim que `estrada.gd` acrescenta 1 km de estrada ao traçado original. As chaves novas: `area` (onde se anda: x, z, largura e comprimento, em metros), `roads` (estradas de terra, sem árvores e com sulcos de roda), `rides` e `parked` (veículos prontos, da equipe e do inimigo), `swell` (altura dos morros que a estrada cruza) e `rough` (multiplica os morros pequenos da mata em volta). Sem `area`, o mapa tem 140 por 220 m. Para conferir: `godot --headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- comprido 2`, com o número de uma fase que use o traçado.
 
 **Traçado ou acampamento próprio.** Crie `tracados/` ou `acampamentos/` dentro do tema, com as mesmas chaves dos comuns. O tema procura primeiro na pasta dele. `encosta.gd` é um exemplo de traçado bem diferente do original.
 

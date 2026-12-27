@@ -12,6 +12,8 @@ const TRACADO := {
 	"area": Rect2(-100, -110, 200, 1060),
 	"start": Vector2(30, 900),
 	"swell": 11.0, "rough": 1.5,
+	"rides": ["quadri", "moto", "jipe_militar"], # o que o grupo de apoio deixou para a equipe na clareira da chegada
+	"parked": [["moto_velha", 24.0, -55.6, -0.93], ["moto_carga", 26.6, -57.6, -0.93]], # veículos do inimigo: modelo, x, z, rumo
 	"roads": [
 		[Vector2(30, 912), Vector2(30, 880), Vector2(22, 850), Vector2(2, 820), Vector2(-24, 795), Vector2(-44, 765), Vector2(-52, 730), Vector2(-46, 695), Vector2(-28, 665),
 			Vector2(-2, 640), Vector2(24, 615), Vector2(44, 585), Vector2(52, 550), Vector2(46, 515), Vector2(28, 485), Vector2(2, 460), Vector2(-24, 435), Vector2(-44, 405),

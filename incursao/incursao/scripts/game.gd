@@ -199,7 +199,7 @@ func ride_for(who: Soldier) -> Array:
 		if lead.seats[i] == null:
 			spots.append([lead, i])
 	for v in vehicles:
-		if v != lead and flat_dist(v.global_position, lead.global_position) < 30.0:
+		if v != lead and not v.hostile() and flat_dist(v.global_position, lead.global_position) < 30.0:
 			if v.seats[0] == null:
 				spots.append([v, 0])
 			elif v.free_seat() > 0:
@@ -370,7 +370,7 @@ func _defend(delta: float) -> void:
 		wave_t = 0.0
 		attackers.assign(world.send_wave(roundi(World.mission.waves[wave - 1] * float(Missions.level().foes)), wave))
 		Sfx.play("alarm", -10.0)
-		say("Onda %d de %d!" % [wave, World.mission.waves.size()], 3.0)
+		say("Onda %d de %d!%s" % [wave, World.mission.waves.size(), " Parte deles vem dirigindo." if attackers.any(func(e: Enemy) -> bool: return e.mount != null) else ""], 3.0)
 
 
 func take_data() -> void:
@@ -406,11 +406,10 @@ func raise_alarm() -> void:
 		return
 	alarm = true
 	Sfx.play("alarm", -8.0)
-	say("ALARME! Reforços inimigos a caminho.", 5.0)
 	for e in enemies:
 		if not e.dead and flat_dist(e.global_position, World.CAMP) < 45.0:
 			e.alert(player.global_position)
-	world.spawn_reinforcements()
+	say("ALARME! Motores se aproximam: são reforços inimigos." if world.spawn_reinforcements() else "ALARME! Reforços inimigos a caminho.", 5.0)
 
 
 ## Um som se espalha: quem estiver dentro do raio vai investigar.

@@ -83,7 +83,7 @@ func _check() -> void:
 		q.transform = Transform3D(Basis(Vector3.UP, v._yaw), v.global_position + Vector3.UP * 0.75)
 		q.collision_mask = Game.L_WORLD | Game.L_BARRIER
 		return not v.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty() or Game.flat_dist(Game.on_nav(v.global_position), v.global_position) > 2.0)
-	check("cinco veículos, em lugar livre e alcançável", Game.vehicles.size() == 5 and tight.is_empty(), tight.map(func(v: Vehicle) -> Array:
+	check("cinco veículos onde há estrada e nenhum onde não há, em lugar livre e alcançável", Game.vehicles.size() == (5 if World.ROADS else 0) and tight.is_empty(), tight.map(func(v: Vehicle) -> Array:
 		var near := Game.world.breaks.recs.filter(func(r: Dictionary) -> bool: return Game.flat_dist(r.pos, v.global_position) < 3.5)
 		return [v.kind, v.global_position, Game.flat_dist(Game.on_nav(v.global_position), v.global_position), near.map(func(r: Dictionary) -> Array: return [r.kind, r.pos])]))
 	var poles := Game.world.breaks.recs.filter(func(r: Dictionary) -> bool: return r.kind == "arvore" and minf(Game.flat_dist(r.pos, World.START), Game.flat_dist(r.pos, World.EXTRACTION)) < 8.5)
