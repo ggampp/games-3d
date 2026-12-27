@@ -69,8 +69,8 @@ func _ready() -> void:
 			var at: Array = (world as Base).places()[k]
 			Game.squad[k].position = at[0]
 			Game.squad[k].rotation.y = at[1]
-			if k != 1:
-				Game.squad[k].hold_pos = at[0]
+			if k != 1 and not Base.returning: # quem espera, espera sentado junto ao fogo
+				(world as Base).settle(Game.squad[k], 0, k / 2, true)
 	world.spawn_garrison()
 	var cam := CameraRig.new()
 	sim.add_child(cam)

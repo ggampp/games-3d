@@ -25,6 +25,7 @@ var _path_to := Vector3.INF
 var _path_age := 0.0
 var _stuck := 0.0
 var _shot_ago := 99.0
+var steps := 0 ## passos dados, para os testes
 var wade := 0.0 ## metros de água em volta: zero no seco, 1,1 no meio do rio
 var _ripple := 0.0 ## quanto falta andar até a próxima onda
 var _soak := 0.0 ## até que altura a roupa está molhada
@@ -183,6 +184,14 @@ func _marching(delta: float) -> bool:
 		return false
 	_march_t += delta
 	var d := (_march - global_position) * Vector3(1, 0, 1)
+	if Game.phase == Game.Phase.BASE: # em casa: sai andando, sem ajoelhar
+		crouching = false
+		if d.length() < 0.6 or _march_t > 4.0:
+			_march = Vector3.INF
+			return false
+		_move(d.normalized(), 1.8, delta)
+		_face(d, delta, 9.0)
+		return true
 	if d.length() < 0.35 or _march_t > 4.0:
 		crouching = true
 		_move(Vector3.ZERO, 0.0, delta)
@@ -461,12 +470,28 @@ func _animate(delta: float) -> void:
 	var pitch := clampf(atan2(aim_point.y - chest().y, maxf(flat, 0.5)), -1.0, 1.0)
 	var v := global_basis.inverse() * get_real_velocity()
 	rig.update(delta, Vector3.ZERO if not active() else v, crouching, aiming and active(), pitch, not active())
+	if rig.footfall:
+		rig.footfall = false
+		if mount == null and wade < 0.05 and is_on_floor(): # na água, quem soa é a água
+			_footstep(Vector2(v.x, v.z).length())
+
+
+## A bota no chão: mais forte correndo, quase nada agachado, e conforme o piso.
+func _footstep(speed: float) -> void:
+	steps += 1
+	var db := -13.0 if crouching else lerpf(-5.0, 2.0, smoothstep(2.2, 5.0, speed))
+	Sfx.foot(Game.world.floor_of(global_position), global_position, db + _tread().x, _tread().y, speed > 4.2)
+
+
+## Peso do passo de cada um: volume, em dB, e tom.
+func _tread() -> Vector2:
+	return Vector2(-2.0, 1.0)
 
 
 ## Perto de um rotor girando baixo, anda-se curvado.
 func _under_rotor() -> bool:
 	var ship := Game.heli
-	if ship == null or not is_instance_valid(ship) or mount or aiming or collision_layer != Game.L_SQUAD:
+	if ship == null or not is_instance_valid(ship) or mount or aiming or collision_layer != Game.L_SQUAD or (Game.phase == Game.Phase.BASE and not Game.boarding): # de volta à base, ninguém se curva
 		return false
 	return ship.spin > 0.35 and ship.global_position.y - global_position.y < 4.0 and Game.flat_dist(ship.global_position, global_position) < 6.2
 

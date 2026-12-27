@@ -17,6 +17,7 @@ const RECORDED := {
 	"moto_liga": -7.0, "moto_desliga": -9.0, "quadri_liga": -7.0, "quadri_desliga": -9.0, "derrapa": -6.0, "batida": -2.0, # os laços do motor ficam em vehicle.gd
 	"heli_liga": 0.0, "heli_desliga": 0.0,
 	"corda_joga": 0.0, "corda_desce": -1.0, "corda_chega": -4.0, "corda_cai": -1.0,
+	"passo_terra": -9.0, "passo_folha": -9.0, "passo_tabua": -10.0, "passo_piso": -12.0, "corre_terra": -7.0, "corre_folha": -8.0, # um passo por arquivo
 	"estalo": 1.0, "quebra": 0.0, "queda": 5.0, "racha": 1.0, "pano": -3.0,
 }
 const RATE := 22050
@@ -145,6 +146,32 @@ func play(id: String, db := 0.0) -> void:
 	add_child(p)
 	p.finished.connect(p.queue_free)
 	p.play()
+
+
+## Passo: som curto e de perto, com um teto de quantos soam juntos. Correndo, há gravação própria em
+## terra e folha; nos outros pisos é a de andar, mais forte.
+func foot(floor_: String, pos: Vector3, db: float, pitch: float, run := false) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or _feet > 11 or cam.global_position.distance_to(pos) > STEP_REACH:
+		return
+	var id := ("corre_" if run and bank.has("corre_" + floor_) else "passo_") + floor_
+	var p := AudioStreamPlayer3D.new()
+	p.stream = _pick(id)
+	p.volume_db = db + RECORDED[id] + randf_range(-1.5, 1.0)
+	p.unit_size = 5.0
+	p.max_distance = STEP_REACH
+	p.pitch_scale = pitch * randf_range(0.93, 1.07)
+	add_child(p)
+	p.global_position = pos
+	_feet += 1
+	p.finished.connect(func() -> void:
+		_feet -= 1
+		p.queue_free())
+	p.play()
+
+
+const STEP_REACH := 28.0
+var _feet := 0
 
 
 ## `secs` estica ou encurta o som para caber no tempo dado (recarga); `wait` atrasa o início; `pitch` muda o tom.
