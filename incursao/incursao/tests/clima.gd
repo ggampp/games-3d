@@ -1,6 +1,6 @@
 extends Node
 ## Luz e tempo de cada fase, em três lugares: fotos sem a tela de jogo e o tempo da placa de vídeo.
-## godot --path . res://tests/clima.tscn -- nome [tema=serra] [1 4 8] [foto | partes]
+## godot --path . res://tests/clima.tscn -- nome [1 4 8] [foto | partes]
 ## foto: só as fotos, sem medir (várias podem rodar juntas). partes: quanto pesa cada camada, no acampamento.
 ## Salva res://shots/clima_<nome>_<tema>_<n>.jpg. Rodar antes e depois de mexer em climas, céu ou shaders.
 

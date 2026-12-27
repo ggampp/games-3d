@@ -178,9 +178,9 @@ func add(kind: String, body: CollisionObject3D, pos: Vector3, r: float, extra :=
 
 ## Árvore da mata: `id` é o número dela em Forest e `r`, o raio do tronco.
 func add_tree(kind: String, body: CollisionObject3D, xf_trunk: Transform3D, xf_crown: Transform3D, id: int, r: float, cover: Vector3) -> void:
-	var rec := add("bambu" if kind == "bambu" else "arvore", body, xf_trunk.origin + Vector3.UP * 0.05, cover.y,
+	var rec := add("bambu" if World.clump(kind) else "arvore", body, xf_trunk.origin + Vector3.UP * 0.05, cover.y,
 		{"species": kind, "xf_trunk": xf_trunk, "xf_crown": xf_crown, "tree": id, "canopy": xf_crown * (species[kind].crown as Mesh).get_aabb().get_center(), "cover": cover})
-	rec.hp = 200.0 if kind == "bambu" else 130.0 + 3300.0 * r * r + 350.0 * r
+	rec.hp = 200.0 if World.clump(kind) else 130.0 + 3300.0 * r * r + 350.0 * r
 	recs.append(rec)
 
 
@@ -365,7 +365,7 @@ func _fell(rec: Dictionary, dir: Vector3) -> void:
 	var pivot := Node3D.new()
 	add_child(pivot)
 	var length := h - cut
-	if kind == "bambu":
+	if World.clump(kind):
 		cut = 0.0
 		length = 5.0
 		pivot.global_position = rec.pos
@@ -510,7 +510,7 @@ func _crash(f: Dictionary) -> void:
 
 ## Caída, a tora segura bala, mas não prende ninguém: só os tiros enxergam a colisão.
 func _settle(f: Dictionary) -> void:
-	if f.kind == "bambu" or f.kind == "":
+	if World.clump(f.kind) or f.kind == "":
 		fallen.append({"pivot": f.pivot})
 	else:
 		var shape := CylinderShape3D.new()
@@ -1370,7 +1370,7 @@ func _mark(rec: Dictionary, at: Vector3, normal: Vector3, dir: Vector3, look: Di
 		normal = (inv.basis.transposed() * (h.normal as Vector3)).normalized()
 		if normal.dot(dir) > 0.0:
 			normal = -normal
-	elif rec.has("xf_trunk") and rec.species != "bambu":
+	elif rec.has("xf_trunk") and not World.clump(rec.species):
 		var xf: Transform3D = rec.xf_trunk
 		var out := Vector3(normal.x, 0, normal.z).normalized()
 		at = Vector3(rec.pos.x, at.y, rec.pos.z) + out * xf.basis.x.length() * _radius(rec.species, clampf((at.y - xf.origin.y) / xf.basis.y.length(), 0.0, 1.0))

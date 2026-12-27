@@ -12,7 +12,7 @@ func _ready() -> void:
 	Missions.file = "user://progresso_teste.cfg"
 	Arsenal.file = "user://arsenal_teste.cfg"
 	var part: String = (OS.get_cmdline_user_args() + PackedStringArray(["guiar"]))[0]
-	for a: String in OS.get_cmdline_user_args(): # "comprido 4 tema=serra"
+	for a: String in OS.get_cmdline_user_args(): # "comprido 4"
 		if a.begins_with("tema="):
 			Missions.file = "user://progresso_teste_%s.cfg" % a.trim_prefix("tema=")
 			Themes.use(a.trim_prefix("tema="))
@@ -152,7 +152,9 @@ func _guiar() -> void:
 	await wait(0.3)
 	var tree: Dictionary = {}
 	for r: Dictionary in Game.world.breaks.recs:
-		if r.kind == "arvore" and Game.world.path_dist(Vector2(r.pos.x, r.pos.z)) > 2.4 and Game.world.path_dist(Vector2(r.pos.x, r.pos.z)) < 4.0 and r.pos.z > 25.0:
+		if r.kind == "arvore" and not World.TREES[r.species].has("pole") and Game.world.path_dist(Vector2(r.pos.x, r.pos.z)) > 2.4 and Game.world.path_dist(Vector2(r.pos.x, r.pos.z)) < 5.0 and r.pos.z > 25.0 \
+				and Game.world.breaks.recs.all(func(q: Dictionary) -> bool: return q == r or absf(q.pos.x - r.pos.x) > 1.6 or q.pos.z < r.pos.z or q.pos.z > r.pos.z + 8.0) \
+				and range(9).all(func(k: int) -> bool: return absf(Relief.at(r.pos.x, r.pos.z + k) - Relief.at(r.pos.x, r.pos.z + 6.0)) < 0.45): # com os 8 m até ela livres e planos
 			tree = r
 			break
 	bike.global_position = Relief.on(tree.pos + Vector3(0, 0, 6.0))
@@ -606,7 +608,7 @@ func _estrada() -> void:
 	sheet.save_png("res://shots/estrada_%d.png" % (mission + 1))
 
 
-## Reforços que chegam dirigindo: `-- comboio 3 [tema=serra]`. No mapa curto não há veículo parado; com o
+## Reforços que chegam dirigindo: `-- comboio 3`. No mapa curto não há veículo parado; com o
 ## alarme, o comboio vem pelo rastro, para perto da equipe, todos descem e a equipe pode tomar os veículos.
 ## Com janela, salva res://shots/comboio_<tema>_<n>.jpg.
 func _comboio() -> void:

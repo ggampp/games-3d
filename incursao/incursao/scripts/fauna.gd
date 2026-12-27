@@ -107,7 +107,7 @@ func nearest_human(at: Vector3, reach: float) -> Vector3:
 func prey(at: Vector3, reach: float) -> Bicho:
 	var best: Bicho = null
 	for b in all:
-		if b.kind in ["paca", "quati", "tatu"] and b.alarm <= 0.0:
+		if b.kind in ["paca", "quati", "tatu", "veado", "queixada"] and b.alarm <= 0.0:
 			var d := Game.flat_dist(b.position, at)
 			if d < reach:
 				reach = d
@@ -194,7 +194,7 @@ func perch(at: Vector3, dice: RandomNumberGenerator, reach: float, kind: String)
 			var o := forest._trunk[i].origin
 			if kind == "arara" and n < 80 and forest._kind[i] != "palmeira":
 				continue
-			if not gone(i) and Vector2(o.x - at.x, o.z - at.z).length() < reach and forest._kind[i] != "bambu":
+			if not gone(i) and Vector2(o.x - at.x, o.z - at.z).length() < reach and not World.clump(forest._kind[i]):
 				return {"pos": crown_top(i) + Vector3(dice.randf_range(-0.5, 0.5), 0, dice.randf_range(-0.5, 0.5)), "tree": i}
 	return limb(at, dice, reach)
 
@@ -219,7 +219,7 @@ func tall_tree(at: Vector3, dice: RandomNumberGenerator) -> int:
 
 
 func near_tree(at: Vector3, dice: RandomNumberGenerator, reach: float) -> int:
-	var list := _solid.filter(func(i: int) -> bool: return not gone(i) and forest._kind[i] != "bambu" and Game.flat_dist(forest._trunk[i].origin, at) < reach)
+	var list := _solid.filter(func(i: int) -> bool: return not gone(i) and not World.clump(forest._kind[i]) and Game.flat_dist(forest._trunk[i].origin, at) < reach)
 	return list[dice.randi() % list.size()] if list else -1
 
 

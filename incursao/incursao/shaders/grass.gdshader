@@ -15,6 +15,7 @@ uniform vec3 baixo = vec3(0.030, 0.050, 0.014); // cor na raiz, na ponta e do ca
 uniform vec3 alto = vec3(0.115, 0.185, 0.040);
 uniform vec3 seco = vec3(0.215, 0.235, 0.065);
 uniform float altura = 1.0;
+uniform float cobre = 1.0; // quanto do chão tem capim: debaixo de copa fechada, só manchas
 varying vec3 tone;
 varying float alto_da_folha;
 
@@ -30,7 +31,7 @@ void vertex() {
 	vec2 away = abs(p - center) * 2.0 / tile;
 	float grow = (1.0 - smoothstep(0.10, 0.42, path + (n2 - 0.5) * 0.3)) * (1.0 - smoothstep(0.72, 1.0, max(away.x, away.y)));
 	grow *= 0.55 + 0.9 * n2;
-	grow *= altura;
+	grow *= altura * smoothstep(0.60 - cobre * 0.55, 0.68 - cobre * 0.55, n1);
 	// touceiras vizinhas formam matas: dividem a altura e caem para o mesmo lado; sem isto, parece grama de golfe
 	vec2 mata = floor(p / 1.3 + (vec2(n2, n1) - 0.5) * 2.2);
 	vec2 sorte = fract(sin(vec2(dot(mata, vec2(12.9, 78.2)), dot(mata, vec2(39.3, 11.1)))) * 43758.5);

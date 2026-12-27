@@ -35,6 +35,7 @@ static var plot := {} ## traçado do mapa: temas/comum/tracados/
 static var _variant := "" ## parte dos shaders que o clima desta fase liga: "NEVE", "CHUVA" ou nenhuma
 static var _shades := {} ## "variante/nome" -> shader compilado com ela
 static var _dry := {} ## material -> [cor, aspereza] de antes da chuva
+static var mata := {} ## tipo de mata: temas/comum/matas.gd, completado pela terra firme
 static var site := {} ## acampamento: temas/comum/acampamentos/
 
 var start := START ## onde a equipe começa
@@ -71,6 +72,8 @@ static var PARKED := [] ## [modelo, lugar, rumo] de cada veículo da missão
 ## Prepara o mapa de uma missão; chamar antes de criar o mundo.
 static func plan(m: Dictionary) -> void:
 	mission = m
+	var kinds: Dictionary = Themes.sheet(Themes.COMMON + "matas.gd", "MATAS")
+	mata = Themes.join(kinds.terra_firme, kinds[m.get("mata", (Themes.post if m.is_empty() else {}).get("mata", Themes.now.mata))])
 	lay = m.get("lay", {"flip": 1.0, "start": 0.0, "river": 0.0, "camp": 0.0})
 	plot = Themes.part("tracados", m.get("tracado", "ribeira"), "TRACADO")
 	if plot.has("base"): # traçado feito sobre outro: só diz o que muda
@@ -168,11 +171,13 @@ func _seed() -> int:
 func _begin() -> void:
 	if Themes.id == "": # quem monta um mundo sem passar por main.gd
 		Themes.use(Themes.FIRST)
+	if mata.is_empty():
+		plan({})
 	clima = mission.get("clima", clima)
 	Sfx.rain(false)
-	sight = CLIMAS[clima].sight * (float(Missions.level().sight) if mission else 1.0)
+	sight = CLIMAS[clima].sight * float(mata.sight) * (float(Missions.level().sight) if mission else 1.0)
 	hearing = CLIMAS[clima].hearing
-	wet = CLIMAS[clima].wet
+	wet = CLIMAS[clima].wet + float(mata.wet)
 	var falls: String = CLIMAS[clima].get("falls", "")
 	_variant = "CHUVA" if falls == "chuva" else ("NEVE" if float(CLIMAS[clima].get("snow", 0.0)) > 0.0 else "")
 	RenderingServer.global_shader_parameter_set("molhado", 1.0 if falls == "chuva" else 0.0)
@@ -239,7 +244,8 @@ func _cyl(top: float, bottom: float, h: float, sides := 10) -> CylinderMesh:
 	return c
 
 
-func _collider(shape: Shape3D, pos: Vector3, yaw := 0.0, layer := Game.L_WORLD) -> StaticBody3D:
+## `off_nav`: a malha de navegação não desvia dele.
+func _collider(shape: Shape3D, pos: Vector3, yaw := 0.0, layer := Game.L_WORLD, off_nav := false) -> StaticBody3D:
 	var b := StaticBody3D.new()
 	b.collision_layer = layer
 	b.collision_mask = 0
@@ -248,7 +254,7 @@ func _collider(shape: Shape3D, pos: Vector3, yaw := 0.0, layer := Game.L_WORLD) 
 	b.add_child(cs)
 	b.position = pos
 	b.rotation.y = yaw
-	(self if layer == Game.L_BARRIER else nav).add_child(b)
+	(self if layer == Game.L_BARRIER or off_nav else nav).add_child(b)
 	return b
 
 
@@ -288,7 +294,8 @@ static func road_at(p: Vector2) -> Vector3:
 
 
 func _is_clear(x: float, z: float, path_gap: float, extra := 0.0) -> bool:
-	if z > BANK_N - 2.5 - extra and z < BANK_S + 2.5 + extra:
+	extra = maxf(extra, 0.0) if mata.beach > 0.0 else extra
+	if z > BANK_N - 2.5 - extra - mata.beach and z < BANK_S + 2.5 + extra + mata.beach:
 		return false
 	var p := Vector3(x, 0, z)
 	if Game.flat_dist(p, CAMP) < CAMP_R + extra or Game.flat_dist(p, START) < START_R + extra:
@@ -364,6 +371,11 @@ func _light() -> void:
 		"neve": _snowfall()
 
 
+## Touceira sem tronco próprio, como o bambu e o açaí.
+static func clump(kind: String) -> bool:
+	return TREES.get(kind, {}).has("clump")
+
+
 static func _vec(c: Color, power := 1.0) -> Vector3:
 	var l := c.srgb_to_linear()
 	return Vector3(l.r, l.g, l.b) * power
@@ -381,7 +393,8 @@ func _haze(c: Dictionary) -> void:
 	# O clarão do Godot segue o sol de verdade, mais alto: aumenta para dar o mesmo na altura do olhar.
 	# Com sol a pino a conta estoura, e o helicóptero visto de baixo ficaria branco.
 	var scatter := float(c.glare) / (float(c.energy) * PI * pow(Vector2(_to_sun.x, _to_sun.z).length(), 8.0))
-	env.fog_sun_scatter = scatter if scatter < 1.2 else 0.15
+	# Metade do que a conta pede: inteiro, o que passa na frente do sol (helicóptero, bandeira) sumia no branco.
+	env.fog_sun_scatter = scatter * 0.4 if scatter < 1.2 else 0.15
 	env.fog_density = 0.85 * (c.density + c.mist * exp(-1.6 / c.mist_high))
 	env.fog_sky_affect = 0.0 # o céu já vem com ela
 
@@ -438,14 +451,20 @@ func _trail_side(p: Vector2) -> float:
 func _mask_at(p: Vector2) -> float:
 	# rastro estreito, que some e volta
 	var v := 0.62 * (1.0 - smoothstep(0.3, 1.4, path_dist(p))) * smoothstep(-0.30, 0.12, _hill.get_noise_2d(p.x * 5.0 + 90.0, p.y * 5.0))
-	v = maxf(v, 0.8 * (1.0 - smoothstep(9.0, 19.0, p.distance_to(Vector2(CAMP.x, CAMP.z)))))
+	var more: float = mata.bare
+	v = maxf(v, 0.8 * (1.0 - smoothstep(9.0 + more, 19.0 + more, p.distance_to(Vector2(CAMP.x, CAMP.z)) + more * 0.7 * _hill.get_noise_2d(p.x * 3.0, p.y * 3.0))))
 	v = maxf(v, 0.7 * (1.0 - smoothstep(4.0, 10.0, p.distance_to(Vector2(EXTRACTION.x, EXTRACTION.z)))))
 	v = maxf(v, 0.55 * (1.0 - smoothstep(4.0, 10.0, p.distance_to(Vector2(START.x, START.z)))))
 	var road := road_at(p).z
 	if road < 3.0: # estrada de terra: dois sulcos de roda, com mato baixo no meio e nas beiras
 		var rut := (1.0 - smoothstep(0.20, 0.60, absf(road - 0.78))) * (0.86 + 0.14 * _hill.get_noise_2d(p.x * 4.0, p.y * 4.0 + 50.0))
 		v = maxf(v, maxf(0.95 * rut, (0.58 + 0.10 * _hill.get_noise_2d(p.x * 3.0 + 20.0, p.y * 3.0)) * (1.0 - smoothstep(1.5, 2.5, road))))
-	return maxf(v, 1.0 - smoothstep(-0.9, 1.1, absf(p.y - 10.0) - 5.0 + _hill.get_noise_2d(p.x * 5.0, p.y * 5.0)))
+	return maxf(v, 1.0 - smoothstep(-0.9, 1.1, absf(p.y - 10.0) - 5.0 - mata.beach + _hill.get_noise_2d(p.x * 5.0, p.y * 5.0) * (1.0 + mata.beach * 0.5)))
+
+
+## A água desta mata.
+func _water() -> Dictionary:
+	return Themes.sheet(Themes.COMMON + "matas.gd", "AGUAS")[mission.get("water", mata.water)]
 
 
 ## Morros largos dos mapas compridos (chave "swell" do traçado, em metros): a estrada sobe e desce
@@ -509,6 +528,9 @@ func _ground() -> void:
 		gm.set_shader_parameter(id[0], load("res://art/mata/%s.png" % id[1]))
 		gm.set_shader_parameter(id[0] + "_n", load("res://art/mata/%s_n.png" % id[1]))
 	gm.set_shader_parameter("tom", soil.tone)
+	gm.set_shader_parameter("folhas", mata.leaves)
+	gm.set_shader_parameter("barro", mata.soil)
+	gm.set_shader_parameter("leito", _water().bed)
 	gm.set_shader_parameter("tom_musgo", soil.moss_tone)
 	_lay(gm)
 	# a máscara vem depois do relevo, porque guarda também onde ele é íngreme; uma linha por tarefa
@@ -572,6 +594,10 @@ func _river() -> void:
 	var wm := ShaderMaterial.new()
 	wm.shader = Terrain.shade("water")
 	wm.set_shader_parameter("noise_tex", noise_tex)
+	var water := _water()
+	wm.set_shader_parameter("raso", water.shallow)
+	wm.set_shader_parameter("fundo", water.deep)
+	wm.set_shader_parameter("turva", water.murk)
 	var ripple := FastNoiseLite.new()
 	ripple.frequency = 0.022
 	ripple.fractal_octaves = 3

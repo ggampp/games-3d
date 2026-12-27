@@ -490,7 +490,9 @@ func _drive(push: float, steer: float, brake: float, delta: float) -> void:
 		var got := (global_position - was).dot(fwd) / delta / maxf(0.5, cos(_pitch))
 		if absf(asked) > 0.5 and got * signf(asked) < absf(asked) * 0.80: # bateu
 			var lost := absf(asked) - maxf(0.0, got * signf(asked))
-			speed = signf(asked) * maxf(0.0, got * signf(asked))
+			if get_slide_collision_count() > 0 and get_slide_collision(0).get_normal().dot(fwd * signf(asked)) < -0.7:
+				lost = absf(asked) # de frente, para de vez: não importa em que fração do quadro encostou
+			speed = signf(asked) * (absf(asked) - lost)
 			if lost > 3.0:
 				_crash(lost)
 	velocity = (global_position - was) / delta

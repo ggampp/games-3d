@@ -134,9 +134,19 @@ func _fill(mm: MultiMesh, list: PackedInt32Array, from: Array[Transform3D]) -> v
 	mm.visible_instance_count = list.size()
 
 
+var _seen_from := Transform3D() ## de onde se olhava na última conferência
+var _wait := 0
+
 func _process(_delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam:
+		# quem anda devagar e quase não vira a câmera só precisa de uma conferência a cada três quadros
+		var now := cam.global_transform
+		_wait -= 1
+		if _wait > 0 and now.origin.distance_squared_to(_seen_from.origin) < 0.09 and now.basis.z.dot(_seen_from.basis.z) > 0.9994:
+			return
+		_wait = 3
+		_seen_from = now
 		var size := cam.get_viewport().get_visible_rect().size
 		refresh(cam.global_position, -cam.global_basis.z, tan(deg_to_rad(cam.fov * 0.5)) * size.x / size.y)
 

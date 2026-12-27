@@ -1,6 +1,6 @@
 extends Node
 ## Cada missão de Missions.LIST: fotos, caminhos e o que o objetivo precisa.
-## godot --path . res://tests/missoes.tscn [-- 2 [nivel] [tema=serra]]   (o número é uma missão só, a partir de 1)
+## godot --path . res://tests/missoes.tscn [-- 2 [nivel]]   (o número é uma missão só, a partir de 1)
 ## Salva res://shots/missao_<n>.png, ou <tema>_<n>.png nos outros temas.
 
 var fails := 0
@@ -15,7 +15,7 @@ func _ready() -> void:
 			theme = a.trim_prefix("tema=")
 			args.erase(a)
 	Missions.file = "user://progresso_teste.cfg"
-	Missions.file = "user://progresso_teste_%s.cfg" % theme
+	Missions.file = "user://progresso_teste_%s_%s.cfg" % [theme, args[0] if args else "todas"] # cada processo com o seu
 	Themes.use(theme)
 	Missions.hard = 1
 	Missions.save()

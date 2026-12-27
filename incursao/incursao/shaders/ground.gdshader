@@ -19,6 +19,9 @@ uniform sampler2D cascalho_n : filter_linear_mipmap, repeat_enable;
 uniform vec3 tom = vec3(1.0); // cor do tema sobre o chão e sobre o musgo
 uniform vec3 tom_musgo = vec3(1.0);
 uniform float wet = 1.0; // 0 = sem poças
+uniform float folhas = 0.0; // 1 = debaixo de copa fechada: só folhiço, quase sem musgo
+uniform vec3 barro = vec3(1.0); // cor por cima da terra batida: areia, terra ocre de garimpo
+uniform vec3 leito = vec3(1.0); // cor do fundo do rio
 uniform vec2 map_min = vec2(-90.0, -130.0); // canto e tamanho do que a máscara cobre
 uniform vec2 map_size = vec2(180.0, 260.0);
 varying vec3 wpos;
@@ -42,7 +45,7 @@ void fragment() {
 	vec2 uc = mat2(vec2(0.94, -0.34), vec2(0.34, 0.94)) * at * 0.31;
 	vec3 na = texture(folhico_n, ua).rgb;
 	vec3 nb = texture(musgo_n, ub).rgb;
-	float green = smoothstep(0.35, 0.65, 0.5 + (n1 * 0.50 + n2 * 0.40 + n0 * 0.60 - 0.75) * 2.4 + (nb.b - na.b) * 0.35);
+	float green = smoothstep(0.35, 0.65, 0.5 + (n1 * 0.50 + n2 * 0.40 + n0 * 0.60 - 0.75) * 2.4 + (nb.b - na.b) * 0.35) * (1.0 - folhas);
 	vec3 soil = mix(texture(folhico, ua).rgb * 0.80, texture(musgo, ub).rgb * 0.85 * tom_musgo, green);
 	vec3 bump = mix(na, nb, green);
 	// barranco: a terra aparece onde a folha não para; na beira do rio, tudo é lodo molhado
@@ -72,7 +75,7 @@ void fragment() {
 	if (bare > 0.04) { // no meio da mata não há lama nem poça: poupa três leituras
 		nc = textureGrad(lama_n, uc, gx, gy).rgb;
 		dirt = textureGrad(lama, uc, gx, gy).rgb;
-		dirt = mix(dirt, vec3(dot(dirt, vec3(0.3, 0.6, 0.1))), 0.42); // menos laranja
+		dirt = mix(dirt, vec3(dot(dirt, vec3(0.3, 0.6, 0.1))), 0.42) * mix(barro, leito, soaked); // menos laranja
 		if (trail.b > 0.03) { // estrada: terra com cascalho
 			nc = mix(nc, textureGrad(cascalho_n, uc, gx, gy).rgb, trail.b);
 			dirt = mix(dirt, textureGrad(cascalho, uc, gx, gy).rgb * 0.92, trail.b);

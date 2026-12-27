@@ -22,6 +22,11 @@ const SPECIES := {
 	"prego": {"brain": "macaco", "fear": 9.0, "run": 4.4, "call": [14.0, 40.0], "db": -7.0, "unit": 12.0, "far": 60.0},
 	"cheiro": {"brain": "macaco", "fear": 10.0, "run": 6.4, "call": [7.0, 20.0], "db": -9.0, "unit": 12.0, "far": 55.0},
 	"bugio": {"brain": "macaco", "fear": 6.0, "run": 3.4, "call": [45.0, 110.0], "db": 3.0, "unit": 45.0, "far": 75.0},
+	# `voice`: a gravação de outro bicho, em outro tom
+	"queixada": {"brain": "bando", "fear": 13.0, "walk": 0.8, "run": 6.2, "call": [6.0, 17.0], "db": -4.0, "unit": 15.0, "far": 65.0, "voice": ["quati", 0.50]},
+	"aranha": {"brain": "macaco", "fear": 13.0, "run": 5.2, "call": [10.0, 28.0], "db": -2.0, "unit": 22.0, "far": 80.0, "voice": ["prego", 0.72]},
+	"veado": {"brain": "paca", "fear": 15.0, "walk": 0.8, "run": 9.0, "call": [70.0, 160.0], "db": -10.0, "unit": 9.0, "far": 70.0, "voice": ["paca", 0.60]},
+	"onca": {"brain": "cacador", "fear": 14.0, "walk": 0.85, "run": 8.5, "call": [50.0, 120.0], "db": 1.0, "unit": 34.0, "far": 85.0, "voice": ["jaguatirica", 0.55]},
 }
 
 static var _info := {}
@@ -184,7 +189,8 @@ func _voice(delta: float) -> void:
 
 
 func cry(pitch := 1.0) -> void:
-	Sfx.voice(kind, global_position + Vector3.UP * 0.2, me.db, me.unit, pitch * dice.randf_range(0.93, 1.07))
+	var own: Array = me.get("voice", [kind, 1.0])
+	Sfx.voice(own[0], global_position + Vector3.UP * 0.2, me.db, me.unit, pitch * float(own[1]) * dice.randf_range(0.93, 1.07))
 
 
 # --- corpo ----------------------------------------------------------------------------

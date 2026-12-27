@@ -17,6 +17,7 @@ uniform float fixed_shade = -1.0; // tom da copa que está caindo; -1 = sorteado
 varying float punhado; // onde a neve se junta
 #endif
 varying vec4 nevoa_aqui;
+varying float perto; // mato rasteiro colado na câmera se desfaz, para não tapar a vista
 
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -28,6 +29,7 @@ void vertex() {
 #endif
 	COLOR.rgb *= shade * mix(vec3(1.10, 1.0, 0.80), vec3(0.90, 1.0, 1.05), fract(dice * 7.0));
 	nevoa_aqui = mata_nevoa(w - CAMERA_POSITION_WORLD, CAMERA_POSITION_WORLD);
+	perto = mix(1.0, smoothstep(0.6, 2.1, distance(w, CAMERA_POSITION_WORLD)), pisa);
 }
 
 void fragment() {
@@ -41,6 +43,7 @@ void fragment() {
 		}
 		float far = max(0.0, textureQueryLod(skin, UV2).x);
 		if (t.a * (1.0 + far * 0.30) < 0.45) { discard; }
+		if (perto < 0.98 && fract(52.98 * fract(dot(floor(FRAGCOORD.xy), vec2(0.0671, 0.00584)))) > perto) { discard; }
 		c *= t.rgb * tone;
 	}
 #ifdef NEVE
