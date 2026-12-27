@@ -1,8 +1,8 @@
 class_name Machine
 extends Node3D
 ## Escavadeira do garimpo escondida na mata, debaixo de folhas de palmeira. Acha-se pela marca da
-## esteira (World.TREADS), tira-se a palha e arma-se a carga no motor. A tiros
-## também se destrói, mas gasta uns cinco carregadores: é metal grosso.
+## esteira (World.TREADS), tira-se a palha e arma-se a carga no motor. O morteiro
+## do Líder também a destrói, em duas chamadas, e os tiros, com uns cinco carregadores: é metal grosso.
 
 enum State { HIDDEN, BARE, ARMED, BURNT }
 

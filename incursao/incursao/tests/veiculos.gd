@@ -1,5 +1,5 @@
 extends Node
-## Motos, quadriciclos, jipe e helicóptero. Regras: godot --headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- guiar|jipe|voo|cerco|resgate|patio|comprido 2|comboio 1
+## Motos, quadriciclos, jipe e helicóptero. Regras: godot --headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- guiar|jipe|voo|cerco|resgate|patio|descanso|comprido 2|comboio 1
 ## Fotos: godot --path . res://tests/veiculos.tscn -- fotos   Salva res://shots/veiculos.png e voo.png.
 
 var fails := 0
@@ -567,6 +567,87 @@ func _volta() -> void:
 	sheet.save_png("res://shots/volta_cena.png")
 	await wait(1.5)
 	check("todos no chão e o comando de volta", not Game.flying and Game.squad.all(func(o: Operative) -> bool: return o.mount == null and absf(o.global_position.y) < 0.2), Game.squad.map(func(o: Operative) -> Vector3: return o.global_position))
+
+
+## Depois de voltar: ninguém se agacha, o comando é do líder e os outros dois vão a pé sentar na
+## fogueira e no refeitório; chamados, levantam e embarcam. Com janela, salva res://shots/descanso.png.
+func _descanso() -> void:
+	Base.returning = true
+	await start("base")
+	var windowed := DisplayServer.get_name() != "headless"
+	var sheet := Image.create(1920, 1080, false, Image.FORMAT_RGB8)
+	var shot := 0
+	var low := {}
+	var top := 0.0
+	var freed := -1.0
+	var t := 0.0
+	while t < 60.0 and not (Game.squad[0].seated and Game.squad[2].seated):
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+		if freed < 0.0 and not Game.flying:
+			freed = t
+		for o in Game.squad:
+			if o.crouching or o.rig.crouch_t > 0.2 or o.rig.stoop > 0.2:
+				low[o.id] = snappedf(t, 0.1)
+			if o != Game.player and o.mount == null:
+				top = maxf(top, Vector2(o.velocity.x, o.velocity.z).length())
+		if windowed and shot < 4 and t > [2.6, 5.0, 8.0, 12.0][shot]:
+			sheet.blit_rect(await _snap(640, 540), Rect2i(0, 0, 640, 540), Vector2i(shot % 3 * 640, shot / 3 * 540))
+			shot += 1
+	check("ninguém se agacha na volta", low.is_empty(), low)
+	check("o comando volta logo, e é do líder", freed > 0.0 and freed < 9.0 and Game.player.id == "lider", freed)
+	check("os outros dois chegam andando e se sentam", Game.squad[0].seated and Game.squad[2].seated and top < 2.6, [t, top, Game.squad.map(func(o: Operative) -> Vector3: return o.global_position.snappedf(0.1))])
+	check("um na fogueira e o outro no refeitório", absf(Game.flat_dist(Game.squad[0].global_position, Base.MESS) - Game.flat_dist(Game.squad[2].global_position, Base.MESS)) > 8.0)
+	await wait(1.2)
+	if windowed:
+		var cam := Camera3D.new()
+		cam.fov = 50
+		add_child(cam)
+		cam.make_current()
+		main.hud.visible = false
+		for k: int in [0, 2]:
+			var o := Game.squad[k]
+			cam.look_at_from_position(o.global_position + o.global_basis * (Vector3(1.9, 1.7, -2.4) if Game.flat_dist(o.global_position, Base.MESS) > 8.0 else Vector3(1.7, 1.6, 1.9)), o.global_position + Vector3.UP * 0.8)
+			await wait(0.4)
+			sheet.blit_rect(await _snap(640, 540), Rect2i(0, 0, 640, 540), Vector2i(640 + k / 2 * 640, 540))
+		sheet.save_png("res://shots/descanso.png")
+		return
+	Game.camera.yaw = PI * 0.5
+	var me := Game.player
+	me.global_position = Vector3(8.0, 0.05, 14.0) # pátio aberto
+	await press("forward", 0.5)
+	var was := me.steps
+	await press("forward", 2.0)
+	var walk := me.steps - was
+	Input.action_press("run")
+	await press("forward", 0.4)
+	was = me.steps
+	await press("forward", 1.0)
+	Input.action_release("run")
+	var fast := me.steps - was
+	check("passos ao andar e ao correr", walk >= 4 and walk <= 9 and fast >= 2 and fast <= 6, "%d em 2 s andando, %d em 1 s correndo" % [walk, fast])
+	await wait(0.6)
+	was = me.steps
+	await wait(1.0)
+	check("parado, nenhum passo", me.steps == was, me.steps - was)
+	var base := Game.world as Base
+	check("cada piso com o seu som", base.floor_of(Base.PAD) == "piso" and base.floor_of(Vector3(1.2, 0, 2)) == "tabua" and base.floor_of(Vector3(6, 0, 12)) == "terra")
+	Game.switch_to(Game.squad[0])
+	await wait(0.8)
+	check("quem estava sentado levanta quando você o assume", not Game.squad[0].seated and Game.squad[0].rig.ride.is_empty() and absf(Game.squad[0].global_position.y) < 0.15, Game.squad[0].global_position)
+	Game.switch_to(Game.squad[1])
+	base.call_up()
+	await wait(16.0)
+	check("chamados, levantam e embarcam", Game.squad[0].aboard() and Game.squad[2].aboard(), Game.squad.map(func(o: Operative) -> Vector3: return o.global_position.snappedf(0.1)))
+	# pular a cena: todos já no lugar
+	Base.returning = true
+	await start("base")
+	Game.skip = true
+	await wait(0.5)
+	check("pulando a cena, os dois já estão sentados", not Game.flying and Game.player.id == "lider" and Game.squad[0].seated and Game.squad[2].seated and Game.squad.all(func(o: Operative) -> bool: return o.mount == null))
+	Base.returning = false
+	await start("base")
+	check("ao abrir a base, esperam sentados no fogo", Game.squad[0].seated and Game.squad[2].seated and Game.flat_dist(Game.squad[0].global_position, Vector3(-6, 0, 6.6)) < 3.0)
 
 
 ## Dirigindo no rastro: a vista de quem joga, de fora, e o tempo por quadro. `-- estrada 3` é a missão 3.

@@ -39,6 +39,7 @@ var fire_size := 0.3
 var duo: Carry ## a outra arma no corpo; só a equipe leva duas
 var _short := 0.0 ## 1 com pistola na mão: muda a base e o pescoço
 var phase := 0.0
+var footfall := false ## um pé acabou de tocar o chão; quem toca o som apaga
 var crouch_t := 0.0
 var kneel_t := 0.0
 var leg_yaw := 0.0
@@ -546,7 +547,10 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 	# passada: distância de um ciclo (dois passos) e parte dele com o pé no chão
 	var cycle := stride(speed) * lerpf(1.0, 0.86, a) * lerpf(1.0, 0.8, crouch_t)
 	var duty := duty_at(speed)
+	var half := phase < 0.5
 	phase = fposmod(phase + speed * delta / cycle, 1.0)
+	if half != (phase < 0.5) and speed > 0.5: # um pé toca o chão em 0, o outro em meio
+		footfall = true
 	var feet: Array[Dictionary] = []
 	for i in 2:
 		feet.append(_foot(i, fposmod(phase + i * 0.5, 1.0), dir, cycle, duty, moving, run, a, kneel, delta))

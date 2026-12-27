@@ -473,6 +473,14 @@ func _vantage() -> Vector3:
 	return best + Vector3.UP * 1.8
 
 
+## Em que se pisa ali, para o som do passo: terra batida, folha seca, tábua ou piso duro.
+func floor_of(p: Vector3) -> String:
+	if Relief.grid and p.y > Relief.at(p.x, p.z) + 0.25: # ponte
+		return "tabua"
+	var open := path_dist(Vector2(p.x, p.z)) < 0.3 or Game.flat_dist(p, CAMP) < CAMP_R or Game.flat_dist(p, EXTRACTION) < EXTRACTION_R
+	return "terra" if open else "folha"
+
+
 func _pause(secs: float) -> void:
 	var left := secs
 	while left > 0.0 and not Game.skip:

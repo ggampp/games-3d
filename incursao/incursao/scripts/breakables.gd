@@ -43,7 +43,7 @@ const KINDS := {
 	"tijolos": {"hp": 760.0, "chip": Color(0.58, 0.28, 0.19), "core": Color(0.52, 0.27, 0.19), "snd": "pedra", "end": "racha", "dust": Color(0.62, 0.42, 0.34, 0.65)},
 	"material": {"hp": 520.0, "chip": Color(0.42, 0.36, 0.25), "core": Color(0.25, 0.22, 0.16), "snd": "madeira", "end": "quebra", "dust": Color(0.42, 0.36, 0.26, 0.5)}, # equipamento do acampamento: queima no lugar
 	"utilitario": {"hp": 2600.0, "chip": Color(1.0, 0.75, 0.35), "core": Color(0.2, 0.2, 0.18), "snd": "metal", "end": "metal", "dust": Color(0.4, 0.4, 0.35, 0.4)},
-	"escavadeira": {"hp": 5200.0, "chip": Color(1.0, 0.75, 0.35), "core": Color(0.2, 0.2, 0.18), "snd": "aco", "end": "metal", "dust": Color(0.45, 0.36, 0.22, 0.4)},
+	"escavadeira": {"hp": 4400.0, "chip": Color(1.0, 0.75, 0.35), "core": Color(0.2, 0.2, 0.18), "snd": "aco", "end": "metal", "dust": Color(0.45, 0.36, 0.22, 0.4)},
 	"jipe": {"hp": 2600.0, "chip": Color(1.0, 0.75, 0.35), "core": Color(0.2, 0.2, 0.18), "snd": "metal", "end": "metal", "dust": Color(0.4, 0.4, 0.35, 0.4)},
 	"lona": {"hp": 700.0, "chip": Color(0.30, 0.31, 0.20), "core": Color(0.07, 0.07, 0.05), "snd": "terra", "dust": Color(0.45, 0.42, 0.32, 0.4)},
 }

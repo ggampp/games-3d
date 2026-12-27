@@ -393,6 +393,8 @@ func _squad() -> void:
 				state = "Agachado" if o.crouching else o.info.role
 			elif o.order != Vector3.INF:
 				state = "Em posição" if Game.flat_dist(o.order, o.global_position) < 2.0 else "Avançando"
+			elif o.rest:
+				state = "Descansando"
 			else:
 				state = "Esperando" if o.hold_pos != Vector3.INF else "Seguindo"
 		_text(font, t + Vector2(0, 39), state, 17, AMBER if state == "Escondido" else (RED if not o.active() else DIM))

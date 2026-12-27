@@ -59,6 +59,10 @@ var _low := false
 var _low_t := 0.0
 var _look_dir := Vector3.ZERO
 var _look_t := 0.0
+# descanso na base: `way` são os pontos por onde vai a pé, o último em frente ao assento
+var rest := {} ## way, at (o assento), yaw e seat (a altura dele)
+var seated := false
+var _rest_i := 0
 
 
 func init(kind: String) -> void:
@@ -107,6 +111,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		if hurt_ago > 6.0 and hp < max_hp * 0.6:
 			hp = minf(max_hp * 0.6, hp + 6.0 * delta)
+		if rest and (Game.player == self or Game.boarding):
+			get_up()
 		collision_mask = Game.L_WORLD | Game.L_BARRIER | (Game.L_VEHICLE if Game.player == self else 0)
 		if _carried(delta):
 			_riding()
@@ -457,6 +463,9 @@ func _update_interaction(delta: float) -> void:
 
 func _companion(delta: float) -> void:
 	interact = {}
+	if rest:
+		_relax(delta)
+		return
 	if slot != 0:
 		swap_weapon(0)
 	var lead := Game.player
@@ -517,6 +526,57 @@ func _companion(delta: float) -> void:
 		start_reload()
 	if reserve == 0:
 		reserve = weapon.mag
+
+
+## Na base, vai andando sem pressa até o seu lugar na fogueira ou no refeitório e se senta.
+func _relax(delta: float) -> void:
+	aiming = false
+	crouching = false
+	if seated:
+		velocity = Vector3.ZERO
+		return
+	var to: Vector3 = rest.way[_rest_i]
+	var d := (to - global_position) * Vector3(1, 0, 1)
+	var last: bool = _rest_i == rest.way.size() - 1
+	if d.length() < (0.22 if last else 0.8):
+		if not last:
+			_rest_i += 1
+			return
+		_move(Vector3.ZERO, 0.0, delta)
+		_face(Vector3(-sin(rest.yaw), 0, -cos(rest.yaw)), delta, 5.0)
+		if absf(angle_difference(rotation.y, rest.yaw)) < 0.15:
+			sit_down()
+		return
+	var dir := d.normalized() if last else _nav_dir(to) # o último trecho é entre o banco e o fogo: reto
+	_move((dir + _separation(Game.squad) * 0.4).limit_length(1.0), 1.75 * (clampf(d.length() / 0.8, 0.4, 1.0) if last else 1.0), delta)
+	_face(dir, delta, 6.0)
+
+
+## `quick`: já aparece sentado.
+func sit_down(quick := false) -> void:
+	var to := Transform3D(Basis(Vector3.UP, rest.yaw), rest.at)
+	rig.sit({"hip": Vector3(0, float(rest.seat) + 0.09, 0), "feet": [Vector3(-0.16, 0.10, -0.42), Vector3(0.17, 0.10, -0.36)], "bend": 0.22, "style": "banco"},
+		to.affine_inverse() * global_transform.orthonormalized(), 0.9)
+	if quick:
+		rig._snap_t = 0.0
+	global_transform = to
+	velocity = Vector3.ZERO
+	seated = true
+
+
+func get_up() -> void:
+	if seated:
+		var to := Transform3D(Basis(Vector3.UP, rest.yaw), rest.way[-1])
+		rig.stand(to.affine_inverse() * global_transform.orthonormalized(), 0.6)
+		global_transform = to
+	seated = false
+	rest = {}
+	_rest_i = 0
+
+
+func _tread() -> Vector2:
+	var t: Vector2 = {"batedora": Vector2(-3.0, 1.12), "lider": Vector2(0.0, 1.0), "pesado": Vector2(2.5, 0.86)}[id]
+	return t if Game.player == self else t - Vector2(4.0, 0.0) # os passos de quem se controla ficam na frente
 
 
 func _goal(lead: Operative) -> Vector3:

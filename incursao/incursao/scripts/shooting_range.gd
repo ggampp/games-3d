@@ -96,6 +96,10 @@ func _also() -> Array:
 	return super() + ["carvalho", "antigo", "bambu"] # as da mesa de testes
 
 
+func floor_of(_p: Vector3) -> String:
+	return "terra"
+
+
 func path_dist(p: Vector2) -> float:
 	return maxf(absf(p.x) - 18.0, maxf(p.y - 5.0, -112.0 - p.y))
 

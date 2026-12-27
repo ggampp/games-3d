@@ -11,6 +11,10 @@ const PAD := Vector3(14.5, 0, -5)
 const GATE := Vector3(-19.5, 0, 21.5)
 const PAD_R := 6.6
 const PAD_YAW := 0.42 ## a porta fica virada para o pátio
+const MESS := Vector3(-24.5, 0, 6.5) ## refeitório
+const MESS_YAW := 1.75
+const PLANKS := [[Vector2(1.5, 13), Vector2(1.2, 2), Vector2(0, -4.4)], [Vector2(1.2, 2), Vector2(8.6, -3.6)], [Vector2(0.4, -2.4), Vector2(-10.2, -2.6)], [Vector2(-1.4, -10.2), Vector2(-0.4, -14.6)],
+	[Vector2(-3.4, -8.8), Vector2(-10.5, -10.0), Vector2(-17.6, -10.6)], [Vector2(-9.2, -10.0), Vector2(-8.4, -17.6)], [Vector2(-10.6, -1.0), Vector2(-14.8, 5.0), Vector2(-20.0, 5.6)]] ## passarelas
 
 static var leaving := false ## a equipe veio de outra base só para partir: o helicóptero já liga
 static var returning := false ## voltando de uma missão: a equipe começa ao lado do helicóptero
@@ -440,8 +444,8 @@ func _tank(at: Vector3) -> void:
 
 ## Refeitório: mesas compridas debaixo do pavilhão, com gente comendo.
 func _mess() -> void:
-	var at := Vector3(-24.5, 0, 6.5)
-	var yaw := 1.75
+	var at := MESS
+	var yaw := MESS_YAW
 	_tent("pavilhao", at, yaw, 7.9)
 	_lamp(at + Vector3(0, 2.5, 0), 6.5).light_energy = 1.5
 	var wood := mat(Color(0.19, 0.145, 0.10), 0.95)
@@ -485,8 +489,7 @@ func _walkways() -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 9
 	var planks: Array[Transform3D] = []
-	for line: Array in [[Vector2(1.5, 13), Vector2(1.2, 2), Vector2(0, -4.4)], [Vector2(1.2, 2), Vector2(8.6, -3.6)], [Vector2(0.4, -2.4), Vector2(-10.2, -2.6)], [Vector2(-1.4, -10.2), Vector2(-0.4, -14.6)],
-			[Vector2(-3.4, -8.8), Vector2(-10.5, -10.0), Vector2(-17.6, -10.6)], [Vector2(-9.2, -10.0), Vector2(-8.4, -17.6)], [Vector2(-10.6, -1.0), Vector2(-14.8, 5.0), Vector2(-20.0, 5.6)]]:
+	for line: Array in PLANKS:
 		for i in line.size() - 1:
 			var a: Vector2 = line[i]
 			var b: Vector2 = line[i + 1]
@@ -517,42 +520,84 @@ func take_off() -> void:
 	_leave(Vector3(-18, 36, -84), Vector3(3.8, 1.75, -2.2), func() -> void: main.fly_map(), 2)
 
 
-## De volta da missão: o motor para e a equipe desce pela porta, um de cada vez.
+## De volta da missão: o motor para e a equipe desce pela porta, um de cada vez. Os dois primeiros vão
+## andando descansar; o líder sai por último, e o comando volta para ele assim que pisa no chão.
 func come_home() -> void:
 	var to := places() # antes de qualquer espera: `returning` só vale durante a montagem
+	var lead := Game.squad[1]
+	Game.player = lead
 	Game.flying = true
 	heli.spin = 1.0
 	heli.solid(false)
-	for i in [2, 1, 0]:
+	for i in [1, 2, 0]: # o primeiro a sair fica mais perto da porta
 		heli.take(Game.squad[i], true)
 	heli.roll(0, heli.global_transform * Vector3(-9.0, 1.85, 1.6))
 	await _pause(0.6)
-	for i in 3:
-		if not Game.skip:
-			heli.unload(Game.squad[i], to[i][0], to[i][1])
-			await _pause(1.25)
+	var spots := [0, 1] # um vai para a fogueira e o outro para a mesa do refeitório
+	spots.shuffle()
+	for i in [0, 2, 1]:
+		if Game.skip:
+			break
+		if i != 1:
+			settle(Game.squad[i], spots[i / 2], i / 2)
+		heli.unload(Game.squad[i], to[i][0], to[i][1])
+		await _pause(1.25)
 	while not Game.skip and Game.squad.any(func(o: Operative) -> bool: return o.mount != null):
 		await get_tree().physics_frame
-	await _pause(0.5)
+	await _pause(0.8)
 	for i in 3:
-		if Game.squad[i].mount:
-			heli.put_down(Game.squad[i], to[i][0], to[i][1])
-		Game.squad[i]._march = Vector3.INF
-		Game.squad[i].crouching = false
+		var o := Game.squad[i]
+		if o.mount:
+			heli.put_down(o, to[i][0], to[i][1])
+		o._march = Vector3.INF
+		o.crouching = false
+		if Game.skip and i != 1:
+			settle(o, spots[i / 2], i / 2, true)
 	heli.cut()
 	heli.solid(true)
-	Game.camera.yaw = Game.player.rotation.y
+	Game.camera.yaw = lead.rotation.y
 	Game.camera.cam.make_current()
 	Game.camera.snap()
 	Game.flying = false
 	Game.skip = false
 
 
-## Onde cada um da equipe fica enquanto se escolhe a missão.
+## Lugares de descanso livres: dois no tronco da fogueira e dois na mesa do refeitório.
+func _rests(where: int) -> Array:
+	if where == 0:
+		return [{"way": [Vector3(-4.3, 0.05, 7.9), Vector3(-6.65, 0.05, 7.98)], "at": Vector3(-6.65, 0.0, 8.85), "yaw": -0.25, "seat": 0.52},
+			{"way": [Vector3(-4.3, 0.05, 7.9), Vector3(-5.65, 0.05, 7.98)], "at": Vector3(-5.65, 0.0, 8.8), "yaw": 0.05, "seat": 0.52}]
+	var out := []
+	for x: float in [2.6, 1.6]:
+		var spot := func(z: float, y: float) -> Vector3: return MESS + Vector3(x, y, z).rotated(Vector3.UP, MESS_YAW)
+		out.append({"way": [spot.call(3.6, 0.05), spot.call(2.42, 0.05)], "at": spot.call(1.83, 0.0), "yaw": MESS_YAW, "seat": 0.475})
+	return out
+
+
+## Manda descansar na fogueira (0) ou na mesa do refeitório (1), no lugar `i`; `quick` já o põe sentado.
+func settle(who: Operative, where: int, i: int, quick := false) -> void:
+	who.rest = _rests(where)[i]
+	who._rest_i = 0
+	if quick:
+		who.sit_down(true)
+
+
+## Tábua nas passarelas, piso duro no pouso do helicóptero e terra batida no resto.
+func floor_of(p: Vector3) -> String:
+	if Game.flat_dist(p, PAD) < PAD_R:
+		return "piso"
+	for l: Array in PLANKS:
+		for i in l.size() - 1:
+			if Geometry2D.get_closest_point_to_segment(Vector2(p.x, p.z), l[i], l[i + 1]).distance_to(Vector2(p.x, p.z)) < 0.68:
+				return "tabua"
+	return "terra"
+
+
+## Onde cada um começa. Quem volta de uma missão passa por ali ao sair de debaixo do rotor.
 func places() -> Array:
-	if returning: # acabaram de descer
+	if returning:
 		var out := []
-		for p: Vector3 in [Vector3(-5.0, 0.05, -5.6), Vector3(-4.4, 0.05, -3.4), Vector3(-5.2, 0.05, -1.2)]:
-			out.append([PAD + p.rotated(Vector3.UP, PAD_YAW), PAD_YAW + 1.3])
+		for x: float in [-5.2, -4.6, -5.2]:
+			out.append([PAD + Vector3(x, 0.05, HeliSteps.LANE).rotated(Vector3.UP, PAD_YAW), PAD_YAW + PI / 2])
 		return out
 	return [[Vector3(-4.0, 0.05, 6.2), 1.3], [start + Vector3.UP * 0.05, 0.0], [Vector3(-6.4, 0.05, 4.4), PI]]
