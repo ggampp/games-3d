@@ -58,6 +58,20 @@ var _low_t := 0.0
 var _look_dir := Vector3.ZERO
 var _look_t := 0.0
 # descanso na base: `way` são os pontos por onde vai a pé, o último em frente ao assento
+# abrigo do jogador: encostado no obstáculo ele se encolhe sozinho; mirar o tira de trás, e soltar o devolve
+var wall := {} ## n (da parede para ele), top, face
+var tucked := false
+var can_pass := {} ## o que o espaço faria aqui, para o aviso na tela
+var _auto_low := false ## foi o abrigo que o agachou, não a tecla
+var _no_tuck := false ## levantou-se de propósito: só volta a se encolher em outro lugar
+var _wall_t := 0.0
+var _home := Vector3.INF ## de onde saiu para atirar pelo lado
+var _lean := Vector3.INF
+var _pull_t := 0.0 ## gatilho puxado antes de ter linha de tiro
+static var _told := false
+static var trail := {} ## por onde o jogador passou: os companheiros passam atrás
+var _threat := Vector3.INF ## companheiro: de onde vem o perigo
+var _threat_t := 0.0
 var rest := {} ## way, at (o assento), yaw e seat (a altura dele)
 var seated := false
 var _rest_i := 0
@@ -86,6 +100,10 @@ func on_control() -> void:
 	hold_pos = Vector3.INF
 	_post = Vector3.INF
 	interact_t = 0.0
+	wall = {}
+	_untuck()
+	if shield:
+		shield.drop()
 	Sfx.play("click", -6.0)
 
 
@@ -223,21 +241,35 @@ func _player(delta: float) -> void:
 	var running := Input.is_action_pressed("run") and dir.length() > 0.1 and not firing and not Input.is_action_pressed("aim")
 	if running:
 		crouching = false
-	aiming = not calm and (firing or Input.is_action_pressed("aim") or _exposed > 0.4)
+	if not calm and Input.is_action_just_pressed("jump"):
+		leap.ask()
+	aiming = not calm and not leap.busy() and (firing or Input.is_action_pressed("aim") or _exposed > 0.4)
 	var speed: float = info.run if running else (info.sneak if crouching else info.walk)
 	if Input.is_action_pressed("aim"):
 		speed *= 0.65
 	if suppress_left > 0.0:
 		speed *= 0.6
-	_move(dir, speed, delta)
 	aim_point = cam.aim_point()
+	if not calm:
+		var side := _tuck(dir, running, delta)
+		if side != Vector3.ZERO:
+			dir = side
+			speed = 2.6
+		elif tucked and crouching:
+			speed = info.sneak
+	_move(dir, speed, delta)
+	if leap.busy():
+		interact = {}
+		return
 	_face(aim_point - global_position if aiming else dir, delta, 16.0 if aiming else 10.0)
 	if calm:
 		_update_interaction(delta)
 		return
 	if Input.is_action_just_pressed("reload"):
 		start_reload()
-	if pull and can_fire():
+	_pull_t = 0.45 if pull else maxf(0.0, _pull_t - delta)
+	if (pull or _pull_t > 0.0 and not wall.is_empty()) and can_fire() and _clear_line():
+		_pull_t = 0.0
 		_fire_player()
 	elif firing and ammo == 0:
 		start_reload()
@@ -251,6 +283,139 @@ func _player(delta: float) -> void:
 	if Input.is_action_just_pressed("hold"):
 		toggle_hold()
 	_update_interaction(delta)
+
+
+## Encostado num obstáculo durante o tiroteio, ou agachado atrás dele, o jogador fica abrigado. Do que é
+## baixo ele se ergue para mirar; do que é alto, dá um passo para o lado. Devolve esse passo, ou zero.
+func _tuck(dir: Vector3, running: bool, delta: float) -> Vector3:
+	_wall_t -= delta
+	if running or leap.busy() or leap.pending > 0 or wade > 0.1:
+		_untuck()
+		can_pass = {}
+		return Vector3.ZERO
+	if _wall_t <= 0.0:
+		_wall_t = 0.1
+		var ahead := dir if dir.length() > 0.3 else -global_basis.z
+		can_pass = leap.scan(ahead, 1.5)
+		if _lean == Vector3.INF or dir.length() > 0.3:
+			var was := wall
+			wall = _wall(dir)
+			if wall.is_empty() or was and (was.n as Vector3).dot(wall.n) < 0.5:
+				_no_tuck = false
+	if wall.is_empty() or dir.dot(wall.n) > 0.5:
+		_untuck()
+		return Vector3.ZERO
+	if _auto_low and not crouching: # apertou agachar: quer ficar em pé
+		_auto_low = false
+		_no_tuck = true
+	var hot := Game.weapons_free()
+	var small: bool = wall.top <= Abrigo.OVER
+	tucked = not _no_tuck and (hot or crouching or _low_again)
+	if not tucked:
+		return Vector3.ZERO
+	if hot and not _told:
+		_told = true
+		Game.say("Abrigado. Mire ou atire para sair de trás; solte para voltar.", 4.0)
+	if small:
+		if not aiming:
+			if not crouching:
+				crouching = true
+				_auto_low = true
+		elif crouching and _blocked(global_position + Vector3.UP * 0.85, 1.6) and not _blocked(global_position + Vector3.UP * 1.35, 1.6):
+			crouching = false
+			_auto_low = false
+			_low_again = true
+		return Vector3.ZERO
+	# alto: pelo lado mais perto que abre a linha de tiro
+	if aiming and dir.length() < 0.3:
+		if _lean == Vector3.INF and _blocked(global_position + Vector3.UP * 1.35, 1.8):
+			var right := Basis(Vector3.UP, Game.camera.yaw).x
+			for k: float in [0.4, 0.55, 0.7, 0.9, 1.1]:
+				for s: float in [1.0, -1.0]:
+					var to := global_position + right * s * k
+					if _lean == Vector3.INF and not _blocked(to + Vector3.UP * 1.35, 1.8) and Abrigo._hit(self, global_position + Vector3.UP * 0.9, to + right * s * 0.3 + Vector3.UP * 0.9).is_empty():
+						_home = global_position
+						_lean = to + right * s * 0.05
+	elif _lean != Vector3.INF and not aiming:
+		_lean = Vector3.INF
+	var goal := _lean if _lean != Vector3.INF else _home
+	if dir.length() > 0.3:
+		_home = Vector3.INF
+		_lean = Vector3.INF
+	elif goal != Vector3.INF:
+		var d := (goal - global_position) * Vector3(1, 0, 1)
+		if d.length() > 0.06:
+			return d.normalized() * clampf(d.length() * 3.5, 0.25, 1.0)
+		if _lean == Vector3.INF:
+			_home = Vector3.INF
+	return Vector3.ZERO
+
+
+var _low_again := false ## levantou só para atirar
+
+
+func _untuck() -> void:
+	if _auto_low:
+		crouching = false
+	_auto_low = false
+	_low_again = false
+	tucked = false
+	_home = Vector3.INF
+	_lean = Vector3.INF
+
+
+func _hidden() -> int:
+	if Game.player != self:
+		return super()
+	return 0 if not tucked or aiming or wall.is_empty() or _lean != Vector3.INF else (1 if wall.top <= Abrigo.OVER else 2)
+
+
+## A face mais perto, a menos de um braço, que serve de abrigo.
+func _wall(dir: Vector3) -> Dictionary:
+	var from := global_position + Vector3.UP * 0.55
+	var best := {}
+	var near := 1.05
+	var looks: Array[Vector3] = []
+	for i in 8:
+		looks.append(Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 8.0))
+	if dir.length() > 0.3:
+		looks.append(dir.normalized())
+	if wall:
+		looks.append(-(wall.n as Vector3))
+	for l in looks:
+		var h := Abrigo._hit(self, from, from + l * near)
+		if h and absf((h.normal as Vector3).y) < 0.5:
+			near = from.distance_to(h.position)
+			best = h
+	if best.is_empty():
+		return {}
+	var n := ((best.normal as Vector3) * Vector3(1, 0, 1)).normalized()
+	var high := Abrigo.height(self, best.position, n)
+	return {"n": n, "top": high, "face": best.position} if high >= Abrigo.LOWEST else {}
+
+
+## Há algo entre `from` e o alvo, logo nos primeiros metros?
+func _blocked(from: Vector3, reach: float) -> bool:
+	var d := aim_point - from
+	return not Abrigo._hit(self, from, from + d.limit_length(reach)).is_empty()
+
+
+## Saindo do abrigo, espera ter linha de tiro para não acertar o próprio escudo.
+func _clear_line() -> bool:
+	return wall.is_empty() or not tucked or not _blocked(chest(), 1.4) or (_lean == Vector3.INF and not crouching)
+
+
+func crossed(o: Dictionary) -> void:
+	super(o)
+	_untuck()
+	if Game.player == self:
+		trail = {"at": o.at, "n": o.n, "half": o.half, "body": o.body, "t": Game.elapsed}
+
+
+func landed(weight: float) -> void:
+	super(weight)
+	if Game.phase not in [Game.Phase.BASE, Game.Phase.RANGE]:
+		Game.noise(global_position, 9.0 * weight * info.noise)
 
 
 func _fire_player() -> void:
@@ -498,6 +663,8 @@ func _companion(delta: float) -> void:
 	_revive_t = 0.0
 	if _embark(delta):
 		return
+	if _follow_over(lead, delta) or _fight_covered(lead, delta):
+		return
 	var settled := order != Vector3.INF or hold_pos != Vector3.INF
 	crouching = _low if not settled else (dist < 1.5)
 	var dir := Vector3.ZERO
@@ -512,17 +679,12 @@ func _companion(delta: float) -> void:
 		speed = maxf(info.sneak, 2.3)
 	elif dist < 3.0 and not settled: # chega andando devagar, sem parar de repente
 		speed *= clampf(dist / 3.0, 0.45, 1.0)
+	if dist > slack:
+		_shortcut(goal, delta)
 	_move((dir + _separation(Game.squad)).limit_length(1.0), speed, delta)
 	aiming = _target != null
 	if _target:
-		aim_point = _target.chest()
-		_face(aim_point - global_position, delta, 10.0)
-		if can_fire() and absf(angle_difference(rotation.y, atan2(global_position.x - aim_point.x, global_position.z - aim_point.z))) < 0.3:
-			_shoot(aim_point, weapon.spread + 1.6)
-			_burst += 1
-			if _burst >= (10 if id == "pesado" else 4):
-				_burst = 0
-				cooldown = randf_range(0.6, 1.1)
+		_engage(delta)
 	elif dir != Vector3.ZERO:
 		_face(dir, delta)
 		_look_t = randf_range(0.6, 1.5)
@@ -532,6 +694,97 @@ func _companion(delta: float) -> void:
 		start_reload()
 	if reserve == 0:
 		reserve = weapon.mag
+
+
+## Vira-se para o alvo e atira em rajadas; verdadeiro quando uma delas acaba.
+func _engage(delta: float) -> bool:
+	aim_point = _target.chest()
+	_face(aim_point - global_position, delta, 10.0)
+	if can_fire() and absf(angle_difference(rotation.y, atan2(global_position.x - aim_point.x, global_position.z - aim_point.z))) < 0.3:
+		_shoot(aim_point, weapon.spread + 1.6)
+		_burst += 1
+		if _burst >= (10 if id == "pesado" else 4):
+			_burst = 0
+			cooldown = randf_range(0.6, 1.1)
+			return true
+	return false
+
+
+## O jogador acabou de passar por cima de alguma coisa: passa no mesmo lugar, atrás dele.
+func _follow_over(lead: Operative, delta: float) -> bool:
+	if leap.busy():
+		_move(Vector3.ZERO, 0.0, delta)
+		return true
+	if trail.is_empty() or Game.elapsed - float(trail.t) > 7.0 or not is_instance_valid(trail.body) or order != Vector3.INF or hold_pos != Vector3.INF or pace == null or not rig.captured or _target:
+		return false
+	var n: Vector3 = trail.n
+	var gap := (trail.at - global_position as Vector3).dot(n)
+	if gap < 0.2 or (lead.global_position - trail.at as Vector3).dot(n) < 0.2 or Game.flat_dist(trail.at, global_position) > 9.0:
+		return false
+	var beside: Vector3 = trail.at - n * (float(trail.half) + 1.1)
+	var d := (beside - global_position) * Vector3(1, 0, 1)
+	aiming = false
+	crouching = false
+	if gap < float(trail.half) + 1.6 and (d - n * d.dot(n)).length() < 0.8 or leap.pending > 0:
+		leap.ask(n)
+		_move(n, info.walk, delta)
+		_face(n, delta)
+		return true
+	var dir := _nav_dir(beside) if d.length() > 1.6 else d.normalized()
+	_move((dir + _separation(Game.squad) * 0.5).limit_length(1.0), info.run, delta)
+	_face(dir, delta)
+	return true
+
+
+## No tiroteio, luta de trás de alguma coisa perto do jogador (ou de onde mandaram ficar).
+func _fight_covered(lead: Operative, delta: float) -> bool:
+	if shield == null or not shield.tucked(): # encolhido não vê ninguém: o perigo não passou por isso
+		_threat_t -= delta
+	if _target:
+		_threat = _target.global_position
+		_threat_t = 4.0
+	elif hurt_ago < 0.2 and hurt_from != Vector3.INF:
+		_threat = hurt_from * Vector3(1, 0, 1) + Vector3(0, Vehicle.height(hurt_from), 0)
+		_threat_t = 4.0
+	var center := order if order != Vector3.INF else (hold_pos if hold_pos != Vector3.INF else lead.global_position)
+	if _threat_t <= 0.0 or not Game.weapons_free() or lead.mount or Game.boarding or Vector2(lead.velocity.x, lead.velocity.z).length() > 4.6 and Game.flat_dist(lead.global_position, global_position) > 6.0:
+		if shield:
+			shield.drop()
+		return false
+	if shield == null:
+		shield = Abrigo.new(self)
+	if shield.has() and Game.flat_dist(shield.spot, center) > 11.0:
+		shield.drop()
+	if not shield.has():
+		_cover_t -= delta
+		if _cover_t > 0.0 or not shield.seek(_threat, center, 8.0, Game.squad):
+			if _cover_t <= 0.0:
+				_cover_t = 0.7
+			return false
+	var scared := clampf(1.0 - hurt_ago, 0.0, 1.0)
+	if not shield.step(delta, _threat, _target != null, scared):
+		return false
+	var dir := shield.way()
+	var gap := Game.flat_dist(shield.spot, global_position)
+	crouching = shield.tucked() and (shield.low or reload_left > 0.0 or scared > 0.0)
+	aiming = _target != null and not shield.tucked() and gap < 6.0
+	_move((dir + _separation(Game.squad) * (0.4 if gap > 1.0 else 0.0)).limit_length(1.0), info.run if gap > 4.0 else (2.6 if gap < 1.2 else info.walk), delta)
+	if aiming:
+		if _engage(delta) and shield.out:
+			shield.duck()
+	elif gap > 1.2:
+		_face(dir, delta)
+	else:
+		aim_point = _threat + Vector3.UP * 1.2
+		_face(_threat - global_position, delta, 7.0)
+	if ammo == 0 or (_target == null and ammo < weapon.mag * 0.4):
+		start_reload()
+	if reserve == 0:
+		reserve = weapon.mag
+	return true
+
+
+var _cover_t := 0.0
 
 
 ## Na base, vai andando sem pressa até o seu lugar na fogueira ou no refeitório e se senta.

@@ -223,7 +223,7 @@ func _range_input(event: InputEvent) -> void:
 		field.set_pad(1)
 	elif event.is_action_pressed("hold"):
 		field.set_pad(0, 1)
-	elif event.is_action_pressed("confirm"):
+	elif event.is_action_pressed("confirm") and not event.is_action_pressed("jump"): # espaço pula
 		field.reset_all()
 	elif event.is_action_pressed("range"):
 		pick_slot = Game.player.slot

@@ -31,6 +31,8 @@ const OBJECTS := [
 	{"title": "Árvore comum", "tree": "carvalho", "h": 11.0},
 	{"title": "Árvore gigante", "tree": "antigo", "h": 14.0},
 	{"title": "Bambu", "tree": "bambu", "h": 1.05},
+	{"title": "Paliçada", "kind": "palicada", "size": PALISADE},
+	{"title": "Tora", "kind": "tronco", "size": Vector3(3.4, 0.42, 0.46), "scale": Vector3(1.83, 0.47, 0.44)},
 	{"title": "Jipe abandonado", "kind": "jipe", "size": Vector3(1.75, 1.45, 3.9), "yaw": 0.9, "boom": true},
 ]
 
@@ -230,7 +232,8 @@ func _stock() -> void:
 	_slot(OBJECTS[1], table + Vector3(0.25, top, 0.12), 0.4)
 	_slot(OBJECTS[2], table + Vector3(0.58, top, 0.0), 0.8)
 	for o: Array in [[3, Vector3(7.4, 0, -12), 0.0], [6, Vector3(12.0, 0, -15), 0.3], [7, Vector3(13.2, 0, -14.2), 0.0], [8, Vector3(11.6, 0, -20), -0.35],
-			[9, Vector3(8.6, 0, -21), 0.0], [10, Vector3(13.6, 0, -24), -0.3], [4, Vector3(7.0, 0, -17), 0.0], [5, Vector3(9.8, 0, -26), 0.4], [17, Vector3(12.0, 0, -36), 0.9]]:
+			[9, Vector3(8.6, 0, -21), 0.0], [10, Vector3(13.6, 0, -24), -0.3], [4, Vector3(7.0, 0, -17), 0.0], [5, Vector3(9.8, 0, -26), 0.4], [19, Vector3(12.0, 0, -36), 0.9],
+			[18, Vector3(-13.0, 0, -7), 0.0], [11, Vector3(-13.0, 0, -14), 0.0], [5, Vector3(-13.0, 0, -21), 0.0], [17, Vector3(-13.0, 0, -28), 0.0]]: # à esquerda, a pista de obstáculos
 		_slot(OBJECTS[o[0]], (o[1] as Vector3) + Vector3(0, 0, LINE), o[2])
 	for slot in slots:
 		_fill_slot(slot)

@@ -142,7 +142,7 @@ func _hold(delta: float) -> void:
 	aiming = target != null
 	_free_up(dir != Vector3.ZERO, delta)
 	# atrás da barricada: abaixa para recarregar e depois de levar tiro, levanta para atirar
-	crouching = gap < 1.0 and (reload_left > 0.0 or hurt_ago < 1.2 or (target == null and Game.wave_on and int(_still) % 4 < 2))
+	crouching = gap < 1.0 and (reload_left > 0.0 or hurt_ago < 1.2 or cooldown > 0.35 or (target == null and Game.wave_on and int(_still) % 4 < 2))
 	_move((dir + _separation(Game.allies)).limit_length(1.0), 4.6 if Game.wave_on or target else 2.2, delta)
 	if target:
 		aim_point = target.chest()

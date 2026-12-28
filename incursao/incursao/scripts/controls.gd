@@ -4,7 +4,7 @@ extends Node
 const KEYS := {
 	"forward": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN],
 	"left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT],
-	"run": [KEY_SHIFT], "crouch": [KEY_C, KEY_CTRL],
+	"run": [KEY_SHIFT], "crouch": [KEY_C, KEY_CTRL], "jump": [KEY_SPACE],
 	"swap": [KEY_X], "reload": [KEY_R], "ability": [KEY_Q], "interact": [KEY_E],
 	"order": [KEY_F], "hold": [KEY_G],
 	"char_1": [KEY_1], "char_2": [KEY_2], "char_3": [KEY_3], "char_next": [KEY_TAB],

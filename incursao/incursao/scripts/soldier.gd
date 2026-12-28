@@ -21,6 +21,10 @@ var hidden_in_bush := false
 var visibility := 1.0 ## quanto se nota: agachado, menos
 var wreck := 1.0 ## quanto o tiro vale contra o cenário, sobre o dano da arma
 var rig: Rig
+var leap := Travessia.new(self) ## pular, passar com a mão e escalar
+var shield: Abrigo ## atrás do que luta; nulo em quem nunca precisou
+var _cut_t := 0.0
+var _port := 0.0 ## arma de través no peito, atrás do abrigo
 var pace: Passada ## o corpo novo; nulo em quem ainda não chegou perto da câmera
 var _away := false ## o corpo novo ficou parado: recomeça do repouso
 var _want := Vector3.ZERO ## velocidade pedida, antes de a água segurar
@@ -90,7 +94,7 @@ func _setup(kind: String, layer: int) -> void:
 
 
 func chest() -> Vector3:
-	return global_position + Vector3.UP * (0.85 if crouching else 1.35)
+	return global_position + Vector3.UP * ((0.72 if _hidden() == 1 else 0.85) if crouching else 1.35)
 
 
 func head() -> Vector3:
@@ -105,6 +109,7 @@ func active() -> bool:
 
 ## Sobe em `on`, no lugar `i`; quem o leva dali em diante é ele. `quick` pula o gesto.
 func board(on: Node3D, i: int, quick := false) -> void:
+	leap.cancel()
 	_hop_from = global_transform
 	_hop = 0.0 if quick else 1.0
 	_hop_secs = 0.75
@@ -445,7 +450,7 @@ func _tick(delta: float) -> void:
 			var n := mini(weapon.mag - ammo, reserve)
 			ammo += n
 			reserve -= n
-	var h := 1.25 if crouching else 1.75
+	var h := (1.02 if _hidden() == 1 else 1.25) if crouching else 1.75
 	_shape.height = lerpf(_shape.height, h, minf(1.0, delta * 10.0))
 	_col.position.y = _shape.height * 0.5
 
@@ -454,6 +459,12 @@ func _move(dir: Vector3, speed: float, delta: float) -> void:
 	if rising(): # ainda se levantando
 		dir = Vector3.ZERO
 	_want = dir * speed
+	if leap.step(_want, delta):
+		return
+	if leap.toward != Vector3.ZERO: # a caminho do obstáculo que vai passar
+		speed = leap.toward.length()
+		dir = leap.toward / speed
+		_want = leap.toward
 	var want := dir * speed * lerpf(1.0, 0.45, smoothstep(0.1, 1.0, wade))
 	# arranca e freia com peso, sem perder a resposta
 	var k := 1.0 - exp(-delta * (7.5 if dir != Vector3.ZERO else 9.0))
@@ -471,6 +482,8 @@ func rising() -> bool:
 ## Perto e à vista, o corpo segue a captura, passo a passo; longe, o andar calculado, que aceita
 ## ser atualizado poucas vezes.
 func _follows() -> bool:
+	if leap.cross: # o gesto só existe no corpo novo
+		return true
 	return Passada.on and mount == null and _hop <= 0.0 and not rig.ride and (_anim_every() == 1)
 
 
@@ -499,7 +512,16 @@ func _capture(delta: float) -> void:
 	elif _away:
 		pace.restart()
 	_away = false
+	rig.crossing = leap.cross
+	if leap.cross:
+		return
+	if leap.ended:
+		pace.resume(leap.ended.ending(rig), false)
+		leap.ended = null
 	var m := pace.m
+	m.jump = leap.jump
+	m.jump_fast = leap.fast
+	m.jump_high = leap.high
 	m.position = global_position
 	m.velocity = Vector3(velocity.x, 0.0, velocity.z)
 	m.yaw = rotation.y
@@ -510,7 +532,7 @@ func _capture(delta: float) -> void:
 	m.stoop = rig.stoop
 	var want := _want
 	var wall := get_wall_normal() * Vector3(1, 0, 1)
-	if is_on_wall() and wall.length() > 0.1: # encostado, não fica patinando
+	if is_on_wall() and wall.length() > 0.1 and leap.jump < 0: # encostado, não fica patinando
 		want = want.slide(wall.normalized())
 	if want.length() < 0.3:
 		want = Vector3.ZERO
@@ -532,7 +554,11 @@ func _animate(delta: float) -> void:
 	_spot.visible = wade < 0.1 and mount == null
 	rig.sling = active() and _at_ease()
 	rig.on_guard = active() and (_hands_on() or wade > 0.4)
-	rig.raised = smoothstep(0.35, 0.8, wade) # na água funda, a arma vai erguida para não molhar
+	var hid := _hidden() if active() and not aiming else 0
+	rig.duck = move_toward(rig.duck, 1.0 if hid == 1 and crouching else 0.0, delta * 4.0)
+	_port = move_toward(_port, 0.45 if hid and reload_left <= 0.0 else 0.0, delta * 1.6)
+	rig.on_guard = rig.on_guard or active() and hid > 0
+	rig.raised = maxf(_port, smoothstep(0.35, 0.8, wade)) # na água funda, a arma vai erguida para não molhar
 	rig.reload_u = 1.0 - reload_left / float(weapon.reload) if active() and reload_left > 0.0 else -1.0
 	rig.gaze = _gaze() if active() else Vector2.ZERO
 	rig.stoop = move_toward(rig.stoop, 1.0 if _under_rotor() else 0.0, delta * 2.6)
@@ -592,6 +618,13 @@ func _jolt(amount: float, from: Vector3, blast := false) -> void:
 		pace.shove(d, clampf(amount / 25.0, 0.6, 1.6))
 
 
+## Encolhido num abrigo: 1 atrás do que é baixo, 2 atrás do que é alto, 0 se não está.
+func _hidden() -> int:
+	if shield and shield.tucked():
+		return 1 if shield.low else 2
+	return 0
+
+
 ## À vontade: a arma longa pende da bandoleira.
 func _at_ease() -> bool:
 	return false
@@ -614,6 +647,11 @@ func _anim_every() -> int:
 
 
 func _face(dir: Vector3, delta: float, rate := 9.0) -> void:
+	if leap.cross or leap.in_air():
+		return
+	if leap.toward != Vector3.ZERO:
+		dir = leap.toward
+		rate = maxf(rate, 14.0)
 	if Vector2(dir.x, dir.z).length() > 0.05:
 		rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), minf(1.0, delta * rate))
 
@@ -644,6 +682,41 @@ func _nav_dir(target: Vector3) -> Vector3:
 	return d.normalized()
 
 
+## Quem anda sozinho e teria de dar uma volta grande passa por cima do que está no caminho. Só perto da
+## câmera: longe, o corpo não faz o gesto e a volta não se nota.
+func _shortcut(goal: Vector3, delta: float) -> void:
+	_cut_t -= delta
+	if _cut_t > 0.0 or leap.busy() or leap.pending > 0 or pace == null or not rig.captured or velocity.length() < 1.6:
+		return
+	_cut_t = 0.35
+	var d := (goal - global_position) * Vector3(1, 0, 1)
+	if d.length() < 2.6 or _path_i >= _path.size():
+		return
+	var long := Game.flat_dist(_path[_path_i], global_position)
+	for i in range(_path_i + 1, _path.size()):
+		long += Game.flat_dist(_path[i], _path[i - 1])
+	if long - d.length() < 1.2:
+		return
+	var o := leap.scan(d.normalized(), 2.6)
+	if o.is_empty() or o.has("no") or (goal - (o.at as Vector3)).dot(o.n) < float(o.half) + 0.7:
+		return
+	if o.top > 1.2 and long - d.length() < 6.0: # escalar demora mais que a volta curta
+		return
+	leap.ask(o.n)
+
+
+## Começou a passar por cima de `o`.
+func crossed(_o: Dictionary) -> void:
+	_path = PackedVector3Array()
+	_path_to = Vector3.INF
+	Sfx.play_at("troca", global_position + Vector3.UP, -8.0, 0.0, 0.15, 0.8)
+
+
+## Botas de volta ao chão; `weight` de 0 a 1.
+func landed(weight: float) -> void:
+	Sfx.foot(Game.world.floor_of(global_position), global_position, -4.0 + 5.0 * weight + _tread().x, _tread().y * 0.92, true)
+
+
 ## Afasta um pouco de companheiros próximos, para não andarem sobrepostos.
 func _separation(group: Array) -> Vector3:
 	var push := Vector3.ZERO
@@ -657,7 +730,7 @@ func _separation(group: Array) -> Vector3:
 
 
 func start_reload() -> void:
-	if reload_left <= 0.0 and ammo < weapon.mag and reserve > 0:
+	if not leap.busy() and reload_left <= 0.0 and ammo < weapon.mag and reserve > 0:
 		reload_left = weapon.reload
 		Sfx.play_at("recarga", global_position, 0.0, weapon.reload)
 		rig.reload_dry = ammo == 0
@@ -665,7 +738,7 @@ func start_reload() -> void:
 
 
 func can_fire() -> bool:
-	return not rising() and cooldown <= 0.0 and reload_left <= 0.0 and ammo > 0 and active()
+	return not rising() and not leap.busy() and cooldown <= 0.0 and reload_left <= 0.0 and ammo > 0 and active()
 
 
 ## Dispara a arma; devolve quem foi atingido, ou null. A escopeta solta vários projéteis.

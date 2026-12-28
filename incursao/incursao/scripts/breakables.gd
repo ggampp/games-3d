@@ -21,6 +21,7 @@ const KINDS := {
 	"toco": {"hp": 320.0, "chip": Color(0.60, 0.45, 0.28), "core": Color(0.70, 0.54, 0.34), "snd": "madeira", "dust": Color(0.42, 0.34, 0.24, 0.5)},
 	"tora": {"hp": 260.0, "chip": Color(0.60, 0.45, 0.28), "core": Color(0.70, 0.54, 0.34), "snd": "madeira", "dust": Color(0.42, 0.34, 0.24, 0.5)},
 	"caixa": {"hp": 230.0, "chip": Color(0.48, 0.36, 0.23), "core": Color(0.38, 0.28, 0.18), "snd": "madeira", "dust": Color(0.42, 0.34, 0.24, 0.5)},
+	"palicada": {"hp": 760.0, "chip": Color(0.50, 0.37, 0.23), "core": Color(0.62, 0.47, 0.30), "snd": "madeira", "dust": Color(0.42, 0.34, 0.24, 0.5)},
 	"tronco": {"hp": 620.0, "chip": Color(0.50, 0.37, 0.23), "core": Color(0.42, 0.31, 0.20), "snd": "madeira", "dust": Color(0.42, 0.34, 0.24, 0.5)},
 	"sacos": {"hp": 900.0, "chip": Color(0.55, 0.46, 0.31), "core": Color(0.30, 0.25, 0.17), "snd": "terra", "dust": Color(0.66, 0.56, 0.38, 0.75)},
 	"pedra": {"hp": 1900.0, "chip": Color(0.42, 0.42, 0.38), "core": Color(0.28, 0.30, 0.29), "snd": "pedra", "dust": Color(0.55, 0.54, 0.48, 0.65)},
@@ -48,8 +49,8 @@ const KINDS := {
 	"lona": {"hp": 700.0, "chip": Color(0.30, 0.31, 0.20), "core": Color(0.07, 0.07, 0.05), "snd": "terra", "dust": Color(0.45, 0.42, 0.32, 0.4)},
 }
 ## Em quantos pedaços cada modelo se parte, a espessura da casca (0 = maciço) e o jeito do corte: "tabua" separa
-## cada face em tábuas, "fibra" faz lascas no sentido do comprimento; sem nada, cacos irregulares.
-const PIECES := {"caixa": [16, 0.05, "tabua"], "sacos": [30, 0.0], "pedra": [26, 0.0], "tronco": [18, 0.12, "fibra"], "fogueira": [14, 0.07], "mesa_radio": [10, 0.03], "caixa_municao": [10, 0.03, "tabua"],
+## cada face em tábuas, "fibra" faz lascas no sentido do comprimento; "estacas" parte cada tronco da paliçada em dois; sem nada, cacos irregulares.
+const PIECES := {"caixa": [16, 0.05, "tabua"], "sacos": [30, 0.0], "pedra": [26, 0.0], "tronco": [18, 0.12, "fibra"], "palicada": [15, 0.0, "estacas"], "fogueira": [14, 0.07], "mesa_radio": [10, 0.03], "caixa_municao": [10, 0.03, "tabua"],
 	"garrafa": [16, 0.006], "melancia": [14, 0.0], "vaso": [13, 0.025], "manequim": [14, 0.0], "barril": [9, 0.012], "botijao": [8, 0.02], "geladeira": [12, 0.035], "pneus": [12, 0.07], "tijolos": [28, 0.0],
 	"suprimentos": [20, 0.05], "estante": [16, 0.03], "bau_municao": [16, 0.04, "tabua"], "caixa_reforcada": [16, 0.04, "tabua"], "caixa_metal": [10, 0.02, "tabua"], "beliche": [14, 0.04], "beliche_velho": [14, 0.04],
 	"cama_ferro": [9, 0.03], "cama_rustica": [9, 0.04], "cama_velha": [9, 0.04]}
@@ -628,6 +629,8 @@ static func _fracture(arrays: Array, box: AABB, n: int, skin: float, cut := "") 
 	var ns: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 	var ix: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	if cut == "estacas":
+		return _stakes(vs, ns, uv, ix, n, dice)
 	# o corte é feito em um espaço esticado, e desfeito no fim: é o que dá forma aos pedaços
 	var warp := Vector3.ONE
 	if cut == "tabua": # como se fosse um cubo: os cantos saem em meia-esquadria
@@ -738,6 +741,75 @@ static func _fracture(arrays: Array, box: AABB, n: int, skin: float, cut := "") 
 	for p: Dictionary in out: # com quem cada pedaço está ligado
 		p.links = p.cuts.filter(func(j: int) -> bool: return place.has(j)).map(func(j: int) -> int: return place[j])
 	return out
+
+
+## A paliçada de terrain.gd: `n` estacas de pé e depois as travessas, cada tronco com o mesmo número de
+## triângulos. Cada estaca quebra numa altura; a travessa parte em três.
+static func _stakes(vs: PackedVector3Array, ns: PackedVector3Array, uv: PackedVector2Array, ix: PackedInt32Array, n: int, dice: RandomNumberGenerator) -> Array:
+	var out := []
+	var each := 32 * 3
+	var warp := Vector3(1.0, 0.3, 1.0)
+	for k in ix.size() / each:
+		var upright := k < n
+		var axis := Vector3.UP if upright else Vector3.RIGHT
+		var marks := [-9.0, dice.randf_range(0.55, 1.15), 9.0] if upright else [-9.0, -0.5, 0.6, 9.0]
+		for part in marks.size() - 1:
+			var p := {"v": PackedVector3Array(), "n": PackedVector3Array(), "u": PackedVector2Array(), "cuts": []}
+			var ends := {}
+			for t in range(k * each, (k + 1) * each, 3):
+				var poly := []
+				for i in 3:
+					poly.append([vs[ix[t + i]], ns[ix[t + i]], uv[ix[t + i]], -1])
+				for end in 2: # entre os dois cortes
+					var at: float = marks[part + end]
+					var way := axis * (1.0 if end else -1.0)
+					if poly.size() > 2:
+						poly = _clip(poly, axis * at - way * 0.5, axis * at + way * 0.5, end)
+				if poly.size() < 3:
+					continue
+				for i in poly.size():
+					if poly[i][3] >= 0:
+						if not ends.has(poly[i][3]):
+							ends[poly[i][3]] = []
+						ends[poly[i][3]].append([poly[i][0], poly[(i + 1) % poly.size()][0]])
+				for i in range(1, poly.size() - 1):
+					for v: Array in [poly[0], poly[i], poly[i + 1]]:
+						p.v.append(v[0])
+						p.n.append(v[1])
+						p.u.append(v[2])
+			var center := Vector3.ZERO
+			for v: Vector3 in p.v:
+				center += v / p.v.size()
+			var cv := PackedVector3Array()
+			var cn := PackedVector3Array()
+			for end: int in ends: # a madeira partida, com uma ponta lascada
+				var way := axis * (1.0 if end else -1.0)
+				var tip := Vector3.ZERO
+				for g: Array in ends[end]:
+					tip += (g[0] + g[1]) * 0.5 / ends[end].size()
+				tip += way * 0.07
+				for g: Array in ends[end]:
+					cv.append_array([g[0] - center, tip - center, g[1] - center, g[0] - center, g[1] - center, tip - center])
+					for i in 6:
+						cn.append(way)
+			for i: int in p.v.size():
+				p.v[i] -= center
+			p.merge({"cv": cv, "cn": cn, "center": center, "cell": out.size(), "seed": center * warp, "warp": warp, "base": upright and part == 0, "hull": _hull(p.v, cv), "links": []})
+			out.append(p)
+	for i in n: # a de cima se apoia na de baixo e nas vizinhas, amarradas pela travessa
+		_tie(out, i * 2, i * 2 + 1)
+		if i + 1 < n:
+			_tie(out, i * 2 + 1, i * 2 + 3)
+	for r in range(n * 2, out.size()):
+		for i in n:
+			if absf(out[i * 2].center.x - out[r].center.x) < 0.7:
+				_tie(out, r, i * 2 + (1 if out[r].center.y > 0.9 else 0))
+	return out
+
+
+static func _tie(out: Array, a: int, b: int) -> void:
+	out[a].links.append(b)
+	out[b].links.append(a)
 
 
 ## Os pontos mais distantes em 26 direções: bastam para a colisão do pedaço.

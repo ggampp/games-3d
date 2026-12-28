@@ -44,9 +44,9 @@ func restart() -> void:
 
 
 ## Continua andando da pose em que outro gesto o deixou.
-func resume(pose: Dictionary) -> void:
+func resume(pose: Dictionary, clean := true) -> void:
 	restart()
-	search.resume(body.bank(pose), true)
+	search.resume(body.bank(pose), clean)
 
 
 ## Um golpe desequilibra: os pés dão um passo no rumo dele.

@@ -11,8 +11,8 @@ const SHORT := {"Entrar na base": "ENTER", "Arsenal": "B", "Campo de tiro": "T",
 const PAGES := ["Em missão", "Preparação"]
 const GUIDE := [
 	[
-		["Movimento", ["W A S D", "Mover (também pelas setas)"], ["Shift", "Segurar para correr"], ["C / Ctrl", "Agachar ou levantar"], ["Mouse", "Olhar ao redor"], ["E", "Segurar para interagir ou reanimar"], ["Esc", "Pausar ou continuar"]],
-		["Combate", ["Btn. esq.", "Atirar"], ["Btn. dir.", "Mirar"], ["R", "Recarregar"], ["X / Roda", "Trocar de arma"], ["E", "Neutralizar por trás (segure)"], ["Q", "Usar habilidade do operador"]],
+		["Movimento", ["W A S D", "Mover (também pelas setas)"], ["Shift", "Segurar para correr"], ["C / Ctrl", "Agachar ou levantar"], ["Mouse", "Olhar ao redor"], ["E", "Segurar para interagir ou reanimar"], ["Espaço", "Pular, passar por cima, escalar"]],
+		["Combate", ["Btn. esq.", "Atirar"], ["Btn. dir.", "Mirar; abrigado, sai para atirar"], ["R", "Recarregar"], ["X / Roda", "Trocar de arma"], ["E", "Neutralizar por trás (segure)"], ["Q", "Usar habilidade do operador"]],
 		["Equipe", ["1  2  3", "Escolher operador"], ["Tab", "Próximo operador disponível"], ["F", "Líder envia equipe ao ponto ou alvo"], ["G", "Seguir ou esperar"], ["M", "Abrir ou fechar mapa da missão"], ["N", "Exibir ou ocultar minimapa"]]
 	],
 	[

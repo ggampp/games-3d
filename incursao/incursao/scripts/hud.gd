@@ -252,7 +252,7 @@ func _objective() -> void:
 		_text(font, s + Vector2(-110, 32), "%d m" % int(Game.flat_dist(Game.objective_pos(), Game.player.global_position)) if Game.boarding or not Game.in_extraction(Game.player) else "", 18, BONE, HORIZONTAL_ALIGNMENT_CENTER, 220)
 
 
-const RANGE_HELP := [["F", "Próximo objeto da mesa de testes"], ["G", "Distância da mesa de testes"], ["T", "Próxima arma (Shift volta)"], ["B", "Arsenal"], ["Enter", "Repor tudo e zerar"], ["Esc", "Pausa e sair"]]
+const RANGE_HELP := [["F", "Próximo objeto da mesa de testes"], ["G", "Distância da mesa de testes"], ["T", "Próxima arma (Shift volta)"], ["B", "Arsenal"], ["Espaço", "Pular ou escalar (pista à esquerda)"], ["Enter", "Repor tudo e zerar"], ["Esc", "Pausa e sair"]]
 
 
 ## Campo de tiro: precisão da arma, último tiro, o que cada arma quebrou e as teclas.
@@ -264,7 +264,7 @@ func _range(f: ShootingRange) -> void:
 	var chosen: Dictionary = ShootingRange.OBJECTS[f.pick]
 	_text(font, Vector2(40, 118), "Mesa de testes: %s a %d m" % [chosen.title, ShootingRange.DISTANCES[f.far]], 21, AMBER)
 	var x := size.x - 440.0
-	draw_rect(Rect2(x - 8, 24, 424, 184), INK)
+	draw_rect(Rect2(x - 8, 24, 424, 212), INK)
 	for i in RANGE_HELP.size():
 		_text(bold, Vector2(x, 54 + i * 28), RANGE_HELP[i][0], 20, AMBER, HORIZONTAL_ALIGNMENT_RIGHT, 60)
 		_text(font, Vector2(x + 76, 54 + i * 28), RANGE_HELP[i][1], 20, BONE)
@@ -376,6 +376,8 @@ func _squad() -> void:
 				state = "A bordo" if o.aboard() else ("Dirigindo" if o.seat == 0 else ("No jipe" if o.mount.car else "Na garupa"))
 			elif o.hidden_in_bush and o.crouching:
 				state = "Escondido"
+			elif o._hidden():
+				state = "Abrigado"
 			elif on:
 				state = "Agachado" if o.crouching else o.info.role
 			elif o.order != Vector3.INF:
@@ -384,7 +386,7 @@ func _squad() -> void:
 				state = "Descansando"
 			else:
 				state = "Esperando" if o.hold_pos != Vector3.INF else "Seguindo"
-		_text(font, t + Vector2(0, 39), state, 17, AMBER if state == "Escondido" else (RED if not o.active() else DIM))
+		_text(font, t + Vector2(0, 39), state, 17, AMBER if state in ["Escondido", "Abrigado"] else (RED if not o.active() else DIM))
 		x += w + 12
 
 
@@ -943,9 +945,12 @@ func _crosshair(p: Operative) -> void:
 
 
 func _interaction(p: Operative) -> void:
-	if p.interact.is_empty():
-		return
 	var y := size.y * 0.64
+	if p.interact.is_empty():
+		var o := p.can_pass # encostado em algo que dá para passar
+		if o.has("top") and not o.has("no") and not p.aiming and not p.leap.busy() and float(o.gap) < float(o.half) + 1.1:
+			_center(font, y, "Espaço   " + ("Pular" if o.top <= Travessia.HOP else ("Passar por cima" if o.top <= 1.2 else "Escalar")), 25, Color(BONE, 0.8))
+		return
 	if p.interact.has("blocked"):
 		_center(font, y, p.interact.label, 25, BONE)
 		return

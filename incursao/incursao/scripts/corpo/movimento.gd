@@ -20,7 +20,7 @@ var crouching := false
 var wade := 0.0 ## metros de água em volta
 var stoop := 0.0 ## 1 debaixo do rotor
 var down := false
-# O salto ainda não existe no jogo; o banco já o tem.
+## O salto, em passos: impulso, voo e pouso. Quem o conduz é ../travessia.gd.
 const PREP := {true: 10, false: 15}
 const AIR := {true: 34, false: 30}
 const LAND := {true: 12, false: 20}

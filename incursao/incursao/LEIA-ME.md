@@ -105,6 +105,47 @@ Além do custo, a névoa com volume se soma à nossa, que está nos shaders da m
 - Sons: `models/fontes/fauna/sons.py` gera no ElevenLabs (chave em `ELEVENLABS_API_KEY`); `mata_1` e `rio_1` são os fundos contínuos
 - Conferir: `res://tests/bichos.tscn` (poses de todos) e `res://tests/fauna.tscn` (cada um no mapa)
 
+## Pular, passar por cima e escalar
+
+**Espaço.** O gesto depende da altura do que está à frente (`scripts/travessia.gd`):
+
+| Altura | Gesto | Exemplos |
+|---|---|---|
+| nada à frente, ou até 0,62 m | pula | toras finas na beira da trilha |
+| até 1,20 m | uma mão no topo, fuzil na outra | sacos de areia, caixas, troncos, baús |
+| até 2,15 m | escala, com o fuzil nas costas | paliçadas dos acampamentos |
+| mais alto, mais grosso que 1,12 m, sem espaço do outro lado | não passa | rochas, pilhas de caixas, árvores |
+
+- Perto de algo que dá para passar, a tela mostra **Espaço** e o que vai acontecer. Pedido cedo demais, ele espera o ponto certo; parado, anda até lá.
+- Só vale para colisão de caixa. Quem tem forma irregular (estante, beliche, suprimentos) leva a marca `frouxo` e fica de fora: a mão ficaria no ar. Para liberar um equipamento novo de topo reto, ponha-o em `World.FLAT_TOP`.
+- Quem conduz o corpo durante o gesto é `Travessia`; a cápsula não colide com o obstáculo. O desenho do gesto está em `corpo/passar.gd`, com as medidas tiradas na POC para muro fino; o que passa de 24 cm de espessura alonga a travessia (`THIN`).
+- Os companheiros passam no mesmo lugar, atrás do jogador (`Operative._follow_over`). Eles e os inimigos também cortam caminho por cima quando a volta é grande (`Soldier._shortcut`), só perto da câmera.
+- Passar com as mãos interrompe a recarga. Na água e na base não se pula. O pouso faz barulho.
+- Paliçadas: até quatro por acampamento, nos lugares de `World.WALLS` que estiverem livres de barraca, ronda, objetivo e estrada. Quebram tronco a tronco (corte `estacas` em `breakables.gd`).
+- A pista de treino fica à esquerda no campo de tiro: tora, sacos, caixa e paliçada.
+
+`res://tests/obstaculos.tscn -- mao|muro|pulo|nao [batedora|pesado]` mede mão no topo, corpo que atravessa e tranco; com janela e `foto`, fotografa quadro a quadro.
+
+## Abrigo
+
+Quem protege é a física: a bala para no obstáculo, que vai se quebrando (`scripts/abrigo.gd`).
+
+- **Jogador** (`Operative._tuck`). Encostado em algo durante o tiroteio, ou agachado atrás dele, ele se encolhe sozinho. Mirar ou atirar o ergue por cima do que é baixo, ou o leva um passo para o lado do que é alto; soltar o devolve. Sair andando ou correr desfaz. C levanta de propósito. O painel da equipe mostra **Abrigado**.
+- **Inimigos** (`Enemy._covered`). Procuram a até 13 m algo que tape o tiro de quem ameaça, um por lugar: caixa, sacos, tronco, pedra, paliçada ou árvore. Correm até lá, encolhem-se, saem para uma rajada e voltam. Se alguém dá a volta, se o abrigo se quebra ou se de trás dele não se vê ninguém em duas saídas, procuram outro. Quem persegue avança de abrigo em abrigo.
+- **Companheiros** (`Operative._fight_covered`). O mesmo, a até 8 m do jogador ou de onde mandaram ficar.
+- **Soldados do posto amigo.** Continuam nas barricadas, e agora se abaixam entre as rajadas.
+- Cada busca custa alguns raios; só uma acontece por passo de física, para não pesar com muita gente.
+
+| Tempo à vista do adversário | Antes | Agora |
+|---|---|---|
+| Inimigos no acampamento | 82% | 36% |
+| Inimigos na mata | 100% | 30% |
+| Companheiros | 100% | 35 a 49% |
+
+Os inimigos atiram quase o mesmo que antes (9,2 tiros por segundo em seis, eram 10,4). De 300 tiros contra o jogador, acertam 185 em campo aberto e 3 atrás dos sacos de areia; atrás de uma árvore, 18 em vez de 225.
+
+`res://tests/abrigo.tscn -- tropa|mata|equipe|jogador|atras [semente]` refaz essas contas; com janela e `foto`, fotografa as posturas.
+
 ## Campo de tiro
 
 No título ou na pausa, a tecla T abre o campo de tiro, com munição à vontade.

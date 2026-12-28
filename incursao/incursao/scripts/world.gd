@@ -15,6 +15,8 @@ const GEAR := {
 	"carga": Vector3(2.0, 1.5, 1.5), "beliche": Vector3(2.05, 1.6, 0.98), "beliche_velho": Vector3(2.05, 1.6, 1.1),
 	"cama_ferro": Vector3(2.1, 0.62, 0.88), "cama_rustica": Vector3(0.98, 0.45, 1.9), "cama_velha": Vector3(1.8, 0.45, 0.8), "cama_rede": Vector3(1.0, 0.8, 1.2),
 }
+const FLAT_TOP := ["bau_municao", "caixa_reforcada", "caixa_metal"] ## firmes e de topo reto: dá para passar por cima; estante e beliche, não
+const WALLS := [[-12.5, 15.5, 0.45], [12.5, 15.0, -0.45], [-20.5, 1.0, 1.45], [20.5, -3.5, 1.65], [-13.5, -15.5, -0.6], [13.5, -16.0, 0.6], [0.5, 21.0, 0.0], [2.0, -19.5, 0.0]] ## onde pode haver paliçada, em relação ao acampamento
 const LANDING := [Vector3(-5.0, 0, -3.0), Vector3(-4.4, 0, -0.6), Vector3(-5.6, 0, 2.0)] ## para onde cada um corre ao descer
 const FACING := [1.1, -0.2, 2.4] ## para que lado cada um faz a segurança
 const HOVER := 8.0 ## a que altura ele paira para a equipe descer
@@ -78,7 +80,10 @@ func _gear(id: String, at: Vector3, yaw: float) -> void:
 	if size.y > 0.75:
 		extra.cover = cover
 		Game.covers.append(cover)
-	breaks.add("material", _collider(s, at + Vector3.UP * size.y * 0.5, yaw), at, maxf(size.x, size.z) * 0.5, extra)
+	var body := _collider(s, at + Vector3.UP * size.y * 0.5, yaw)
+	if id not in FLAT_TOP:
+		body.set_meta("frouxo", true)
+	breaks.add("material", body, at, maxf(size.x, size.z) * 0.5, extra)
 
 
 ## Barraca ou tenda: a colisão segue a lona, com portas e janelas de verdade.
@@ -160,6 +165,7 @@ func _camp() -> void:
 		_flagpole(in_camp(site.flag), 7.5, Vector2(2.4, 1.68))
 	for b: Array in plot.sandbags:
 		_block("sacos", Vector3(3.9, 1.0, 0.8), warp(b[0], b[1]), b[2] * float(lay.flip))
+	_palisades()
 	# fogueira
 	var hearth := in_camp(site.fire)
 	var pit_prop := _prop("fogueira", hearth)
@@ -182,6 +188,37 @@ func _camp() -> void:
 			"on_break": func() -> void: # ainda dá para salvar um pouco da munição
 				Game.interactables.erase(offer)
 				drop_ammo(a)})
+
+
+## Até quatro paliçadas em volta do acampamento, onde não atrapalham barraca, ronda, objetivo nem estrada.
+func _palisades() -> void:
+	var busy: Array[Vector3] = [] # x, raio, z
+	busy.append_array(Game.covers)
+	for g: Array in site.guards:
+		for q: Vector2 in g:
+			var at := in_camp(q)
+			busy.append(Vector3(at.x, 0.6, at.z))
+	for list: Array in [site.depots, site.ammo, [site.data, site.fire, site.flag, site.mast]]:
+		for q: Vector2 in list:
+			var at := in_camp(q)
+			busy.append(Vector3(at.x, 1.6, at.z))
+	for list: Array in [site.samples, site.posts, site.more_bags]:
+		for q: Array in list:
+			var at := in_camp(Vector2(q[0], q[1]))
+			busy.append(Vector3(at.x, 1.4, at.z))
+	var left := 4
+	for w: Array in WALLS:
+		var at := in_camp(Vector2(w[0], w[1]))
+		var yaw := turned(w[2])
+		var along := Vector3(cos(yaw), 0, -sin(yaw)) * 1.3
+		var free := left > 0 and path_dist(Vector2(at.x, at.z)) > 3.2
+		for c in busy:
+			for k: float in [-1.0, 0.0, 1.0]:
+				free = free and Vector2(c.x - at.x - along.x * k, c.z - at.z - along.z * k).length() > c.y + 1.5
+		if free:
+			left -= 1
+			_block("palicada", PALISADE, at, yaw)
+			_slant(PALISADE.x)
 
 
 ## O que a missão pede; com mais de um objetivo, tudo já está no lugar desde o começo.

@@ -122,6 +122,7 @@ var _trigger := -1.0
 var _fist := -1.0 ## mão esquerda: 0 na arma, 1 livre e fechada
 var _parts := {}
 var stoop := 0.0 ## curvado debaixo do rotor
+var duck := 0.0 ## encolhido atrás do que é baixo: cabeça abaixo do topo, arma de través no peito
 var sling := false ## à vontade: a arma longa pende da bandoleira e as mãos ficam livres
 var _sling := 0.0 ## andamento do gesto de soltar (até 1) ou pegar a arma
 var _easy := false ## dedos já soltos
@@ -764,6 +765,10 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 			torso.rotation.x -= 0.42*stoop*(1.0-a)*(1.0-kneel)
 			torso.rotation.z += sin(_clock*7.3)*0.010*stoop
 			torso.position.z += 0.07*stoop*(1.0-a)
+		if duck > 0.0:
+			var shy := smoothstep(0.0,1.0,duck)*(1.0-a)
+			torso.rotation.x -= 0.46*shy*kneel
+			torso.position.z += 0.10*shy*kneel
 		torso.rotation.z += clampf(-acc.x*0.006,-0.07,0.07)*a # inclina para o lado antes de sair
 		if duo.u >= 0.0: # o ombro desce até o coldre
 			torso.rotation.z -= 0.10*duo.low()
