@@ -604,8 +604,49 @@ func _bake_navigation() -> void:
 	nm.filter_baking_aabb = AABB(Vector3(-HALF_X + 2, -1.0 if flat else -2.6, NORTH + 2), Vector3(HALF_X * 2 - 4, 3.0 if flat else high + 2.6, SOUTH - NORTH - 4))
 	nav.navigation_mesh = nm
 	nav.bake_navigation_mesh(false)
+	_drop_islands(nm)
 	if not flat:
 		_split_river(nm)
+
+
+## Tira os pedaços de chão sem saída, como o de dentro de uma barraca fechada. Quem encostava na lona estava mais
+## perto do lado de dentro, e o caminho dele acabava ali: companheiros e inimigos ficavam presos.
+const ISLAND := 45.0 ## m²: menor que isto e sem ligação com o resto, sai
+
+static func _drop_islands(nm: NavigationMesh) -> void:
+	var vs := nm.get_vertices()
+	var root: Array[int] = []
+	var at := {} ## ponto -> um polígono que o usa
+	var find := func(i: int) -> int:
+		while root[i] != i:
+			root[i] = root[root[i]]
+			i = root[i]
+		return i
+	for i in nm.get_polygon_count():
+		root.append(i)
+		for k in nm.get_polygon(i):
+			var key := Vector3i((vs[k] * 20.0).round())
+			if at.has(key):
+				root[find.call(i)] = find.call(at[key])
+			else:
+				at[key] = i
+	var area := {}
+	for i in root.size():
+		var poly := nm.get_polygon(i)
+		var sum := 0.0
+		for k in range(2, poly.size()):
+			sum += (vs[poly[k - 1]] - vs[poly[0]]).cross(vs[poly[k]] - vs[poly[0]]).length() * 0.5
+		var r: int = find.call(i)
+		area[r] = area.get(r, 0.0) + sum
+	var keep: Array[PackedInt32Array] = []
+	for i in root.size():
+		if area[find.call(i)] >= ISLAND:
+			keep.append(nm.get_polygon(i))
+	if keep.is_empty() or keep.size() == root.size():
+		return
+	nm.clear_polygons()
+	for poly in keep:
+		nm.add_polygon(poly)
 
 
 ## Passa o que fica debaixo d'água para outra região, mais cara: a IA atravessa o rio, mas
@@ -663,7 +704,7 @@ func drop_ammo(pos: Vector3) -> void:
 	ring.ring_segments = 4
 	_mesh(ring, glow, Vector3(0, 0.03, 0), Vector3.ZERO, d).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var beam := MeshInstance3D.new()
-	beam.mesh = _beam_mesh()
+	beam.mesh = beam_mesh(Color(1.0, 0.66, 0.16, 0.6))
 	beam.position.y = beam.mesh.size.y * 0.5
 	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	d.add_child(beam)
@@ -671,13 +712,13 @@ func drop_ammo(pos: Vector3) -> void:
 	Game.ammo_drops.append(d)
 
 
-static var _beam: QuadMesh
+static var _beams := {}
 
 
 ## O facho é o mesmo para todas: claro embaixo e no meio, some para cima e para os lados.
-static func _beam_mesh() -> QuadMesh:
-	if _beam:
-		return _beam
+static func beam_mesh(c: Color, size := Vector2(0.55, 2.6)) -> QuadMesh:
+	if _beams.has(c):
+		return _beams[c]
 	var im := Image.create_empty(32, 64, false, Image.FORMAT_RGBA8)
 	for y in 64:
 		for x in 32:
@@ -690,12 +731,13 @@ static func _beam_mesh() -> QuadMesh:
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
 	m.disable_fog = true
 	m.texture_repeat = false # senão a base clara vaza para o topo
-	m.albedo_color = Color(1.0, 0.66, 0.16, 0.6)
+	m.albedo_color = c
 	m.albedo_texture = ImageTexture.create_from_image(im)
-	_beam = QuadMesh.new()
-	_beam.size = Vector2(0.55, 2.6)
-	_beam.material = m
-	return _beam
+	var q := QuadMesh.new()
+	q.size = size
+	q.material = m
+	_beams[c] = q
+	return q
 
 
 ## Próxima arma longa do monte embaralhado; a padrão dos inimigos ("") vai no meio. Quem chega depois da
@@ -860,12 +902,26 @@ func hunter(at: Vector3) -> Enemy:
 		e.hp = 105.0
 		e.max_hp = 105.0
 	e.hunter = true
+	e.apart = true
 	e.alert(Game.player.global_position)
 	return e
 
 
-## De onde sai o próximo grupo: a uns 50 m, por trás de quem foge ou de lado, e nunca à vista.
+## De onde sai a próxima onda: em grupos de até três, cada um de um lado, para não virem todos juntos.
 func hunt_spots(n: int) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var firsts: Array[Vector3] = []
+	while out.size() < n:
+		var more := _hunt_group(mini(3, n - out.size()), firsts)
+		if more.is_empty(): # sem outro canto escondido: o resto vem depois
+			break
+		firsts.append(more[0])
+		out.append_array(more)
+	return out
+
+
+## Um grupo a uns 50 m, por trás de quem foge ou de lado, nunca à vista e longe dos outros grupos (`far_from`).
+func _hunt_group(n: int, far_from: Array[Vector3]) -> Array[Vector3]:
 	var me := Game.player.global_position
 	var out: Array[Vector3] = []
 	var to := (EXTRACTION if Game.phase == Game.Phase.EXTRACT else CAMP) - me
@@ -877,15 +933,15 @@ func hunt_spots(n: int) -> Array[Vector3]:
 		if absf(p.x) > HALF_X - 8.0 or p.z < NORTH + 8.0 or p.z > SOUTH - 8.0 or absf(p.z - 10.0) < 8.0 or Game.flat_dist(p, EXTRACTION) < EXTRACTION_R + 6.0:
 			continue
 		p = Game.on_nav(p)
-		if not unseen(p, 38.0):
+		if not unseen(p, 38.0) or far_from.any(func(o: Vector3) -> bool: return Game.flat_dist(o, p) < (18.0 if k < 16 else 10.0)):
 			continue
 		var path := NavigationServer3D.map_get_path(get_world_3d().navigation_map, p, Game.on_nav(me), true)
 		if path.is_empty() or Game.flat_dist(path[-1], me) > 4.0: # uma ilha no meio das pedras
 			continue
-		var wide := 3.0 * sqrt(maxf(1.0, n / 4.0)) # onda grande sai mais espalhada
-		for i in n:
-			var q := Game.on_nav(p + Vector3(rng.randf_range(-wide, wide), 0, rng.randf_range(-wide, wide)))
-			out.append(q if Game.flat_dist(q, p) < wide * 2.0 and unseen(q, 38.0) else p)
+		var turn_ := rng.randf() * TAU
+		for i in n: # em volta do ponto, a uns 5 m um do outro
+			var q := Game.on_nav(p + Vector3(cos(turn_ + i * TAU / 3.0), 0, sin(turn_ + i * TAU / 3.0)) * rng.randf_range(2.6, 3.6))
+			out.append(q if Game.flat_dist(q, p) < 6.0 and unseen(q, 38.0) else p)
 		return out
 	return out
 
@@ -937,7 +993,10 @@ func chase(n: int, turn: int) -> int:
 	while i >= 0 and i < line.size() and way.size() < 700:
 		way.append(Vector3(line[i].x, 0, line[i].y))
 		i += each
-	return ride_in(n, 2, way).size()
+	var came := ride_in(n, 2, way)
+	for e in came:
+		e.apart = true
+	return came.size()
 
 
 ## Some com o que ficou para trás: perseguidor que se perdeu, corpo velho e veículo largado, longe e fora da vista.

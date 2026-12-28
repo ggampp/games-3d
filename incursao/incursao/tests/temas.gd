@@ -8,7 +8,7 @@ const NEED := ["name", "tagline", "bases", "trees", "camp_trees", "trail_tree"]
 const BASE_NEED := ["id", "name", "state", "region", "at", "clima", "mata", "captain", "medic"]
 const MAP_NEED := ["west", "north", "scale", "grid", "rivers", "coast", "border", "country", "sea", "states", "towns", "lands", "foreign"]
 const PHASE_NEED := ["id", "name", "place", "at", "goal", "clima", "when", "level", "foes", "seed", "task", "brief"]
-const PHASE_MAY := ["tents", "tag", "gear", "rides", "lay", "mix", "posts", "waves", "say", "hostage", "boss", "tracado", "acampamento", "convoy", "base", "mata", "water", "treads", "after", "escape", "friends"]
+const PHASE_MAY := ["tents", "tag", "gear", "rides", "lay", "mix", "posts", "waves", "say", "hostage", "boss", "tracado", "acampamento", "convoy", "base", "mata", "water", "treads", "after", "escape", "friends", "region"]
 const PLOT_NEED := ["start", "camp", "extraction", "bridge", "rope", "camp_id", "turn", "trails", "parked", "cargoes", "ammo", "sandbags", "routes", "extra", "thin", "elite", "defense", "hiding", "backup", "gates"]
 
 var fails := 0

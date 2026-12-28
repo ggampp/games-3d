@@ -65,6 +65,10 @@ var can_pass := {} ## o que o espaço faria aqui, para o aviso na tela
 var _auto_low := false ## foi o abrigo que o agachou, não a tecla
 var _no_tuck := false ## levantou-se de propósito: só volta a se encolher em outro lugar
 var _wall_t := 0.0
+var _order_gap := INF ## cumprida a ordem, o mais perto que quem comanda esteve
+var _order_t := 0.0
+var _behind_t := 0.0 ## há quanto tempo está parado longe de quem deveria seguir
+var _sign: Node3D ## caído: o facho que mostra onde está
 var _home := Vector3.INF ## de onde saiu para atirar pelo lado
 var _lean := Vector3.INF
 var _pull_t := 0.0 ## gatilho puxado antes de ter linha de tiro
@@ -571,6 +575,8 @@ func give_order() -> void:
 		else:
 			var side := Basis(Vector3.UP, Game.camera.yaw) * Vector3(-1.0 if i == 0 else 1.0, 0, 0)
 			o.order = Game.on_nav(Vector3(p.x, 0, p.z) + side)
+			o._order_gap = INF
+			o._order_t = 0.0
 			o.hold_pos = Vector3.INF
 		i += 1
 	if foe:
@@ -580,8 +586,9 @@ func give_order() -> void:
 		Game.say("Equipe: avancem para a posição.", 2.0)
 
 
+## G: quem está em uma posição, ou indo para ela, volta a seguir; com todos seguindo, segura onde está.
 func toggle_hold() -> void:
-	Game.following = not Game.following
+	Game.following = not Game.following or Game.squad.any(func(o: Operative) -> bool: return o.order != Vector3.INF)
 	Sfx.play("radio", -8.0)
 	for o in Game.squad:
 		o.order = Vector3.INF
@@ -650,6 +657,9 @@ func _companion(delta: float) -> void:
 		_think = 0.25
 		_target = _pick_target()
 		_choose_posture()
+	_end_order(lead, delta)
+	if _catch_up(lead, delta):
+		return
 	var goal := _goal(lead)
 	var dist := Game.flat_dist(goal, global_position)
 	var patient := _patient()
@@ -699,6 +709,57 @@ func _companion(delta: float) -> void:
 		start_reload()
 	if reserve == 0:
 		reserve = weapon.mag
+
+
+## A ordem de avançar vale até quem comanda ir embora dali: 14 m além do mais perto que chegou, volta a seguir.
+func _end_order(lead: Operative, delta: float) -> void:
+	if order == Vector3.INF:
+		return
+	_order_t += delta
+	if Game.flat_dist(order, global_position) > 2.0 and _order_t < 25.0: # ainda a caminho
+		return
+	var gap := Game.flat_dist(lead.global_position, order)
+	_order_gap = minf(_order_gap, gap)
+	if gap > _order_gap + 14.0:
+		order = Vector3.INF
+		_post = Vector3.INF
+
+
+## Rede de segurança: parado há 6 s, longe de quem segue e fora da vista, reaparece atrás dele, também fora da vista.
+func _catch_up(lead: Operative, delta: float) -> bool:
+	var lost := order == Vector3.INF and hold_pos == Vector3.INF and lead.mount == null and not leap.busy() and _pending == null \
+		and Game.flat_dist(lead.global_position, global_position) > 22.0 and get_real_velocity().length() < 0.4 and Game.phase not in [Game.Phase.BASE, Game.Phase.RANGE]
+	_behind_t = _behind_t + delta if lost else 0.0
+	if _behind_t < 6.0 or _seen(global_position):
+		return false
+	_behind_t = 4.0 # se não houver lugar agora, tenta de novo em 2 s
+	var back := Vector3(sin(Game.camera.yaw), 0, cos(Game.camera.yaw))
+	for turn: float in [0.0, 0.5, -0.5, 1.0, -1.0]:
+		var p := Game.on_nav(lead.global_position + back.rotated(Vector3.UP, turn) * 15.0)
+		var gap := Game.flat_dist(p, lead.global_position)
+		if gap < 8.0 or gap > 20.0 or p.y < Relief.WATER or _seen(p) or Game.enemies.any(func(e: Enemy) -> bool: return not e.dead and Game.flat_dist(e.global_position, p) < 10.0):
+			continue
+		global_position = p + Vector3.UP * 0.1
+		velocity = Vector3.ZERO
+		on_nav_reset()
+		_behind_t = 0.0
+		return true
+	return false
+
+
+func on_nav_reset() -> void:
+	_post = Vector3.INF
+	_path = PackedVector3Array()
+	_path_to = Vector3.INF
+	if shield:
+		shield.drop()
+
+
+## Um corpo ali apareceria na tela?
+func _seen(p: Vector3) -> bool:
+	var eye := Game.camera.eye()
+	var d := p + Vector3.UP - eye
+	return d.normalized().dot(Game.camera.look_dir()) > 0.35 and (Game.can_see(eye, p + Vector3.UP * 0.6) or Game.can_see(eye, p + Vector3.UP * 1.6))
 
 
 ## Vira-se para o alvo e atira em rajadas; verdadeiro quando uma delas acaba.
@@ -960,9 +1021,11 @@ func hurt(amount: float, from: Vector3) -> void:
 func _bleed(delta: float) -> void:
 	if dead:
 		return
+	_show_fallen()
 	bleed -= delta
 	if bleed <= 0.0:
 		dead = true
+		_hide_fallen()
 		Game.say("Perdemos: %s." % info.name, 5.0)
 
 
@@ -970,7 +1033,41 @@ func revive() -> void:
 	if dead:
 		return
 	downed = false
+	_hide_fallen()
 	hp = max_hp * 0.45
 	hurt_ago = 0.0
 	order = Vector3.INF
 	Game.say("%s de volta à ação." % info.name, 2.5)
+
+
+## Caído: facho e anel vermelhos sobre ele. O sinal na tela é de `Hud._fallen`, e a marca nos mapas, de `FieldMap`.
+func _show_fallen() -> void:
+	if _sign == null:
+		var red := Color(1.0, 0.24, 0.14)
+		_sign = Node3D.new()
+		_sign.top_level = true
+		add_child(_sign)
+		var beam := MeshInstance3D.new()
+		beam.mesh = World.beam_mesh(Color(red, 0.75), Vector2(0.8, 3.6))
+		beam.position.y = 1.8
+		var ring := MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.95
+		torus.outer_radius = 1.03
+		torus.ring_segments = 4
+		var glow := StandardMaterial3D.new()
+		glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		glow.albedo_color = red
+		torus.material = glow
+		ring.mesh = torus
+		ring.position.y = 0.06
+		for n: MeshInstance3D in [beam, ring]:
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_sign.add_child(n)
+	_sign.global_transform = Transform3D(Basis.IDENTITY, Vector3(global_position.x, Ragdoll.ground(global_position), global_position.z))
+
+
+func _hide_fallen() -> void:
+	if _sign:
+		_sign.queue_free()
+		_sign = null

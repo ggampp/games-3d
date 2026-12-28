@@ -10,6 +10,9 @@ bitstyler, dividebytube, oatsananjinda.065, meishancui, Artisan, inepsa, kevg411
 RaBBiT_Studios, rezasotodeh2025, talebianreza103, Kezoran, PixelLarch, MKHORIZON, Basil, -X-ScornGames, Black_Ops_Research.
 Sons: gerados no ElevenLabs.
 Bandeiras dos estados: Wikimedia Commons, domínio público.
+Relevo da carta da região: adaptado de Mapzen Terrain Tiles (Registry of Open Data on AWS). SRTM and GMTED2010 data courtesy
+of the U.S. Geological Survey. ETOPO1: NOAA National Centers for Environmental Information. Recorte, suavização, rios, cores
+e curvas feitos para o jogo. Não serve para navegação.
 Motor: Godot Engine. As licenças dele estão abaixo.
 
 """

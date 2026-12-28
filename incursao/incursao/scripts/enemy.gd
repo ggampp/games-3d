@@ -13,6 +13,8 @@ var look := "inimigo" ## aparência: uma das que o tema lista em "foes"
 var state := State.PATROL
 var route: Array[Vector3] = []
 var hunter := false
+var apart := false ## das ondas atrás da equipe: cada um vem por um lado, longe dos outros, e só fecha perto dela. Os que atacam o posto amigo, não
+var _flank := Vector3.INF
 var boss := false ## alvo da missão: mais resistente e anunciado
 var marked := 0.0
 var detect := 0.0
@@ -364,6 +366,10 @@ func _combat(delta: float) -> void:
 				_goal = global_position
 				detect = 0.3
 				return
+			if apart and Game.flat_dist(goal, global_position) > 16.0:
+				if _flank == Vector3.INF:
+					_flank = Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(5.0, 11.0)
+				goal = Game.on_nav(goal + _flank)
 	var dir := Vector3.ZERO
 	if goal != Vector3.INF and Game.flat_dist(goal, global_position) > 0.9:
 		dir = _nav_dir(goal)
@@ -380,7 +386,7 @@ func _combat(delta: float) -> void:
 	if _dash:
 		aiming = false
 		crouching = false
-		_move((dir + _separation(Game.enemies)).limit_length(1.0), 5.3, delta)
+		_move((dir + _separation(Game.enemies, 3.4 if apart else 1.1)).limit_length(1.0), 5.3, delta)
 		_face(dir, delta, 9.0)
 		return
 	crouching = dir == Vector3.ZERO and (suppressed > 0.3 or reload_left > 0.0)

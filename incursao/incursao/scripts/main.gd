@@ -315,6 +315,7 @@ func open_arsenal() -> void:
 
 ## Mapa da Amazônia: escolher a missão e partir.
 func open_map() -> void:
+	hud.region = false
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	screen = Screen.MAP
@@ -342,7 +343,12 @@ func _map_input(event: InputEvent) -> void:
 				launch()
 			return
 		step = int(event.button_index == MOUSE_BUTTON_WHEEL_DOWN) - int(event.button_index == MOUSE_BUTTON_WHEEL_UP)
-	if step != 0:
+	if event.is_action_pressed("crouch") and RegionMap.has(Missions.LIST[mission]):
+		hud.region = not hud.region
+		Sfx.play("click", -4.0)
+	elif hud.region and event.is_action_pressed("pause"):
+		hud.region = false
+	elif step != 0:
 		var here := Missions.of_base(Themes.post.id)
 		pick_mission(here[posmod(here.find(mission) + step, here.size())])
 	elif event.is_action_pressed("confirm"):
