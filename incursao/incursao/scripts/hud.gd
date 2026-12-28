@@ -39,6 +39,7 @@ func _ready() -> void:
 	font = SystemFont.new()
 	font.font_names = PackedStringArray(["Bahnschrift", "DIN Alternate", "Roboto Condensed", "Arial"])
 	bold = font.duplicate()
+	bold.font_names = PackedStringArray(["Bahnschrift", "DIN Condensed", "DIN Alternate", "Roboto Condensed", "Arial"]) # a segunda é a do Mac
 	bold.font_weight = 700
 	bold.font_stretch = 75
 	Game.message.connect(func(text: String, secs: float) -> void:

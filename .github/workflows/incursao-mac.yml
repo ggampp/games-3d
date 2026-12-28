@@ -1,0 +1,72 @@
+name: Incursão no Mac
+# Abre o jogo em Macs do GitHub, com chip da Apple e com Intel, e guarda fotos e registros. Só quando alguém pede, ou no ramo do Mac.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/incursao-mac]
+permissions:
+  contents: read
+jobs:
+  abrir:
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: incursao/incursao
+    steps:
+      - uses: actions/checkout@v4
+      - name: Máquina
+        run: sw_vers; sysctl -n machdep.cpu.brand_string; system_profiler SPDisplaysDataType | head -20
+      - name: Godot 4.7
+        working-directory: ${{ runner.temp }}
+        run: |
+          B=https://github.com/godotengine/godot/releases/download/4.7-stable
+          curl -sLO $B/Godot_v4.7-stable_macos.universal.zip && curl -sLO $B/SHA512-SUMS.txt
+          grep 'Godot_v4.7-stable_macos.universal.zip$' SHA512-SUMS.txt | shasum -a 512 -c
+          unzip -q Godot_v4.7-stable_macos.universal.zip
+          echo "GODOT=$PWD/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
+      - name: Importar
+        run: |
+          python3 versao/para_mac.py .
+          mkdir -p shots fotos; touch shots/.gdignore fotos/.gdignore
+          "$GODOT" --headless --import > fotos/importar.log 2>&1 || true
+          grep -cE "SCRIPT ERROR|Parse Error" fotos/importar.log || true
+      - name: Regras do jogo, sem janela
+        run: |
+          "$GODOT" --headless --fixed-fps 60 res://tests/playtest.tscn -- jogo > fotos/regras.log 2>&1 || true
+          grep -E "FALHA|RESULTADO" fotos/regras.log
+      - name: Com janela
+        run: |
+          perl -e 'alarm 420; exec @ARGV' "$GODOT" --audio-driver Dummy res://tests/pausa.tscn -- telas > fotos/telas.log 2>&1 || echo "saiu com $?"
+          perl -e 'alarm 420; exec @ARGV' "$GODOT" --audio-driver Dummy res://tests/shots.tscn > fotos/cenas.log 2>&1 || echo "saiu com $?"
+          head -5 fotos/telas.log; grep -hE "FALHA|RESULTADO|ERROR|supported" fotos/telas.log fotos/cenas.log | sort | uniq -c | sort -rn | head -40
+          for f in shots/*.png; do sips -Z 1280 -s format jpeg "$f" --out "fotos/$(basename "$f" .png).jpg" > /dev/null || true; done; ls fotos
+      - name: O aplicativo de verdade
+        run: |
+          (cd "$RUNNER_TEMP" && curl -sLO https://github.com/godotengine/godot/releases/download/4.7-stable/Godot_v4.7-stable_export_templates.tpz && grep 'Godot_v4.7-stable_export_templates.tpz$' SHA512-SUMS.txt | shasum -a 512 -c)
+          M="$HOME/Library/Application Support/Godot/export_templates/4.7.stable"; mkdir -p "$M"
+          unzip -qj "$RUNNER_TEMP/Godot_v4.7-stable_export_templates.tpz" templates/macos.zip templates/version.txt -d "$M"
+          "$GODOT" --headless --export-release Mac "$RUNNER_TEMP/incursao.zip" > fotos/exportar.log 2>&1 || true
+          mkdir "$RUNNER_TEMP/app" && cd "$RUNNER_TEMP/app" && unzip -q ../incursao.zip && A=$(ls -d *.app) && codesign -dv --verbose=2 "$A" 2>&1 | head -12
+          open "$A" --args --audio-driver Dummy; F="$GITHUB_WORKSPACE/incursao/incursao/fotos"
+          sleep 90; screencapture -x "$F/app_1_capa.png" || true
+          osascript -e 'tell application "System Events" to key code 36' || true
+          sleep 20; screencapture -x "$F/app_2_base.png" || true
+          pgrep -lf "_temp/app/.*Contents/MacOS" && echo "continua aberto" || echo "FECHOU"
+          cat "$HOME/Library/Application Support/Godot/app_userdata/"*/logs/godot.log | head -40
+          cp "$HOME/Library/Application Support/Godot/app_userdata/"*/logs/godot.log "$F/app.log" || true
+      - name: Se fechou sozinho, por quê
+        if: always()
+        run: |
+          for f in "$HOME"/Library/Logs/DiagnosticReports/*.ips; do [ -f "$f" ] && cp "$f" fotos/ && head -c 9000 "$f"; done | grep -E '"(symbol|reason|type|signal|indicator|details|asi)"|abort|assert' | head -40 || true
+          perl -e 'alarm 60; exec @ARGV' "$GODOT" --audio-driver Dummy --rendering-method gl_compatibility --quit-after 200 > fotos/opengl.log 2>&1 || echo "OpenGL saiu com $?"; head -6 fotos/opengl.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.mac }}
+          path: incursao/incursao/fotos
+          retention-days: 7

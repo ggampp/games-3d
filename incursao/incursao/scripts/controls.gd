@@ -19,6 +19,8 @@ func _init() -> void:
 	for action: String in KEYS:
 		InputMap.add_action(action)
 		for key: Key in KEYS[action]:
+			if key == KEY_CTRL and OS.get_name() == "macOS": # lá, Control com clique vira botão direito
+				continue
 			var ev := InputEventKey.new()
 			ev.physical_keycode = key
 			InputMap.action_add_event(action, ev)
