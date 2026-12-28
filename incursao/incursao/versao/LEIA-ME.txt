@@ -1,4 +1,5 @@
 INCURSÃO, versão VERSAO (teste entre amigos)
+SOBRE
 
 COMO ABRIR
 1. Extraia o ZIP inteiro para uma pasta.

@@ -7,8 +7,10 @@ extends RefCounted
 const FOLDER := "res://temas/"
 const COMMON := "res://temas/comum/"
 const FIRST := "amazonia" ## o que abre quando ninguém escolheu
+const DEMO := "harpia" ## a única base da demonstração
 const WHOLE := ["trees"] ## dicionários que o tema troca por inteiro, em vez de completar
 
+static var demo := OS.has_feature("demo") ## só a base DEMO e as fases dela, liberadas pela ordem; vem da exportação "Demo"
 static var id := ""
 static var _all := []
 static var now := {} ## padrao.gd completado pelo tema
@@ -40,6 +42,8 @@ static func use(which: String) -> void:
 		return
 	id = which
 	now = join(sheet(COMMON + "padrao.gd", "PADRAO"), sheet(FOLDER + id + "/tema.gd", "TEMA"))
+	if demo:
+		now.bases = now.bases.filter(func(b: Dictionary) -> bool: return b.id == DEMO)
 	post = now.bases[0]
 	now.map = sheet(FOLDER + id + "/mapa.gd", "MAPA")
 	World.CLIMAS = join(sheet(COMMON + "climas.gd", "CLIMAS"), now.climas)
@@ -59,7 +63,9 @@ static func phases(which: String) -> Array:
 	var files := Array(ResourceLoader.list_directory(folder)).filter(func(f: String) -> bool: return f.ends_with(".gd"))
 	files.sort()
 	for f: String in files:
-		out.append(sheet(folder + f, "FASE"))
+		var m: Dictionary = sheet(folder + f, "FASE")
+		if not demo or m.get("base", "") == DEMO:
+			out.append(m)
 	return out
 
 

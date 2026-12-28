@@ -145,7 +145,7 @@ static func lacks(i: int) -> Dictionary:
 	if before:
 		out.before = before
 	var need: int = RANKS[clampi(m.level, 1, RANKS.size()) - 1][1]
-	if experience() < need:
+	if experience() < need and not Themes.demo: # uma base só não junta experiência para as fases difíceis
 		out.xp = need
 	return out
 

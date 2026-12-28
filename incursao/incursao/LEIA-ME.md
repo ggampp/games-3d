@@ -161,12 +161,14 @@ No título ou na pausa, a tecla T abre o campo de tiro, com munição à vontade
 
 O número da versão é `config/version`, em `project.godot`, e aparece no canto da tela inicial. Para montar o ZIP de Windows, no Git Bash:
 
-    versao/montar.sh <pasta de saída> [pasta dos modelos de exportação]
+    versao/montar.sh [--demo] <pasta de saída> [pasta dos modelos de exportação]
 
 - Precisa dos modelos de exportação do Godot 4.7 (`Godot_v4.7-stable_export_templates.tpz`, 1,28 GB, no GitHub do Godot). Só `version.txt` e os `windows_*_x86_64*.exe` são usados. O segundo argumento é uma pasta com `Godot/export_templates/4.7.stable` dentro
 - Sai um `Incursao.exe` só, com tudo dentro (514 MB; o ZIP tem 396 MB), mais `versao/LEIA-ME.txt` e `CREDITOS.txt`, escrito por `versao/creditos.gd` com as licenças do Godot
 - Testes, fotos, `models/fontes/` e `dados/fuzil.json` ficam de fora (`export_presets.cfg`), e `montar.sh` para se o arquivo da Rokoko entrar no programa. Arquivo lido sem `load()`, como os `.json`, precisa estar em `include_filter`
 - A montagem leva de um a vários minutos, conforme o disco. Se for cortada no meio, sobra um `Incursao.tmp`
+- Com `--demo` na frente, sai a demonstração: o preset "Demo" tem a marca `demo`, e `Themes.demo` deixa só a Base Harpia (`Themes.DEMO`) e as 7 fases dela, que abrem pela ordem, sem pedir experiência (uma base só não junta o bastante). As fases das outras bases nem entram no programa. Fase nova de outra base tem de ir para `exclude_filter` do preset; `montar.sh` para se faltar. O progresso fica na mesma pasta da versão completa e vale nas duas
+- Página de download com usuário e senha: `versao/site/`. `publicar.sh <zip>` monta a página, envia para a VPS, confere o arquivo e só então troca a versão no ar; `--previa` monta sem enviar. Endereço e servidor ficam em `versao/site/local.env`, e o acesso em `versao/site/acesso.local.txt`, os dois fora do Git
 - Para testar como um PC novo, sem tocar no próprio progresso, abra o programa com a variável `APPDATA` apontando para uma pasta vazia. O programa final ignora `--script`; para o robô jogar com o conteúdo dele, use o Godot com `--main-pack Incursao.exe`
 
 ## Testes

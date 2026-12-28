@@ -24,6 +24,7 @@ func _ready() -> void:
 		_theme(t, ids)
 	_choice()
 	_ladder()
+	_demo()
 	DirAccess.remove_absolute(Missions.file)
 	if only.size() > 1 and only[0] == "capa": # -- capa amazonia 3: fotografa a equipe na fase 3 para a tela de título
 		await _cover(only[1], int(only[2]) - 1 if only.size() > 2 else 0)
@@ -177,6 +178,32 @@ func _ladder() -> void:
 	Missions.done(0, 60.0)
 	check("numa dificuldade maior, rende a diferença", Missions.gain == 30)
 	Missions.hard = 1
+
+
+## A demonstração: uma base só, com as fases dela abertas em ordem até a última, em qualquer dificuldade.
+func _demo() -> void:
+	Themes.demo = true
+	Themes.id = ""
+	Themes.use(Themes.FIRST)
+	check("demonstração: só a base dela", Themes.now.bases.size() == 1 and Themes.post.id == Themes.DEMO and Missions.LIST.size() == Missions.of_base(Themes.DEMO).size() and Missions.LIST.size() == 7)
+	for hard in Missions.LEVELS.size():
+		Missions.hard = hard
+		Missions.best = {}
+		Missions.peak = {}
+		var n := 0
+		while n < Missions.LIST.size() and Missions.is_open(Missions.suggest(Themes.DEMO)) and not Missions.best.has(Missions.LIST[Missions.suggest(Themes.DEMO)].id):
+			var i := Missions.suggest(Themes.DEMO)
+			Missions.best[Missions.LIST[i].id] = 1.0
+			Missions.peak[Missions.LIST[i].id] = hard
+			n += 1
+		check("demonstração, %s: chega à última fase" % Missions.level().name, n == Missions.LIST.size())
+	Missions.best = {}
+	Missions.peak = {}
+	Missions.hard = 1
+	check("demonstração: começa por uma fase só", range(Missions.LIST.size()).filter(func(i: int) -> bool: return Missions.is_open(i)).size() == 1)
+	Themes.demo = OS.has_feature("demo")
+	Themes.id = ""
+	Themes.use(Themes.FIRST)
 
 
 ## Trocar de base (e de tema, quando há mais de um) guarda a escolha e não apaga os tempos.

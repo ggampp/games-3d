@@ -98,7 +98,7 @@ func _title() -> void:
 		_text(font, Vector2(81, y - 42), Themes.now.tagline, 23, BONE)
 		if Themes.all().size() > 1 or Themes.now.bases.size() > 1:
 			_theme_choice(Vector2(80, size.y - 44))
-		_text(font, Vector2(size.x - 280, size.y - 44), "Versão %s" % ProjectSettings.get_setting("application/config/version"), 18, BONE, HORIZONTAL_ALIGNMENT_RIGHT, 240)
+		_text(font, Vector2(size.x - 280, size.y - 44), ("Demonstração %s" if Themes.demo else "Versão %s") % ProjectSettings.get_setting("application/config/version"), 18, BONE, HORIZONTAL_ALIGNMENT_RIGHT, 240)
 	main.menu.draw(self)
 
 
@@ -633,7 +633,7 @@ func _map() -> void:
 	else:
 		draw_rect(b, AMBER)
 		draw_string(bold, b.position + Vector2(0, 41), "Partir", HORIZONTAL_ALIGNMENT_CENTER, b.size.x, 32, Color(0.08, 0.07, 0.03))
-	_text(font, Vector2(64, size.y - 30), "A D: missão     Q E: estado     W S: dificuldade     Enter: partir     Esc: voltar à base", 20, AMBER)
+	_text(font, Vector2(64, size.y - 30), "A D: missão     " + ("Q E: estado     " if Themes.now.bases.size() > 1 else "") + "W S: dificuldade     Enter: partir     Esc: voltar à base", 20, AMBER)
 
 
 var sheet_end := 0.0 ## até onde o texto da ficha desceu
