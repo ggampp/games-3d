@@ -1,18 +1,37 @@
 #!/usr/bin/env bash
 # Monta o ZIP do jogo para Windows, no Git Bash:  versao/montar.sh [--demo] <pasta de saída> [pasta dos modelos de exportação]
-# Com --demo, só a Base Harpia e as fases dela (Themes.DEMO).
+# Com --demo, só a Base Harpia e as fases dela (Themes.DEMO). Com --mac, a mesma demonstração para macOS (Intel e Apple),
+# assinada só localmente (sem conta da Apple): quem baixa precisa liberar o programa nos Ajustes, como diz LEIA-ME-MAC.txt.
 # A versão sai de config/version, em project.godot. Os modelos são os de Godot_v4.7-stable_export_templates.tpz; a pasta
 # dada tem de conter Godot/export_templates/4.7.stable. Sem ela, vale a instalação normal do Godot (%APPDATA%).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PRESET=Windows; NAME=Incursao; DEMO=
+MAC=
 [ "${1:-}" = --demo ] && { PRESET=Demo; NAME=Incursao-demo; DEMO=1; shift; }
+[ "${1:-}" = --mac ] && { MAC=1; shift; }
 [ $# -ge 1 ] || { echo "uso: versao/montar.sh [--demo] <pasta de saída> [pasta dos modelos]"; exit 2; }
 mkdir -p "$1"
 OUT=$(cygpath -m "$(cd "$1" && pwd)")
 [ $# -ge 2 ] && export APPDATA=$(cygpath -w "$(cd "$2" && pwd)")
 G=${GODOT:-$(ls "$LOCALAPPDATA"/Microsoft/WinGet/Packages/GodotEngine.GodotEngine_*/Godot_v4*_console.exe | tail -1)}
 V=$(sed -n 's/^config\/version="\(.*\)".*/\1/p' project.godot)
+if [ -n "$MAC" ]; then
+  # o Godot só exporta para chip da Apple com as texturas também importadas em ETC2 e ASTC: isso é feito em uma cópia, para não pesar o projeto de todo dia
+  [ -f versao/site/local.env ] || { echo "falta versao/site/local.env, com ENDERECO=nome.do.site"; exit 1; }
+  C="$OUT/mac-projeto"; Z="$OUT/$V/Incursao-demo-$V-mac.zip"; mkdir -p "$C" "$OUT/$V"
+  find "$C" -mindepth 1 -maxdepth 1 ! -name .godot -exec rm -rf {} +
+  { git ls-files -z .; git ls-files -z -o --exclude-standard .; } | grep -zvE '^(shots|models/fontes|tests)/' | tar --null -T - -c | tar -x -C "$C"
+  [ -d "$C/.godot" ] || cp -r .godot "$C/"
+  sed -i 's/^renderer\/rendering_method="mobile"/&\ntextures\/vram_compression\/import_etc2_astc=true/' "$C/project.godot"
+  echo "{\"url\": \"https://$(sed -n 's/^ENDERECO=//p' versao/site/local.env | tr -d '\r')\"}" > "$C/dados/servidor.json"
+  "$G" --headless --audio-driver Dummy --path "$C" --import > "$OUT/$V/importar-mac.log" 2>&1
+  rm -f "$Z"
+  "$G" --headless --audio-driver Dummy --path "$C" --export-release Mac "$Z" > "$OUT/$V/exportar-mac.log" 2>&1
+  "$G" --headless --audio-driver Dummy --path "$C" --script res://versao/creditos.gd -- "$OUT/$V/CREDITOS.txt" > /dev/null 2>&1
+  python versao/conferir_mac.py "$Z" "$V" "$OUT/$V/CREDITOS.txt"
+  exit
+fi
 D="$OUT/$V/$NAME"
 mkdir -p "$D"
 rm -f "$D/Incursao.exe"

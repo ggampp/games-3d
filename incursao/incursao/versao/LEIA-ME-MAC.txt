@@ -1,0 +1,36 @@
+INCURSÃO, versão VERSAO, demonstração para Mac (teste entre amigos)
+Esta demonstração tem a Base Harpia, no Amazonas, com 7 missões. Cada missão cumprida libera as seguintes.
+
+COMO ABRIR
+1. Abra o ZIP e arraste Incursão para a pasta Aplicativos.
+2. Dê dois cliques. O Mac vai dizer que não conseguiu verificar o programa. Clique em OK.
+3. Abra Ajustes do Sistema, Privacidade e Segurança. Role até o fim e clique em "Abrir Mesmo Assim",
+   ao lado do nome do jogo. O botão fica lá por cerca de uma hora depois do passo 2.
+4. Confirme com a sua senha do Mac. Das próximas vezes, ele abre direto.
+O aviso aparece porque o jogo não tem o registro pago da Apple.
+
+PRECISA DE
+macOS 11 ou mais novo em Mac com chip da Apple, ou 10.15 ou mais novo em Mac com Intel; 8 GB de memória;
+teclado e mouse. Com o trackpad é difícil mirar e atirar ao mesmo tempo.
+
+SEU CÓDIGO
+Na primeira vez, o jogo pede o código de instalação que a página de download gera. Sem ele também dá para jogar.
+Com o código, o jogo envia a quem o fez: versão do sistema, processador, memória, placa de vídeo, tela e idioma;
+quando abriu e fechou, missões, resultados, quadros por segundo e se fechou sozinho; e as mensagens que você
+escrever. Não vão nome do computador, arquivos nem senhas. Sem o código, nada é enviado.
+
+TECLAS PRINCIPAIS
+W A S D            andar               Shift       correr
+C                  agachar             Espaço      pular, passar por cima, escalar
+Botão esquerdo     atirar              Botão direito   mirar
+R                  recarregar          X           trocar de arma
+1 2 3              trocar de operador  Q           habilidade
+E (segurar)        interagir           F / G       ordens à equipe
+M                  mapa                Esc         pausa
+Os outros comandos estão em Esc, Comandos.
+
+SE FICAR LENTO
+Esc, Opções: Resolução interna em 77%, Gramado em Leve e Sombras em Baixas.
+
+PARA CONTAR ALGUMA COISA
+No jogo, aperte Esc e abra "Falar com o autor". Se o jogo não abrir, avise quem mandou o link e diga o modelo do Mac.

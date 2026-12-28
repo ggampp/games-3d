@@ -18,6 +18,7 @@ h1 { font-size: clamp(64px, 13vw, 148px); line-height: .9; font-weight: 700; fon
 .baixar { display: inline-block; background: var(--ambar); color: #17130a; font-weight: 700; font-size: 22px; padding: 15px 30px; text-decoration: none; }
 .baixar:hover { background: #ffc65a; }
 a:focus-visible { outline: 3px solid var(--osso); outline-offset: 3px; }
+.mac { background: var(--folha); color: var(--osso); } .mac:hover { background: #22352b; }
 .nota { color: var(--musgo); font-size: 16px; margin-top: 12px; }
 section { padding: 52px 0 8px; }
 h2 { font-size: 34px; line-height: 1.15; font-stretch: 80%; margin-bottom: 16px; }
@@ -40,7 +41,7 @@ footer { color: var(--musgo); font-size: 15px; padding: 56px 0 48px; } footer p 
   <h1>Incursão</h1>
   <p class="lema">Três operadores. A maior floresta do mundo.</p>
   <a class="baixar" href="#codigo">Pegar código e baixar</a>
-  <p class="nota">Demonstração, versão @VERSAO@, para Windows</p>
+  <p class="nota">Demonstração, versão @VERSAO@</p>
 </div></header>
 <main class="largo">
   <section id="codigo">
@@ -63,7 +64,7 @@ footer { color: var(--musgo); font-size: 15px; padding: 56px 0 48px; } footer p 
     <details>
       <summary>O que o jogo envia</summary>
       <ul>
-        <li><b>Do computador:</b> versão do Windows, processador, memória, placa de vídeo e driver, tamanho da tela e idioma.</li>
+        <li><b>Do computador:</b> versão do sistema, processador, memória, placa de vídeo e driver, tamanho da tela e idioma.</li>
         <li><b>Das partidas:</b> quando abriu e fechou, as missões jogadas, o resultado, os quadros por segundo e se o jogo fechou sozinho.</li>
         <li><b>Mensagens:</b> só o que você escrever, com a missão em que estava.</li>
       </ul>
@@ -72,8 +73,22 @@ footer { color: var(--musgo); font-size: 15px; padding: 56px 0 48px; } footer p 
   </section>
   <section id="baixar">
     <h2>2. Baixe o jogo</h2>
-    <a class="baixar" href="@ARQUIVO@" download>Baixar a demonstração</a>
-    <p class="nota">ZIP de @TAMANHO@ MB para Windows. Não precisa instalar.</p>
+    <a class="baixar" href="@ARQUIVO@" download>Baixar para Windows</a>
+    <p class="nota">ZIP de @TAMANHO@ MB. Não precisa instalar.</p>
+    <!--MAC-->
+    <p style="margin-top:22px"><a class="baixar mac" href="@ARQUIVO_MAC@" download>Baixar para Mac</a></p>
+    <p class="nota">ZIP de @TAMANHO_MAC@ MB, para chip da Apple ou Intel. Esta versão é experimental: ainda não foi testada em muitos Macs.</p>
+    <details>
+      <summary>Como abrir no Mac</summary>
+      <ol>
+        <li>Abra o ZIP e arraste Incursão para a pasta Aplicativos.</li>
+        <li>Dê dois cliques. O Mac avisa que não conseguiu verificar o programa. Clique em OK.</li>
+        <li>Em Ajustes do Sistema, Privacidade e Segurança, role até o fim e clique em “Abrir Mesmo Assim”. O botão fica lá por cerca de uma hora.</li>
+        <li>Confirme com a senha do Mac. Das próximas vezes, ele abre direto.</li>
+      </ol>
+      <p>O aviso aparece porque o jogo não tem o registro pago da Apple. Use um mouse: com o trackpad é difícil mirar e atirar ao mesmo tempo.</p>
+    </details>
+    <!--/MAC-->
   </section>
   <section>
     <h2>A missão é sua</h2>
@@ -90,7 +105,7 @@ footer { color: var(--musgo); font-size: 15px; padding: 56px 0 48px; } footer p 
   </section>
   <div class="colunas">
     <section>
-      <h2>Como abrir</h2>
+      <h2>Como abrir no Windows</h2>
       <ol>
         <li>Baixe o ZIP e extraia tudo para uma pasta.</li>
         <li>Abra <b>Incursao.exe</b>.</li>
@@ -101,7 +116,7 @@ footer { color: var(--musgo); font-size: 15px; padding: 56px 0 48px; } footer p 
     <section>
       <h2>O que precisa</h2>
       <ul>
-        <li>Windows 10 ou 11, de 64 bits</li>
+        <li>Windows 10 ou 11, de 64 bits<!--MAC-->; ou macOS 11 em Mac com chip da Apple, 10.15 com Intel<!--/MAC--></li>
         <li>8 GB de memória</li>
         <li>Placa de vídeo com Vulkan</li>
         <li>Teclado e mouse</li>
@@ -134,7 +149,7 @@ footer { color: var(--musgo); font-size: 15px; padding: 56px 0 48px; } footer p 
 </main>
 <footer><div class="largo">
   <p>Feito no Godot. Imagens, modelos 3D, sons e parte do código foram feitos com ajuda de inteligência artificial. Os créditos estão em CREDITOS.txt, dentro do ZIP.</p>
-  <p>Para conferir o arquivo, SHA-256: <code>@SHA@</code></p>
+  <p>Para conferir o arquivo, SHA-256: <code>@SHA@</code><!--MAC--> (Windows), <code>@SHA_MAC@</code> (Mac)<!--/MAC--></p>
 </div></footer>
 <script>
 const $ = (id) => document.getElementById(id);

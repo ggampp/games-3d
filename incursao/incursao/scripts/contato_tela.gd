@@ -145,7 +145,7 @@ func _build_code() -> void:
 	gap.custom_minimum_size = Vector2(0, 14)
 	_body.add_child(gap)
 	_body.add_child(_label("O que o jogo envia com o código", 28, Hud.AMBER, true))
-	for t: String in ["Do computador: versão do Windows, processador, memória, placa de vídeo e driver, tela e idioma.",
+	for t: String in ["Do computador: versão do sistema, processador, memória, placa de vídeo e driver, tela e idioma.",
 		"Das partidas: quando abriu e fechou, missões, resultados, quadros por segundo e se o jogo fechou sozinho.",
 		"As mensagens que você escrever, com o lugar em que estava no jogo.",
 		"Não vão nome do computador, arquivos nem senhas. Sem código, nada é enviado, e o jogo é o mesmo."]:
