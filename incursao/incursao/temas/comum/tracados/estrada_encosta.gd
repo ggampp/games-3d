@@ -6,6 +6,7 @@ const TRACADO := {
 	"base": "encosta",
 	"area": Rect2(-100, -110, 200, 1060),
 	"start": Vector2(-30, 900),
+	"far": {"extraction": Vector2(8.4, 470.8), "trail": [Vector2(-2, 460), Vector2(8.4, 470.8)]},
 	"swell": 12.0, "rough": 1.6,
 	"rides": ["quadri", "moto", "jipe_militar"], # o que o grupo de apoio deixou para a equipe na clareira da chegada
 	"parked": [["moto_velha", -0.6, -67.2, -1.10], ["moto_carga", 2.4, -68.6, -1.10]], # veículos do inimigo: modelo, x, z, rumo

@@ -1,7 +1,7 @@
 extends RefCounted
 
 const FASE := {
-	"id": "furo_ro", "base": "mutum", "mata": "varzea", "name": "O Furo", "place": "Furo do Madeira, Rondônia", "at": Vector2(-64.65, -9.45),
+	"id": "furo_ro", "after": "jamari", "escape": true, "base": "mutum", "mata": "varzea", "name": "O Furo", "place": "Furo do Madeira, Rondônia", "at": Vector2(-64.65, -9.45),
 	"tents": ["toldo", "barraca_pau", "barraca_remendada", "toldo"],
 	"gear": [["caixa_metal", -13.5, 13.0, 0.3], ["mesa_radio", 15.8, -4.4, 1.2], ["cama_rede", -17.6, -0.6, 1.5], ["corda_rolo", -14.0, 12.6, 0.8]],
 	"goal": "dados", "convoy": [], "clima": "tempestade", "when": "Inverno, noite de temporal", "level": 3, "foes": 21, "seed": 3259,

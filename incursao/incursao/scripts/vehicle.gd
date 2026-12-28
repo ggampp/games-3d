@@ -258,6 +258,8 @@ func offer(who: Soldier) -> Dictionary:
 ## Guarda o lugar e manda a pessoa subir; `quick` já a põe sentada.
 func mount(who: Soldier, i: int, quick := false) -> void:
 	seats[i] = who
+	if who is Operative: # agora é da equipe: não some quando fica para trás
+		Game.world._lent.erase(self)
 	if quick:
 		who.board(self, i, true)
 	else:
@@ -688,7 +690,7 @@ func _springs(at: Vector3, snap: bool, delta: float) -> void:
 	for w in _wheels:
 		var p: Vector3 = at + turned * (w.at as Vector3)
 		var e := height(p) - (at.y - (w.at as Vector3).z * tan(_pitch))
-		var felt := clampf(e, -0.32, 0.32)
+		var felt := clampf(e, -0.40, 0.40)
 		if Relief.grid and absf(speed) > 0.3: # torrões e raízes miúdas, que se sentem e não se veem
 			felt += 0.016 * Road.grit(p.x, p.z) * clampf(absf(speed) / 4.0, 0.0, 1.0)
 		shake += absf(felt - float(w.get("felt", felt))) / delta / _wheels.size()
@@ -732,8 +734,8 @@ func _springs(at: Vector3, snap: bool, delta: float) -> void:
 		_backs[i].visible = seats[i] == null or seats[i].mount != self or float(Rig.PACK.get(seats[i].rig.kind, 0.0)) <= 0.15
 	frame.position.y = _sag.x
 	frame.rotation = Vector3(_sag.y, 0, _roll + _rest + _sag.z)
-	var up := 0.15 if car else 0.09
-	var down := 0.22 if car else 0.12
+	var up := 0.19 if car else 0.09
+	var down := 0.29 if car else 0.12
 	for w in _wheels:
 		var o: Vector3 = w.at
 		var arch := _sag.x - o.z * _sag.y + o.x * _sag.z # onde a carroceria está em cima dela
@@ -817,18 +819,21 @@ func _arrive(delta: float) -> Vector3:
 		_leg += 1
 	if _leg >= _route.size():
 		_halt = true
+	# a equipe foge de motor, no mesmo rumo: cola nela em vez de parar assim que a avista
+	var prey := Game.player.mount as Vehicle
+	var hot := prey != null and absf(prey.speed) > 3.0 and prey.velocity.dot(forward()) > 0.0 and (prey.global_position - global_position).dot(forward()) > 0.0
 	for o in Game.squad:
-		if o.active() and Game.flat_dist(o.global_position, global_position) < 15.0:
+		if o.active() and Game.flat_dist(o.global_position, global_position) < (8.0 if hot else 15.0):
 			_halt = true
 	for s in seats:
-		if s and (s as Enemy).target and Game.flat_dist((s as Enemy).target.global_position, global_position) < 32.0:
+		if not hot and s and (s as Enemy).target and Game.flat_dist((s as Enemy).target.global_position, global_position) < 32.0:
 			_halt = true
 	var room := INF
 	if _ahead and is_instance_valid(_ahead):
 		room = Game.flat_dist(_ahead.global_position, global_position)
 		if _ahead._halt and room < 6.5:
 			_halt = true
-	var want: float = 0.0 if _halt else float(spec.top) * 0.78
+	var want: float = 0.0 if _halt else float(spec.top) * (0.96 if hot else 0.78)
 	var off := 0.0
 	if not _halt:
 		var to := _route[_leg] - global_position

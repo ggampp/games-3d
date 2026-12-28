@@ -1,7 +1,7 @@
 extends RefCounted
 
 const FASE := {
-	"id": "praia_purus", "base": "envira", "mata": "praia", "name": "A Praia do Purus", "place": "Rio Purus, Acre", "at": Vector2(-69.60, -9.10), "tag": -1,
+	"id": "praia_purus", "after": "caipora", "base": "envira", "mata": "praia", "name": "A Praia do Purus", "place": "Rio Purus, Acre", "at": Vector2(-69.60, -9.10), "tag": -1,
 	"tents": ["toldo", "barraca_remendada", "toldo", "barraca_pau"],
 	"gear": [["carga", -13.5, 13.0, 0.3], ["botijao", 15.8, -4.4, 1.2], ["cama_rede", -17.6, -0.6, 1.5], ["corda_rolo", -14.0, 12.6, 0.8]],
 	"goal": "refem", "convoy": [], "clima": "noite", "when": "Verão, noite de lua", "level": 3, "foes": 21, "seed": 2749,

@@ -287,6 +287,10 @@ func _search(delta: float) -> void:
 		state = State.PATROL
 		detect = 0.0
 		return
+	if hunter and Game.flat_dist(Game.player.global_position, global_position) > 28.0: # segue o rastro, correndo
+		alert(Game.player.global_position)
+		_lost_t = 3.1
+		return
 	if hunter and _search_t > 6.0:
 		_search_t = 0.0
 		_start_investigate(Game.player.global_position)
@@ -322,6 +326,9 @@ func _combat(delta: float) -> void:
 	if target == null:
 		_lost_t += delta
 		if _lost_t > 3.0:
+			if hunter and Game.flat_dist(last_known, global_position) < 5.0 and Game.flat_dist(Game.player.global_position, global_position) > 20.0:
+				last_known = Game.player.global_position
+				_lost_t = 3.1
 			goal = last_known
 			if Game.flat_dist(goal, global_position) < 2.0 or _lost_t > 14.0:
 				state = State.SEARCH

@@ -1,7 +1,7 @@
 extends RefCounted
 
 const FASE := {
-	"id": "araguari", "base": "ararajuba", "mata": "escudo", "name": "Barranco do Araguari", "place": "Rio Araguari, Amapá", "at": Vector2(-51.95, 0.70), "tag": -1,
+	"id": "araguari", "after": "moita", "escape": true, "base": "ararajuba", "mata": "escudo", "name": "Barranco do Araguari", "place": "Rio Araguari, Amapá", "at": Vector2(-51.95, 0.70), "tag": -1,
 	"tents": ["toldo", "barraca_remendada", "barraca_pau", "toldo"],
 	"gear": [["barril", -13.5, 13.0, 0.3], ["botijao", 15.8, -4.4, 1.2], ["cama_velha", -17.6, -0.6, 1.5], ["corda_rolo", -14.0, 12.6, 0.8]],
 	"goal": "combustivel", "convoy": [], "clima": "chuva", "when": "Tempo de chuva", "level": 3, "foes": 21, "seed": 4759,

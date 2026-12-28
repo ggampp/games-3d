@@ -8,7 +8,7 @@ const NEED := ["name", "tagline", "bases", "trees", "camp_trees", "trail_tree"]
 const BASE_NEED := ["id", "name", "state", "region", "at", "clima", "mata", "captain", "medic"]
 const MAP_NEED := ["west", "north", "scale", "grid", "rivers", "coast", "border", "country", "sea", "states", "towns", "lands", "foreign"]
 const PHASE_NEED := ["id", "name", "place", "at", "goal", "clima", "when", "level", "foes", "seed", "task", "brief"]
-const PHASE_MAY := ["tents", "tag", "gear", "rides", "lay", "mix", "posts", "waves", "say", "hostage", "boss", "tracado", "acampamento", "convoy", "base", "mata", "water", "treads"]
+const PHASE_MAY := ["tents", "tag", "gear", "rides", "lay", "mix", "posts", "waves", "say", "hostage", "boss", "tracado", "acampamento", "convoy", "base", "mata", "water", "treads", "after", "escape"]
 const PLOT_NEED := ["start", "camp", "extraction", "bridge", "rope", "camp_id", "turn", "trails", "parked", "cargoes", "ammo", "sandbags", "routes", "extra", "thin", "elite", "defense", "hiding", "backup", "gates"]
 
 var fails := 0
@@ -23,6 +23,7 @@ func _ready() -> void:
 	for t: String in Themes.all():
 		_theme(t, ids)
 	_choice()
+	_ladder()
 	DirAccess.remove_absolute(Missions.file)
 	if only.size() > 1 and only[0] == "capa": # -- capa amazonia 3: fotografa a equipe na fase 3 para a tela de título
 		await _cover(only[1], int(only[2]) - 1 if only.size() > 2 else 0)
@@ -96,6 +97,10 @@ func _theme(t: String, ids: Dictionary) -> void:
 			bad.append("mata ou água que não existe")
 		if not World.CLIMAS.has(m.clima):
 			bad.append("clima " + m.clima)
+		for k: String in Missions.after(m):
+			var before := Missions.LIST.filter(func(x: Dictionary) -> bool: return x.id == k)
+			if before.is_empty() or int(before[0].level) > int(m.level):
+				bad.append("requisito que não existe ou é mais difícil: " + k)
 		if ("escavadeira" in Missions.goals(m)) != (m.get("treads", []).size() > 2):
 			bad.append("marca da esteira sem escavadeira, ou o contrário")
 		for g: String in Missions.goals(m):
@@ -120,11 +125,58 @@ func _theme(t: String, ids: Dictionary) -> void:
 				bad.append("mix com árvore fora do tema: " + k)
 		World.plan(m)
 		bad += PLOT_NEED.filter(func(k: String) -> bool: return not World.plot.has(k)).map(func(k: String) -> String: return "traçado sem " + k)
+		if m.get("escape", false) != (Game.flat_dist(World.CAMP, World.EXTRACTION) > 110.0):
+			bad.append("extração a %d m do acampamento" % Game.flat_dist(World.CAMP, World.EXTRACTION))
 		if World.PARKED and World.ROADS.is_empty(): # perto do alvo, veículo pronto não faz sentido
 			bad.append("veículo parado em mapa sem estrada")
 		if World.plot.routes.size() + World.site.guards.size() + World.plot.extra.size() < Missions.MAX_FOES:
 			bad.append("traçado com menos de %d rondas" % Missions.MAX_FOES)
 		check("fase " + who, bad)
+
+
+## Joga a campanha no papel: em qualquer dificuldade, sempre há fase aberta, até a última; e as difíceis demoram.
+func _ladder() -> void:
+	for t: String in Themes.all():
+		Themes.use(t)
+		for hard in Missions.LEVELS.size():
+			Missions.hard = hard
+			Missions.best = {}
+			Missions.peak = {}
+			var order := []
+			var first := [0, 0, 0, 0, 0]
+			while true:
+				var open := range(Missions.LIST.size()).filter(func(i: int) -> bool: return Missions.is_open(i) and not Missions.best.has(Missions.LIST[i].id))
+				if open.is_empty():
+					break
+				if order.is_empty():
+					check("%s, %s: no começo só há fases de perigo 1" % [t, Missions.level().name], open.size() <= 3 and open.all(func(i: int) -> bool: return int(Missions.LIST[i].level) == 1))
+				var i: int = open[0]
+				for k: int in open: # a mais fácil primeiro: o pior caso para juntar experiência
+					if int(Missions.LIST[k].level) < int(Missions.LIST[i].level):
+						i = k
+				order.append(i)
+				var lv := int(Missions.LIST[i].level)
+				if first[lv] == 0:
+					first[lv] = order.size()
+				Missions.best[Missions.LIST[i].id] = 1.0
+				Missions.peak[Missions.LIST[i].id] = hard
+			check("%s, %s: a campanha chega ao fim" % [t, Missions.level().name], range(Missions.LIST.size()).filter(func(i: int) -> bool: return i not in order).map(func(i: int) -> String: return Missions.LIST[i].id + ": " + Missions.why(i)))
+			print("      a primeira de cada perigo: %s de %d; no fim, %d de experiência" % [first.slice(1), order.size(), Missions.experience()])
+	Themes.use(Themes.FIRST)
+	Missions.hard = 1
+	Missions.best = {}
+	Missions.peak = {}
+	Missions.save()
+	var last := range(Missions.LIST.size()).filter(func(i: int) -> bool: return int(Missions.LIST[i].level) == 4)[0] as int
+	check("fase difícil bloqueada, com o motivo", not Missions.is_open(last) and "experiência" in Missions.why(last) and "antes" in Missions.why(last))
+	Missions.done(0, 50.0)
+	check("cumprir a primeira rende experiência e abre outras", Missions.gain == 100 and Missions.opened.size() >= 2)
+	Missions.done(0, 60.0)
+	check("repetir na mesma dificuldade não rende de novo", Missions.gain == 0)
+	Missions.hard = 2
+	Missions.done(0, 60.0)
+	check("numa dificuldade maior, rende a diferença", Missions.gain == 30)
+	Missions.hard = 1
 
 
 ## Trocar de base (e de tema, quando há mais de um) guarda a escolha e não apaga os tempos.

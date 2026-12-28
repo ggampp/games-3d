@@ -12,6 +12,7 @@ const TRACADO := {
 		[Vector2(28, 56), Vector2(42, 42), Vector2(42, 28), Vector2(40, 14), Vector2(40, 4), Vector2(36, -12), Vector2(18, -30), Vector2(0, -48), Vector2(-14, -56)],
 		[Vector2(-16, -64), Vector2(4, -74), Vector2(26, -78), Vector2(44, -76)],
 	],
+	"far": {"extraction": Vector2(-44, 76), "trail": [Vector2(-12, 28), Vector2(-26, 42), Vector2(-40, 56), Vector2(-44, 76)]},
 	"rides": [], "parked": [],
 	"cargoes": [Vector2(36.5, 53.5), Vector2(31.5, -22.5), Vector2(-18.5, -73.5)],
 	"ammo": [Vector2(30.5, 88)],

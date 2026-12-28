@@ -73,7 +73,15 @@ func _check() -> void:
 		check("a chegada fica a mais de 700 m do rastro", Game.flat_dist(World.START, Vector3(road[-1].x, 0, road[-1].y)) > 700.0)
 		_from = Vector3(road[-1].x, 0, road[-1].y)
 	check("caminho até o acampamento", length(_from, World.DATA_POS) < 300.0, length(_from, World.DATA_POS))
-	check("caminho até a extração", length(World.DATA_POS, World.EXTRACTION) < 140.0, length(World.DATA_POS, World.EXTRACTION))
+	var out := length(World.DATA_POS, World.EXTRACTION)
+	if World.mission.get("escape", false) and World.ROADS: # longe demais para uma busca só: até a estrada, por ela (já conferida acima) e dela à clareira
+		var near := Vector3(World.PATHS[2][0].x, 0, World.PATHS[2][0].y)
+		out = length(World.DATA_POS, _from) + Game.flat_dist(_from, near) + length(near, World.EXTRACTION)
+	if World.mission.get("escape", false):
+		check("a extração é longe, e dá para chegar a ela", out > 140.0 and out < (900.0 if World.ROADS else 260.0), out)
+		check("a clareira é plana", range(12).all(func(i: int) -> bool: return absf(Relief.at(World.EXTRACTION.x + 8.0 * cos(i * TAU / 12.0), World.EXTRACTION.z + 8.0 * sin(i * TAU / 12.0)) - World.EXTRACTION.y) < 0.25), range(12).map(func(i: int) -> float: return snappedf(Relief.at(World.EXTRACTION.x + 8.0 * cos(i * TAU / 12.0), World.EXTRACTION.z + 8.0 * sin(i * TAU / 12.0)) - World.EXTRACTION.y, 0.01)))
+	else:
+		check("caminho até a extração", out < 140.0, out)
 	check("os inimigos previstos, em lugar onde se anda", Game.enemies.size() == mini(Missions.foes(World.mission), 14 if Game.goal() == "defesa" else 99) and Game.enemies.all(func(e: Enemy) -> bool: return e.route.all(func(p: Vector3) -> bool: return Game.flat_dist(Game.on_nav(p), p) < 2.5)), [Game.enemies.size(), Game.enemies.filter(func(e: Enemy) -> bool: return not e.route.all(func(p: Vector3) -> bool: return Game.flat_dist(Game.on_nav(p), p) < 2.5)).map(func(e: Enemy) -> Array: return e.route)])
 	check("a ponte leva de um lado a outro", length(Vector3(World.BRIDGE_X, 0, 18), Vector3(World.BRIDGE_X, 0, 2)) < 18.0, length(Vector3(World.BRIDGE_X, 0, 18), Vector3(World.BRIDGE_X, 0, 2)))
 	var tight := Game.vehicles.filter(func(v: Vehicle) -> bool:

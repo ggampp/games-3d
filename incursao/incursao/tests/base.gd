@@ -3,6 +3,7 @@ extends Node
 ## godot --path . res://tests/base.tscn
 
 func _ready() -> void:
+	Missions.free = true # aqui se entra em qualquer fase
 	Missions.file = "user://progresso_teste.cfg"
 	Arsenal.file = "user://arsenal_teste.cfg"
 	var script: GDScript = load("res://scripts/main.gd")

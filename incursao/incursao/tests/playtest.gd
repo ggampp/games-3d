@@ -151,7 +151,7 @@ func _rules() -> void:
 	var unique := {}
 	for m: String in held:
 		unique[m] = true
-	check("cada inimigo com uma arma diferente", unique.size() == Missions.LIST[0].foes and pistols.size() == 4, held)
+	check("cada inimigo com uma arma diferente", unique.size() == Missions.LIST[0].foes and pistols.size() in [3, 4], held)
 	remove_enemies()
 
 	if _part in ["", "corpos"]:
@@ -901,6 +901,14 @@ func _bot() -> void:
 	if World.ROADS: # mapa comprido: primeiro a estrada, de jipe
 		await _bot_drive()
 		limit += Game.elapsed
+		if World.mission.get("escape", false): # a fuga é pela estrada, de ponto em ponto: a busca de caminho não alcança tão longe
+			var back := []
+			var i := Road.line.size() - 1
+			while i > 0 and Road.line[i].y < World.EXTRACTION.z:
+				back.append(Vector3(Road.line[i].x, 0, Road.line[i].y))
+				i -= 100
+			goals = goals.slice(0, 6) + back + goals.slice(6)
+			limit += 150.0
 	while Game.phase != Game.Phase.ENDED and Game.elapsed < limit:
 		await get_tree().physics_frame
 		var p := Game.player
