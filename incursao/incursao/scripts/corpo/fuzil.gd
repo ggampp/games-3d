@@ -2,7 +2,7 @@ extends RefCounted
 # Camada superior independente da fase de passada. Não espelhar a empunhadura.
 const DATA := "res://dados/fuzil.json"
 static var tracks := {}
-var clock := 0
+var clock := randi() % 4096 ## cada um começa em um ponto da tomada
 var speed := 0.0
 var take := "Heavy"
 static var middle := {} ## postura média do tronco em cada tomada

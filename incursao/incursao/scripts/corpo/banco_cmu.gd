@@ -42,6 +42,15 @@ static func bake(height: float) -> Array:
 ## Conjunto de clipes que cada postura pode usar na busca.
 const SETS := {"Passo":"passo","Vau":"agua","Tiro":"mira","Pular":"pulo","Mira":"mira","Agachado":"baixa","Mira baixa":"baixa_mira","Ajoelhar":"joelho","Ajoelhado":"joelho","Levantar":"levantar"}
 
+## Postura média de uma tomada curta demais para se repetir: o movimento de quem espera vem de parado.gd.
+static func mean(rows: Array) -> Array:
+	var out := []
+	for i in rows[0].size():
+		var sum := 0.0
+		for row: Array in rows: sum += row[i]
+		out.append(sum/rows.size())
+	return out
+
 static func body(row: Array, mirror: bool, height: float, drop: float, stretch := 1.0) -> Dictionary:
 	var sign_x := -1.0 if mirror else 1.0
 	var feet := []
@@ -68,6 +77,7 @@ static func track(data: Dictionary, take: String, label: String, initial: float,
 		roots.append([m.position,m.yaw,m.velocity.rotated(UP,-m.yaw)])
 	var frames := []
 	var cyclic: bool = data[take].loop
+	var rest := mean(rows) if label=="Repouso" else []
 	for n in 159:
 		var root: Array = roots[n]
 		var path := PackedVector3Array()
@@ -78,7 +88,7 @@ static func track(data: Dictionary, take: String, label: String, initial: float,
 		# Alinha a região de mudança da tomada ao comando no quadro 40.
 		var lead := 17 if label == "Arrancada" else (9 if label=="Frenagem" else 23)
 		var sample := n%rows.size() if cyclic else clampi(n-40+lead,0,rows.size()-1)
-		var row: Array = rows[sample]
+		var row: Array = rest if label=="Repouso" else rows[sample]
 		var f := body(row,mirror,height,0.024 if label=="Repouso" else 0.074,1.14 if take=="09_01" else 1.0)
 		if cyclic and label!="Repouso": # giro medido no mundo, e não em relação à própria bacia
 			f.twist += row[24]*(-1.0 if mirror else 1.0)
@@ -133,8 +143,9 @@ static func still(data: Dictionary, take: String, label: String, height: float, 
 	var path := PackedVector3Array()
 	for i in 3: path.append_array([Vector3.ZERO,F])
 	var frames := []
+	var rest := mean(rows)
 	for n in (159 if cyclic else rows.size()):
-		var row: Array = rows[n%rows.size()]
+		var row: Array = rest if cyclic else rows[n]
 		var f := body(row,false,height,0.024)
 		f.hip.y = row[1]*0.93-0.024
 		f.rot = Vector3(clampf((row[2]+0.14)*0.6,-0.32,0.0),row[3]*0.35,row[4]*0.35)

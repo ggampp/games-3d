@@ -125,6 +125,11 @@ func _physics_process(delta: float) -> void:
 	_animate(delta)
 
 
+## Na base ninguém anda de arma na mão; ela sai do peito quando a missão é chamada.
+func _at_ease() -> bool:
+	return Game.phase == Game.Phase.BASE and not Game.boarding
+
+
 ## Depois de atirar, a arma fica um instante em guarda, com as duas mãos, antes de voltar para uma só.
 func _hands_on() -> bool:
 	return reload_left > 0.0 or (_shot_ago < 2.6 and velocity.length() < 4.2)

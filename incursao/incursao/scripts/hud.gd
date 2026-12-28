@@ -74,16 +74,7 @@ func _draw() -> void:
 		0: _title()
 		1: _play()
 		2:
-			draw_rect(Rect2(Vector2.ZERO, size), Color(SHADE, 0.8))
-			_text(bold, Vector2(120, 190), "Pausa", 84, BONE)
-			_help(Vector2(120, 270))
-			if Game.phase == Game.Phase.RANGE:
-				_text(font, Vector2(120, size.y - 90), "Enter: continuar      B: arsenal      R: recomeçar o campo      T: voltar à base      F10: sair", 24, AMBER)
-			elif Game.phase == Game.Phase.BASE:
-				_text(font, Vector2(120, size.y - 90), "Enter: continuar      B: arsenal      T: campo de tiro      F10: sair", 24, AMBER)
-				_theme_choice(Vector2(120, size.y - 136))
-			else:
-				_text(font, Vector2(120, size.y - 90), "Enter: continuar      B: arsenal      R: reiniciar a missão      T: abandonar e voltar à base      F10: sair", 24, AMBER)
+			main.menu.draw(self)
 		3: _end()
 		4: _arsenal()
 		5: _map()
@@ -128,13 +119,6 @@ func _theme_choice(at: Vector2) -> void:
 		var label: String = Themes.title_of(t)
 		_text(bold, at, label, 23, AMBER if t == Themes.id else Color(BONE, 0.45))
 		at.x += bold.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x + 26
-
-
-func _help(at: Vector2) -> void:
-	for i in HELP.size():
-		var p := at + Vector2(0, i * 40)
-		_text(bold, p, HELP[i][0], 26, AMBER)
-		_text(font, p + Vector2(150, 0), HELP[i][1], 24, BONE)
 
 
 func _end() -> void:

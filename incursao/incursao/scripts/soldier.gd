@@ -530,6 +530,7 @@ func _animate(delta: float) -> void:
 		var river := global_position.z > World.BANK_N and global_position.z < World.BANK_S
 		_spot.global_basis = Basis.IDENTITY if river else Relief.lean(global_position)
 	_spot.visible = wade < 0.1 and mount == null
+	rig.sling = active() and _at_ease()
 	rig.on_guard = active() and (_hands_on() or wade > 0.4)
 	rig.raised = smoothstep(0.35, 0.8, wade) # na água funda, a arma vai erguida para não molhar
 	rig.reload_u = 1.0 - reload_left / float(weapon.reload) if active() and reload_left > 0.0 else -1.0
@@ -589,6 +590,11 @@ func _jolt(amount: float, from: Vector3, blast := false) -> void:
 	rig.hit_t = 1.0
 	if pace:
 		pace.shove(d, clampf(amount / 25.0, 0.6, 1.6))
+
+
+## À vontade: a arma longa pende da bandoleira.
+func _at_ease() -> bool:
+	return false
 
 
 ## Precisa das duas mãos na arma mesmo sem mirar?

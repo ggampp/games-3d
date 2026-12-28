@@ -22,6 +22,11 @@ Protótipo em terceira pessoa para um jogador, feito no Godot 4.7. Para jogar, a
 | X ou roda do mouse | Trocar entre arma principal e secundária |
 | R / Esc | Recarregar / pausar |
 
+A pausa (`scripts/pause_menu.gd`) é uma lista com subtelas: trocar de base, salvar, carregar, nova campanha, opções e comandos. Setas ou W S escolhem, Enter ou clique entra, A D muda o valor, Esc volta. O que perde alguma coisa pergunta antes, com Cancelar já aceso.
+
+- Salvar e carregar (`scripts/campaign.gd`): o jogo guarda sozinho cada missão cumprida em `progresso.cfg` e as armas em `arsenal.cfg`. Uma das três vagas (`campanha_1.cfg` a `campanha_3.cfg`) é uma cópia dos dois. Antes de carregar ou de começar outra campanha, a atual vai para `campanha_automatica.cfg`. Missão em andamento não é guardada
+- Opções (`scripts/options.gd`): tela, resolução interna, limite de quadros, sombras, bordas, gramado, volumes e mouse, em `opcoes.cfg`, fora da campanha. Para acrescentar uma, inclua a linha em `ROWS` e o efeito em `apply()`
+
 ## Onde mexer
 
 - `scripts/operative.gd`: atributos, armas e habilidades da equipe (tabela `DATA`)
@@ -49,7 +54,18 @@ Protótipo em terceira pessoa para um jogador, feito no Godot 4.7. Para jogar, a
 
 ## Visual
 
-O jogo é só para PC, mas usa o renderizador `mobile` do Godot de propósito: na Intel UHD 770, o `forward_plus` leva o dobro do tempo por quadro (32 ms contra 16 em 1080p) antes de ligar qualquer efeito.
+O jogo é só para PC, mas usa o renderizador `mobile` do Godot de propósito. Medido em 2026-12-28 na Intel UHD 770, em 1920 x 1080, com `res://tests/placa.tscn` (mediana de três rodadas, depois de aquecer), quadro inteiro na base e no acampamento:
+
+| | Base | Acampamento |
+|---|---|---|
+| `mobile`, o do jogo | 18,6 ms, 53 FPS | 19,1 ms, 52 FPS |
+| `mobile`, resolução interna de 77% | 14,3 ms, 69 FPS | 15,1 ms, 66 FPS |
+| `forward_plus` sem nenhum efeito | 27,6 ms, 36 FPS | 26,8 ms, 37 FPS |
+| com sombra de contato e névoa com volume, no mínimo | 35,7 ms, 28 FPS | 33,6 ms, 29 FPS |
+| o mesmo, resolução interna de 59% | 21,1 ms, 47 FPS | 22,6 ms, 44 FPS |
+| com luz indireta (SDFGI) | 49,6 ms, 20 FPS | 50,7 ms, 19 FPS |
+
+Além do custo, a névoa com volume se soma à nossa, que está nos shaders da mata, e lava tendas, caixas e veículos: usá-la pediria refazer a luz dos nove climas. Só vale rever com placa de vídeo dedicada.
 
 - `art/mata/`: fotos de chão, casca e folhas geradas no Muse; `models/fontes/mata/texturas.py` tira a emenda, cria o relevo (`*_n.png`) e recorta as folhas do fundo magenta
 - Luz, céu, névoa e cor: `_light()` em `scripts/terrain.gd`, com os valores de `temas/comum/climas.gd`. Nuvens e montanhas do horizonte (chave `ridge` do tema): `shaders/ceu.gdshader`. A névoa da mata é a de `mata_nevoa`, em `shaders/ambiente.gdshaderinc`; a do Godot fica só para os objetos comuns. Na chuva, os shaders da mata são compilados com `CHUVA`. Fotos e tempo da placa por clima: `tests/clima.tscn`. Luz ambiente da mata: `shaders/ambiente.gdshaderinc`
@@ -66,6 +82,8 @@ O jogo é só para PC, mas usa o renderizador `mobile` do Godot de propósito: n
 - Chão: folhiço e musgo, terra batida nos rastros, rocha onde a rampa passa de uns 40%. A máscara que `_ground()` monta diz ao shader onde fica cada coisa (R rastro, G meio do rastro, A rocha), e o capim não nasce na rocha. Manchas de 200 m (`n0`) impedem que o chão se repita visto do alto
 - Mapa comprido (`temas/comum/tracados/estrada.gd`): 200 por 1.060 m, com 1 km de estrada de terra entre morros de até 12 m (`_swell()`), rochedos nas encostas (`_boulders()`) e a clareira da chegada 800 m ao sul do rastro. Cabe no mesmo orçamento porque tudo é local: as árvores ficam em blocos de 24 m (`Forest._cells`) e só as de perto são conferidas a cada quadro, o mato troca de malha em volta de quem olha (`Flora._lod_at`), e relevo e máscara são calculados em várias linhas ao mesmo tempo. Carga: 5,4 s, contra 1,5 s do mapa original
 - Corpo de quem anda (`scripts/corpo/`, `dados/cmu.json`): perto da câmera, a passada vem de captura de movimento (CMU). `soldier.gd` continua dono da posição e da velocidade; `_capture()` conta a `Passada` o que ele está fazendo, `busca.gd` acha o quadro do banco que combina, `apoio.gd` prende os pés no chão, `corpo.gd` leva a pose às medidas de cada um dos 19 corpos e `rig.gd` monta o esqueleto. Longe ou atrás da câmera, volta o andar calculado, que aceita ser atualizado poucas vezes. `levantar.gd` levanta do chão, na posição em que o corpo caiu. `Passada.on = false` desliga tudo. `dados/fuzil.json` (postura das duas mãos no fuzil, Rokoko) é opcional: sem ele a arma vai em uma mão. Custo por soldado perto: 0,4 ms por passo, contra 0,2 do andar calculado
+- Quem está parado (`scripts/corpo/parado.gd`): respira, troca o peso de perna, ajeita os pés e às vezes mexe os ombros, olha para um lado ou endireita as costas. Cada soldado tem ritmo e sorteio próprios. A captura de repouso tem só 1,3 s: repetida, girava o tronco de todos juntos, 14° de ponta a ponta; dela ficou a postura média. Vale para quem está de pé, ajoelhado ou sentado; mirando, só a respiração
+- Arma pendurada: na base, a equipe e a guarnição ficam com a arma longa na bandoleira e as mãos livres (`_at_ease()` em `soldier.gd`; `sling`, `hang()` e `_sling` em `rig.gd`; o lugar dela é `Carry.stowed`). Quando a missão é chamada, cada um a pega de volta; ao descer do helicóptero, solta. No campo de tiro a arma fica na mão
 - Trilha dos veículos (`scripts/road.gd`, `shaders/trilha.gdshader`): a linha do traçado é arredondada e serpenteia (`wind`), e ganha dois sulcos na bitola do jipe, buracos a cada 2 a 7 m, um atoleiro a cada 75 a 130 m e, a cada 16 a 42 m, algo que a corta de lado a lado: valeta de enxurrada, calombo ou raízes (`lay`, `root_meshes`), com água conforme o clima (`flood`). O relevo tem um ponto por metro e não guarda isso: a trilha tem malha própria, e `dent` é somado ao chão em tudo que o toca (`Ragdoll.ground`). O leito ainda ondula e pende para os lados a cada dez ou vinte metros, já no relevo (`Terrain._heave`). Debaixo dela o chão comum sai, para não ser desenhado duas vezes. O capim usa uma máscara de 25 cm (`mask`), e `Flora._verge` põe o mato que toma as beiras e as mudas no meio do caminho
 - Terrain3D (addon de terreno, medido em 2026-12-27 com `res://tests/terreno3d.tscn`, em 1 km² só de chão): com o shader dele, 15 a 23 ms na UHD 770, contra 5 a 8 ms do nosso; com o shader leve dele, 9 a 12 ms; com a malha dele e a nossa pintura, o mesmo que o nosso. Não entrou no jogo. O teste só mede o Terrain3D com o addon em `addons/terrain_3d`
 - Vento e passos: `shaders/vento.gdshaderinc` e `scripts/vento.gd`. O vento é um desenho de manchas que caminha pelo campo; onde passa a clara, a folha deita, e cada uma balança no próprio ritmo. A força vem da chave `wind` do clima. Gente, bicho, veículo e explosão carimbam um mapa de 45 m em volta da câmera (para onde, quanto e quando), e a folha volta sozinha, como mola. O rotor do helicóptero sopra o mato em volta. Material de mato rasteiro novo: `_low()` em `scripts/flora.gd`. O capim cresce em matas que dividem altura e lado, em `grass.gdshader`
@@ -130,6 +148,10 @@ Com o executável de console do Godot, nesta pasta. Acrescente `--audio-driver D
 - Arsenal: `--path . res://tests/arsenal.tscn` mostra cada personagem e testa os cliques. O avatar em 3D está em `scripts/stage.gd`; o fundo é `art/arsenal_fundo.webp`, tirado com `res://tests/fundo.tscn`
 - Tiro de joelho no chão: `--path . res://tests/joelho.tscn -- lider russo` (com `maos`, as mãos na pistola de perto)
 - Personagens na sombra e ao sol: `--path . res://tests/luz.tscn` (com `-- variantes`, compara tons). A luz do corpo está em `shaders/corpo.gdshader`: `tone` escurece ou clareia, `wash` tira cor
+- Seis pessoas paradas: ninguém em compasso com outro, ninguém se repete, pés presos: `--headless --fixed-fps 60 --path . res://tests/parado.tscn`
+- Arma pendurada na base, de quatro lados, andando, e o gesto quadro a quadro: `--path . res://tests/avontade.tscn -- foto` (com `lider`, só um)
+- Pausa com teclas e cliques reais, vagas, opções e nova campanha, sem tocar no progresso de quem joga: `--path . res://tests/pausa.tscn` (com `-- telas` ou `-- campanha`, só uma parte)
+- Quanto pesa cada efeito da placa, nos dois renderizadores: `--path . --rendering-method forward_plus res://tests/placa.tscn -- nome foto`
 - Campo de tiro: fotos com `--path . res://tests/campo.tscn`; troca de fase com teclas reais e FPS com `--path . res://tests/troca.tscn`
 - Vento e mato que se afasta: `--path . res://tests/vento.tscn` confere as regras (também com `--headless`) e salva `shots/vento_mato.jpg`, `vento_onda.jpg` e `vento_rotor.jpg`
 - Cenário quebrando, quadro a quadro: `--path . res://tests/quebra.tscn` (com `-- arvore caixa`, só essas coisas)

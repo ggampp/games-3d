@@ -19,6 +19,7 @@ var support := Apoio.new()
 var rifle := Fuzil.new()
 var _asked := Vector3.ZERO
 var _down := [true, true]
+var _still := 0 ## acima de zero: parado, ou acabou de sair do lugar
 var _fresh := true ## acabou de assumir o corpo
 
 
@@ -62,7 +63,29 @@ func step(want: Vector3) -> void:
 		_asked = want
 	body.see(m, _asked)
 	var raw: Dictionary = search.sample(body.view, body.want, body.rate)
+	var name_: String = search.clips[search.clip].name
+	var resting: bool = name_ in ["Repouso", "Ajoelhado"] and body.view.velocity.length() < 0.12
+	if resting: # de pé, a base muda um pouco de tempos em tempos; quem dá o passinho é giro.gd
+		_still = 14
+		rig.idle.step(1.0 / 60.0, 0.0 if m.aiming else (1.0 if name_ == "Repouso" else 0.45), name_ == "Repouso")
+		if name_ == "Repouso":
+			raw = raw.duplicate(true)
+			for i in 2:
+				raw.feet[i].ankle += rig.idle.feet[i][0]
+				raw.feet[i].yaw += rig.idle.feet[i][1]
+	elif _still > 0:
+		_still -= 1
+		if _still == 0:
+			rig.idle.leave()
 	var pose: Dictionary = support.apply(raw, search.clips[search.clip], body.view, search.fade > 0)
+	if _still > 0: # ao sair andando, o que sobrou do descanso se desfaz em um quarto de segundo
+		var k := smoothstep(0.0, 1.0, _still / 14.0)
+		var low := 0.35 if name_ == "Ajoelhado" else 1.0 # com o joelho no chão, a bacia quase não anda
+		pose.hip += rig.idle.hip * k * low
+		pose.rot += rig.idle.rot * k
+		pose.twist += rig.idle.twist * k * low
+		if pose.has("girdle"):
+			pose.girdle += rig.idle.girdle * k
 	rig.matched_pose = body.fit(pose)
 	rig.rifle_pose = {} if rig.reach > 0.4 else rifle.sample(body.view.velocity.length())
 	var moving := m.velocity.length() > 0.5

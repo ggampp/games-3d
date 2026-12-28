@@ -17,6 +17,9 @@ func _ready() -> void:
 	_setup(look, Game.L_SQUAD)
 	if gun == "":
 		rig.unarm()
+	else:
+		rig.duo.strap()
+		rig.hang()
 	rotation.y = facing
 	if bench > 0.0:
 		rig.sit({"hip": Vector3(0, bench + 0.09, 0), "feet": [Vector3(-0.16, 0.10, -0.42), Vector3(0.17, 0.10, -0.36)], "bend": 0.22, "style": "banco"})
@@ -54,6 +57,10 @@ func _physics_process(delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, facing, minf(1.0, delta * 2.0))
 	_move(dir, 1.35, delta)
 	_animate(delta)
+
+
+func _at_ease() -> bool:
+	return true
 
 
 func _gaze() -> Vector2:
