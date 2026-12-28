@@ -486,6 +486,11 @@ func refill() -> void:
 	bags[1 - slot][1] = guns[1 - slot].reserve
 
 
+## Quanta munição ainda cabe, somando as duas armas.
+func ammo_room() -> int:
+	return maxi(0, weapon.reserve - reserve) + maxi(0, guns[1 - slot].reserve - bags[1 - slot][1])
+
+
 ## Um carregador do inimigo; devolve quanto coube. Se a arma em uso está cheia, vai para a outra.
 func take_ammo() -> int:
 	var n := mini(mini(weapon.mag, 50), weapon.reserve - reserve)

@@ -643,7 +643,8 @@ func spawn_enemy(pos: Vector3, route: Array[Vector3], gun := "", look := "") -> 
 	return e
 
 
-## Munição deixada por um inimigo abatido, com brilho para ser achada no mato.
+## Munição deixada por um inimigo abatido: um anel no chão e um facho de luz que passa do mato, para ser vista de longe.
+## O ícone na tela é de `Hud._ammo`, e as marcas no mapa, de `FieldMap._marks`.
 func drop_ammo(pos: Vector3) -> void:
 	var d := Node3D.new()
 	d.position = pos + Basis(Vector3.UP, rng.randf() * TAU) * Vector3(0.7, 0, 0)
@@ -656,12 +657,45 @@ func drop_ammo(pos: Vector3) -> void:
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	glow.albedo_color = Color(0.95, 0.67, 0.13)
 	var ring := TorusMesh.new()
-	ring.inner_radius = 0.26
-	ring.outer_radius = 0.29
+	ring.inner_radius = 0.36
+	ring.outer_radius = 0.42
 	ring.rings = 24
 	ring.ring_segments = 4
 	_mesh(ring, glow, Vector3(0, 0.03, 0), Vector3.ZERO, d).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var beam := MeshInstance3D.new()
+	beam.mesh = _beam_mesh()
+	beam.position.y = beam.mesh.size.y * 0.5
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	d.add_child(beam)
+	beam.global_basis = Basis.IDENTITY # em pé, mesmo na ladeira
 	Game.ammo_drops.append(d)
+
+
+static var _beam: QuadMesh
+
+
+## O facho é o mesmo para todas: claro embaixo e no meio, some para cima e para os lados.
+static func _beam_mesh() -> QuadMesh:
+	if _beam:
+		return _beam
+	var im := Image.create_empty(32, 64, false, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 32:
+			var side := 1.0 - absf(x - 15.5) / 15.5
+			im.set_pixel(x, y, Color(1, 1, 1, pow(side, 1.8) * pow(y / 63.0, 1.3)))
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	m.disable_fog = true
+	m.texture_repeat = false # senão a base clara vaza para o topo
+	m.albedo_color = Color(1.0, 0.66, 0.16, 0.6)
+	m.albedo_texture = ImageTexture.create_from_image(im)
+	_beam = QuadMesh.new()
+	_beam.size = Vector2(0.55, 2.6)
+	_beam.material = m
+	return _beam
 
 
 ## Próxima arma longa do monte embaralhado; a padrão dos inimigos ("") vai no meio. Quem chega depois da
@@ -848,9 +882,10 @@ func hunt_spots(n: int) -> Array[Vector3]:
 		var path := NavigationServer3D.map_get_path(get_world_3d().navigation_map, p, Game.on_nav(me), true)
 		if path.is_empty() or Game.flat_dist(path[-1], me) > 4.0: # uma ilha no meio das pedras
 			continue
+		var wide := 3.0 * sqrt(maxf(1.0, n / 4.0)) # onda grande sai mais espalhada
 		for i in n:
-			var q := Game.on_nav(p + Vector3(rng.randf_range(-3.0, 3.0), 0, rng.randf_range(-3.0, 3.0)))
-			out.append(q if Game.flat_dist(q, p) < 6.0 and unseen(q, 38.0) else p)
+			var q := Game.on_nav(p + Vector3(rng.randf_range(-wide, wide), 0, rng.randf_range(-wide, wide)))
+			out.append(q if Game.flat_dist(q, p) < wide * 2.0 and unseen(q, 38.0) else p)
 		return out
 	return out
 
