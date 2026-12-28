@@ -32,6 +32,7 @@ class Gait:
 	var ankle := 0.11
 	var span := 0.88 ## perna esticada
 	var low := 0.0 ## quanto anda abaixado
+	var soft := false ## corpo novo: a mão vai e volta do batente ao longo do passo, não num estalo
 	var feet: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO] ## tornozelos, com o pé chato
 	var face: Array[float] = [0.0, 0.0]
 	var begin: Array = []
@@ -41,6 +42,7 @@ class Gait:
 	func _init(rig: Rig, at: Array, yaw: float, hip: Vector3, bend: float) -> void:
 		tall = rig.hip_height()
 		ankle = rig.ankle_h
+		soft = rig.captured
 		span = (rig.len_leg[0] + rig.len_leg[1]) * 0.995
 		feet = [at[0], at[1]]
 		face = [yaw, yaw]
@@ -64,7 +66,7 @@ class Gait:
 			var m := p.lerp(q, k)
 			return Vector3(m.x, y - ankle + tall - low, m.z)
 		t += both
-		key(hip.call(from, stay, 0.68, minf(from.y + 0.07, stay.y - 0.03)), (body[-1][2] + yaw) * 0.5, (body[-1][3] + bend) * 0.5, grip)
+		key(hip.call(from, stay, 0.68, minf(from.y + 0.07, stay.y - 0.03)), (body[-1][2] + yaw) * 0.5, (body[-1][3] + bend) * 0.5, lerpf(body[-1][4], grip, 0.2) if soft else grip)
 		var down := to.y < stay.y - 0.1
 		steps[i].append({"from": from, "to": to, "t0": t, "t1": t + secs, "yaw0": face[i], "yaw1": yaw,
 			"heel": -0.75 if down else (-0.62 if rise > 0.1 else -0.48), "roll": 0.30 if down else 0.17,
@@ -174,11 +176,14 @@ static func enter(i: int, rig: Rig, g: float) -> Dictionary:
 	var from := Vector3(WAIT_X, g, z)
 	var a := rig.ankle_h
 	var w := Gait.new(rig, [from + Vector3(0, a, -Gait.OPEN), from + Vector3(0, a, Gait.OPEN)], yaw, from + Vector3(0, rig.hip_height() - 0.02, 0), 0.05)
-	w.step(1, TREADS[0] - Vector3(0.05, 0, 0), yaw, 0.40, 0.24, 0.5, 0.16) # a mão vai ao batente com o primeiro pé
-	w.step(0, TREADS[1] - Vector3(0.05, 0, 0), yaw, 0.46, 0.38, 1.0, 0.12)
-	w.step(1, SILL + Vector3(0.06, 0, 0), yaw, 0.46, 0.50, 1.0, 0.12)
+	var hold := [0.0, 1.0, 1.0, 0.0] if rig.captured else [0.5, 1.0, 1.0, 0.35] # só agarra o batente quando o braço chega nele
+	# quem tem o braço curto sobe mais perto do batente, para a mão chegar nele
+	var near := Vector3(0, 0, -clampf((0.525 - rig.len_arm[0] - rig.len_arm[1]) * 1.8, 0.0, 0.16)) if rig.captured else Vector3.ZERO
+	w.step(1, TREADS[0] + near - Vector3(0.05, 0, 0), yaw, 0.40, 0.24, hold[0], 0.16)
+	w.step(0, TREADS[1] + near - Vector3(0.05, 0, 0), yaw, 0.46, 0.38, hold[1], 0.12)
+	w.step(1, SILL + near + Vector3(0.06, 0, 0), yaw, 0.46, 0.50, hold[2], 0.12)
 	w.low = 0.07
-	w.step(0, _on_deck(-1.02, z + 0.06), yaw, 0.40, 0.52, 0.35, 0.10)
+	w.step(0, _on_deck(-1.02, z + 0.06), yaw, 0.40, 0.52, hold[3], 0.10)
 	var seat: Vector3 = Heli.BENCH[i]
 	var goal := _on_deck(seat.x, seat.z - 0.46)
 	var last := 0.0 # sentado, olha para a frente do helicóptero
@@ -199,7 +204,7 @@ static func enter(i: int, rig: Rig, g: float) -> Dictionary:
 	w.key(seat + Vector3(0, SEAT + 0.01, -0.02), last, 0.40, 0.0)
 	w.t += 0.24
 	w.key(seat + Vector3.UP * SEAT, last, 0.10, 0.0)
-	return {"gait": w, "secs": w.t, "hand": 0}
+	return {"gait": w, "secs": w.t, "hand": 0, "gun": true, "near": -near.z} # sobe com o fuzil na mão direita; a esquerda vai ao batente e volta para ele
 
 
 ## Passos curvados na cabine, de `from` até `to`, virado para onde anda; se é perto, nenhum.
@@ -247,11 +252,16 @@ static func leave(i: int, rig: Rig, g: float) -> Dictionary:
 	w.step(f, TREADS[0] + Vector3(0.02, 0, 0), yaw, 0.36, 0.20, 0.0, 0.09)
 	w.step(1 - f, Vector3(-2.54, g, z), yaw, 0.36, 0.16, 0.0, 0.09)
 	w.step(f, Vector3(-3.04, g, z), yaw, 0.36, 0.12, 0.0, 0.08)
-	return {"gait": w, "secs": w.t, "hand": 0, "gun": true, "pace": 1.5}
+	var secs := w.t
+	if rig.captured: # um quadro além do fim: o corpo chega ao chão já andando, sem parar e recomeçar
+		w.t += 0.40
+		w.key((w.body[-1][1] as Vector3) + Vector3(-1.5 * 0.40, 0.0, 0.0), yaw, 0.08, 0.0)
+	return {"gait": w, "secs": secs, "hand": 0, "gun": true, "pace": 1.5}
 
 
 ## Do lugar `i` até o chão, pela corda `n`; `g` é a altura do chão debaixo dela.
 static func slide(i: int, rig: Rig, g: float, n: int) -> Dictionary:
+	if rig.captured: return _slide(i, rig, g, n)
 	var a := rig.ankle_h
 	var tall := rig.hip_height()
 	var rope: Vector3 = ROPES[n]
@@ -297,6 +307,86 @@ static func slide(i: int, rig: Rig, g: float, n: int) -> Dictionary:
 	return _done(keys, {"gait": w, "walked": walked, "rope": rope, "air": air, "slide": go, "down": t})
 
 
+## A mesma descida no corpo novo. O fuzil vai para as costas antes da porta; sentado na soleira, as botas
+## prendem a corda, uma mão agarra e depois a outra, na altura do rosto; sai com o peito junto dela.
+## No chão solta, dá dois passos para trás e traz o fuzil de volta. `sling` diz quanto a arma está nas costas,
+## `hold` quanto cada mão segura a corda e `rest` quanto a esquerda se apoia na soleira.
+static func _slide(i: int, rig: Rig, g: float, n: int) -> Dictionary:
+	var a := rig.ankle_h
+	var tall := rig.hip_height()
+	var rope: Vector3 = ROPES[n]
+	var z := rope.z
+	var yaw := PI * 0.5
+	var near: float = Rig.FRONT.get(rig.kind, 0.28) * 0.72 + 0.12 # do quadril à corda, com o colete no meio
+	var got := _to_door(i, rig, z)
+	var w: Gait = got[0]
+	var f: int = got[1]
+	w.step(f, _on_deck(-1.16, z), yaw, 0.30, 0.44, 0.0, 0.08)
+	w.step(1 - f, _on_deck(-1.22, z), yaw, 0.28, 0.46, 0.0, 0.08)
+	var t := w.t
+	var walked := t
+	var end: Array = w.body[-1]
+	var clamp_l := Vector3(rope.x + 0.13, 0.84, z + 0.075)
+	var clamp_r := Vector3(rope.x + 0.10, 0.80, z - 0.075)
+	var keys := [[t, end[1], yaw, w.feet[0], w.feet[1], end[3], 0.0, 1.22],
+		[t + 0.36, Vector3(-1.04, 1.22 + 0.46, z), yaw, w.feet[0], w.feet[1], 0.60, 0.0, 1.15], # agacha, a esquerda procura o piso
+		[t + 0.70, Vector3(-1.16, 1.22 + 0.17, z), yaw, Vector3(-1.74, 1.12, z + 0.11), w.feet[1], 0.30, 0.0, 0.95], # senta e põe uma perna para fora
+		[t + 1.00, Vector3(-1.25, 1.22 + 0.14, z), yaw, clamp_l, Vector3(-1.72, 1.02, z - 0.11), 0.30, 0.0, 0.75],
+		[t + 1.28, Vector3(-1.36, 1.22 + 0.13, z), yaw, clamp_l, clamp_r, 0.42, 1.0, 0.65], # as botas prendem a corda; vai à beirada
+		[t + 1.48, Vector3(-1.46, 1.22 + 0.13, z), yaw, clamp_l, clamp_r, 0.36, 1.0, 0.60]]
+	var air := t + 0.36
+	var first := [t + 0.74, t + 1.10] # a direita, em cima
+	var second := [t + 1.08, t + 1.40]
+	t += 1.70
+	for k: Array in [[0.0, 0.10, 1.26, near + 0.06], [0.28, 0.55, 1.10, near + 0.02], [0.54, 1.0, 0.80, near]]:
+		keys.append(_hang(rope, yaw + PI * float(k[1]), k[2], k[3], t + float(k[0]), tall))
+	yaw += PI
+	t += 0.54
+	var go := t
+	var y := 0.80
+	var v := 1.6
+	var stop := g + 0.74
+	while y - v * 0.2 > stop: # escorrega, até cinco metros por segundo, e freia nas botas perto do chão
+		t += 0.2
+		v = minf(5.2, v + 1.7) if y - stop > 2.6 else maxf(2.4, v - 1.0) # aperta mãos e botas nos últimos metros
+		y = maxf(stop, y - v * 0.2)
+		var brake := 1.0 - smoothstep(0.6, 2.2, y - stop)
+		var now := _hang(rope, yaw + 0.16 * sin((t - go) * 2.6), y, near, t, tall) # o corpo gira um pouco na corda
+		now[BEND] = lerpf(-0.04, 0.10, brake)
+		now[LEFT].y += 0.05 * brake # encolhe as pernas para a chegada
+		now[RIGHT].y += 0.05 * brake
+		keys.append(now)
+	t += maxf(0.17, (y - stop) / v) # tempo para as pernas se abrirem antes de tocar o chão
+	var land := func(at: float, back: float, high: float, bend: float) -> Array:
+		var p := rope - _ahead(yaw) * back
+		var side := Basis(Vector3.UP, yaw) * Vector3(0.14, 0, 0)
+		var toes := rope - _ahead(yaw) * (near + 0.02)
+		toes.y = g + a
+		return [t + at, Vector3(p.x, g + high, p.z), yaw, toes - side, toes + side, bend, 1.0, g]
+	keys.append_array([land.call(0.0, near + 0.02, 0.74, 0.12), land.call(0.17, near + 0.08, 0.56, 0.40), land.call(0.50, near + 0.05, tall - 0.10, 0.20)])
+	var out := {"gait": w, "walked": walked, "rope": rope, "air": air, "slide": go, "down": t, "hand": 0, "gun": true, "keys": keys,
+		"sling": [0.55, walked - 0.10], "first": first, "second": second, "free": [t + 0.12, t + 0.44], "calm": [t, t + 0.4]}
+	# dois passos para trás, e o fuzil volta das costas
+	var last: Array = keys[-1]
+	var b := Gait.new(rig, [last[LEFT], last[RIGHT]], yaw, last[HIP], last[BEND])
+	b.t = last[T]
+	b.body[0][T] = b.t
+	b.low = 0.04
+	var spot := Vector3(rope.x, g, z) - _ahead(yaw) * (near + 0.02)
+	b.step(1, spot - _ahead(yaw) * 0.32, yaw, 0.34, 0.16, 0.0, 0.08)
+	b.step(0, spot - _ahead(yaw) * 0.50, yaw, 0.34, 0.08, 0.0, 0.10)
+	for side in 2: # de costas, pisa com a ponta primeiro
+		b.steps[side][-1].heel = -0.22
+		b.steps[side][-1].land = -0.20
+	b.t += 0.20
+	b.key(b.body[-1][HIP] + Vector3(0, 0.03, 0) - _ahead(yaw) * 0.02, yaw, 0.04, 0.0)
+	out.after = b
+	out.back = last[T]
+	out.unsling = [out.back - 0.02, out.back + 0.86]
+	out.secs = b.t
+	return out
+
+
 static func _ahead(yaw: float) -> Vector3:
 	return Vector3(-sin(yaw), 0, -cos(yaw))
 
@@ -312,15 +402,25 @@ static func _hang(rope: Vector3, yaw: float, y: float, back: float, t: float, ta
 
 ## Um instante do gesto: onde fica o personagem, no espaço do helicóptero, e a postura para o Rig.
 static func at(way: Dictionary, t: float) -> Dictionary:
-	if way.has("gait") and t <= float(way.get("walked", INF)):
-		var now: Dictionary = (way.gait as Gait).pose(t)
+	var done: bool = way.has("after") and t >= float(way.back)
+	if way.has("gait") and t <= float(way.get("walked", INF)) or done:
+		var now: Dictionary = ((way.after if done else way.gait) as Gait).pose(t)
 		var how: Dictionary = now.pose
 		var inv_ := (now.xf as Transform3D).affine_inverse()
 		how.style = "porta"
+		how.heli = true
 		how.hand = way.get("hand", 0)
 		var high := clampf(((now.xf as Transform3D) * (how.hip as Vector3)).y + 0.50, 1.50, POST.y) # a mão escorrega pelo batente, na altura do ombro
 		how.hands = [inv_ * Vector3(POST.x, high, POST.z), inv_ * Vector3(POST.x, high, POST.z)]
 		how.gun = way.get("gun", false)
+		if way.has("sling"): how.sling = 1.0 - _part(way.unsling, t) if done else _part(way.sling, t)
+		how.near = way.get("near", 0.0) # mais perto do batente, mais para fora vai a arma: ela passa ao lado dos degraus
+		how.sills = [inv_ * Vector3(-1.35, Heli.FLOOR, LANE)] # as bordas que o cano não pode atravessar: o piso e os degraus,
+		for tread: Vector3 in TREADS: how.sills.append(inv_ * (tread - Vector3(0.125, 0, 0)))
+		if done: how.erase("sills") # no chão, longe da porta
+		var seat: Vector3 = (now.xf as Transform3D) * (how.hip as Vector3)
+		how.sit = smoothstep(0.86, 0.66, seat.y - Heli.FLOOR) * smoothstep(-3.60, -3.20, seat.z) # quanto já está sentando
+		how.inward = inv_.basis * Vector3.RIGHT # e para que lado fica a cabine
 		return now
 	var keys: Array = way.keys
 	var k := 0
@@ -354,6 +454,42 @@ static func at(way: Dictionary, t: float) -> Dictionary:
 	var pose := {"hip": inv * hip, "feet": feet, "bend": lerpf(b[BEND], c[BEND], smoothstep(0.0, 1.0, w)), "grip": lerpf(b[GRIP], c[GRIP], w)}
 	var rope: Vector3 = way.rope
 	pose.style = "corda"
+	pose.heli = true
 	pose.hands = [inv * Vector3(rope.x, hip.y + 0.86, rope.z), inv * Vector3(rope.x, hip.y + 0.68, rope.z)]
 	pose.toe = -0.75 if hung else 0.0
+	if way.has("first"): _grab(way, t, pose, root, hip, hung)
 	return {"xf": root, "pose": pose}
+
+
+## A pose do fim do gesto, como a busca a entende: a caminhada continua dela.
+static func ending(way: Dictionary, rig: Rig) -> Dictionary:
+	var how: Dictionary = at(way, way.secs).pose
+	var hip: Vector3 = how.hip
+	var feet := []
+	for i in 2:
+		var ankle: Vector3 = how.feet[i]
+		feet.append({"side": -1.0 if i == 0 else 1.0, "ankle": ankle, "knee": rig._joints[9 + i] - Vector3(0, hip.y, 0), "yaw": how.turns[i], "tilt": how.toes[i], "down": ankle.y < rig.ankle_h + 0.06})
+	return {"hip": Vector3(0, hip.y - rig.pivot - rig.hips[0].y, 0), "rot": Vector3(-0.12, 0, 0), "twist": 0.0, "phase": 0.0, "feet": feet, "v": Vector3(0, 0, -float(way.get("pace", 0.0))), "path": PackedVector3Array()}
+
+
+static func _part(span: Array, t: float) -> float:
+	return smoothstep(span[0], span[1], t)
+
+
+## O que o corpo novo precisa saber na corda: quanto cada mão segura, onde a outra se apoia e para onde olha.
+static func _grab(way: Dictionary, t: float, pose: Dictionary, root: Transform3D, hip: Vector3, hung: bool) -> void:
+	var inv := root.affine_inverse()
+	var rope: Vector3 = way.rope
+	var free := _part(way.free, t)
+	var second := _part(way.second, t)
+	pose.hold = [second * (1.0 - free), _part(way.first, t) * (1.0 - _part([way.free[0] - 0.08, way.free[1] - 0.08], t))]
+	pose.hands = [inv * Vector3(rope.x, hip.y + 0.46, rope.z), inv * Vector3(rope.x, hip.y + 0.62, rope.z)]
+	var walked: float = way.walked
+	pose.rest = [_part([walked + 0.10, walked + 0.42], t) * (1.0 - _part([way.second[0] - 0.10, way.second[1] - 0.06], t)), 0.0]
+	pose.sill = inv * Vector3(minf(hip.x + 0.10, -1.10), Heli.FLOOR, rope.z + 0.33) # a esquerda no piso, ao lado do quadril
+	var down := smoothstep(walked + 0.5, walked + 1.2, t) * (1.0 - _part(way.calm, t))
+	pose.toes = [-0.62 * down, -0.62 * down] if hung else [0.0, 0.0]
+	pose.turns = [0.0, 0.0]
+	pose.open = smoothstep(walked + 0.3, walked + 1.0, t) * (1.0 - _part([way.down, way.back], t)) # joelhos abertos, com a corda no meio
+	pose.look = Vector2(0.0, -0.40 * smoothstep(walked, walked + 0.6, t) * (1.0 - _part([way.down, way.back], t)))
+	pose.erase("toe")

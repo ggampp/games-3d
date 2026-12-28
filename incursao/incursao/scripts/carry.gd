@@ -25,6 +25,8 @@ var _wrist := Vector3.ZERO ## pulso e dedos da mão direita na arma que sai
 var _point := Vector3.FORWARD
 var _small := false ## a secundária é pistola
 var _fingers := false
+var gripped := 0.0 ## a esquerda já segurava a principal quando o saque começou: não larga
+var grip_slide := 0.0
 
 
 func _init(r: Rig) -> void:
@@ -60,6 +62,8 @@ func set_pair(hand: String, other: String, is_side: bool, quick: bool) -> void:
 	model = other
 	side = is_side
 	mesh.mesh = Rig._merged(other, [[other, Vector3.ZERO, Vector3.ZERO]])
+	gripped = rig.last_hold if rig.captured and is_side else 0.0
+	grip_slide = rig.slide * gripped
 	secs = time_to(is_side, small)
 	u = -1.0 if quick else 0.0
 	_fingers = false
@@ -165,7 +169,7 @@ func right() -> float:
 
 ## Quanto a mão esquerda está na principal: leva ela até pender ou a ergue do peito.
 func left() -> float:
-	return _s(0.0, 0.08) * (1.0 - _s(0.34, 0.60)) if side else _s(0.02, 0.24) * (1.0 - _s(0.80, 1.0))
+	return maxf(_s(0.0, 0.08), gripped) * (1.0 - _s(0.34, 0.60)) if side else _s(0.02, 0.24) * (1.0 - _s(0.80, 1.0))
 
 
 ## Quanto a mão direita está no coldre: o cotovelo vai para trás.
@@ -183,7 +187,7 @@ func main_gun() -> Transform3D:
 
 
 func main_grip() -> Vector3:
-	return Rig.WEAPONS[model].foregrip if side else rig.foregrip
+	return Rig.WEAPONS[model].foregrip + Vector3(0, 0, grip_slide) if side else rig.foregrip
 
 
 ## Pulso, dedos e palma da mão direita entre as duas armas.

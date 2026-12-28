@@ -242,7 +242,7 @@ func _voo() -> void:
 	check("a missão começa em voo, com os três sentados", Game.flying and Game.squad.all(func(o: Operative) -> bool: return o.aboard()) and Game.heli.global_position.y > 15.0, Game.heli.global_position)
 	await wait(13.0)
 	check("ele paira sobre a clareira e solta duas cordas", Game.heli.mode == Heli.Mode.HOVER and Game.heli.ropes.size() == 2 and absf(Game.heli.global_position.y - Vehicle.height(World.START) - World.HOVER) < 0.6, Game.heli.global_position)
-	await wait(9.0)
+	await wait(10.5)
 	check("todos descem pelas cordas e o comando volta", not Game.flying and Game.squad.all(func(o: Operative) -> bool: return o.mount == null and Game.flat_dist(o.global_position, World.START) < 9.0), [Game.flying, Game.squad.map(func(o: Operative) -> Vector3: return o.global_position)])
 	check("a luva chiou na corda de cada um e parou no chão", Game.squad.all(func(o: Operative) -> bool: return o._hiss != null and not o._hiss.playing))
 	check("ninguém percebeu a chegada", not Game.alarm and Game.enemies.all(func(e: Enemy) -> bool: return e.state != Enemy.State.COMBAT))

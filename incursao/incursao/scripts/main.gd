@@ -50,6 +50,7 @@ func _ready() -> void:
 			world = Base.new()
 			world.main = self
 		_: world = World.new()
+	Passada.warm()
 	Game.world = world
 	sim.add_child(world)
 	world.build()

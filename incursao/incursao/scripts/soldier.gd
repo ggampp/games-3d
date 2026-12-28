@@ -21,6 +21,9 @@ var hidden_in_bush := false
 var visibility := 1.0 ## quanto se nota: agachado, menos
 var wreck := 1.0 ## quanto o tiro vale contra o cenário, sobre o dano da arma
 var rig: Rig
+var pace: Passada ## o corpo novo; nulo em quem ainda não chegou perto da câmera
+var _away := false ## o corpo novo ficou parado: recomeça do repouso
+var _want := Vector3.ZERO ## velocidade pedida, antes de a água segurar
 var _path := PackedVector3Array()
 var _path_i := 0
 var _path_to := Vector3.INF
@@ -135,10 +138,13 @@ func board(on: Node3D, i: int, quick := false) -> void:
 	if quick:
 		_way = {}
 		_hop = 0.0
+		rig.captured = Passada.on
+		rig._snap_t = 0.0
 		rig.sit(ship.pose(i))
 		rig._snap_t = 0.0
 		global_transform = ship.seat_xf(i)
 		return
+	rig.captured = Passada.on
 	_way = ship.way_in(self, i)
 	_hop_secs = _way.secs
 	var first := HeliSteps.at(_way, 0.0)
@@ -301,11 +307,17 @@ func _carried(delta: float) -> bool:
 			var on := Transform3D(Basis(Vector3.UP, here.basis.get_euler().y), Vector3(here.origin.x, Vehicle.height(here.origin) + 0.03, here.origin.z))
 			mount = null
 			_off = false
+			var was := _way
 			velocity = -on.basis.z * float(_way.get("pace", 0.0)) # sai da escada já andando
 			_way = {}
 			rig.stand(on.affine_inverse() * here, 0.25)
 			global_transform = on
 			ship.vacate(self)
+			if rig.captured: # segue andando da pose em que tocou o chão
+				if pace == null:
+					pace = Passada.new(rig)
+				pace.resume(HeliSteps.ending(was, rig))
+				_away = false
 			if not _hiss: # pela corda, as botas já soaram ao tocar o chão
 				Sfx.play_at("terra", on.origin, -4.0)
 		else:
@@ -439,8 +451,9 @@ func _tick(delta: float) -> void:
 
 
 func _move(dir: Vector3, speed: float, delta: float) -> void:
-	if rig.rise_t > 0.35: # ainda se levantando
+	if rising(): # ainda se levantando
 		dir = Vector3.ZERO
+	_want = dir * speed
 	var want := dir * speed * lerpf(1.0, 0.45, smoothstep(0.1, 1.0, wade))
 	# arranca e freia com peso, sem perder a resposta
 	var k := 1.0 - exp(-delta * (7.5 if dir != Vector3.ZERO else 9.0))
@@ -448,6 +461,60 @@ func _move(dir: Vector3, speed: float, delta: float) -> void:
 	velocity.z = lerpf(velocity.z, want.z, k)
 	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
 	move_and_slide()
+
+
+## Levantando do chão: não anda nem atira.
+func rising() -> bool:
+	return rig.rise_t > 0.35 or rig.captured and rig.rag != null and active()
+
+
+## Perto e à vista, o corpo segue a captura, passo a passo; longe, o andar calculado, que aceita
+## ser atualizado poucas vezes.
+func _follows() -> bool:
+	return Passada.on and mount == null and _hop <= 0.0 and not rig.ride and (_anim_every() == 1)
+
+
+func _capture(delta: float) -> void:
+	var live := _follows()
+	if rig.captured and rig.rag and rig.rising == null and active(): # reanimado: a raiz vai para onde o corpo caiu
+		var was := global_transform
+		var to: Transform3D = Passada.Levantar.new(rig).root(rig.rag)
+		to.origin.y += 0.03
+		rig.rise_from = to.affine_inverse() * was
+		global_transform = to
+		if pace:
+			pace.restart()
+	if live != rig.captured and active() and rig.rag == null and (live or mount == null):
+		rig.captured = true # a pose guardada leva os ossos dos dois corpos
+		if rig._clock > 0.0:
+			rig._carry_pose(Transform3D.IDENTITY, 0.30)
+		rig.captured = live
+	if not live or not active() and rig.rag:
+		rig.matched_pose = {}
+		rig.rifle_pose = {}
+		_away = true
+		return
+	if pace == null:
+		pace = Passada.new(rig)
+	elif _away:
+		pace.restart()
+	_away = false
+	var m := pace.m
+	m.position = global_position
+	m.velocity = Vector3(velocity.x, 0.0, velocity.z)
+	m.yaw = rotation.y
+	m.aiming = aiming
+	m.aim_yaw = atan2(global_position.x - aim_point.x, global_position.z - aim_point.z) if aiming else rotation.y
+	m.crouching = crouching
+	m.wade = wade
+	m.stoop = rig.stoop
+	var want := _want
+	var wall := get_wall_normal() * Vector3(1, 0, 1)
+	if is_on_wall() and wall.length() > 0.1: # encostado, não fica patinando
+		want = want.slide(wall.normalized())
+	if want.length() < 0.3:
+		want = Vector3.ZERO
+	pace.step(want)
 
 
 func _animate(delta: float) -> void:
@@ -471,6 +538,7 @@ func _animate(delta: float) -> void:
 	var flat := Game.flat_dist(aim_point, global_position)
 	var pitch := clampf(atan2(aim_point.y - chest().y, maxf(flat, 0.5)), -1.0, 1.0)
 	var v := global_basis.inverse() * get_real_velocity()
+	_capture(delta)
 	rig.update(delta, Vector3.ZERO if not active() else v, crouching, aiming and active(), pitch, not active())
 	if rig.footfall:
 		rig.footfall = false
@@ -519,6 +587,8 @@ func _jolt(amount: float, from: Vector3, blast := false) -> void:
 	rig.limp = randf_range(0.0, 0.45)
 	rig.hit_dir = rig.global_basis.inverse() * d
 	rig.hit_t = 1.0
+	if pace:
+		pace.shove(d, clampf(amount / 25.0, 0.6, 1.6))
 
 
 ## Precisa das duas mãos na arma mesmo sem mirar?
@@ -589,7 +659,7 @@ func start_reload() -> void:
 
 
 func can_fire() -> bool:
-	return cooldown <= 0.0 and reload_left <= 0.0 and ammo > 0 and active()
+	return not rising() and cooldown <= 0.0 and reload_left <= 0.0 and ammo > 0 and active()
 
 
 ## Dispara a arma; devolve quem foi atingido, ou null. A escopeta solta vários projéteis.

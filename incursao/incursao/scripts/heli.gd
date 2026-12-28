@@ -95,7 +95,7 @@ func seat_xf(i: int) -> Transform3D:
 
 
 func pose(_i: int) -> Dictionary:
-	return {"hip": Vector3(0, HeliSteps.SEAT, 0.0), "feet": [Vector3(-0.15, 0.11, -0.44), Vector3(0.15, 0.11, -0.44)], "bend": 0.10, "style": "banco"}
+	return {"hip": Vector3(0, HeliSteps.SEAT, 0.0), "feet": [Vector3(-0.15, 0.11, -0.44), Vector3(0.15, 0.11, -0.44)], "bend": 0.10, "style": "banco", "heli": true}
 
 
 func door() -> Vector3:
@@ -177,6 +177,7 @@ func way_in(who: Soldier, i: int) -> Dictionary:
 func unload(who: Soldier, at: Vector3, yaw: float) -> void:
 	var i := seats.find(who)
 	if i >= 0:
+		who.rig.captured = Passada.on
 		who.get_off(HeliSteps.leave(i, who.rig, _ground_at(-2.8, HeliSteps.LANE)), at, yaw)
 
 
@@ -186,6 +187,7 @@ func rope_down(who: Soldier, n: int, at: Vector3, yaw: float) -> void:
 	if i >= 0:
 		var r: Vector3 = HeliSteps.ROPES[n]
 		ropes[n].who = who
+		who.rig.captured = Passada.on
 		who.get_off(HeliSteps.slide(i, who.rig, _ground_at(r.x, r.z), n), at, yaw)
 
 

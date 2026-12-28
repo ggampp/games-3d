@@ -432,13 +432,13 @@ func insertion() -> void:
 		h.roll(3)
 		h.drop_ropes()
 		await _pause(0.4) # o primeiro ainda leva dois segundos até a porta
-	for o: Array in [[0, 1, 1.3], [1, 0, 1.9], [2, 1, 0.0]]: # quem, por qual corda, e quanto espera o próximo
+	for o: Array in [[0, 1, 1.2], [1, 0, 1.6], [2, 1, 0.0]]: # quem, por qual corda, e quanto espera o próximo
 		if not Game.skip:
 			h.rope_down(Game.squad[o[0]], o[1], START + LANDING[o[0]], FACING[o[0]])
 			await _pause(o[2])
 	while not Game.skip and Game.squad.any(func(o: Operative) -> bool: return o.mount != null):
 		await get_tree().physics_frame
-	await _pause(0.5)
+	await _pause(0.2)
 	if Game.skip:
 		h.t = 1.0
 		h.mode = Heli.Mode.HOVER
