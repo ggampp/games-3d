@@ -7,11 +7,12 @@ COMO ABRIR
 3. Abra Ajustes do Sistema, Privacidade e Segurança. Role até o fim e clique em "Abrir Mesmo Assim",
    ao lado do nome do jogo. O botão fica lá por cerca de uma hora depois do passo 2.
 4. Confirme com a sua senha do Mac. Das próximas vezes, ele abre direto.
+Na primeira abertura, a janela pode ficar escura por um minuto ou mais. É só esperar.
 O aviso aparece porque o jogo não tem o registro pago da Apple.
 
 PRECISA DE
 macOS 11 ou mais novo em Mac com chip da Apple, ou 10.15 ou mais novo em Mac com Intel; 8 GB de memória;
-teclado e mouse. Com o trackpad é difícil mirar e atirar ao mesmo tempo.
+teclado e mouse. Foi testado em Mac com chip da Apple; em Mac com Intel, ainda não. Com o trackpad é difícil mirar e atirar ao mesmo tempo.
 
 SEU CÓDIGO
 Na primeira vez, o jogo pede o código de instalação que a página de download gera. Sem ele também dá para jogar.

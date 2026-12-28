@@ -53,10 +53,10 @@ jobs:
           "$GODOT" --headless --export-release Mac "$RUNNER_TEMP/incursao.zip" > fotos/exportar.log 2>&1 || true
           mkdir "$RUNNER_TEMP/app" && cd "$RUNNER_TEMP/app" && unzip -q ../incursao.zip && A=$(ls -d *.app) && codesign -dv --verbose=2 "$A" 2>&1 | head -12
           open "$A" --args --audio-driver Dummy; F="$GITHUB_WORKSPACE/incursao/incursao/fotos"
-          sleep 40; screencapture -x "$F/app_1_capa.png" || true
+          sleep 90; screencapture -x "$F/app_1_capa.png" || true
           osascript -e 'tell application "System Events" to key code 36' || true
           sleep 20; screencapture -x "$F/app_2_base.png" || true
-          pgrep -lf "$A" && echo "continua aberto" || echo "FECHOU"
+          pgrep -lf "_temp/app/.*Contents/MacOS" && echo "continua aberto" || echo "FECHOU"
           cat "$HOME/Library/Application Support/Godot/app_userdata/"*/logs/godot.log | head -40
           cp "$HOME/Library/Application Support/Godot/app_userdata/"*/logs/godot.log "$F/app.log" || true
       - name: Se fechou sozinho, por quê
