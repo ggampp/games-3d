@@ -23,7 +23,7 @@ if [ -n "$MAC" ]; then
   find "$C" -mindepth 1 -maxdepth 1 ! -name .godot -exec rm -rf {} +
   { git ls-files -z .; git ls-files -z -o --exclude-standard .; } | grep -zvE '^(shots|models/fontes|tests)/' | tar --null -T - -c | tar -x -C "$C"
   [ -d "$C/.godot" ] || cp -r .godot "$C/"
-  sed -i 's/^renderer\/rendering_method="mobile"/&\ntextures\/vram_compression\/import_etc2_astc=true/' "$C/project.godot"
+  python versao/para_mac.py "$C"
   echo "{\"url\": \"https://$(sed -n 's/^ENDERECO=//p' versao/site/local.env | tr -d '\r')\"}" > "$C/dados/servidor.json"
   "$G" --headless --audio-driver Dummy --path "$C" --import > "$OUT/$V/importar-mac.log" 2>&1
   rm -f "$Z"

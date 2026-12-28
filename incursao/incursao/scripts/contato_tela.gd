@@ -19,6 +19,7 @@ func _ready() -> void:
 	_font = SystemFont.new()
 	_font.font_names = PackedStringArray(["Bahnschrift", "DIN Alternate", "Roboto Condensed", "Arial"])
 	_bold = _font.duplicate()
+	_bold.font_names = PackedStringArray(["Bahnschrift", "DIN Condensed", "DIN Alternate", "Roboto Condensed", "Arial"])
 	_bold.font_weight = 700
 	_bold.font_stretch = 75
 	var look := Theme.new()
