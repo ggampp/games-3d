@@ -21,4 +21,7 @@ if "import_etc2_astc" not in (pasta / "project.godot").read_text("utf8"):
 n = sum(troca(f, "filter_linear_mipmap_anisotropic", "filter_linear_mipmap", 0) for f in (pasta / "shaders").iterdir() if f.suffix in (".gdshader", ".gdshaderinc"))
 # lá, Control com clique é o botão direito, então só C agacha (scripts/controls.gd)
 troca(pasta / "scripts/pause_menu.gd", '"C / Ctrl"', '"C"')
+# o nome do projeto vira nome de arquivo dentro do pacote. O Mac grava o "ã" de outro jeito ao abrir o ZIP, a assinatura deixa de conferir
+# e ele diz que o programa está danificado. O progresso continua na pasta de antes, com acento
+troca(pasta / "project.godot", 'config/name="Incursão"', 'config/name="Incursao"\nconfig/use_custom_user_dir=true\nconfig/custom_user_dir_name="Godot/app_userdata/Incursão"')
 print(f"projeto ajustado para o Mac: {n} filtros trocados")

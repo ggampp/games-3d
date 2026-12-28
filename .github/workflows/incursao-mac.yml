@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mac: [macos-15, macos-15-intel]
+        mac: [macos-15, macos-26, macos-15-intel]
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 40
     defaults:
@@ -52,6 +52,7 @@ jobs:
           unzip -qj "$RUNNER_TEMP/Godot_v4.7-stable_export_templates.tpz" templates/macos.zip templates/version.txt -d "$M"
           "$GODOT" --headless --export-release Mac "$RUNNER_TEMP/incursao.zip" > fotos/exportar.log 2>&1 || true
           mkdir "$RUNNER_TEMP/app" && cd "$RUNNER_TEMP/app" && unzip -q ../incursao.zip && A=$(ls -d *.app) && codesign -dv --verbose=2 "$A" 2>&1 | head -12
+          codesign --verify --deep --strict --verbose=2 "$PWD/$A" && echo "assinatura confere" || echo "FALHA: assinatura não confere"
           open "$A" --args --audio-driver Dummy; F="$GITHUB_WORKSPACE/incursao/incursao/fotos"
           sleep 90; screencapture -x "$F/app_1_capa.png" || true
           osascript -e 'tell application "System Events" to key code 36' || true

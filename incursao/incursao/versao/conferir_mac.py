@@ -1,4 +1,5 @@
 """Põe as instruções no ZIP de Mac e confere o que dá para conferir sem um Mac: conferir_mac.py <zip> <versão> <créditos>"""
+import hashlib
 import pathlib
 import plistlib
 import struct
@@ -51,6 +52,12 @@ with zipfile.ZipFile(alvo) as z:
             pos += cabe
         confere(f"metade {tipos.get(cpu)} assinada", assinado)
     confere("assinatura do pacote", f"{app}/Contents/_CodeSignature/CodeResources" in nomes)
+    # com acento em nome de arquivo, o Mac diz que o programa está danificado (versao/para_mac.py)
+    confere("nomes sem acento", all(n.isascii() for n in nomes), ", ".join(n for n in nomes if not n.isascii()))
+    selo = {k: v["hash2"] if isinstance(v, dict) else v for k, v in plistlib.loads(z.read(f"{app}/Contents/_CodeSignature/CodeResources"))["files2"].items()}
+    confere("arquivos iguais aos da assinatura", all(f"{app}/Contents/{k}" in nomes and hashlib.sha256(z.read(f"{app}/Contents/{k}")).digest() == v for k, v in selo.items()), f"{len(selo)} arquivos")
+    recursos = {n.split("/Contents/")[1] for n in nomes if "/Contents/Resources/" in n and not n.endswith("/")}
+    confere("nenhum arquivo fora da assinatura", recursos <= set(selo) | {n for n in recursos if n.endswith(".lproj/locversion.plist")}, str(sorted(recursos - set(selo))))
     confere("ícone", any(n.endswith(".icns") for n in nomes))
     pck = z.read(next(n for n in nomes if n.endswith(".pck")))
     confere("código e fases dentro, sem Rokoko nem testes", all(x in pck for x in (b"dados/cmu.json", b"dados/servidor.json", b"01_rio_negro")) and

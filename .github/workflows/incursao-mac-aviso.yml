@@ -56,7 +56,7 @@ jobs:
             spctl -a -vvv -t exec "$2" 2>&1 | tail -5 || true
             T=$(date '+%Y-%m-%d %H:%M:%S'); open "$2" 2>&1 & sleep 15
             screencapture -x "$F/$1.png" || true
-            pgrep -lf "$(basename "$2")/Contents/MacOS" && echo "ABRIU" || echo "NAO ABRIU"
+            pgrep -lf "Contents/MacOS/Incurs" || echo "sem processo" # processo parado no aviso também aparece aqui; se abriu mesmo, a foto mostra
             log show --start "$T" --style compact --predicate 'process == "syspolicyd" OR process == "CoreServicesUIAgent"' 2>/dev/null | grep -iE "incurs|damag|malware|notar|unsigned|adhoc|verdict|prompt|result" | cut -c1-260 | head -25 || true
             pkill -f "Contents/MacOS/Incurs" || true; killall CoreServicesUIAgent 2>/dev/null || true; sleep 2
             echo "::endgroup::"
@@ -75,6 +75,7 @@ jobs:
             codesign --force --deep --sign - "$A" || echo "não assinou"; marca "$A"; abre "$n-refeito" "$A"
             D="$HOME/Downloads/$n-semmarca"; mkdir -p "$D"; ditto -x -k pacotes/$n.zip "$D"; abre "$n-semmarca" "$(find "$D" -maxdepth 1 -name '*.app')"
           done
+          codesign --verify --deep --strict "$HOME/Downloads/simples-utilitario/Incursao.app"
           for f in fotos/*.png; do sips -Z 1100 -s format jpeg "$f" --out "${f%.png}.jpg" > /dev/null && rm "$f"; done; ls fotos
       - uses: actions/upload-artifact@v4
         if: always()
