@@ -61,7 +61,7 @@ jobs:
             pkill -f "Contents/MacOS/Incurs" || true; killall CoreServicesUIAgent 2>/dev/null || true; sleep 2
             echo "::endgroup::"
           }
-          for n in acento simples; do
+          for n in simples acento; do
             for modo in utilitario ditto; do
               D="$HOME/Downloads/$n-$modo"; mkdir -p "$D"; cp pacotes/$n.zip "$D/"; marca "$D/$n.zip"
               if [ $modo = utilitario ]; then open -a "Archive Utility" "$D/$n.zip"; for i in $(seq 20); do sleep 2; ls -d "$D"/*.app "$D"/*/*.app 2>/dev/null && break; done; sleep 5
@@ -72,7 +72,7 @@ jobs:
             done
             # o mesmo aplicativo, assinado de novo pelo Mac, sem o modo reforçado
             D="$HOME/Downloads/$n-refeito"; mkdir -p "$D"; ditto -x -k pacotes/$n.zip "$D"; A=$(find "$D" -maxdepth 1 -name '*.app')
-            codesign --force --deep --sign - "$A"; marca "$A"; abre "$n-refeito" "$A"
+            codesign --force --deep --sign - "$A" || echo "não assinou"; marca "$A"; abre "$n-refeito" "$A"
             D="$HOME/Downloads/$n-semmarca"; mkdir -p "$D"; ditto -x -k pacotes/$n.zip "$D"; abre "$n-semmarca" "$(find "$D" -maxdepth 1 -name '*.app')"
           done
           for f in fotos/*.png; do sips -Z 1100 -s format jpeg "$f" --out "${f%.png}.jpg" > /dev/null && rm "$f"; done; ls fotos
