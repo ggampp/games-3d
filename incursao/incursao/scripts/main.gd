@@ -98,6 +98,7 @@ func _ready() -> void:
 	if skip_title:
 		play()
 	else:
+		menu.open("titulo")
 		get_tree().paused = true
 	if leave_now:
 		launch()
@@ -164,21 +165,11 @@ func _notification(what: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	var go_ := event.is_action_pressed("confirm") or event.is_action_pressed("fire")
 	match screen:
-		Screen.TITLE:
-			if event.is_action_pressed("arsenal"):
-				_open_arsenal()
-			elif event.is_action_pressed("range"):
-				go("campo")
-			elif event.is_action_pressed("left") or event.is_action_pressed("right"):
-				_next_place(1 if event.is_action_pressed("right") else -1)
-			elif go_:
-				play()
+		Screen.TITLE, Screen.PAUSE:
+			menu.input(event, hud)
 		Screen.ARSENAL:
 			_arsenal_input(event)
-		Screen.PAUSE:
-			menu.input(event, hud)
 		Screen.END:
 			if event.is_action_pressed("confirm"):
 				home()
@@ -194,6 +185,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		Screen.PLAY:
 			if event.is_action_pressed("pause"):
 				_pause()
+			elif event.is_action_pressed("guide"):
+				_pause()
+				menu.enter("comandos")
 			if Game.flying:
 				Game.skip = Game.skip or event.is_action_pressed("confirm")
 				return

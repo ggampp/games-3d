@@ -21,8 +21,9 @@ Protótipo em terceira pessoa para um jogador, feito no Godot 4.7. Para jogar, a
 | G | Equipe segue ou espera |
 | X ou roda do mouse | Trocar entre arma principal e secundária |
 | R / Esc | Recarregar / pausar |
+| F1 | Guia de comandos, na tela inicial, na pausa e durante o jogo; F1 ou Esc fecha |
 
-A pausa (`scripts/pause_menu.gd`) é uma lista com subtelas: trocar de base, salvar, carregar, nova campanha, opções e comandos. Setas ou W S escolhem, Enter ou clique entra, A D muda o valor, Esc volta. O que perde alguma coisa pergunta antes, com Cancelar já aceso.
+A tela inicial e a pausa usam o mesmo menu (`scripts/pause_menu.gd`): uma lista com subtelas para trocar de base, salvar, carregar, nova campanha, opções e comandos. O guia de comandos está em `GUIDE` e `NOTES`, em duas folhas; mudou uma tecla em `controls.gd`, mude ali também. Setas ou W S escolhem, Enter ou clique entra, A D muda o valor, Esc volta. O que perde alguma coisa pergunta antes, com Cancelar já aceso.
 
 - Salvar e carregar (`scripts/campaign.gd`): o jogo guarda sozinho cada missão cumprida em `progresso.cfg` e as armas em `arsenal.cfg`. Uma das três vagas (`campanha_1.cfg` a `campanha_3.cfg`) é uma cópia dos dois. Antes de carregar ou de começar outra campanha, a atual vai para `campanha_automatica.cfg`. Missão em andamento não é guardada
 - Opções (`scripts/options.gd`): tela, resolução interna, limite de quadros, sombras, bordas, gramado, volumes e mouse, em `opcoes.cfg`, fora da campanha. Para acrescentar uma, inclua a linha em `ROWS` e o efeito em `apply()`
@@ -71,6 +72,7 @@ Além do custo, a névoa com volume se soma à nossa, que está nos shaders da m
 - Luz, céu, névoa e cor: `_light()` em `scripts/terrain.gd`, com os valores de `temas/comum/climas.gd`. Nuvens e montanhas do horizonte (chave `ridge` do tema): `shaders/ceu.gdshader`. A névoa da mata é a de `mata_nevoa`, em `shaders/ambiente.gdshaderinc`; a do Godot fica só para os objetos comuns. Na chuva, os shaders da mata são compilados com `CHUVA`. Fotos e tempo da placa por clima: `tests/clima.tscn`. Luz ambiente da mata: `shaders/ambiente.gdshaderinc`
 - Terreno: `_rise()` em `scripts/terrain.gd` diz a altura de cada ponto (trilhas, acampamento e clareira ficam em zero) e `_bed()` cava o rio. `scripts/relief.gd` guarda a grade de 1 m que colisão, navegação, grama, pés e quedas consultam. Para pôr algo no chão, use `Relief.on(ponto)`, e `Ragdoll.ground(ponto)` se puder ser em cima de uma ponte
 - Rio: `shaders/water.gdshader`. A profundidade vem de um mapa montado em `_bed_map()`, não da tela, e o reflexo é desenhado, para não pesar
+- Capa da Amazônia: `art/capa_amazonia.webp`, criada com ImageGen a partir de `art/equipe.webp`; o tema a escolhe na chave `cover`. Emblema da equipe e ícone do jogo: `art/incursao.svg` e `art/incursao.ico`
 - Retratos da equipe: `art/retratos.webp`, gerados no Muse a partir das fichas
 - Chão: `shaders/ground.gdshader`; casca: `bark.gdshader`; folhagem com foto: `foliage.gdshader`; sombra sob os pés: `contact.gdshader`
 - Tipos de mata: `temas/comum/matas.gd` diz o que há em cada um (terra firme, várzea, igapó, tabocal, garimpo, cocais, galeria, escudo, praia): árvores grandes, sumaúmas, troncos finos, moitas, mudas, palmeirinhas, cipós, palha, capim, cor da terra e da água. A fase escolhe com `mata` e pode trocar a água com `water`. O que cada mata é de verdade está em `../referencia/floresta/`. Confira com `res://tests/mata.tscn -- 1 13` (com `partes`, quanto custa cada camada)
@@ -150,7 +152,7 @@ Com o executável de console do Godot, nesta pasta. Acrescente `--audio-driver D
 - Personagens na sombra e ao sol: `--path . res://tests/luz.tscn` (com `-- variantes`, compara tons). A luz do corpo está em `shaders/corpo.gdshader`: `tone` escurece ou clareia, `wash` tira cor
 - Seis pessoas paradas: ninguém em compasso com outro, ninguém se repete, pés presos: `--headless --fixed-fps 60 --path . res://tests/parado.tscn`
 - Arma pendurada na base, de quatro lados, andando, e o gesto quadro a quadro: `--path . res://tests/avontade.tscn -- foto` (com `lider`, só um)
-- Pausa com teclas e cliques reais, vagas, opções e nova campanha, sem tocar no progresso de quem joga: `--path . res://tests/pausa.tscn` (com `-- telas` ou `-- campanha`, só uma parte)
+- Tela inicial, guia e pausa com teclas e cliques reais, vagas, opções e nova campanha, sem tocar no progresso de quem joga: `--path . res://tests/pausa.tscn` (com `-- telas` ou `-- campanha`, só uma parte)
 - Quanto pesa cada efeito da placa, nos dois renderizadores: `--path . --rendering-method forward_plus res://tests/placa.tscn -- nome foto`
 - Campo de tiro: fotos com `--path . res://tests/campo.tscn`; troca de fase com teclas reais e FPS com `--path . res://tests/troca.tscn`
 - Vento e mato que se afasta: `--path . res://tests/vento.tscn` confere as regras (também com `--headless`) e salva `shots/vento_mato.jpg`, `vento_onda.jpg` e `vento_rotor.jpg`

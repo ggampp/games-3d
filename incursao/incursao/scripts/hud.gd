@@ -10,11 +10,6 @@ static var INK := Color(0.055, 0.065, 0.04, 0.78)
 static var DIM := Color(0.93, 0.90, 0.80, 0.82)
 static var SHADE := Color(0.03, 0.04, 0.02) ## fundo escuro das telas
 const FACES := {"batedora": Rect2(0, 0, 160, 160), "lider": Rect2(160, 0, 160, 160), "pesado": Rect2(320, 0, 160, 160)} ## em art/retratos.webp
-const HELP := [
-	["W A S D", "Mover e dirigir"], ["Shift / C", "Correr / agachar"], ["Mouse", "Mirar e atirar"], ["R", "Recarregar"], ["X", "Trocar de arma"],
-	["1  2  3", "Trocar de personagem"], ["Q", "Habilidade do personagem"], ["E", "Interagir, subir e descer"],
-	["F", "Líder: mandar avançar ou atacar"], ["G", "Equipe: seguir ou esperar"], ["M / N", "Mapa da missão / minimapa"], ["Esc / F2", "Pausar / gramado"],
-]
 
 var main: Node
 var art: Texture2D
@@ -88,23 +83,22 @@ func _cover_art() -> void:
 	draw_texture_rect(art, Rect2(Vector2((size.x - ts.x * k) * 0.5, (size.y - ts.y * k) * 0.12), ts * k), false)
 
 
+## A capa, o emblema e o nome; a lista ao lado é de pause_menu.gd.
 func _title() -> void:
 	_cover_art()
-	var h := size.y
-	var clear := Color(SHADE, 0.0)
-	var solid := Color(SHADE, 0.96)
-	draw_polygon([Vector2(0, h * 0.42), Vector2(size.x, h * 0.42), Vector2(size.x, h * 0.78), Vector2(0, h * 0.78)], [clear, clear, solid, solid])
-	draw_rect(Rect2(0, h * 0.78, size.x, h * 0.22), solid)
-	_text(bold, Vector2(72, h * 0.78), Themes.now.title, 150, BONE)
-	_text(font, Vector2(80, h * 0.78 + 48), Themes.now.tagline, 23, DIM)
-	_text(bold, Vector2(80, h * 0.78 + 122), "Enter para entrar na base", 36, AMBER)
-	if Themes.all().size() > 1 or Themes.now.bases.size() > 1:
-		_theme_choice(Vector2(80, h * 0.78 + 84))
-	_text(bold, Vector2(80, h * 0.78 + 160), "B para escolher as armas      T para o campo de tiro", 24, BONE)
-	for i in HELP.size():
-		var p := Vector2(size.x - 860 + (i / 4) * 275, h * 0.78 + 26 + (i % 4) * 44)
-		_text(bold, p, HELP[i][0], 20, AMBER)
-		_text(font, p + Vector2(0, 19), HELP[i][1], 18, BONE)
+	var w := size.x * 0.42
+	var dark := Color(0.01, 0.04, 0.025, 0.72)
+	var clear := Color(dark, 0)
+	draw_polygon([Vector2.ZERO, Vector2(w, 0), Vector2(w, size.y), Vector2(0, size.y)], [dark, clear, clear, dark])
+	if main.menu.page == "titulo":
+		var y := PauseMenu.title_top(size.y)
+		draw_texture_rect(preload("res://art/incursao.svg"), Rect2(78, y - 268, 60, 60), false)
+		_text(bold, Vector2(153, y - 229), Themes.now.name.to_upper(), 26, AMBER)
+		_text(bold, Vector2(73, y - 88), Themes.now.title.to_upper(), 112, BONE)
+		_text(font, Vector2(81, y - 42), Themes.now.tagline, 23, BONE)
+		if Themes.all().size() > 1 or Themes.now.bases.size() > 1:
+			_theme_choice(Vector2(80, size.y - 44))
+	main.menu.draw(self)
 
 
 ## Os temas instalados, com o atual aceso; com um tema só, a base em que se entra.

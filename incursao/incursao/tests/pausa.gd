@@ -30,6 +30,8 @@ func _ready() -> void:
 	await wait(0.1)
 	get_tree().change_scene_to_file("res://scenes/main.tscn")
 	await wait(1.5)
+	if "campanha" not in OS.get_cmdline_user_args():
+		await _title()
 	await tap(KEY_ENTER)
 	check("Enter entra na base", main().screen == 1 and main().mode == "base")
 	check("na base a arma pende e as mãos estão livres", Game.player.rig._sling == 1.0 and Game.squad.all(func(o: Operative) -> bool: return o.rig.sling))
@@ -45,6 +47,36 @@ func _ready() -> void:
 	get_tree().quit(1 if fails else 0)
 
 
+## A tela inicial: a mesma lista do menu sobre a capa, com os atalhos.
+func _title() -> void:
+	var m: PauseMenu = main().menu
+	check("abre na tela inicial, na primeira linha", main().screen == 0 and m.page == "titulo" and m.at == 0 and get_tree().paused)
+	await snap("capa")
+	await tap(KEY_ESCAPE)
+	check("Esc na tela inicial não faz nada", main().screen == 0 and m.page == "titulo" and get_tree().paused)
+	await tap(KEY_F1)
+	check("F1 abre o guia", m.page == "comandos" and m.at == 0)
+	await tap(KEY_F1)
+	check("F1 fecha o guia", m.page == "titulo")
+	for id: String in ["Nova campanha", "Carregar jogo", "Opções"]:
+		await choose(id)
+		check("abre " + id, m.page != "titulo" and main().screen == 0)
+		if id == "Carregar jogo":
+			await snap("capa_carregar")
+		await tap(KEY_ESCAPE)
+		check("Esc volta de " + id, m.page == "titulo" and m.rows()[m.at].text == id)
+	click(m.boxes(m.rows())[3])
+	await wait(0.15)
+	check("clique abre o arsenal", main().screen == 4)
+	await tap(KEY_ESCAPE)
+	check("e volta à tela inicial", main().screen == 0 and m.page == "titulo")
+	await choose("Sair do jogo")
+	check("sair pergunta antes", not m.ask.is_empty())
+	await snap("capa_sair")
+	await tap(KEY_ESCAPE)
+	await go_to("Entrar na base")
+
+
 func _screens() -> void:
 	await pause()
 	await snap("inicio")
@@ -54,9 +86,12 @@ func _screens() -> void:
 	await choose("Comandos")
 	check("abre os comandos", m.page == "comandos")
 	await snap("comandos")
-	await tap(KEY_S)
-	await tap(KEY_S)
-	check("S desce nos assuntos", m.at == 2)
+	await tap(KEY_D)
+	check("D passa a folha do guia", m.at == 1)
+	await snap("comandos_2")
+	click(m.next_box(main().hud))
+	await wait(0.15)
+	check("clique volta à primeira folha", m.at == 0)
 	await tap(KEY_ESCAPE)
 	check("Esc volta à lista, na mesma linha", m.page == "inicio" and m.rows()[m.at].text == "Comandos" and get_tree().paused)
 	# opções
@@ -89,6 +124,12 @@ func _screens() -> void:
 	check("volta ao padrão", Options.now == Options.standard() and is_equal_approx(get_tree().root.scaling_3d_scale, 1.0))
 	await tap(KEY_ESCAPE)
 	await tap(KEY_ESCAPE)
+	check("Esc volta ao jogo", main().screen == 1)
+	await tap(KEY_F1)
+	check("F1 no jogo pausa e abre o guia", main().screen == 2 and main().menu.page == "comandos" and get_tree().paused)
+	await tap(KEY_ESCAPE)
+	await tap(KEY_ESCAPE)
+	check("dois Esc voltam ao jogo", main().screen == 1 and not get_tree().paused)
 
 
 func _campaign() -> void:
@@ -111,7 +152,8 @@ func _campaign() -> void:
 	await tap(KEY_S)
 	await snap("bases")
 	await tap(KEY_ENTER)
-	await wait(1.5)
+	await wait(0.3)
+	await loaded("base")
 	check("troca de base", Themes.post.id == "arara" and main().mode == "base" and main().screen == 1 and not get_tree().paused, Themes.post.id)
 	# nova campanha
 	await pause()
@@ -123,7 +165,8 @@ func _campaign() -> void:
 	await tap(KEY_ENTER)
 	await tap(KEY_D)
 	await tap(KEY_ENTER)
-	await wait(1.5)
+	await wait(0.3)
+	await loaded("base")
 	check("campanha do zero", Missions.best.is_empty() and Missions.experience() == 0 and Missions.hard == 1 and Themes.post.id == "harpia" and main().screen in [1, 2], [Missions.best, Missions.hard, Themes.post.id, main().screen]) # 2: outra janela tomou o foco
 	check("a anterior ficou na cópia automática", Campaign.summary(0).get("done", -1) == 3)
 	# carregar, com o mouse
@@ -133,13 +176,14 @@ func _campaign() -> void:
 	await tap(KEY_S)
 	await snap("carregar")
 	click(m.boxes(m.rows())[0])
-	await wait(0.15)
-	check("vaga vazia só avisa", m.ask.is_empty() and m.said != "" and m.page == "carregar")
+	await until(func() -> bool: return m.said != "")
+	check("vaga vazia só avisa", m.ask.is_empty() and m.said != "" and m.page == "carregar", [m.page, m.at, m.said, m.ask, main().screen])
 	click(m.boxes(m.rows())[1])
-	await wait(0.15)
+	await until(func() -> bool: return not m.ask.is_empty())
 	check("clique pergunta antes de carregar", not m.ask.is_empty())
 	click(m.ask_box(main().hud, 1))
-	await wait(1.6)
+	await wait(0.3)
+	await loaded("base")
 	check("carrega a vaga 2", Missions.best.size() == 3 and Missions.hard == 2 and Themes.post.id == "harpia" and main().screen == 1, [Missions.best.size(), Missions.hard])
 	check("o progresso em uso também mudou no arquivo", FileAccess.get_file_as_string(Missions.file).contains("tempos"))
 	# arma escolhida na base vai para a missão
@@ -147,7 +191,8 @@ func _campaign() -> void:
 	var gun: String = Game.squad[1].guns[0].model
 	main().mission = Missions.of_base("harpia")[0]
 	main().go("missao")
-	await wait(2.0)
+	await wait(0.3)
+	await loaded("missao")
 	check("a arma escolhida na base vai para a missão", Game.squad[1].guns[0].model == gun, [gun, Game.squad[1].guns[0].model])
 	check("na missão a arma vai na mão", Game.squad.all(func(o: Operative) -> bool: return not o.rig.sling and o.rig._sling == 0.0))
 	await pause()
@@ -165,8 +210,9 @@ func _campaign() -> void:
 	await choose("Tela inicial")
 	await tap(KEY_D)
 	await tap(KEY_ENTER)
-	await wait(1.6)
-	check("volta à tela inicial", main().screen == 0 and main().mode == "base")
+	await wait(0.3)
+	await loaded("base")
+	check("volta à tela inicial", main().screen == 0 and main().mode == "base" and main().menu.page == "titulo")
 
 
 func _clean() -> void:
@@ -205,6 +251,20 @@ func check(what: String, ok: bool, more: Variant = "") -> void:
 
 func wait(s: float) -> void:
 	await get_tree().create_timer(s).timeout
+
+
+## Espera a condição, até seis segundos: com o computador ocupado, o tempo fixo não basta.
+func until(ok: Callable) -> void:
+	for i in 240:
+		if ok.call():
+			return
+		await get_tree().create_timer(0.025).timeout
+
+
+## A cena nova já montada, no modo pedido.
+func loaded(mode: String) -> void:
+	await until(func() -> bool: return main() != null and main().get("hud") != null and main().mode == mode and main().screen != 6)
+	await wait(0.5)
 
 
 func tap(code: Key) -> void:

@@ -3,6 +3,7 @@ extends RefCounted
 
 const TEMA := {
 	"name": "Amazônia",
+	"cover": "res://art/capa_amazonia.webp",
 	"tagline": "Três operadores. A maior floresta do mundo.",
 	## Uma base por estado da Amazônia Legal. Cada fase diz a sua na chave "base"; `seed` e `mata` mudam a mata em volta do pátio.
 	"bases": [
