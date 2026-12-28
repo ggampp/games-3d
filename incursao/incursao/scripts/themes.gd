@@ -100,6 +100,13 @@ static func base_of(m: Dictionary) -> Dictionary:
 	return now.bases[0]
 
 
+## A planta de uma base: a dela, em temas/<tema>/plantas.gd, completada pela comum.
+static func layout(base_id: String) -> Dictionary:
+	var plain: Dictionary = sheet(COMMON + "planta.gd", "PLANTA")
+	var own := FOLDER + id + "/plantas.gd"
+	return join(plain, (sheet(own, "PLANTAS") as Dictionary).get(base_id, {}) if ResourceLoader.exists(own) else {})
+
+
 ## Passa a usar outra base do tema.
 static func move_to(base_id: String) -> void:
 	post = base_of({"base": base_id})

@@ -80,4 +80,4 @@ Para refazer a capa com uma foto da equipe em uma fase do próprio tema: `godot 
 
 ## O que ainda é fixo
 
-O rio corta todo mapa em z = 10 e o jogo vai do sul ao norte. No mapa comprido, o trecho novo fica todo ao sul do traçado original, que não muda de lugar. O pátio é o mesmo em todas as bases; mudam nome, hora, mata em volta e quem manda. As três habilidades da equipe também não mudam. Um objetivo com regra nova precisa de código em `scripts/game.gd` e `World._goal`.
+O rio corta todo mapa em z = 10 e o jogo vai do sul ao norte. No mapa comprido, o trecho novo fica todo ao sul do traçado original, que não muda de lugar. Cada base pode ter a sua planta em `plantas.gd`, na pasta do tema (`PLANTAS`, com o `id` da base); sem ela, vale a de `comum/planta.gd`, onde cada chave está explicada. As três habilidades da equipe também não mudam. Um objetivo com regra nova precisa de código em `scripts/game.gd` e `World._goal`.

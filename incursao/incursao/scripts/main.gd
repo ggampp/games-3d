@@ -81,6 +81,8 @@ func _ready() -> void:
 	var cam := CameraRig.new()
 	sim.add_child(cam)
 	Game.camera = cam
+	if mode == "base":
+		cam.yaw = Game.player.rotation.y
 	cam.snap()
 	var layer := CanvasLayer.new()
 	add_child(layer)
