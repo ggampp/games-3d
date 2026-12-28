@@ -212,7 +212,8 @@ func _send() -> void:
 
 func _refresh() -> void:
 	if _talk != Contato.known():
-		_build()
+		if not first: # na primeira vez, a tela diz que deu certo e fecha
+			_build()
 		return
 	if not _talk:
 		return

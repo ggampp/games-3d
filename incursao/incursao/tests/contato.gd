@@ -67,6 +67,8 @@ func _code(code: String) -> void:
 	await type(code.to_lower())
 	await tap(KEY_ENTER)
 	await until(func() -> bool: return Contato.known())
+	await wait(0.4)
+	check("e diz que deu certo, sem abrir a conversa", Contato.screen != null and not Contato.screen._talk and "Tudo certo" in Contato.screen._status.text)
 	check("código certo entra, com o nome", Contato.known() and Contato.me.nome == "Ana Souza")
 	await until(func() -> bool: return Contato.screen == null)
 	check("e volta à tela inicial", Contato.screen == null and main().screen == 0)
