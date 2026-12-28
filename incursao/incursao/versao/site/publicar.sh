@@ -18,7 +18,8 @@ rm -rf previa; cp -r pagina previa
 sed -i "s/@ARQUIVO@/$NOME/; s/@VERSAO@/$VERSAO/; s/@TAMANHO@/$MB/; s/@SHA@/$SHA/" previa/index.html
 if [ -n "$MAC" ]; then
   NOME_MAC=$(basename "$MAC"); SHA_MAC=$(sha256sum "$MAC" | cut -d' ' -f1); MB_MAC=$(( ($(stat -c %s "$MAC") + 500000) / 1000000 ))
-  sed -i "s/@ARQUIVO_MAC@/$NOME_MAC/; s/@TAMANHO_MAC@/$MB_MAC/; s/@SHA_MAC@/$SHA_MAC/; s/<!--\/*MAC-->//g" previa/index.html
+  VERSAO_MAC=$(sed -E 's/.*-([0-9]+\.[0-9]+\.[0-9]+)-mac\.zip/\1/' <<< "$NOME_MAC")
+  sed -i "s/@ARQUIVO_MAC@/$NOME_MAC/; s/@VERSAO_MAC@/$VERSAO_MAC/; s/@TAMANHO_MAC@/$MB_MAC/; s/@SHA_MAC@/$SHA_MAC/; s/<!--\/*MAC-->//g" previa/index.html
 else # sem versão de Mac, a página não fala dela
   python -c "import re,sys; p='previa/index.html'; s=open(p,encoding='utf8').read(); open(p,'w',encoding='utf8',newline='\n').write(re.sub(r'<!--MAC-->.*?<!--/MAC-->', '', s, flags=re.S))"
 fi
