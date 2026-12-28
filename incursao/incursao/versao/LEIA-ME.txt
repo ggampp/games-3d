@@ -1,0 +1,42 @@
+INCURSÃO, versão VERSAO (teste entre amigos)
+SOBRE
+
+COMO ABRIR
+1. Extraia o ZIP inteiro para uma pasta.
+2. Abra Incursao.exe. Não precisa instalar nada.
+3. Se o Windows disser "O Windows protegeu o computador", clique em "Mais informações" e em
+   "Executar assim mesmo". O aviso aparece porque o programa não tem assinatura paga.
+A primeira abertura pode levar uns 10 segundos sem mostrar nada.
+
+PRECISA DE
+Windows 10 ou 11 de 64 bits, 8 GB de memória, placa de vídeo com Vulkan, teclado e mouse.
+
+COMO COMEÇAR
+Enter entra na base. Vá até o mapa das missões, segure E, escolha a missão e parta.
+Depois, embarque no helicóptero segurando E. Enter pula o voo.
+
+TECLAS PRINCIPAIS
+W A S D            andar               Shift       correr
+C                  agachar             Espaço      pular, passar por cima, escalar
+Mouse esquerdo     atirar              Mouse direito   mirar
+R                  recarregar          X           trocar de arma
+1 2 3              trocar de operador  Q           habilidade
+E (segurar)        interagir           F / G       ordens à equipe
+M                  mapa                Esc         pausa
+F1                 todos os comandos
+
+SE FICAR LENTO
+Esc, Opções: Resolução interna em 77%, Gramado em Leve e Sombras em Baixas.
+
+O QUE CONTAR DEPOIS
+- Modelo do computador e da placa de vídeo, e se o jogo ficou lento.
+- Até que missão chegou, em que dificuldade, e se estava fácil ou difícil demais.
+- O que não deu para entender sozinho.
+- Qualquer coisa estranha: foto da tela, a missão e o que estava fazendo.
+- Se o jogo fechou sozinho, mande o arquivo godot.log. Cole este endereço na barra do
+  Explorador de Arquivos:  %APPDATA%\Godot\app_userdata\Incursão\logs
+
+SEU PROGRESSO
+Fica guardado no seu computador e continua valendo se você trocar o Incursao.exe por uma versão nova.
+O jogo não usa a internet.
+Para remover, apague a pasta do jogo e %APPDATA%\Godot\app_userdata\Incursão

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Incursão: demonstração</title>
+<link rel="icon" href="emblema.svg">
+<style>
+:root { --mata: #0a120d; --folha: #14211a; --osso: #eee8d6; --ambar: #f5b334; --musgo: #a9b39c; }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--mata); color: var(--osso); font: 18px/1.6 Bahnschrift, "DIN Alternate", "Segoe UI", system-ui, sans-serif; }
+.largo { width: min(1120px, 100% - 40px); margin-inline: auto; }
+header { min-height: min(720px, 92svh); display: flex; align-items: flex-end; padding: 48px 0 56px;
+  background: linear-gradient(0deg, var(--mata) 2%, rgb(10 18 13 / .55) 45%, rgb(10 18 13 / .1)), url(capa.webp) 62% 20% / cover; }
+h1 { font-size: clamp(64px, 13vw, 148px); line-height: .9; font-weight: 700; font-stretch: 75%; text-transform: uppercase; }
+.lema { font-size: clamp(19px, 2.4vw, 24px); margin: 14px 0 28px; }
+.baixar { display: inline-block; background: var(--ambar); color: #17130a; font-weight: 700; font-size: 22px; padding: 15px 30px; text-decoration: none; }
+.baixar:hover { background: #ffc65a; }
+a:focus-visible { outline: 3px solid var(--osso); outline-offset: 3px; }
+.nota { color: var(--musgo); font-size: 16px; margin-top: 12px; }
+section { padding: 52px 0 8px; }
+h2 { font-size: 34px; line-height: 1.15; font-stretch: 80%; margin-bottom: 16px; }
+p { max-width: 66ch; }
+.fotos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr)); gap: 10px; margin-top: 26px; }
+.fotos img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
+.colunas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 0 56px; }
+ol, ul { padding-left: 22px; } li { margin: 8px 0; max-width: 60ch; } li::marker { color: var(--ambar); }
+table { border-collapse: collapse; width: 100%; } td { padding: 7px 0; border-bottom: 1px solid #26352c; } td:first-child { color: var(--ambar); width: 44%; padding-right: 14px; }
+footer { color: var(--musgo); font-size: 15px; padding: 56px 0 48px; } footer p { max-width: 90ch; margin-top: 8px; } code { overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<header><div class="largo">
+  <h1>Incursão</h1>
+  <p class="lema">Três operadores. A maior floresta do mundo.</p>
+  <a class="baixar" href="@ARQUIVO@" download>Baixar a demonstração</a>
+  <p class="nota">Versão @VERSAO@ para Windows, ZIP de @TAMANHO@ MB. Não precisa instalar.</p>
+</div></header>
+<main class="largo">
+  <section>
+    <h2>A missão é sua</h2>
+    <p>Você comanda a Batedora, o Líder e o Pesado em incursões pela Amazônia. Escolha a missão na mesa do mapa, embarque no helicóptero e entre na mata: chegue sem ser visto ou no tiro, cumpra o objetivo e volte com todos vivos.</p>
+    <p style="margin-top:12px">Esta demonstração tem a Base Harpia, no Amazonas, com 7 missões. Cada missão cumprida libera as seguintes.</p>
+    <div class="fotos">
+      <img src="tiroteio.webp" alt="O Líder atira por cima dos sacos de areia no acampamento inimigo">
+      <img src="helicoptero.webp" alt="O helicóptero decola da base, ao lado das bandeiras do Brasil e do Amazonas">
+      <img src="jipe.webp" alt="A equipe de jipe em uma estrada de terra">
+      <img src="base.webp" alt="A Base Harpia ao entardecer">
+      <img src="mata.webp" alt="A mata com neblina ao amanhecer">
+      <img src="inimigo.webp" alt="Um inimigo atira abrigado atrás de um caixote">
+    </div>
+  </section>
+  <div class="colunas">
+    <section>
+      <h2>Como abrir</h2>
+      <ol>
+        <li>Baixe o ZIP e extraia tudo para uma pasta.</li>
+        <li>Abra <b>Incursao.exe</b>.</li>
+        <li>Se o Windows disser que protegeu o computador, clique em “Mais informações” e em “Executar assim mesmo”. O aviso aparece porque o programa não tem assinatura paga.</li>
+      </ol>
+      <p class="nota">A primeira abertura pode levar uns 10 segundos sem mostrar nada.</p>
+    </section>
+    <section>
+      <h2>O que precisa</h2>
+      <ul>
+        <li>Windows 10 ou 11, de 64 bits</li>
+        <li>8 GB de memória</li>
+        <li>Placa de vídeo com Vulkan</li>
+        <li>Teclado e mouse</li>
+      </ul>
+      <p class="nota">Ficou lento? No jogo, aperte Esc, abra Opções e ponha a Resolução interna em 77%.</p>
+    </section>
+    <section>
+      <h2>Teclas principais</h2>
+      <table>
+        <tr><td>W A S D, Shift</td><td>Andar, correr</td></tr>
+        <tr><td>Mouse</td><td>Atirar e mirar</td></tr>
+        <tr><td>Espaço</td><td>Pular, passar por cima, escalar</td></tr>
+        <tr><td>E (segurar)</td><td>Interagir, reanimar, embarcar</td></tr>
+        <tr><td>1 2 3</td><td>Trocar de operador</td></tr>
+        <tr><td>F1</td><td>Todos os comandos</td></tr>
+      </table>
+    </section>
+    <section>
+      <h2>Conte como foi</h2>
+      <p>Responda a quem mandou o link:</p>
+      <ul>
+        <li>Qual é a sua placa de vídeo, e se o jogo ficou lento</li>
+        <li>Até que missão chegou, em que dificuldade, e se estava fácil ou difícil demais</li>
+        <li>O que não deu para entender sozinho</li>
+        <li>Qualquer coisa estranha, com foto da tela, se puder</li>
+      </ul>
+    </section>
+  </div>
+</main>
+<footer><div class="largo">
+  <p>Feito no Godot. Imagens, modelos 3D, sons e parte do código foram feitos com ajuda de inteligência artificial. Os créditos estão em CREDITOS.txt, dentro do ZIP.</p>
+  <p>Para conferir o arquivo, SHA-256: <code>@SHA@</code></p>
+</div></footer>
+</body>
+</html>

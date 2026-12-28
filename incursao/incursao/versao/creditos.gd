@@ -1,0 +1,32 @@
+extends SceneTree
+## Escreve os créditos e as licenças que acompanham o jogo: godot --headless --script res://versao/creditos.gd -- <arquivo>
+
+const OURS := """INCURSÃO: CRÉDITOS
+
+Movimentos: captura de movimento do banco da Carnegie Mellon University (mocap.cs.cmu.edu).
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+Modelos 3D: feitos para o jogo no Meshy e no Sculta, e modelos da comunidade do Meshy (CC0). Autores dos que foram anotados:
+bitstyler, dividebytube, oatsananjinda.065, meishancui, Artisan, inepsa, kevg411, admin, jumpylion87, theanh75, Kava,
+RaBBiT_Studios, rezasotodeh2025, talebianreza103, Kezoran, PixelLarch, MKHORIZON, Basil, -X-ScornGames, Black_Ops_Research.
+Sons: gerados no ElevenLabs.
+Bandeiras dos estados: Wikimedia Commons, domínio público.
+Motor: Godot Engine. As licenças dele estão abaixo.
+
+"""
+
+
+func _initialize() -> void:
+	var out := OURS + "=== GODOT ENGINE ===\n\n" + Engine.get_license_text() + "\n\n=== COMPONENTES DO GODOT ===\n"
+	for c: Dictionary in Engine.get_copyright_info():
+		out += "\n%s\n" % c.name
+		for p: Dictionary in c.parts:
+			for line: String in p.copyright:
+				out += "  (c) %s\n" % line
+			out += "  Licença: %s\n" % p.license
+	var texts := Engine.get_license_info()
+	for id: String in texts:
+		out += "\n=== %s ===\n\n%s\n" % [id, texts[id]]
+	var f := FileAccess.open(OS.get_cmdline_user_args()[0], FileAccess.WRITE)
+	f.store_string("\ufeff" + out.replace("\r", "").replace("\n", "\r\n"))
+	f.close()
+	quit()

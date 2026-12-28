@@ -1,0 +1,3 @@
+*.sh text eol=lf
+site/conf/* text eol=lf
+site/docker-compose.yml text eol=lf
