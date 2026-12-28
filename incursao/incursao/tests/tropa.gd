@@ -87,7 +87,7 @@ func _look(s: Soldier, got: Dictionary) -> void:
 	if r._joints.size() < 13 or r.rag:
 		return
 	if not got.has(s):
-		got[s] = {"n": 0, "live": 0, "held": 0, "bad": 0, "slip": 0.0, "torso": [], "knee": [], "last": [Vector3.ZERO, Vector3.ZERO], "run": [0, 0], "tip": [false, false], "past": [], "clips": {}}
+		got[s] = {"n": 0, "live": 0, "held": 0, "bad": 0, "slip": 0.0, "torso": [], "knee": [], "last": [Vector3.ZERO, Vector3.ZERO], "other": [Vector3.ZERO, Vector3.ZERO], "run": [0, 0], "tip": [false, false], "past": [], "clips": {}}
 	var o: Dictionary = got[s]
 	o.n += 1
 	if not r.captured and Passada.on:
@@ -98,13 +98,15 @@ func _look(s: Soldier, got: Dictionary) -> void:
 	for i in 2:
 		var foot: Basis = r._turns[["LeftFoot", "RightFoot"][i]]
 		var at: Vector3 = r.global_transform * (r._joints[11 + i] + foot * (r.ball_at if r.heel[i] > 0.02 else r.sole_at))
+		var other: Vector3 = r.global_transform * (r._joints[11 + i] + foot * (r.sole_at if r.heel[i] > 0.02 else r.ball_at))
 		var h := at.y - Ragdoll.ground(at, true)
 		var tip: bool = r.heel[i] > 0.02
-		var on: bool = h < 0.006 and tip == o.tip[i] and (r.matched_pose.is_empty() or r.matched_pose.feet[i].down)
+		var on: bool = h < 0.006 and tip == o.tip[i] and (r.matched_pose.is_empty() or r.matched_pose.feet[i].down and s.pace.support.contact[i])
 		o.run[i] = o.run[i] + 1 if on else 0
 		o.tip[i] = tip
 		if o.run[i] > 3:
 			var d := Vector2(at.x - o.last[i].x, at.z - o.last[i].z).length() * 1000
+			d = minf(d, Vector2(other.x - o.other[i].x, other.z - o.other[i].z).length() * 1000) # girar sobre a sola ou a ponta não é deslizar
 			o.held += 1
 			o.slip = maxf(o.slip, d)
 			if d > 15.0:
@@ -113,6 +115,7 @@ func _look(s: Soldier, got: Dictionary) -> void:
 					var c: String = s.pace.search.clips[s.pace.search.clip].name
 					o.clips[c] = o.clips.get(c, 0) + 1
 		o.last[i] = at
+		o.other[i] = other
 	var now := [r.global_transform * r.torso.position, r.global_transform * r._joints[9], r.global_transform * r._joints[10]]
 	o.past.append(now)
 	if o.past.size() > 3:

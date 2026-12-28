@@ -19,6 +19,7 @@ var top := 0.0
 var cover := Vector3.INF ## o registro em Game.covers
 var _t := 0.0
 var _check := 0.0
+var _going := false
 var _saw := false ## nesta saída, viu em quem atirar
 var _blind := 0 ## saídas seguidas sem ver ninguém
 var _bad := Vector3.INF ## de trás deste não se vê o inimigo
@@ -200,8 +201,10 @@ func step(delta: float, threat: Vector3, sees: bool, scared: float) -> bool:
 func way() -> Vector3:
 	var goal := peek if out else spot
 	var d := (goal - who.global_position) * Vector3(1, 0, 1)
-	if d.length() < 0.10:
+	if d.length() < (0.10 if _going else (0.30 if low or out else 0.17)): # parado, não fica se ajeitando em passinhos
+		_going = false
 		return Vector3.ZERO
+	_going = true
 	if d.length() < 1.5:
-		return d.normalized() * clampf(d.length() * 3.0, 0.3, 1.0)
+		return d.normalized() * clampf(d.length() * 3.0, 0.55, 1.0)
 	return who._nav_dir(goal)

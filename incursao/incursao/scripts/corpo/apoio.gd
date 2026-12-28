@@ -114,9 +114,10 @@ func apply(raw: Dictionary, clip: Dictionary, motion, blending: bool) -> Diction
 			elif clip.name in ["Passo","Mira","Tiro","Pular","Vau"]: limit = 0.58
 			var safe := base+(local-base).limit_length(limit)
 			if clip.name!="Repouso": safe.x = f.side*maxf(minf(-0.07,f.ankle.x*f.side),safe.x*f.side)
-			# Passou do que a perna alcança: tira o pé do chão em vez de arrastar.
-			if clip.name in ["Passo","Mira","Tiro","Agachado","Mira baixa","Vau"] and safe.distance_to(local)>0.004:
+			# Passou do que a perna alcança: tira o pé do chão em vez de arrastar. Ele sai de onde está.
+			if safe.distance_to(local)>(0.004 if clip.name in ["Passo","Mira","Tiro","Agachado","Mira baixa","Vau"] else (0.03 if clip.name in ["Repouso","Pivô","Curva","Arrancada"] else INF)):
 				early[i] = true
+				safe = local
 			release[i] = root.basis*(safe-f.ankle-offset)
 			age[i] = 0
 		else:
