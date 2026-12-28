@@ -10,6 +10,10 @@ const ACAMPAMENTO := {
 	"crates": [[6, 5, 0.2], [7.2, 4, 0.5], [-8, 2, 0.9], [9, -5, 0.1], [-10, 11, 0.3], [4, 11, 0.7], [-5, -3, 0.4]],
 	"stacked": [6.4, 4.6, 0.8], # caixa em cima das outras
 	"sandbags": [[-6, 18, 0.1], [6, 18, -0.1], [-19, 11, 0.9], [19, 9, -0.9], [18, -9, 0.5]],
+	## Só na defesa de um posto amigo: barricadas a mais, onde ficam os soldados e o mastro da bandeira.
+	"more_bags": [[-8.5, -18.5, 0.1], [8.5, -18.5, -0.1], [-19.5, -6, 1.57]],
+	"posts": [[-6, 16.6], [6, 16.6], [-17.4, 10.2], [17.3, 8.0], [16.4, -6.9], [-8.5, -17.1], [8.5, -17.1], [-17.8, -7.6]],
+	"flag": Vector2(5.2, -5.8),
 	"ammo": [Vector2(9.5, -2), Vector2(-10.5, -1)],
 	"depots": [Vector2(11, 10.5), Vector2(-10.5, -10), Vector2(9.5, -15.5)], # combustível
 	"samples": [[11, 10.5, 0.5], [-10.5, -10.5, 1.9]], # amostras, além da que está em `data`

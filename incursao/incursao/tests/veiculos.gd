@@ -974,6 +974,9 @@ func _trilha() -> void:
 	v._settle(true)
 	var gaps := []
 	var sway := Vector3.ZERO
+	var clean := v._dirt
+	var skid := 0.0
+	var stirs := 0
 	var sum := 0.0
 	var lean := 0.0
 	var frames := 1500
@@ -990,6 +993,8 @@ func _trilha() -> void:
 		await get_tree().physics_frame
 		sum += v.speed
 		sway = sway.max(v._sag.abs())
+		skid = maxf(skid, absf(v._skid))
+		stirs = maxi(stirs, Game.world._stirs.size())
 		if n > 30:
 			lean = maxf(lean, absf(v._push))
 			for w: Dictionary in v._wheels:
@@ -1010,6 +1015,10 @@ func _trilha() -> void:
 	check("a carroceria balança nas molas", sway.x > 0.05 and sway.x < 0.40 and sway.y > 0.03 and sway.z > 0.03, sway)
 	check("anda como em trilha", sum / frames > 6.5 and sum / frames < 12.0, "%.0f km/h em média" % (sum / frames * 3.6))
 	check("ao frear, o nariz mergulha", dive < -0.03, "%.1f graus, vindo a %.0f km/h" % [rad_to_deg(dive), fast * 3.6])
+	check("nas curvas a traseira escorrega, sem perder o carro", skid > 0.2 and skid < 2.5, "%.2f m/s" % skid)
+	check("o barro sobe pela lataria", v._dirt > clean + 0.05, "%.2f para %.2f" % [clean, v._dirt])
+	check("a água das poças se mexe à passagem", stirs > 4, stirs)
+	check("ao frear, acende a luz de freio", v._glows.size() == 4 and v._glows[-1].visible)
 	check("ficam marcas de pneu", Game.world.marks().count > 500, Game.world.marks().count)
 	check("mudas caem à passagem", Game.world.breaks.flattened > 4, Game.world.breaks.flattened)
 

@@ -19,7 +19,7 @@ var detect := 0.0
 var suppressed := 0.0
 var last_known := Vector3.ZERO
 var found_body := false
-var target: Operative
+var target: Soldier
 var _leg := 0
 var _wait := 0.0
 var _sense := 0.0
@@ -146,10 +146,10 @@ func _hands_on() -> bool:
 # --- sentidos ------------------------------------------------------------------------
 
 func _look(dt: float) -> void:
-	var best: Operative = null
+	var best: Soldier = null
 	var best_rate := 0.0
 	var fov := 0.05 if state == State.COMBAT else 0.45 # cosseno do meio-ângulo
-	for o in Game.squad:
+	for o: Soldier in Game.targets():
 		if not o.active() or o.aboard():
 			continue
 		var d := o.global_position - global_position
@@ -200,6 +200,16 @@ func _check_bodies() -> void:
 					if ally != self and not ally.dead and ally.global_position.distance_to(global_position) < 18.0:
 						ally.hear(e.global_position)
 				return
+
+
+## Atrás de quem vai quem persegue: a equipe ou, na defesa do posto, quem estiver mais perto lá dentro.
+func _quarry() -> Vector3:
+	var best := Game.player.global_position
+	if Game.phase == Game.Phase.DATA:
+		for a in Game.allies:
+			if a.active() and Game.flat_dist(a.global_position, global_position) < Game.flat_dist(best, global_position):
+				best = a.global_position
+	return best
 
 
 func hear(pos: Vector3) -> void:
@@ -287,13 +297,13 @@ func _search(delta: float) -> void:
 		state = State.PATROL
 		detect = 0.0
 		return
-	if hunter and Game.flat_dist(Game.player.global_position, global_position) > 28.0: # segue o rastro, correndo
-		alert(Game.player.global_position)
+	if hunter and Game.flat_dist(_quarry(), global_position) > 28.0: # segue o rastro, correndo
+		alert(_quarry())
 		_lost_t = 3.1
 		return
 	if hunter and _search_t > 6.0:
 		_search_t = 0.0
-		_start_investigate(Game.player.global_position)
+		_start_investigate(_quarry())
 		return
 	if Game.flat_dist(_goal, global_position) < 1.5 or _wait <= 0.0:
 		_wait = 4.0
@@ -326,8 +336,8 @@ func _combat(delta: float) -> void:
 	if target == null:
 		_lost_t += delta
 		if _lost_t > 3.0:
-			if hunter and Game.flat_dist(last_known, global_position) < 5.0 and Game.flat_dist(Game.player.global_position, global_position) > 20.0:
-				last_known = Game.player.global_position
+			if hunter and Game.flat_dist(last_known, global_position) < 5.0 and Game.flat_dist(_quarry(), global_position) > 20.0:
+				last_known = _quarry()
 				_lost_t = 3.1
 			goal = last_known
 			if Game.flat_dist(goal, global_position) < 2.0 or _lost_t > 14.0:

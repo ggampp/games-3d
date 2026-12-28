@@ -34,8 +34,6 @@ var info := {}
 var ability_wait := 0.0
 var suppress_left := 0.0
 var bleed := BLEED_TIME
-var hidden_in_bush := false
-var visibility := 1.0
 var bloom := 0.0
 var interact := {}
 var interact_t := 0.0
@@ -357,7 +355,7 @@ func _mark_enemies() -> void:
 		if d.length() < MARK_RANGE and d.angle_to(cam.look_dir()) < deg_to_rad(28) and Game.can_see(cam.eye(), e.head(), true): # ela acha movimento até entre as folhas
 			e.marked = 30.0
 			n += 1
-			if e.guards_camp():
+			if e.guards_camp() and Game.allies.is_empty():
 				Game.locate_camp()
 	if n == 0:
 		Game.say("Nenhum inimigo à vista nessa direção.", 2.0)
@@ -422,6 +420,9 @@ func _find_interaction() -> Dictionary:
 	for o in Game.squad:
 		if o != self and o.downed and not o.dead and Game.flat_dist(o.global_position, global_position) < 2.0:
 			return {"label": "Reanimar %s" % o.info.name, "time": 3.0, "action": o.revive}
+	for a in Game.allies:
+		if a.downed and not a.dead and Game.flat_dist(a.global_position, global_position) < 2.0:
+			return {"label": "Socorrer: %s" % a.title, "time": 3.0, "action": a.revive}
 	for e in Game.enemies:
 		if not e.dead and e.state != Enemy.State.COMBAT and Game.flat_dist(e.global_position, global_position) < 1.9:
 			if (-e.global_basis.z).dot((global_position - e.global_position).normalized()) < 0.1:

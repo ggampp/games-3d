@@ -68,6 +68,11 @@ func _process(delta: float) -> void:
 	_kick -= _kick * k
 	rotation.y = yaw
 	arm.rotation.x = pitch
+	# de carro, a câmera sente um pouco do balanço da carroceria
+	var lean := clampf(car._sag.z * 0.30 + car._roll * 0.25, -0.07, 0.07) if car and car.frame else 0.0
+	arm.rotation.z = lerpf(arm.rotation.z, lean, 1.0 - exp(-delta * 7.0))
+	if car and Game.phase != Game.Phase.BASE:
+		pitch = clampf(pitch + car._sag_v.x * 0.004, -1.1, 0.9)
 	var scout := Game.player.id == "batedora"
 	var big := Game.player.id == "pesado" # a mochila ocupa mais tela
 	arm.position.x = lerpf(arm.position.x, (0.5 if aim else 0.62) * (1.5 if big else 1.0), k)

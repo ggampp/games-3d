@@ -40,7 +40,8 @@ Copie um arquivo de `fases/`, dê o próximo número e mude os valores. Ela apar
 | `mata` | tipo de mata, um de `comum/matas.gd`; sem isto, `terra_firme`. `water` troca só a água: `branca`, `preta`, `clara` ou `garimpo` |
 | `at` | longitude e latitude no mapa; `"tag": -1` põe o nome acima do alfinete |
 | `goal` | `dados`, `combustivel`, `refem`, `chefe`, `cargas`, `amostras`, `escavadeira` ou `defesa`; uma lista é cumprida em ordem |
-| `waves` | só na defesa: inimigos de cada onda, no Normal |
+| `waves` | só na defesa: inimigos de cada ataque, no Normal |
+| `friends` | só na defesa: nome de cada soldado do posto amigo; o primeiro é quem comanda, e quem se chama "Socorrista" levanta os feridos |
 | `level`, `foes` | perigo de 1 a 4 (do 3 em diante há tropa de elite) e inimigos no Normal. O perigo também diz a experiência que a fase pede e a que ela rende, e o ritmo dos inimigos que chegam depois do alarme |
 | `after` | `id` da fase que é preciso cumprir antes desta, ou uma lista deles; sem isto, só a experiência conta |
 | `escape` | `true` põe a extração longe do acampamento, no lugar que o traçado diz em `far` (`extraction` e `trail`, o rastro que leva a ela) |

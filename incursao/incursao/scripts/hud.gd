@@ -259,8 +259,11 @@ func _objective() -> void:
 	_text(font, Vector2(40, 88), sub, 21, DIM)
 	if Game.alarm:
 		_text(bold, Vector2(40, 124), "Alarme acionado. Eles não param de chegar" if Game.hunts > 0 and Game.extract_left == Game.EXTRACT_TIME else "Alarme acionado", 24, RED)
+	if Game.allies: # quantos do posto ainda lutam
+		var up := Game.allies_up()
+		_text(font, Vector2(40, 156 if Game.alarm else 122), "Posto: %d de %d de pé" % [up, Game.allies.size()], 21, BONE if up * 2 > Game.allies.size() else RED)
 	_compass()
-	if Game.phase == Game.Phase.LOCATE or Game.phase == Game.Phase.ENDED:
+	if Game.phase == Game.Phase.LOCATE and Game.allies.is_empty() or Game.phase == Game.Phase.ENDED:
 		return
 	var at := Game.objective_pos() + Vector3.UP * 2.6
 	var cam := Game.camera.cam

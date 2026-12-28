@@ -664,6 +664,7 @@ func _ground() -> void:
 		Road.flood(wet, _seed())
 		var way: ShaderMaterial = gm.duplicate()
 		way.shader = Terrain.shade("trilha")
+		_pools = way
 		for m: ArrayMesh in Road.meshes():
 			var n := _mesh(m, way, Vector3.ZERO)
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -694,6 +695,33 @@ func _lay(gm: Material) -> void:
 			var n := _mesh(Relief.tile(x, x + 30, z, z + 20, _rise), gm, Vector3.ZERO)
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # as rampas são suaves: quase não haveria sombra
 	_collider(Relief.shape(), Vector3(Relief.X0 + (Relief.NX - 1) * 0.5, 0, Relief.Z0 + (Relief.NZ - 1) * 0.5))
+
+
+const STIRS := 24 ## o mesmo que MEXIDAS em trilha.gdshader
+var _pools: ShaderMaterial ## chão da trilha, onde ficam as poças
+var _stirs: Array[Vector4] = [] ## x, z, idade e força de cada passagem que ainda balança a água
+
+
+## Uma roda ou uma bota mexeu na poça: abre a água, faz onda e levanta o barro do fundo.
+func stir(at: Vector3, power: float) -> void:
+	if _pools == null:
+		return
+	if _stirs.size() >= STIRS:
+		_stirs.pop_front()
+	_stirs.append(Vector4(at.x, at.z, 0.0, clampf(power, 0.05, 1.2)))
+
+
+func _process(delta: float) -> void:
+	if _stirs.is_empty():
+		return
+	for i in range(_stirs.size() - 1, -1, -1):
+		_stirs[i].z += delta
+		if _stirs[i].z > 4.5:
+			_stirs.remove_at(i)
+	var all := PackedVector4Array(_stirs)
+	all.resize(STIRS)
+	_pools.set_shader_parameter("ondas", all)
+	_pools.set_shader_parameter("quantas", _stirs.size())
 
 
 ## Terra revirada pela explosão: o mapa da trilha ganha uma mancha, e a grama dali some.

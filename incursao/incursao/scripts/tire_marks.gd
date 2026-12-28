@@ -11,8 +11,8 @@ var _runs := {} ## roda -> {last, side, far, pieces}
 var _mat: ShaderMaterial
 
 
-## A roda `key` está em `at`, virada para `right`; `half` é meia largura do pneu.
-func roll(key: String, at: Vector3, right: Vector3, half: float, weight := 1.0) -> void:
+## A roda `key` está em `at`, virada para `right`; `half` é meia largura do pneu; `drag`, quanto ela arrasta, de 0 a 1.
+func roll(key: String, at: Vector3, right: Vector3, half: float, weight := 1.0, drag := 0.0) -> void:
 	var run: Dictionary = _runs.get(key, {})
 	if run.is_empty():
 		run = {"last": Vector3.INF, "far": 0.0, "pieces": []}
@@ -28,10 +28,10 @@ func roll(key: String, at: Vector3, right: Vector3, half: float, weight := 1.0) 
 		run.pieces[-1].rows.append(last)
 	run.far = fmod(float(run.far) + minf(gap, GAP * 2.0), 1000.0)
 	run.last = at
-	var row := [float(run.far), weight]
-	for s: float in [-half, half]:
-		var p := at + right * s
-		row.append(Vector3(p.x, Ragdoll.ground(p, true) + 0.022 if Relief.grid else 0.03, p.z))
+	var row := [float(run.far), weight, 0, 0, drag]
+	for i in 2:
+		var p := at + right * (half if i else -half)
+		row[2 + i] = (Vector3(p.x, Ragdoll.ground(p, true) + 0.022 if Relief.grid else 0.03, p.z))
 	var piece: Dictionary = run.pieces[-1]
 	piece.rows.append(row)
 	count += 1
@@ -67,7 +67,7 @@ func _draw(piece: Dictionary) -> void:
 			vs.append(r[2 + k])
 			ns.append(Vector3.UP)
 			uv.append(Vector2(k, r[0]))
-			cs.append(Color(1, 1, 1, r[1]))
+			cs.append(Color(1.0 - r[4], 1, 1, r[1]))
 		if i > 0:
 			var a := i * 2 - 2
 			idx.append_array([a, a + 1, a + 2, a + 1, a + 3, a + 2])
