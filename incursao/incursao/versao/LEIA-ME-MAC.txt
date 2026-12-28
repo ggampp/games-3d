@@ -2,13 +2,16 @@ INCURSÃO, versão VERSAO, demonstração para Mac (teste entre amigos)
 Esta demonstração tem a Base Harpia, no Amazonas, com 7 missões. Cada missão cumprida libera as seguintes.
 
 COMO ABRIR
-1. Abra o ZIP e arraste Incursão para a pasta Aplicativos.
-2. Dê dois cliques. O Mac vai dizer que não conseguiu verificar o programa. Clique em OK.
-3. Abra Ajustes do Sistema, Privacidade e Segurança. Role até o fim e clique em "Abrir Mesmo Assim",
+1. Abra o ZIP e arraste Incursao para a pasta Aplicativos.
+2. Dê dois cliques. O Mac vai dizer que não conseguiu verificar o programa (em inglês, "could not verify").
+   Clique em OK (em inglês, Done). Não clique em "Mover para o Lixo".
+3. Abra Ajustes do Sistema, Privacidade e Segurança. Role até o fim e clique em "Abrir Mesmo Assim"
+   (em inglês: System Settings, Privacy & Security, "Open Anyway"),
    ao lado do nome do jogo. O botão fica lá por cerca de uma hora depois do passo 2.
 4. Confirme com a sua senha do Mac. Das próximas vezes, ele abre direto.
 Na primeira abertura, a janela pode ficar escura por um minuto ou mais. É só esperar.
 O aviso aparece porque o jogo não tem o registro pago da Apple.
+Se o aviso disser "danificado" ("damaged"), o arquivo é antigo: apague-o e baixe de novo na página.
 
 PRECISA DE
 macOS 11 ou mais novo em Mac com chip da Apple, ou 10.15 ou mais novo em Mac com Intel; 8 GB de memória;

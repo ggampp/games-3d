@@ -3,7 +3,7 @@ config_version=5
 [application]
 
 config/name="Incursão"
-config/version="0.2.2"
+config/version="0.2.3"
 config/icon="res://art/incursao.svg"
 config/windows_native_icon="res://art/incursao.ico"
 run/main_scene="res://scenes/main.tscn"
