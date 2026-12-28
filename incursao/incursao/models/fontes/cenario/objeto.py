@@ -15,7 +15,7 @@ lo,hi=v.min(0),v.max(0)
 if not arma: k=float(alt)/(hi[1]-lo[1]); v=(v-[(lo[0]+hi[0])/2,lo[1],(lo[2]+hi[2])/2])*k
 if np.einsum('ij,ij->i',np.cross(v[ix[:,1]]-v[ix[:,0]],v[ix[:,2]]-v[ix[:,0]]),nr[ix].sum(1)).mean()<0: ix=ix[:,::-1].copy()
 n=os.path.splitext(os.path.basename(out))[0]
-DUPLAS=('tenda_camuflada','tenda_lona','pavilhao','toldo','alojamento','barraca_domo','barraca_pau','barraca_remendada','cama_rede') # lona vista também por dentro
+DUPLAS=('tenda_camuflada','tenda_lona','pavilhao','toldo','alojamento','barraca_domo','barraca_pau','barraca_remendada','cama_rede','barraca_campanha','barraca_arco','barraca_aberta','barraca_medica') # lona vista também por dentro
 if n.startswith('ponte'):
     import pontes; v=pontes.ajustar(n,v)
 # normais: suaves entre faces parecidas (até 45 graus), duras nas quinas

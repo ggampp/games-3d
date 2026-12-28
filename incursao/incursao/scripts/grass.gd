@@ -49,6 +49,7 @@ func setup(mask: Texture2D, noise: Texture2D, land: Rect2, way: Texture2D = null
 		n.layers = LAYER
 		add_child(n)
 		_layers.append(n)
+	add_to_group("gramado")
 	apply()
 
 
@@ -94,5 +95,7 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F2:
 		level = (level + 1) % 3
+		Options.now.grama = level
+		Options.save()
 		apply()
 		Game.say(NAMES[level], 2.0)

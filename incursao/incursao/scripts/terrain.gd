@@ -844,12 +844,75 @@ func _bed_map() -> ImageTexture:
 
 ## Põe um modelo de models/ no mundo.
 func _prop(id: String, pos: Vector3, yaw := 0.0) -> Node3D:
-	var n: Node3D = (load("res://models/%s.glb" % id) as PackedScene).instantiate()
+	var n: Node3D = _palisade() if id == "palicada" else (load("res://models/%s.glb" % id) as PackedScene).instantiate()
 	n.position = pos
 	n.rotation.y = yaw
 	add_child(n)
 	_last_prop = n
 	return n
+
+
+const PALISADE := Vector3(3.3, 1.75, 0.28) ## da altura de quem escala: ver travessia.gd
+static var _stakes: ArrayMesh
+static var _stake_skin: StandardMaterial3D
+
+
+## Paliçada: troncos fincados lado a lado, serrados na mesma altura, com duas travessas amarradas atrás.
+func _palisade() -> MeshInstance3D:
+	if _stakes == null:
+		var dice := RandomNumberGenerator.new()
+		dice.seed = 5
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var n := 15
+		var step := PALISADE.x / n
+		for i in n:
+			var x := (i + 0.5) * step - PALISADE.x * 0.5
+			var r := step * dice.randf_range(0.50, 0.58)
+			_pole(st, Vector3(x, -0.35, 0.02), Vector3(x + dice.randf_range(-0.02, 0.02), PALISADE.y - dice.randf_range(0.0, 0.035), 0.02), r, dice)
+		for y: float in [0.45, 1.35]:
+			_pole(st, Vector3(-PALISADE.x * 0.5 + 0.05, y, -0.10), Vector3(PALISADE.x * 0.5 - 0.05, y + dice.randf_range(-0.05, 0.05), -0.10), 0.05, dice)
+		st.index()
+		st.generate_tangents()
+		_stakes = st.commit()
+		_stake_skin = StandardMaterial3D.new()
+		_stake_skin.albedo_texture = load("res://art/mata/casca_escura.png")
+		_stake_skin.albedo_color = Color(1.0, 0.88, 0.72)
+		_stake_skin.normal_enabled = true
+		_stake_skin.normal_texture = load("res://art/mata/casca_escura_n.png")
+		_stake_skin.vertex_color_use_as_albedo = true
+		_stake_skin.roughness = 0.95
+		_stakes.surface_set_material(0, _stake_skin)
+	var m := MeshInstance3D.new()
+	m.mesh = _stakes
+	return m
+
+
+## Um tronco de `a` a `b`, com o topo serrado claro.
+func _pole(st: SurfaceTool, a: Vector3, b: Vector3, r: float, dice: RandomNumberGenerator) -> void:
+	var up := (b - a).normalized()
+	var side := up.cross(Vector3.BACK if absf(up.y) > 0.5 else Vector3.UP).normalized()
+	var out := side.cross(up)
+	var tone := dice.randf_range(0.72, 1.0)
+	var turn := dice.randf() * TAU
+	var long := a.distance_to(b)
+	var ring := func(i: int) -> Vector3:
+		var ang := turn + TAU * i / 8.0
+		return side * cos(ang) + out * sin(ang)
+	for i in 8:
+		for v: Array in [[i, 0], [i + 1, 0], [i, 1], [i + 1, 0], [i + 1, 1], [i, 1]]:
+			var d: Vector3 = ring.call(v[0])
+			st.set_color(Color(tone, tone, tone))
+			st.set_uv(Vector2(v[0] / 8.0, v[1] * long * 0.8 + tone * 7.0))
+			st.set_normal(d)
+			st.add_vertex((a if v[1] == 0 else b) + d * r * (1.0 if v[1] == 0 else 0.93))
+	for end in 2: # o miolo claro nas pontas
+		for i in 8:
+			for v: Vector3 in ([Vector3.ZERO, ring.call(i + 1), ring.call(i)] if end == 0 else [Vector3.ZERO, ring.call(i), ring.call(i + 1)]):
+				st.set_color(Color(1.7, 1.55, 1.25))
+				st.set_uv(Vector2(0.5 + v.x * 0.03, 0.5 + v.z * 0.03))
+				st.set_normal(-up if end == 0 else up)
+				st.add_vertex((a if end == 0 else b) + v * r * (1.0 if end == 0 else 0.93))
 
 
 ## Modelo com colisão de caixa, usado como cobertura até alguém o quebrar.

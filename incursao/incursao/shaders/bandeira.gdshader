@@ -5,12 +5,13 @@ render_mode cull_disabled, ambient_light_disabled;
 // as dobras que saem do canto preso, a tarja branca com ilhoses e o brilho do tecido.
 uniform sampler2D pano : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec2 tamanho = vec2(4.5, 3.15);
+uniform float atraso = 0.0; // segundos: duas bandeiras no mesmo mastro não batem juntas
 const float TARJA = 0.034; // parte do comprimento que é a tarja do mastro
 varying float dobra;
 
 // Quanto cada ponto sai do plano, com `k` 0 no mastro e 1 na ponta, `v` 0 em cima e 1 embaixo.
 float onda(float k, float v) {
-	float t = TIME;
+	float t = TIME + atraso;
 	float rajada = 0.80 + 0.20 * sin(t * 0.43) + 0.12 * sin(t * 0.97 + 1.0);
 	float solto = smoothstep(0.0, 0.55, k) * (0.55 + 0.45 * k);
 	float z = 0.30 * sin(k * 7.2 - t * 3.1 + v * 1.1);
@@ -23,8 +24,8 @@ float onda(float k, float v) {
 }
 vec3 ponto(vec2 uv) {
 	float k = uv.x;
-	float cai = k * k * (0.34 + 0.05 * sin(TIME * 1.3)); // a ponta pesa
-	return vec3(uv.x * tamanho.x * (1.0 - 0.055 * k), -uv.y * tamanho.y - cai - 0.10 * k * sin(k * 5.0 - TIME * 2.2), onda(uv.x, uv.y));
+	float cai = k * k * (0.34 + 0.05 * sin((TIME + atraso) * 1.3)); // a ponta pesa
+	return vec3(uv.x * tamanho.x * (1.0 - 0.055 * k), -uv.y * tamanho.y - cai - 0.10 * k * sin(k * 5.0 - (TIME + atraso) * 2.2), onda(uv.x, uv.y));
 }
 void vertex() {
 	vec3 p = ponto(UV);

@@ -44,8 +44,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var k := SENS * cam.fov / 68.0
 		_still = 0.0
-		yaw -= event.relative.x * k
-		pitch = clampf(pitch - event.relative.y * k, -1.1, 0.9)
+		var turn := Options.turn()
+		yaw -= event.relative.x * k * turn.x
+		pitch = clampf(pitch - event.relative.y * k * turn.y, -1.1, 0.9)
 
 
 func kick(deg: float) -> void:

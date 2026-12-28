@@ -825,7 +825,7 @@ func _landmarks() -> void:
 	var leaves := _leaf_mat(_hue(0.72, 0.76, 0.72), Color(0.45, 0.5, 0.2), 0.05) # a cor vem dos vértices
 	# modelo, quantos, distância mínima e máxima da trilha, raio ocupado
 	var more := wide()
-	for k: Array in [["pedra", 18, 3.6, 9.0, 1.6], ["tronco", 10, 4.4, 10.0, 2.3], ["samambaia", 30, 2.6, 7.0, 1.0]]:
+	for k: Array in [["pedra", 18, 3.6, 9.0, 1.6], ["tronco", 10, 4.4, 10.0, 2.3], ["samambaia", 30, 2.6, 7.0, 1.0], ["tora", 9, 2.9, 6.5, 1.8]]:
 		var id: String = k[0]
 		var left := int(k[1] * more)
 		for t in int(4000.0 * more):
@@ -856,6 +856,11 @@ func _landmarks() -> void:
 					_block(id, Vector3(4.0, 0.9, 1.0), p, yaw)
 					_slant(3.4)
 					_last_prop.scale = Vector3(2.15, 1.0, 0.95)
+				"tora": # fina: salta-se sem pôr a mão
+					_block("tronco", Vector3(3.4, 0.42, 0.46), p, yaw, false)
+					_slant(3.0)
+					breaks.recs[-1].hp = 240.0
+					_last_prop.scale = Vector3(1.83, 0.47, 0.44)
 				_:
 					_prop(id, p, yaw).scale = Vector3.ONE * size
 					for m: MeshInstance3D in _last_prop.find_children("*", "MeshInstance3D", true, false):

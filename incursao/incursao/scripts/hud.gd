@@ -10,11 +10,6 @@ static var INK := Color(0.055, 0.065, 0.04, 0.78)
 static var DIM := Color(0.93, 0.90, 0.80, 0.82)
 static var SHADE := Color(0.03, 0.04, 0.02) ## fundo escuro das telas
 const FACES := {"batedora": Rect2(0, 0, 160, 160), "lider": Rect2(160, 0, 160, 160), "pesado": Rect2(320, 0, 160, 160)} ## em art/retratos.webp
-const HELP := [
-	["W A S D", "Mover e dirigir"], ["Shift / C", "Correr / agachar"], ["Mouse", "Mirar e atirar"], ["R", "Recarregar"], ["X", "Trocar de arma"],
-	["1  2  3", "Trocar de personagem"], ["Q", "Habilidade do personagem"], ["E", "Interagir, subir e descer"],
-	["F", "Líder: mandar avançar ou atacar"], ["G", "Equipe: seguir ou esperar"], ["M / N", "Mapa da missão / minimapa"], ["Esc / F2", "Pausar / gramado"],
-]
 
 var main: Node
 var art: Texture2D
@@ -74,16 +69,7 @@ func _draw() -> void:
 		0: _title()
 		1: _play()
 		2:
-			draw_rect(Rect2(Vector2.ZERO, size), Color(SHADE, 0.8))
-			_text(bold, Vector2(120, 190), "Pausa", 84, BONE)
-			_help(Vector2(120, 270))
-			if Game.phase == Game.Phase.RANGE:
-				_text(font, Vector2(120, size.y - 90), "Enter: continuar      B: arsenal      R: recomeçar o campo      T: voltar à base      F10: sair", 24, AMBER)
-			elif Game.phase == Game.Phase.BASE:
-				_text(font, Vector2(120, size.y - 90), "Enter: continuar      B: arsenal      T: campo de tiro      F10: sair", 24, AMBER)
-				_theme_choice(Vector2(120, size.y - 136))
-			else:
-				_text(font, Vector2(120, size.y - 90), "Enter: continuar      B: arsenal      R: reiniciar a missão      T: abandonar e voltar à base      F10: sair", 24, AMBER)
+			main.menu.draw(self)
 		3: _end()
 		4: _arsenal()
 		5: _map()
@@ -97,23 +83,22 @@ func _cover_art() -> void:
 	draw_texture_rect(art, Rect2(Vector2((size.x - ts.x * k) * 0.5, (size.y - ts.y * k) * 0.12), ts * k), false)
 
 
+## A capa, o emblema e o nome; a lista ao lado é de pause_menu.gd.
 func _title() -> void:
 	_cover_art()
-	var h := size.y
-	var clear := Color(SHADE, 0.0)
-	var solid := Color(SHADE, 0.96)
-	draw_polygon([Vector2(0, h * 0.42), Vector2(size.x, h * 0.42), Vector2(size.x, h * 0.78), Vector2(0, h * 0.78)], [clear, clear, solid, solid])
-	draw_rect(Rect2(0, h * 0.78, size.x, h * 0.22), solid)
-	_text(bold, Vector2(72, h * 0.78), Themes.now.title, 150, BONE)
-	_text(font, Vector2(80, h * 0.78 + 48), Themes.now.tagline, 23, DIM)
-	_text(bold, Vector2(80, h * 0.78 + 122), "Enter para entrar na base", 36, AMBER)
-	if Themes.all().size() > 1 or Themes.now.bases.size() > 1:
-		_theme_choice(Vector2(80, h * 0.78 + 84))
-	_text(bold, Vector2(80, h * 0.78 + 160), "B para escolher as armas      T para o campo de tiro", 24, BONE)
-	for i in HELP.size():
-		var p := Vector2(size.x - 860 + (i / 4) * 275, h * 0.78 + 26 + (i % 4) * 44)
-		_text(bold, p, HELP[i][0], 20, AMBER)
-		_text(font, p + Vector2(0, 19), HELP[i][1], 18, BONE)
+	var w := size.x * 0.42
+	var dark := Color(0.01, 0.04, 0.025, 0.72)
+	var clear := Color(dark, 0)
+	draw_polygon([Vector2.ZERO, Vector2(w, 0), Vector2(w, size.y), Vector2(0, size.y)], [dark, clear, clear, dark])
+	if main.menu.page == "titulo":
+		var y := PauseMenu.title_top(size.y)
+		draw_texture_rect(preload("res://art/incursao.svg"), Rect2(78, y - 268, 60, 60), false)
+		_text(bold, Vector2(153, y - 229), Themes.now.name.to_upper(), 26, AMBER)
+		_text(bold, Vector2(73, y - 88), Themes.now.title.to_upper(), 112, BONE)
+		_text(font, Vector2(81, y - 42), Themes.now.tagline, 23, BONE)
+		if Themes.all().size() > 1 or Themes.now.bases.size() > 1:
+			_theme_choice(Vector2(80, size.y - 44))
+	main.menu.draw(self)
 
 
 ## Os temas instalados, com o atual aceso; com um tema só, a base em que se entra.
@@ -128,13 +113,6 @@ func _theme_choice(at: Vector2) -> void:
 		var label: String = Themes.title_of(t)
 		_text(bold, at, label, 23, AMBER if t == Themes.id else Color(BONE, 0.45))
 		at.x += bold.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x + 26
-
-
-func _help(at: Vector2) -> void:
-	for i in HELP.size():
-		var p := at + Vector2(0, i * 40)
-		_text(bold, p, HELP[i][0], 26, AMBER)
-		_text(font, p + Vector2(150, 0), HELP[i][1], 24, BONE)
 
 
 func _end() -> void:
@@ -274,7 +252,7 @@ func _objective() -> void:
 		_text(font, s + Vector2(-110, 32), "%d m" % int(Game.flat_dist(Game.objective_pos(), Game.player.global_position)) if Game.boarding or not Game.in_extraction(Game.player) else "", 18, BONE, HORIZONTAL_ALIGNMENT_CENTER, 220)
 
 
-const RANGE_HELP := [["F", "Próximo objeto da mesa de testes"], ["G", "Distância da mesa de testes"], ["T", "Próxima arma (Shift volta)"], ["B", "Arsenal"], ["Enter", "Repor tudo e zerar"], ["Esc", "Pausa e sair"]]
+const RANGE_HELP := [["F", "Próximo objeto da mesa de testes"], ["G", "Distância da mesa de testes"], ["T", "Próxima arma (Shift volta)"], ["B", "Arsenal"], ["Espaço", "Pular ou escalar (pista à esquerda)"], ["Enter", "Repor tudo e zerar"], ["Esc", "Pausa e sair"]]
 
 
 ## Campo de tiro: precisão da arma, último tiro, o que cada arma quebrou e as teclas.
@@ -286,7 +264,7 @@ func _range(f: ShootingRange) -> void:
 	var chosen: Dictionary = ShootingRange.OBJECTS[f.pick]
 	_text(font, Vector2(40, 118), "Mesa de testes: %s a %d m" % [chosen.title, ShootingRange.DISTANCES[f.far]], 21, AMBER)
 	var x := size.x - 440.0
-	draw_rect(Rect2(x - 8, 24, 424, 184), INK)
+	draw_rect(Rect2(x - 8, 24, 424, 212), INK)
 	for i in RANGE_HELP.size():
 		_text(bold, Vector2(x, 54 + i * 28), RANGE_HELP[i][0], 20, AMBER, HORIZONTAL_ALIGNMENT_RIGHT, 60)
 		_text(font, Vector2(x + 76, 54 + i * 28), RANGE_HELP[i][1], 20, BONE)
@@ -398,6 +376,8 @@ func _squad() -> void:
 				state = "A bordo" if o.aboard() else ("Dirigindo" if o.seat == 0 else ("No jipe" if o.mount.car else "Na garupa"))
 			elif o.hidden_in_bush and o.crouching:
 				state = "Escondido"
+			elif o._hidden():
+				state = "Abrigado"
 			elif on:
 				state = "Agachado" if o.crouching else o.info.role
 			elif o.order != Vector3.INF:
@@ -406,7 +386,7 @@ func _squad() -> void:
 				state = "Descansando"
 			else:
 				state = "Esperando" if o.hold_pos != Vector3.INF else "Seguindo"
-		_text(font, t + Vector2(0, 39), state, 17, AMBER if state == "Escondido" else (RED if not o.active() else DIM))
+		_text(font, t + Vector2(0, 39), state, 17, AMBER if state in ["Escondido", "Abrigado"] else (RED if not o.active() else DIM))
 		x += w + 12
 
 
@@ -965,9 +945,12 @@ func _crosshair(p: Operative) -> void:
 
 
 func _interaction(p: Operative) -> void:
-	if p.interact.is_empty():
-		return
 	var y := size.y * 0.64
+	if p.interact.is_empty():
+		var o := p.can_pass # encostado em algo que dá para passar
+		if o.has("top") and not o.has("no") and not p.aiming and not p.leap.busy() and float(o.gap) < float(o.half) + 1.1:
+			_center(font, y, "Espaço   " + ("Pular" if o.top <= Travessia.HOP else ("Passar por cima" if o.top <= 1.2 else "Escalar")), 25, Color(BONE, 0.8))
+		return
 	if p.interact.has("blocked"):
 		_center(font, y, p.interact.label, 25, BONE)
 		return

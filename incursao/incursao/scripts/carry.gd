@@ -25,6 +25,8 @@ var _wrist := Vector3.ZERO ## pulso e dedos da mão direita na arma que sai
 var _point := Vector3.FORWARD
 var _small := false ## a secundária é pistola
 var _fingers := false
+var gripped := 0.0 ## a esquerda já segurava a principal quando o saque começou: não larga
+var grip_slide := 0.0
 
 
 func _init(r: Rig) -> void:
@@ -60,6 +62,8 @@ func set_pair(hand: String, other: String, is_side: bool, quick: bool) -> void:
 	model = other
 	side = is_side
 	mesh.mesh = Rig._merged(other, [[other, Vector3.ZERO, Vector3.ZERO]])
+	gripped = rig.last_hold if rig.captured and is_side else 0.0
+	grip_slide = rig.slide * gripped
 	secs = time_to(is_side, small)
 	u = -1.0 if quick else 0.0
 	_fingers = false
@@ -74,8 +78,9 @@ func _s(a: float, b: float) -> float:
 	return smoothstep(a, b, u)
 
 
-## Onde a arma guardada descansa, no espaço do personagem.
-func stowed(is_side: bool) -> Transform3D:
+## Onde a arma guardada descansa, no espaço do personagem. `lap`, de 0 a 1, a deita sobre as coxas; sem ele,
+## vale o quanto o corpo está agachado.
+func stowed(is_side: bool, lap := -1.0) -> Transform3D:
 	if is_side and _small:
 		return _thigh() * _hip
 	var tt := rig.torso.transform
@@ -84,7 +89,7 @@ func stowed(is_side: bool) -> Transform3D:
 		return tt * Transform3D(_aim(Vector3(-0.10, -1.0, 0.10), Vector3(-0.3, 0.0, 1.0)), Vector3(0.31, 0.58, 0.17))
 	# de través no peito, coronha perto do ombro direito e cano para a coxa esquerda
 	var sway := rig._vel_local()
-	var lie := smoothstep(0.0, 1.0, rig.crouch_t) # agachado, a coxa sobe e deita a arma sobre ela
+	var lie := lap if lap >= 0.0 else smoothstep(0.0, 1.0, rig.crouch_t) # agachado, a coxa sobe e deita a arma sobre ela
 	var fwd := Vector3(-0.60 - sway.x * 0.01, -0.80, -0.12).lerp(Vector3(-0.95, -0.12, -0.28), lie)
 	var top := Vector3(-0.80, 0.60, -0.25).lerp(Vector3(-0.12, 0.95, -0.20), lie)
 	return tt * Transform3D(_aim(fwd, top), Vector3(0.03, 0.20, -deep + 0.035).lerp(Vector3(0.10, 0.25, -deep - 0.005), lie))
@@ -165,12 +170,17 @@ func right() -> float:
 
 ## Quanto a mão esquerda está na principal: leva ela até pender ou a ergue do peito.
 func left() -> float:
-	return _s(0.0, 0.08) * (1.0 - _s(0.34, 0.60)) if side else _s(0.02, 0.24) * (1.0 - _s(0.80, 1.0))
+	return maxf(_s(0.0, 0.08), gripped) * (1.0 - _s(0.34, 0.60)) if side else _s(0.02, 0.24) * (1.0 - _s(0.80, 1.0))
 
 
 ## Quanto a mão direita está no coldre: o cotovelo vai para trás.
 func low() -> float:
 	return _s(0.12, 0.32) * (1.0 - _s(0.46, 0.64)) if side else _s(0.24, 0.42) * (1.0 - _s(0.54, 0.74))
+
+
+## Até onde a mão solta precisa se afastar para não atravessar o coldre; zero sem coldre.
+func beside_holster() -> float:
+	return _hip.origin.x + 0.085 if on and _small else 0.0
 
 
 func elbow() -> Vector3:
@@ -183,7 +193,7 @@ func main_gun() -> Transform3D:
 
 
 func main_grip() -> Vector3:
-	return Rig.WEAPONS[model].foregrip if side else rig.foregrip
+	return Rig.WEAPONS[model].foregrip + Vector3(0, 0, grip_slide) if side else rig.foregrip
 
 
 ## Pulso, dedos e palma da mão direita entre as duas armas.
@@ -211,10 +221,22 @@ func settle() -> void:
 func _dress() -> void:
 	mesh = MeshInstance3D.new()
 	rig.add_child(mesh)
-	_strap = MeshInstance3D.new()
-	rig.torso.add_child(_strap)
 	_case = MeshInstance3D.new()
 	rig.add_child(_case)
+	strap()
+
+
+static var _straps := {} ## corpo -> correia pronta
+
+
+## A bandoleira. Quem leva uma arma só, como a guarnição da base, usa apenas isto.
+func strap() -> void:
+	_strap = MeshInstance3D.new()
+	rig.torso.add_child(_strap)
+	_strap.position = -Vector3(0, rig.pivot, 0)
+	if _straps.has(rig.kind):
+		_strap.mesh = _straps[rig.kind]
+		return
 	var trunk := _skin(["Hips", "Spine", "Spine1", "Spine2", "LeftShoulder", "RightShoulder"])
 	if BACK.has(rig.kind):
 		var flat := PackedVector3Array()
@@ -227,7 +249,7 @@ func _dress() -> void:
 	var b := base + Vector3(rig.shoulders[1].x * 1.05, 0.13, 0.0)
 	var web := Rig._m(Color(0.070, 0.063, 0.042), 0.95)
 	_strap.mesh = _band(trunk, (a + b) * 0.5, (b - a).cross(Vector3.BACK).normalized(), 0.038, web)
-	_strap.position = -base
+	_straps[rig.kind] = _strap.mesh
 
 
 ## Coldre de lona no lado de fora da coxa direita, preso por uma correia, feito em volta da arma.

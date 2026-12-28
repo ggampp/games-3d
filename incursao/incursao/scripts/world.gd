@@ -7,7 +7,7 @@ extends Flora
 const BARRACA := [[Vector3(4.85, 2, 5.45), Vector3(0, 1, 0)]] ## cobre também a barra da lona, em que se tropeçava
 ## O quanto cada barraca ocupa, para a IA dar a volta.
 const TENTS := {"barraca": Vector3(4.85, 2, 5.45), "barraca_domo": Vector3(4.5, 2, 5.1), "barraca_pau": Vector3(3.4, 2, 3.7), "barraca_remendada": Vector3(3.2, 2, 3.0),
-	"tenda_lona": Vector3(5.3, 2, 6.3), "alojamento": Vector3(6.9, 2, 6.7), "toldo": Vector3(4.6, 2, 3.3)}
+	"tenda_lona": Vector3(5.3, 2, 6.3), "alojamento": Vector3(6.9, 2, 6.7), "toldo": Vector3(4.6, 2, 3.3), "barraca_medica": Vector3(5.7, 2, 2.9)}
 ## Tamanho dos objetos sólidos; os que não estão aqui são só enfeite.
 const GEAR := {
 	"suprimentos": Vector3(3.2, 1.6, 0.95), "estante": Vector3(1.35, 1.8, 0.62), "estante_lab": Vector3(1.5, 1.9, 0.6),
@@ -15,6 +15,8 @@ const GEAR := {
 	"carga": Vector3(2.0, 1.5, 1.5), "beliche": Vector3(2.05, 1.6, 0.98), "beliche_velho": Vector3(2.05, 1.6, 1.1),
 	"cama_ferro": Vector3(2.1, 0.62, 0.88), "cama_rustica": Vector3(0.98, 0.45, 1.9), "cama_velha": Vector3(1.8, 0.45, 0.8), "cama_rede": Vector3(1.0, 0.8, 1.2),
 }
+const FLAT_TOP := ["bau_municao", "caixa_reforcada", "caixa_metal"] ## firmes e de topo reto: dá para passar por cima; estante e beliche, não
+const WALLS := [[-12.5, 15.5, 0.45], [12.5, 15.0, -0.45], [-20.5, 1.0, 1.45], [20.5, -3.5, 1.65], [-13.5, -15.5, -0.6], [13.5, -16.0, 0.6], [0.5, 21.0, 0.0], [2.0, -19.5, 0.0]] ## onde pode haver paliçada, em relação ao acampamento
 const LANDING := [Vector3(-5.0, 0, -3.0), Vector3(-4.4, 0, -0.6), Vector3(-5.6, 0, 2.0)] ## para onde cada um corre ao descer
 const FACING := [1.1, -0.2, 2.4] ## para que lado cada um faz a segurança
 const HOVER := 8.0 ## a que altura ele paira para a equipe descer
@@ -78,7 +80,10 @@ func _gear(id: String, at: Vector3, yaw: float) -> void:
 	if size.y > 0.75:
 		extra.cover = cover
 		Game.covers.append(cover)
-	breaks.add("material", _collider(s, at + Vector3.UP * size.y * 0.5, yaw), at, maxf(size.x, size.z) * 0.5, extra)
+	var body := _collider(s, at + Vector3.UP * size.y * 0.5, yaw)
+	if id not in FLAT_TOP:
+		body.set_meta("frouxo", true)
+	breaks.add("material", body, at, maxf(size.x, size.z) * 0.5, extra)
 
 
 ## Barraca ou tenda: a colisão segue a lona, com portas e janelas de verdade.
@@ -160,6 +165,7 @@ func _camp() -> void:
 		_flagpole(in_camp(site.flag), 7.5, Vector2(2.4, 1.68))
 	for b: Array in plot.sandbags:
 		_block("sacos", Vector3(3.9, 1.0, 0.8), warp(b[0], b[1]), b[2] * float(lay.flip))
+	_palisades()
 	# fogueira
 	var hearth := in_camp(site.fire)
 	var pit_prop := _prop("fogueira", hearth)
@@ -182,6 +188,37 @@ func _camp() -> void:
 			"on_break": func() -> void: # ainda dá para salvar um pouco da munição
 				Game.interactables.erase(offer)
 				drop_ammo(a)})
+
+
+## Até quatro paliçadas em volta do acampamento, onde não atrapalham barraca, ronda, objetivo nem estrada.
+func _palisades() -> void:
+	var busy: Array[Vector3] = [] # x, raio, z
+	busy.append_array(Game.covers)
+	for g: Array in site.guards:
+		for q: Vector2 in g:
+			var at := in_camp(q)
+			busy.append(Vector3(at.x, 0.6, at.z))
+	for list: Array in [site.depots, site.ammo, [site.data, site.fire, site.flag, site.mast]]:
+		for q: Vector2 in list:
+			var at := in_camp(q)
+			busy.append(Vector3(at.x, 1.6, at.z))
+	for list: Array in [site.samples, site.posts, site.more_bags]:
+		for q: Array in list:
+			var at := in_camp(Vector2(q[0], q[1]))
+			busy.append(Vector3(at.x, 1.4, at.z))
+	var left := 4
+	for w: Array in WALLS:
+		var at := in_camp(Vector2(w[0], w[1]))
+		var yaw := turned(w[2])
+		var along := Vector3(cos(yaw), 0, -sin(yaw)) * 1.3
+		var free := left > 0 and path_dist(Vector2(at.x, at.z)) > 3.2
+		for c in busy:
+			for k: float in [-1.0, 0.0, 1.0]:
+				free = free and Vector2(c.x - at.x - along.x * k, c.z - at.z - along.z * k).length() > c.y + 1.5
+		if free:
+			left -= 1
+			_block("palicada", PALISADE, at, yaw)
+			_slant(PALISADE.x)
 
 
 ## O que a missão pede; com mais de um objetivo, tudo já está no lugar desde o começo.
@@ -432,13 +469,13 @@ func insertion() -> void:
 		h.roll(3)
 		h.drop_ropes()
 		await _pause(0.4) # o primeiro ainda leva dois segundos até a porta
-	for o: Array in [[0, 1, 1.3], [1, 0, 1.9], [2, 1, 0.0]]: # quem, por qual corda, e quanto espera o próximo
+	for o: Array in [[0, 1, 1.2], [1, 0, 1.6], [2, 1, 0.0]]: # quem, por qual corda, e quanto espera o próximo
 		if not Game.skip:
 			h.rope_down(Game.squad[o[0]], o[1], START + LANDING[o[0]], FACING[o[0]])
 			await _pause(o[2])
 	while not Game.skip and Game.squad.any(func(o: Operative) -> bool: return o.mount != null):
 		await get_tree().physics_frame
-	await _pause(0.5)
+	await _pause(0.2)
 	if Game.skip:
 		h.t = 1.0
 		h.mode = Heli.Mode.HOVER
@@ -894,7 +931,8 @@ func tidy() -> void:
 
 
 ## Mastro com a bandeira, de 12 m e 4,5 por 3,15 m na base e menor no posto, na adriça, e a base de concreto caiado.
-func _flagpole(pole: Vector3, TOP := 12.0, SIZE := Vector2(4.5, 3.15)) -> void:
+## Mastro com a bandeira do tema e, se houver, outra um pouco menor logo abaixo (`below`): a do estado.
+func _flagpole(pole: Vector3, TOP := 12.0, SIZE := Vector2(4.5, 3.15), below := "") -> void:
 	var steel := mat(Color(0.66, 0.66, 0.63), 0.42, 0.5)
 	var lime := mat(Color(0.74, 0.72, 0.66), 0.95)
 	_mesh(_cyl(0.045, 0.085, TOP, 14), steel, pole + Vector3.UP * TOP * 0.5)
@@ -916,17 +954,28 @@ func _flagpole(pole: Vector3, TOP := 12.0, SIZE := Vector2(4.5, 3.15)) -> void:
 	_collider(pc, pole + Vector3.UP * 2.0)
 	if Themes.now.flag == "":
 		return
+	_flag = _cloth(Themes.now.flag, SIZE, pole + Vector3(0.13, TOP - 0.25, 0))
+	if below:
+		var pic: Texture2D = load(below)
+		var wide := SIZE.x * 0.84
+		_cloth(below, Vector2(wide, wide * pic.get_height() / pic.get_width()), pole + Vector3(0.13, TOP - 0.25 - SIZE.y - 0.62, 0), 4.7)
+
+
+## Um pano ao vento, preso pelo canto de cima em `at`. `late` atrasa as ondas, para dois não baterem juntos.
+func _cloth(picture: String, size: Vector2, at: Vector3, late := 0.0) -> MeshInstance3D:
 	var cloth := PlaneMesh.new()
-	cloth.size = SIZE
+	cloth.size = size
 	cloth.subdivide_width = 63
 	cloth.subdivide_depth = 31
 	cloth.orientation = PlaneMesh.FACE_Z
 	var skin := ShaderMaterial.new()
 	skin.shader = load("res://shaders/bandeira.gdshader")
-	skin.set_shader_parameter("pano", load(Themes.now.flag))
-	skin.set_shader_parameter("tamanho", SIZE)
-	_flag = _mesh(cloth, skin, pole + Vector3(0.13, TOP - 0.25, 0)) # o shader mede do canto de cima do mastro
-	_flag.custom_aabb = AABB(Vector3(0, -SIZE.y - 0.8, -0.8), Vector3(SIZE.x, SIZE.y + 1.2, 1.6))
+	skin.set_shader_parameter("pano", load(picture))
+	skin.set_shader_parameter("tamanho", size)
+	skin.set_shader_parameter("atraso", late)
+	var n := _mesh(cloth, skin, at) # o shader mede do canto de cima do mastro
+	n.custom_aabb = AABB(Vector3(0, -size.y - 0.8, -0.8), Vector3(size.x, size.y + 1.2, 1.6))
+	return n
 
 
 # --- o posto amigo ------------------------------------------------------------------

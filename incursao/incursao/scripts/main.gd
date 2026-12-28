@@ -11,6 +11,7 @@ static var mission := 0 ## qual de Missions.LIST
 var screen := Screen.TITLE
 var auto := false ## ligado pelos testes: não captura o mouse e abre direto na missão
 var hud: Hud
+var menu := PauseMenu.new(self) ## as telas da pausa
 var pick := 1 ## personagem mostrado no arsenal
 var pick_slot := 0 ## 0 arma principal, 1 secundária
 var _from := Screen.TITLE ## tela que abriu o arsenal
@@ -40,6 +41,7 @@ func _ready() -> void:
 	Arsenal.chosen = {}
 	if not auto: # os testes usam sempre as armas de origem
 		Arsenal.restore()
+		Options.restore()
 	var sim := Node3D.new()
 	sim.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(sim)
@@ -50,6 +52,7 @@ func _ready() -> void:
 			world = Base.new()
 			world.main = self
 		_: world = World.new()
+	Passada.warm()
 	Game.world = world
 	sim.add_child(world)
 	world.build()
@@ -70,12 +73,16 @@ func _ready() -> void:
 			var at: Array = (world as Base).places()[k]
 			Game.squad[k].position = at[0]
 			Game.squad[k].rotation.y = at[1]
+			if not Base.returning:
+				Game.squad[k].rig.hang()
 			if k != 1 and not Base.returning: # quem espera, espera sentado junto ao fogo
 				(world as Base).settle(Game.squad[k], 0, k / 2, true)
 	world.spawn_garrison()
 	var cam := CameraRig.new()
 	sim.add_child(cam)
 	Game.camera = cam
+	if mode == "base":
+		cam.yaw = Game.player.rotation.y
 	cam.snap()
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -93,6 +100,7 @@ func _ready() -> void:
 	if skip_title:
 		play()
 	else:
+		menu.open("titulo")
 		get_tree().paused = true
 	if leave_now:
 		launch()
@@ -148,6 +156,7 @@ func _on_ended(won: bool, _reason: String) -> void:
 
 func _pause() -> void:
 	screen = Screen.PAUSE
+	menu.open()
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -158,32 +167,11 @@ func _notification(what: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	var go_ := event.is_action_pressed("confirm") or event.is_action_pressed("fire")
 	match screen:
-		Screen.TITLE:
-			if event.is_action_pressed("arsenal"):
-				_open_arsenal()
-			elif event.is_action_pressed("range"):
-				go("campo")
-			elif event.is_action_pressed("left") or event.is_action_pressed("right"):
-				_next_place(1 if event.is_action_pressed("right") else -1)
-			elif go_:
-				play()
+		Screen.TITLE, Screen.PAUSE:
+			menu.input(event, hud)
 		Screen.ARSENAL:
 			_arsenal_input(event)
-		Screen.PAUSE:
-			if event.is_action_pressed("arsenal"):
-				_open_arsenal()
-			elif go_ or event.is_action_pressed("pause"):
-				play()
-			elif event.is_action_pressed("reload") and mode != "base":
-				_restart()
-			elif event.is_action_pressed("range"):
-				go("campo" if mode == "base" else "base")
-			elif mode == "base" and (event.is_action_pressed("left") or event.is_action_pressed("right")):
-				_next_place(1 if event.is_action_pressed("right") else -1)
-			elif event is InputEventKey and event.pressed and event.physical_keycode == KEY_F10:
-				get_tree().quit()
 		Screen.END:
 			if event.is_action_pressed("confirm"):
 				home()
@@ -199,6 +187,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		Screen.PLAY:
 			if event.is_action_pressed("pause"):
 				_pause()
+			elif event.is_action_pressed("guide"):
+				_pause()
+				menu.enter("comandos")
 			if Game.flying:
 				Game.skip = Game.skip or event.is_action_pressed("confirm")
 				return
@@ -232,7 +223,7 @@ func _range_input(event: InputEvent) -> void:
 		field.set_pad(1)
 	elif event.is_action_pressed("hold"):
 		field.set_pad(0, 1)
-	elif event.is_action_pressed("confirm"):
+	elif event.is_action_pressed("confirm") and not event.is_action_pressed("jump"): # espaço pula
 		field.reset_all()
 	elif event.is_action_pressed("range"):
 		pick_slot = Game.player.slot
@@ -429,7 +420,7 @@ func choose(who: int, step: int) -> void:
 	Arsenal.cycle(o.id, step, pick_slot)
 	o.equip()
 	Sfx.play("troca", 6.0)
-	if not auto and mode == "missao": # no campo é só teste: não muda o que se leva para a missão
+	if not auto and mode != "campo": # no campo é só teste: não muda o que se leva para a missão
 		Arsenal.save()
 
 

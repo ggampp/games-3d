@@ -317,6 +317,9 @@ func _search(delta: float) -> void:
 
 
 func _combat(delta: float) -> void:
+	if leap.busy():
+		_move(Vector3.ZERO, 0.0, delta)
+		return
 	aiming = not _dash
 	# só quem está vendo a equipe avisa os outros e dispara o alarme
 	if target:
@@ -328,14 +331,28 @@ func _combat(delta: float) -> void:
 	if target and _combat_t > 7.0 and not Game.alarm and Game.flat_dist(global_position, World.CAMP) < 38.0:
 		Game.raise_alarm()
 	aim_point = (target.chest() if target else last_known + Vector3.UP * 1.2)
+	if shield == null:
+		shield = Abrigo.new(self)
 	_cover_t -= delta
-	if _cover_t <= 0.0:
-		_cover_t = randf_range(4.0, 7.0)
-		_cover = _find_cover()
-	var goal := _cover
+	var threat := target.global_position if target else last_known
+	if _cover_t <= 0.0 and not shield.out:
+		# quem persegue avança de abrigo em abrigo; quem guarda fica por perto do seu
+		if shield.seek(threat, global_position, 13.0, Game.enemies, 0.55 if hunter and suppressed < 0.3 else 0.0):
+			_cover_t = randf_range(5.0, 9.0)
+		else:
+			_cover_t = randf_range(0.8, 1.6) if not shield.has() else 2.0
+	if shield.has() and _lost_t < 3.0:
+		if target == null and not shield.tucked(): # encolhido não vê ninguém: só conta quando espia
+			_lost_t += delta
+		if shield.step(delta, threat, target != null, suppressed):
+			_covered(delta)
+			return
+		_cover_t = 0.0 # deram a volta, ou o abrigo se desfez: procura outro já
+	var goal := Vector3.INF
 	if target == null:
 		_lost_t += delta
 		if _lost_t > 3.0:
+			shield.drop()
 			if hunter and Game.flat_dist(last_known, global_position) < 5.0 and Game.flat_dist(_quarry(), global_position) > 20.0:
 				last_known = _quarry()
 				_lost_t = 3.1
@@ -358,6 +375,8 @@ func _combat(delta: float) -> void:
 			cooldown = maxf(cooldown, 0.40)
 	elif gap > 4.5 and suppressed < 0.5 and reload_left <= 0.0 and Game.flat_dist(aim_point, global_position) > 12.0:
 		_dash = true
+	if dir != Vector3.ZERO:
+		_shortcut(goal, delta)
 	if _dash:
 		aiming = false
 		crouching = false
@@ -377,23 +396,36 @@ func _combat(delta: float) -> void:
 			cooldown = randf_range(0.8, 1.6) + suppressed
 
 
-func _find_cover() -> Vector3:
-	var best := Vector3.INF
-	var best_s := 11.0
-	for c in Game.covers:
-		var p := Vector3(c.x, 0, c.z)
-		var d := Game.flat_dist(p, global_position)
-		if d > 12.0 or Game.flat_dist(p, last_known) < 8.0:
-			continue
-		var away := p - last_known
-		away.y = 0
-		# ao lado da cobertura, para ainda conseguir atirar
-		var spot := p + away.normalized() * (c.y + 0.55) + away.normalized().cross(Vector3.UP) * (c.y + 0.25)
-		var s := Game.flat_dist(spot, global_position)
-		if s < best_s:
-			best_s = s
-			best = spot
-	return best
+## Lutando de trás do abrigo: corre até ele, encolhe-se, sai para uma rajada e volta.
+func _covered(delta: float) -> void:
+	var gap := Game.flat_dist(shield.spot, global_position)
+	var dir := shield.way()
+	if gap < 1.6 or reload_left > 0.0:
+		_dash = false
+	elif gap > 3.5 and reload_left <= 0.0 and Game.flat_dist(aim_point, global_position) > 9.0:
+		_dash = true
+	if _dash:
+		aiming = false
+		crouching = false
+		_shortcut(shield.spot, delta)
+		_move((dir + _separation(Game.enemies)).limit_length(1.0), 5.3, delta)
+		_face(dir, delta, 9.0)
+		return
+	var hid := shield.tucked()
+	aiming = not hid
+	crouching = hid and (shield.low or suppressed > 0.3 or reload_left > 0.0)
+	_move((dir + _separation(Game.enemies) * (0.6 if gap > 1.0 else 0.0)).limit_length(1.0), (2.6 if gap < 1.2 else 4.2) * (1.0 - 0.4 * suppressed), delta)
+	_face(aim_point - global_position, delta, 8.0)
+	if ammo == 0 or hid and ammo < weapon.mag * 0.35:
+		start_reload()
+	if not hid and target and target.active() and can_fire() and suppressed < 0.85:
+		_shoot(aim_point, weapon.spread + suppressed * 7.0 + (1.2 if dir != Vector3.ZERO else 0.0))
+		_burst += 1
+		if _burst >= weapon.get("burst", 4):
+			_burst = 0
+			cooldown = randf_range(0.5, 0.9) + suppressed
+			if shield.out:
+				shield.duck()
 
 
 # --- dano --------------------------------------------------------------------------------
@@ -404,6 +436,8 @@ func hurt(amount: float, from: Vector3) -> void:
 	if mount is Vehicle:
 		(mount as Vehicle).halt()
 	hp -= amount * (1.6 if state == State.PATROL else 1.0)
+	if shield and shield.out: # levou tiro: volta para trás
+		shield.duck(randf_range(1.0, 1.8))
 	if hp <= 0.0:
 		_die()
 	else:
@@ -425,6 +459,9 @@ func _exit_tree() -> void:
 
 
 func _die() -> void:
+	leap.cancel()
+	if shield:
+		shield.drop()
 	if mount is Vehicle: # cai do veículo, com a velocidade dele
 		(mount as Vehicle).leave(self, true)
 	dead = true
