@@ -11,6 +11,14 @@ A primeira abertura pode levar uns 10 segundos sem mostrar nada.
 PRECISA DE
 Windows 10 ou 11 de 64 bits, 8 GB de memória, placa de vídeo com Vulkan, teclado e mouse.
 
+SEU CÓDIGO
+Na primeira vez, o jogo pede o código de instalação que a página de download gera. Sem ele também dá
+para jogar.
+Com o código, o jogo envia a quem o fez: versão do Windows, processador, memória, placa de vídeo e
+driver, tela e idioma; quando abriu e fechou, missões, resultados, quadros por segundo e se fechou
+sozinho; e as mensagens que você escrever. Não vão nome do computador, arquivos nem senhas.
+Sem o código, nada é enviado. Para apagar o que já foi, é só pedir.
+
 COMO COMEÇAR
 Enter entra na base. Vá até o mapa das missões, segure E, escolha a missão e parta.
 Depois, embarque no helicóptero segurando E. Enter pula o voo.
@@ -28,15 +36,16 @@ F1                 todos os comandos
 SE FICAR LENTO
 Esc, Opções: Resolução interna em 77%, Gramado em Leve e Sombras em Baixas.
 
-O QUE CONTAR DEPOIS
-- Modelo do computador e da placa de vídeo, e se o jogo ficou lento.
+O QUE CONTAR
+No jogo, aperte Esc e abra "Falar com o autor". A resposta aparece lá mesmo.
+- Se o jogo ficou lento, e onde.
 - Até que missão chegou, em que dificuldade, e se estava fácil ou difícil demais.
 - O que não deu para entender sozinho.
-- Qualquer coisa estranha: foto da tela, a missão e o que estava fazendo.
+- Qualquer coisa estranha: a missão e o que estava fazendo.
 - Se o jogo fechou sozinho, mande o arquivo godot.log. Cole este endereço na barra do
   Explorador de Arquivos:  %APPDATA%\Godot\app_userdata\Incursão\logs
 
 SEU PROGRESSO
 Fica guardado no seu computador e continua valendo se você trocar o Incursao.exe por uma versão nova.
-O jogo não usa a internet.
+O jogo roda sem internet; ela só serve para o código e as mensagens.
 Para remover, apague a pasta do jogo e %APPDATA%\Godot\app_userdata\Incursão

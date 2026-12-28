@@ -17,7 +17,8 @@ services:
       - ./site:/srv/site:ro
       - ./conf:/etc/nginx/conf.d:ro
       - ./acesso:/etc/nginx/acesso:ro
-    networks: [edge]
+    networks: [edge, dentro]
+    depends_on: [registro]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/saude"]
       interval: 30s
@@ -33,6 +34,33 @@ services:
       - "traefik.http.routers.incursao.service=incursao"
       - "traefik.http.services.incursao.loadbalancer.server.port=8080"
 
+  # códigos de instalação, máquinas, partidas e mensagens (servidor/app.py). Só o nginx acima o alcança.
+  registro:
+    image: python:3.13-alpine
+    container_name: incursao-registro
+    restart: unless-stopped
+    command: ["python", "-I", "/app/app.py"]
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    pids_limit: 100
+    volumes:
+      - ./servidor:/app:ro
+      - ./dados:/dados
+    networks: [dentro]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/saude"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
 networks:
   edge:
     external: true
+  dentro:
+    internal: true

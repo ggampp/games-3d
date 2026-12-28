@@ -92,7 +92,7 @@ func rows() -> Array:
 		"titulo":
 			return [{"text": "Entrar na base", "act": main.play}, {"text": TITLES.nova, "act": enter.bind("nova")}, {"text": TITLES.carregar, "act": enter.bind("carregar")},
 				{"text": "Arsenal", "act": main._open_arsenal}, {"text": "Campo de tiro", "act": main.go.bind("campo")},
-				{"text": TITLES.opcoes, "act": enter.bind("opcoes")}, {"text": TITLES.comandos, "act": enter.bind("comandos")}, {"text": "Sair do jogo", "act": _quit}]
+				{"text": TITLES.opcoes, "act": enter.bind("opcoes")}, {"text": TITLES.comandos, "act": enter.bind("comandos")}] + _talk() + [{"text": "Sair do jogo", "act": _quit}]
 	var out := [{"text": "Continuar", "act": main.play}]
 	match main.mode:
 		"missao":
@@ -113,9 +113,15 @@ func rows() -> Array:
 		elif id == "opcoes":
 			line.head = " "
 		out.append(line)
+	out += _talk()
 	out.append({"text": "Tela inicial", "act": _to_title, "head": " "})
 	out.append({"text": "Sair do jogo", "act": _quit})
 	return out
+
+
+## Mensagens para quem fez o jogo; só nas versões de teste (contato.gd).
+func _talk() -> Array:
+	return [{"text": Contato.title(), "act": Contato.show_screen}] if Contato.active else []
 
 
 func _stamp(slot: int) -> String:
@@ -309,7 +315,7 @@ func _yes() -> void:
 # --- desenho -----------------------------------------------------------------------------------
 
 func _tall() -> float:
-	return 40.0 if page == "opcoes" else (49.0 if page == "titulo" else 46.0)
+	return 40.0 if page == "opcoes" else ((44.0 if Contato.active else 49.0) if page == "titulo" else (43.0 if Contato.active else 46.0))
 
 
 ## Onde começa a lista da tela inicial.
