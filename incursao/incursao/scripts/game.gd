@@ -23,6 +23,8 @@ const QUIET_SECS := 20.0 ## objetivo cumprido em silêncio: tempo até darem pel
 var phase := Phase.LOCATE
 var alarm := false
 var squad: Array[Operative] = []
+var allies: Array[Ally] = [] ## soldados do posto amigo, na defesa
+var _far_fire := 0.0
 var enemies: Array[Enemy] = []
 var player: Operative
 var world: World
@@ -44,6 +46,7 @@ var wave := 0 ## defesa do posto: onda em curso
 var wave_t := 0.0 ## quanto falta para a próxima ou, durante a luta, há quanto tempo dura
 var wave_on := false
 var attackers: Array[Enemy] = []
+var rush: Array = [] ## [lugar, aparência] de quem do ataque ainda vai surgir: um por quadro, para não engasgar
 var boss: Enemy
 var machine: Machine ## a escavadeira escondida, se a fase tem uma
 var following := true
@@ -65,6 +68,7 @@ func reset() -> void:
 	phase = Phase.LOCATE
 	alarm = false
 	squad.clear()
+	allies.clear()
 	enemies.clear()
 	bushes.clear()
 	covers.clear()
@@ -83,6 +87,7 @@ func reset() -> void:
 	wave_on = false
 	wave_t = 0.0
 	attackers.clear()
+	rush.clear()
 	boss = null
 	machine = null
 	Fx.clear_shells()
@@ -118,6 +123,8 @@ func _physics_process(delta: float) -> void:
 	_collect_ammo()
 	if phase == Phase.LOCATE and flat_dist(player.global_position, World.CAMP) < World.THICKET_R + 3.0:
 		locate_camp()
+	if phase == Phase.LOCATE and allies:
+		_siege(delta)
 	if phase == Phase.DATA and goal() == "defesa":
 		_defend(delta)
 	if machine and phase != Phase.EXTRACT:
@@ -232,7 +239,8 @@ func _board(delta: float) -> void:
 func extracted() -> void:
 	flying = false
 	var saved := squad.filter(func(o: Operative) -> bool: return o.aboard()).size()
-	finish(true, ("%d de 3 operadores extraídos " % saved) + Missions.say(goal(), "won"))
+	var held := " Do posto, %d de %d soldados vivos." % [allies.filter(func(a: Ally) -> bool: return not a.dead).size(), allies.size()] if allies else ""
+	finish(true, ("%d de 3 operadores extraídos " % saved) + Missions.say(goal(), "won") + held)
 
 
 ## No jipe, a mochila grande só cabe atrás: quem a leva escolhe primeiro o lugar de trás, e os outros, a frente.
@@ -334,6 +342,8 @@ func objective_pos() -> Vector3:
 
 ## O que fazer até achar o acampamento: no mapa comprido, primeiro a estrada.
 func way_hint() -> String:
+	if allies:
+		return "%s A %d m." % [Missions.say("defesa", "hint"), roundi(flat_dist(player.global_position, World.CAMP))]
 	if World.ROADS and player and player.global_position.z > (World.ROADS[0][-1] as Vector2).y + 20.0:
 		return Themes.word("road")
 	return Themes.word("follow")
@@ -412,17 +422,21 @@ func _wave_text() -> String:
 	var all: Array = World.mission.waves
 	if not wave_on:
 		return Missions.say("defesa", "ready") % [mini(wave + 1, all.size()), all.size(), ceili(maxf(0.0, wave_t))]
-	return Missions.say("defesa", "hold") % [wave, all.size(), Missions.left("defesa", attackers.size())]
+	return Missions.say("defesa", "hold") % [wave, all.size(), Missions.left("defesa", attackers.size() + rush.size())]
 
 
 func _defend(delta: float) -> void:
 	attackers.assign(attackers.filter(func(e: Enemy) -> bool: return is_instance_valid(e) and not e.dead))
+	if rush:
+		var r: Array = rush.pop_back()
+		attackers.append(world.attacker(r[0], r[1]))
 	if wave_on:
 		wave_t += delta
-		if attackers.is_empty() or wave_t > 110.0: # quem se perde na mata não segura a missão
+		if attackers.is_empty() and rush.is_empty() or wave_t > 110.0: # quem se perde na mata não segura a missão
 			wave_on = false
 			wave_t = 16.0
 			attackers.clear()
+			rush.clear()
 			if wave == World.mission.waves.size():
 				leave(Missions.say("defesa", "done"))
 				return
@@ -437,6 +451,39 @@ func _defend(delta: float) -> void:
 		attackers.assign(world.send_wave(roundi(World.mission.waves[wave - 1] * float(Missions.level().foes)), wave))
 		Sfx.play("alarm", -10.0)
 		say("Onda %d de %d!%s" % [wave, World.mission.waves.size(), " Parte deles vem dirigindo." if attackers.any(func(e: Enemy) -> bool: return e.mount != null) else ""], 3.0)
+
+
+## Quem o inimigo pode ver e atacar.
+func targets() -> Array:
+	return squad + allies if allies and post_awake() else squad
+
+
+## O posto e quem o cerca só lutam a sério com a equipe por perto; de longe, só se ouvem os tiros.
+func post_awake() -> bool:
+	return phase != Phase.LOCATE or flat_dist(player.global_position, World.CAMP) < 48.0
+
+
+func _siege(delta: float) -> void:
+	_far_fire -= delta
+	if _far_fire > 0.0 or post_awake():
+		return
+	_far_fire = randf_range(1.6, 5.5)
+	var at := World.CAMP + Vector3(randf_range(-22.0, 22.0), 1.4, randf_range(-22.0, 22.0))
+	var sound: String = ["fuzil", "inimigo", "inimigo"].pick_random()
+	for i in randi_range(2, 5):
+		Sfx.play_at(sound, at, 3.0, 0.0, i * randf_range(0.11, 0.16))
+
+
+func allies_up() -> int:
+	return allies.filter(func(a: Ally) -> bool: return a.active()).size()
+
+
+func ally_lost(who: Ally) -> void:
+	var left := allies.filter(func(a: Ally) -> bool: return not a.dead).size()
+	if left == 0 and phase in [Phase.LOCATE, Phase.DATA]:
+		finish(false, Missions.say("defesa", "lost"))
+	elif phase != Phase.ENDED:
+		say("Perdemos: %s do posto. %s." % [who.title.to_lower(), "Resta 1" if left == 1 else "Restam %d" % left], 4.0)
 
 
 func take_data() -> void:
@@ -578,7 +625,7 @@ func explode(pos: Vector3, radius: float, damage: float) -> void:
 	noise(pos, 70.0)
 	for e in enemies:
 		_blast(e, pos, radius, damage)
-	for o in squad:
+	for o: Soldier in squad + allies:
 		_blast(o, pos, radius, damage * 0.4)
 	world.breaks.blast(pos, radius, damage)
 

@@ -81,7 +81,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_tick = 0.15
 	_humans.clear()
-	for s: Soldier in Game.squad + Game.enemies:
+	for s: Soldier in Game.squad + Game.enemies + Game.allies:
 		if not is_instance_valid(s) or not s.active():
 			continue
 		var v := s.velocity.length()

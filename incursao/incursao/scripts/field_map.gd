@@ -21,7 +21,7 @@ var known := false
 
 
 static func found() -> bool:
-	return Game.phase != Game.Phase.LOCATE
+	return Game.phase != Game.Phase.LOCATE or not Game.allies.is_empty() # o posto amigo se sabe onde fica
 
 
 ## A textura do lugar; refaz se mudou o mundo ou o que se sabe dele.
@@ -175,6 +175,9 @@ static func _marks(hud: Hud, to: Callable, turn: float, k: float, inside: Callab
 	for t in Game.tasks:
 		if found() and not t.done:
 			sign_.call(t.pos, amber, 4.0 * k)
+	for a in Game.allies:
+		if not a.dead:
+			_arrow(hud, to.call(a.global_position), -a.rotation.y - turn, 6.0 * k, Color(0.45, 0.82, 0.62) if a.active() else Color(1.0, 0.55, 0.25), inside)
 	for e in Game.enemies: # só quem foi marcado ou já está atirando
 		if not e.dead and (e.marked > 0.0 or e.state == Enemy.State.COMBAT and Game.flat_dist(e.global_position, Game.player.global_position) < 70.0):
 			_arrow(hud, to.call(e.global_position), -e.rotation.y - turn, 6.5 * k, Hud.RED, inside)

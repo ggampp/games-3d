@@ -72,7 +72,7 @@ func _walk() -> void:
 	if Game.camera == null:
 		return
 	var eye := Game.camera.eye()
-	for s: Soldier in Game.squad + Game.enemies:
+	for s: Soldier in Game.squad + Game.enemies + Game.allies:
 		if s.mount == null and Game.flat_dist(s.global_position, eye) < REACH:
 			_step(s, s.global_position, 0.85, 1.0, Vector2(s.velocity.x, s.velocity.z))
 	for v in Game.vehicles:

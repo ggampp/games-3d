@@ -117,6 +117,7 @@ Com o executável de console do Godot, nesta pasta. Acrescente `--audio-driver D
 - Mapa da missão: `--path . res://tests/mapa.tscn -- 3`
 - Mapa comprido: `--headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- comprido 2` confere a estrada (livre de árvores, rampa, comprimento) e leva o jipe por ela inteira. Com janela, mede o quadro na viagem e salva `shots/comprido_<tema>_2.jpg` e `_relevo.jpg`; com `relevo` no fim, só as fotos do relevo
 - Caçada: `--headless --fixed-fps 60 --path . res://tests/cacada.tscn -- 3` (com `estrada`, a perseguição de motor nas fases de estrada; com `calada`, a saída em silêncio) confere de onde eles surgem, quantos são e quando param
+- Posto amigo: `--headless --fixed-fps 60 --path . res://tests/posto.tscn -- 7` confere os soldados, o socorro e a queda do posto; com janela, salva `shots/posto.jpg`
 - Trilha e peso do carro: `--headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- trilha 2` confere buracos, curvas, rodas no chão, balanço, marcas, mudas e se alguém está atravessado pelo jipe
 - Malha de navegação: aguenta 65 mil vértices. No mapa comprido, tronco fino a mais de 7 m da estrada fica fora dela (`off_nav`, em `Flora._trees`); `perfil` diz quantos há
 - Tempo de montagem de cada etapa do mapa: `--headless --path . res://tests/perfil.tscn -- 2` (com `tracado=estrada`, qualquer fase no mapa comprido)
@@ -159,7 +160,7 @@ Cada fase é um arquivo em `temas/<tema>/fases/`: lugar, traçado, semente do te
 |  | 11 | Arroto no Madeira | 2 | 6 | perto | varzea | tarde de chuva | Queimar o diesel que alimenta as dragas |
 |  | 15 | O Estrado | 2 | 6 | longe | varzea | inverno, mata alagada | Copiar o caderno do estrado |
 | Base Arara, PA | 2 | Garimpo em Chamas | 2 | 1 | perto | garimpo | meio-dia, sol forte | Destruir os três depósitos de combustível |
-|  | 7 | Cerco no Trombetas | 3 | 2 | perto | escudo | fim de tarde, chuva | Chegar ao posto e resistir a três ondas |
+|  | 7 | Cerco no Trombetas | 3 | 2 | perto | escudo | fim de tarde, chuva | Socorrer o posto e resistir a três ataques |
 |  | 9 | Pista Fantasma | 4 | 12 | longe | escudo | fim de tarde | Queimar o combustível dos aviões e copiar o plano de voo |
 |  | 12 | O Barranco | 3 | 2 | perto | garimpo | meio-dia, sol a pino | Neutralizar o dono do barranco |
 | Base Envira, AC | 13 | O Canal Seco | 2 | 16 | perto | tabocal | verão, água na canela | Marcar os fardos no igarapé seco |
@@ -176,7 +177,7 @@ Cada fase é um arquivo em `temas/<tema>/fases/`: lugar, traçado, semente do te
 |  | 24 | Noite no Caroebe | 3 | 23 | longe | terra firme | noite fechada | Tirar Dora do acampamento |
 | Base Anhuma, MT | 8 | Operação Harpia | 4 | 4, 40 | longe | terra firme | noite de tempestade | Copiar os dados, queimar o combustível e neutralizar o chefe |
 |  | 25 | Praia do Teles Pires | 1 | 1 | perto | praia | verão, sol forte | Marcar três fardos na praia |
-|  | 26 | Cerco no Aripuanã | 3 | 27 | perto | escudo | tarde de chuva | Ocupar o posto e resistir a três ondas |
+|  | 26 | Cerco no Aripuanã | 3 | 27 | perto | escudo | tarde de chuva | Socorrer o posto e resistir a três ataques |
 |  | 27 | O Córrego | 2 | 25 | perto | terra firme | madrugada com neblina | Recuperar três lotes de amostras roubadas |
 | Base Ararajuba, AP | 28 | Igarapé do Jari | 1 | 1 | perto | escudo | manhã de névoa | Copiar o caderno da balsa |
 |  | 29 | Barranco do Araguari | 3 | 31 | longe | escudo | tempo de chuva | Queimar o diesel do barranco |
@@ -194,11 +195,13 @@ Cada fase é um arquivo em `temas/<tema>/fases/`: lugar, traçado, semente do te
 
 O número é o do arquivo, e o que os testes pedem. "Extração longe" é a que obriga a fugir da base inimiga (chave `escape`): do outro lado do rio, a uns 130 m, ou na beira da estrada, a uns 520 m.
 
+**Posto amigo** (`goal` `defesa`, fases 7 e 26). Um posto pequeno pede socorro: cinco ou seis soldados (`scripts/ally.gd`, chave `friends`) guardam as barricadas, com a bandeira hasteada, e de longe só se ouvem os tiros. A luta de verdade começa quando a equipe chega perto (`Game.post_awake`). Eles atiram, mudam para a barricada mais ameaçada, caem feridos e podem ser levantados com E em até 80 s; o socorrista faz isso sozinho. Se todos morrem, o posto cai e a missão acaba. O inimigo ataca quem estiver mais perto, soldado ou equipe (`Enemy._quarry`, `Game.targets`). As barricadas e os lugares estão em `more_bags`, `posts` e `flag` do acampamento.
+
 **Experiência** (`Missions.RANKS`). A campanha começa com uma fase só aberta. Todas aparecem no mapa, mas para entrar é preciso ter cumprido a que vem antes (chave `after`) e juntado experiência: perigo 1 não pede nada, 2 pede 200, 3 pede 1.000 e 4 pede 3.000. Cada fase cumprida vale o perigo dela vezes 100, com 0,7 no Fácil, 1,3 no Difícil e 1,6 no Veterano; repetir só rende a diferença de uma dificuldade maior. Nada disso é guardado à parte: sai dos tempos de `user://progresso.cfg`, e o que já foi cumprido continua aberto. `Missions.free = true` abre tudo, para testes. O teste `temas` joga a campanha no papel nas quatro dificuldades e acusa se alguma fase ficar inalcançável.
 
-**Caçada** (`Game._hunt`). Dado o alarme, não param de chegar inimigos até a equipe entrar na clareira de extração; quem cumpre o objetivo em silêncio tem 20 s até darem pela falta. O ritmo está em `Missions.PACE`, por perigo da fase, e cresce com a dificuldade. Eles surgem a uns 50 m, por trás ou de lado, nunca à vista (`World.hunt_spots`, `unseen`); na estrada, vêm de motor e às vezes também pela frente (`World.chase`). `World.tidy` recolhe corpos velhos, perseguidores perdidos e veículos largados, e quem chega usa só armas que a guarnição já trouxe, porque abrir um modelo novo no meio da luta engasga.
+**Caçada** (`Game._hunt`). Dado o alarme, não param de chegar inimigos até a equipe entrar na clareira de extração; quem cumpre o objetivo em silêncio tem 20 s até darem pela falta. O ritmo está em `Missions.PACE`, por perigo da fase, e cresce com a dificuldade. Eles surgem a uns 50 m, por trás ou de lado, nunca à vista (`World.hunt_spots`, `unseen`); na estrada, vêm de motor e às vezes também pela frente (`World.chase`). `World.tidy` recolhe corpos velhos, perseguidores perdidos e veículos largados, e quem chega usa só armas e corpos já abertos (`_brought`, `World._warm`), porque abrir um modelo no meio da luta para o jogo por até 230 ms.
 
- Objetivos com regra própria: `scripts/hostage.gd` (refém), `scripts/machine.gd` (escavadeira: a marca da esteira leva até ela, tira-se a palha e a carga no motor dá 8 segundos para sair de perto; também se destrói com o morteiro do Líder, em duas chamadas, ou a tiros, com uns cinco carregadores de fuzil), `World.CARGOES` (cargas), `Game._defend` e `World.send_wave` (defesa); `goal` com mais de um item é cumprido em ordem.
+ Objetivos com regra própria: `scripts/hostage.gd` (refém), `scripts/machine.gd` (escavadeira: a marca da esteira leva até ela, tira-se a palha e a carga no motor dá 8 segundos para sair de perto; também se destrói com o morteiro do Líder, em duas chamadas, ou a tiros, com uns cinco carregadores de fuzil), `World.CARGOES` (cargas), `Game._defend`, `World.send_wave` e `scripts/ally.gd` (defesa); `goal` com mais de um item é cumprido em ordem.
 
 **Dificuldade** (`Missions.LEVELS`): Fácil, Normal, Difícil e Veterano mudam quantos inimigos há, quanto machucam, quanto enxergam e quantos vêm no alarme. Escolhe-se no mapa, com W e S ou clicando.
 
@@ -219,6 +222,11 @@ Os gestos estão em `scripts/heli_steps.gd`. Entrar e sair são passos calculado
 - Suspensão (`Vehicle._springs`): a colisão segue o relevo largo, e a carroceria anda em molas por cima dela: afunda, empina ao arrancar, mergulha ao frear e joga nas curvas. Cada roda acompanha o chão sozinha, até o fim do curso, que bate com som e sacode a câmera. Buraco segura a velocidade: na trilha o jipe faz uns 32 km/h
 - No chão (`Vehicle._touch`): marca de pneu (`scripts/tire_marks.gd`, uns 130 m por roda), poeira no seco e barro espirrado na poça. Mudas deitam para a frente, mato baixo dobra e volta a meio caminho, e o jipe parte tronco fino (`Breakables.run_over`)
 - No jipe, quem leva mochila grande (`Rig.PACK` acima de 0,15) vai atrás de pé, seguro na barra: sentado, a mochila atravessaria o encosto e o estepe. Se ele está na frente, o encosto daquele banco some (`_seat_backs` corta o modelo em três). O fuzil de quem dirige vai entre os bancos
+- Lataria (`shaders/lataria.gdshader`, `Vehicle._paint`): o relevo de frestas e rebites sai da própria pintura, a tinta gasta nas quinas, a poeira pousa em cima e o barro sobe das rodas conforme o carro anda (`_grime`); o rio lava. Um brilho de raspão faz as vezes do reflexo
+- Derrapagem (`Vehicle._slide`): na curva a inércia leva o carro para fora, mais na lama; arrancar forte faz a roda patinar, e frear, arrastar. Onde o pneu desliza a marca vira um rasgo, e saem torrões das rodas de trás (`_throw`)
+- Luzes (`Vehicle._lights`): faróis e lanternas no escuro e na chuva, com facho quando há névoa (`shaders/facho.gdshader`), e luz de freio. Só o veículo do jogador ilumina de verdade; nos outros é brilho, que não pesa
+- Poças (`Terrain.stir`, `shaders/trilha.gdshader`): cada roda ou bota abre a água, faz onda e levanta barro, e em uns 4 segundos tudo se acalma. São até 24 passagens ao mesmo tempo
+- Avaliados nos vídeos de referência e deixados de fora por não caberem nos 16,6 ms da UHD 770: borrão de movimento, reflexo plano e oclusão de ambiente em tela
 - Reforços chegam dirigindo (`World.ride_in`, `Vehicle._arrive`): com o alarme, ou da segunda onda em diante na defesa do posto, o comboio vem pelo rastro ou pela estrada, de um ponto que a equipe não vê, para ao avistá-la e todos descem. Atirar neles os faz parar antes, e quem não coube vem a pé. Depois a equipe pode tomar os veículos. Quais vêm: chave `convoy` do tema ou da fase
 - O motor atrai inimigos até uns 30 m, e quem dirige não atira: para lutar, desçam
 - Fora do rastro o mato segura; bater forte machuca; atropelar derruba

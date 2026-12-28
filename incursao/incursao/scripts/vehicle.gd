@@ -11,20 +11,20 @@ extends CharacterBody3D
 ## lugar, `hold` onde a mão se apoia ao entrar, `out` a que distância do meio se fica em pé.
 const SPEC := {
 	"moto": {"name": "moto", "engine": "moto", "top": 13.5, "accel": 7.0, "turn": 9.0, "base": 1.42, "wide": 0.34, "noise": 34.0,
-		"seats": [Vector3(0, 1.02, 0.20), Vector3(0, 1.05, 0.56)], "feet": [Vector3(0.23, 0.44, 0.13), Vector3(0.22, 0.51, 0.46)], "grip": Vector3(0.39, 1.185, -0.21), "lamp": Vector3(0, 0.98, -0.58)},
+		"seats": [Vector3(0, 1.02, 0.20), Vector3(0, 1.05, 0.56)], "feet": [Vector3(0.23, 0.44, 0.13), Vector3(0.22, 0.51, 0.46)], "grip": Vector3(0.39, 1.185, -0.21), "lamp": Vector3(0, 0.98, -0.58), "tail": [Vector3(0, 0.86, 0.94)], "pipe": Vector3(0.18, 0.62, 0.86)},
 	"moto_velha": {"name": "moto", "engine": "moto", "top": 12.5, "accel": 6.2, "turn": 8.5, "base": 1.52, "wide": 0.32, "noise": 34.0,
-		"seats": [Vector3(0, 0.88, 0.27), Vector3(0, 0.92, 0.62)], "feet": [Vector3(0.25, 0.42, 0.14), Vector3(0.23, 0.44, 0.48)], "grip": Vector3(0.38, 1.065, -0.27), "lamp": Vector3(0, 0.86, -0.62)},
+		"seats": [Vector3(0, 0.88, 0.27), Vector3(0, 0.92, 0.62)], "feet": [Vector3(0.25, 0.42, 0.14), Vector3(0.23, 0.44, 0.48)], "grip": Vector3(0.38, 1.065, -0.27), "lamp": Vector3(0, 0.86, -0.62), "tail": [Vector3(0, 0.74, 0.92)], "pipe": Vector3(0.18, 0.36, 0.80)},
 	"moto_carga": {"name": "moto de carga", "engine": "moto", "top": 11.5, "accel": 5.4, "turn": 7.5, "base": 1.37, "wide": 0.38, "noise": 34.0,
-		"seats": [Vector3(0, 0.92, 0.28)], "feet": [Vector3(0.32, 0.40, 0.10)], "grip": Vector3(0.46, 1.02, -0.16), "lamp": Vector3(0, 0.88, -0.55)},
+		"seats": [Vector3(0, 0.92, 0.28)], "feet": [Vector3(0.32, 0.40, 0.10)], "grip": Vector3(0.46, 1.02, -0.16), "lamp": Vector3(0, 0.88, -0.55), "tail": [Vector3(0, 0.62, 1.00)], "pipe": Vector3(0.18, 0.36, 0.86)},
 	"quadri": {"name": "quadriciclo", "engine": "quadri", "top": 10.5, "accel": 5.6, "turn": 6.5, "base": 1.37, "wide": 0.50, "noise": 30.0,
-		"seats": [Vector3(0, 0.95, 0.16), Vector3(0, 0.98, 0.56)], "feet": [Vector3(0.38, 0.45, -0.06), Vector3(0.40, 0.45, 0.20)], "grip": Vector3(0.38, 1.135, -0.25), "lamp": Vector3(0, 0.78, -1.02)},
+		"seats": [Vector3(0, 0.95, 0.16), Vector3(0, 0.98, 0.56)], "feet": [Vector3(0.38, 0.45, -0.06), Vector3(0.40, 0.45, 0.20)], "grip": Vector3(0.38, 1.135, -0.25), "lamp": Vector3(0, 0.78, -1.02), "beams": [Vector3(-0.27, 0.74, -0.95), Vector3(0.27, 0.74, -0.95)], "tail": [Vector3(0, 0.78, 1.04)], "pipe": Vector3(0.22, 0.52, 0.98)},
 	"quadri_areia": {"name": "quadriciclo", "engine": "quadri", "top": 10.5, "accel": 5.6, "turn": 6.5, "base": 1.37, "wide": 0.50, "noise": 30.0,
-		"seats": [Vector3(0, 0.95, 0.16), Vector3(0, 0.98, 0.56)], "feet": [Vector3(0.38, 0.45, -0.06), Vector3(0.40, 0.45, 0.20)], "grip": Vector3(0.38, 1.135, -0.25), "lamp": Vector3(0, 0.78, -1.02)},
+		"seats": [Vector3(0, 0.95, 0.16), Vector3(0, 0.98, 0.56)], "feet": [Vector3(0.38, 0.45, -0.06), Vector3(0.40, 0.45, 0.20)], "grip": Vector3(0.38, 1.135, -0.25), "lamp": Vector3(0, 0.78, -1.02), "beams": [Vector3(-0.27, 0.74, -0.95), Vector3(0.27, 0.74, -0.95)], "tail": [Vector3(0, 0.78, 1.04)], "pipe": Vector3(0.22, 0.52, 0.98)},
 	"jipe_militar": {"name": "jipe", "car": true, "engine": "jipe", "top": 15.0, "accel": 5.4, "turn": 6.2, "tight": 2.4, "base": 2.185, "wide": 0.72, "noise": 40.0, "long": 3.55, "balls": [-1.0, 1.0],
 		"seats": [Vector3(-0.42, 1.00, 0.20), Vector3(0.42, 1.00, 0.20), Vector3(-0.24, 1.09, 1.20), Vector3(0.36, 1.09, 1.20)],
 		"feet": [Vector3(0.12, 0.73, -0.62), Vector3(0.12, 0.73, -0.62), Vector3(0.11, 0.86, -0.50), Vector3(0.11, 0.86, -0.50)],
 		"enter": [0.02, 0.02, 0.50, 0.50], "sill": [0.72, 0.92], "hold": [Vector3(0.68, 1.45, -0.42), Vector3(0.65, 1.52, 0.72)], "out": 1.10,
-		"grip": Vector3(-0.408, 1.323, -0.228), "lamp": Vector3(0, 0.95, -1.72),
+		"grip": Vector3(-0.408, 1.323, -0.228), "lamp": Vector3(0, 0.95, -1.72), "beams": [Vector3(-0.42, 0.93, -1.60), Vector3(0.42, 0.93, -1.60)], "tail": [Vector3(-0.70, 0.71, 1.66), Vector3(0.70, 0.71, 1.66)], "pipe": Vector3(-0.45, 0.36, 1.70),
 		"upright": Vector3(0.20, 1.50, 1.10), "deck": 0.73, "bar": Vector3(0, 1.86, 0.76), "rack": Transform3D(Basis(Vector3(1, 0, 0), Vector3(0, 0.26, 0.966), Vector3(0, -0.966, 0.26)), Vector3(0.0, 0.92, 0.36))},
 }
 const HELM := Vector3(0, 0.589, 0.808) ## eixo do volante do jipe
@@ -62,6 +62,18 @@ var _thud := 0.0 ## tempo até a próxima batida de mola poder soar
 var _spray := 0.0
 var _track := 0.0 ## bitola; zero nas motos
 var _rpm := 0.0
+var _skid := 0.0 ## quanto escorrega para a direita, em m/s: na lama, a traseira sai nas curvas
+var _slip := 0.0 ## quanto os pneus deslizam ou patinam: marca, torrões e som
+var _patina := 0.0 ## a roda gira mais depressa do que o carro anda
+var _brake := 0.0
+var _dirt := 0.0 ## barro na lataria, de 0 a 1
+var _dirt_shown := -1.0
+var _fresh := 0.0 ## barro ainda molhado
+var _skins: Array[MeshInstance3D] = []
+var _clods: Array[CPUParticles3D] = [] ## torrões que as rodas de trás jogam
+var _glows: Array[MeshInstance3D] = [] ## faróis e lanternas acesos
+var _beams: Array[MeshInstance3D] = []
+var _smoke := 0.0
 var _loops: Array[AudioStreamPlayer3D] = []
 var _on := 0.0 ## motor: 0 desligado, 1 ligado
 var _noise := 0.0
@@ -116,6 +128,7 @@ func setup(k: String, at: Vector3, yaw: float) -> void:
 		m.visibility_range_end = 95.0
 	if car:
 		_backs = _seat_backs(body)
+	_paint(body)
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(2.7, 4.9) if car else Vector2(1.5 if bikes else 2.0, 3.0)
 	plane.material = ShaderMaterial.new()
@@ -533,6 +546,9 @@ func _drive(push: float, steer: float, brake: float, delta: float) -> void:
 		turn = move_toward(turn, clampf(_bend * 0.7, -1.0, 1.0), delta * 4.0)
 		_roll = lerpf(_roll, atan(speed * _bend / 9.8) * -0.85 if bikes else 0.0, 1.0 - exp(-delta * 7.0))
 		_swing = speed * _bend
+		_skid = 0.0
+		_slip = 0.0
+		_patina = 0.0
 		velocity = forward() * speed
 		_settle(false, delta)
 		_spin_wheels(delta)
@@ -560,11 +576,12 @@ func _drive(push: float, steer: float, brake: float, delta: float) -> void:
 	_roll = lerpf(_roll, atan(speed * rate / 9.8) * -0.85 if bikes else 0.0, 1.0 - exp(-delta * 7.0))
 	_swing = speed * rate
 	speed -= speed * minf(0.40, _rough * 0.17) * grip * delta # buraco come velocidade
+	_slide(rate, push, brake, grip, delta)
 	_ford(delta)
 	var fwd := forward()
 	var was := global_position
 	var asked := speed
-	velocity = fwd * speed * cos(_pitch)
+	velocity = fwd * speed * cos(_pitch) + fwd.cross(Vector3.UP) * _skid
 	if asked != 0.0:
 		move_and_slide()
 		var got := (global_position - was).dot(fwd) / delta / maxf(0.5, cos(_pitch))
@@ -589,7 +606,7 @@ func _spin_wheels(delta: float) -> void:
 	if _helm:
 		_helm.basis = Basis(HELM, -turn * 0.8)
 	for w in _wheels:
-		w.spin = fmod(w.get("spin", 0.0) - speed / w.r * delta, TAU)
+		w.spin = fmod(w.get("spin", 0.0) - (speed + (0.0 if w.front else _patina)) / w.r * delta, TAU)
 		(w.node as Node3D).basis = Basis(Vector3.UP, -turn * 0.42 * (1.0 - 0.6 * minf(1.0, absf(speed) / 9.0)) if w.front else 0.0) * Basis(Vector3.RIGHT, w.spin)
 
 
@@ -600,7 +617,9 @@ func _touch(delta: float) -> void:
 	var turned := Basis(Vector3.UP, _yaw)
 	var far := Game.camera == null or Game.camera.eye().distance_to(global_position) > 60.0
 	_spray -= delta
-	var puff := _spray <= 0.0 and absf(speed) > 2.5 and not far
+	var puff := _spray <= 0.0 and (absf(speed) > 2.5 or _slip > 1.2) and not far
+	_throw(not far, delta)
+	var in_pool := false
 	if puff:
 		_spray = lerpf(0.20, 0.09, clampf(absf(speed) / 12.0, 0.0, 1.0))
 	for i in _wheels.size():
@@ -611,23 +630,243 @@ func _touch(delta: float) -> void:
 		if w.front and absf(turn) < 0.12: # em linha reta, a de trás passa por cima
 			pass
 		elif not far and floor_ in ["terra", "folha"]:
-			Game.world.marks().roll("%d/%d" % [get_instance_id(), i], at, turned.x, 0.085 if car else (0.10 if not bikes else 0.055), 0.0 if pool > 0.005 else 1.0)
+			Game.world.marks().roll("%d/%d" % [get_instance_id(), i], at, turned.x, (0.085 if car else (0.10 if not bikes else 0.055)) * (1.0 + 0.55 * _scuff(w)), 0.0 if pool > 0.005 else 1.0, _scuff(w))
+		in_pool = in_pool or pool > 0.01
+		if pool > 0.006 and Game.flat_dist(w.get("stirred", Vector3.INF), at) > 0.34:
+			w.stirred = at
+			Game.world.stir(at, 0.38 + absf(speed) * 0.10)
 		if pool > 0.015 and absf(speed) > 1.2:
 			if not w.wet:
 				w.wet = true
 				Sfx.play_at("poca", at, linear_to_db(clampf(absf(speed) / 8.0, 0.25, 1.1)))
-				Fx.mud(at + Vector3.UP * pool, clampf(absf(speed) / 7.0, 0.3, 1.5))
+				Fx.mud(at + Vector3.UP * pool, clampf(absf(speed) / 6.0, 0.4, 1.6))
+				Fx.sheet(at + Vector3.UP * pool, turned.x * (1.0 if (w.at as Vector3).x >= 0.0 else -1.0) - forward() * 0.35 * signf(speed), clampf(absf(speed) / 6.0, 0.3, 1.5))
 			elif puff:
 				Fx.mud(at + Vector3.UP * pool, clampf(absf(speed) / 11.0, 0.2, 0.9))
+				if absf(speed) > 3.0:
+					Fx.sheet(at + Vector3.UP * pool, turned.x * (1.0 if (w.at as Vector3).x >= 0.0 else -1.0) - forward() * 0.35 * signf(speed), clampf(absf(speed) / 8.0, 0.3, 1.2))
 		else:
 			w.wet = false
 			if puff and not w.front and wet() < 1.3 and floor_ == "terra":
-				Fx.puff(at + Vector3.UP * 0.15 - forward() * 0.2, Game.world.dust(Color(0.44, 0.34, 0.22, 0.10 + 0.012 * absf(speed))), 5.5, 0.9)
+				Fx.puff(at + Vector3.UP * 0.15 - forward() * 0.2, Game.world.dust(Color(0.44, 0.34, 0.22, 0.10 + 0.012 * absf(speed) + 0.05 * minf(_slip, 2.0))), 6.5 + 1.5 * minf(_slip, 2.0), 1.3)
+	_grime(in_pool, delta)
 	if absf(speed) > 0.8 and Game.world.breaks:
 		var lost: float = Game.world.breaks.run_over(global_position, forward() * signf(speed), 0.78 if car else (0.52 if not bikes else 0.34), 1.95 if car else 1.05, absf(speed), car)
 		if lost > 0.0:
 			speed *= 1.0 - lost
 			_sag_v += Vector3(0.25, 0.35, 0.0) * lost * 4.0
+
+
+## Quanto esta roda está arrastando, de 0 a 1.
+func _scuff(w: Dictionary) -> float:
+	return clampf((_slip - 0.55) * 0.8, 0.0, 1.0) * (0.6 if w.front and _patina > 0.5 else 1.0)
+
+
+## O carro não vai para onde aponta: na curva a inércia o leva para fora, e quanto mais mole o chão, mais.
+## Arrancar com tudo na lama faz a roda patinar; frear com tudo, arrastar.
+func _slide(rate: float, push: float, brake: float, grip: float, delta: float) -> void:
+	var soft := clampf(wet() / 1.5, 0.0, 1.0) if Relief.grid else 0.0
+	_brake = clampf(maxf(brake, absf(push) if push * speed < -0.05 else 0.0), 0.0, 1.0)
+	var hold := lerpf(8.5, 3.4, soft) * (0.60 if _brake > 0.5 and absf(speed) > 4.0 else 1.0)
+	_skid -= speed * rate * (0.70 if not bikes else 0.32) * grip * delta
+	_skid -= _skid * minf(1.0, hold * maxf(grip, 0.15) * delta)
+	var lunge := maxf(0.0, push) * (1.0 - smoothstep(1.5, 5.5, absf(speed))) if speed > -0.2 else 0.0
+	_patina = lerpf(_patina, lunge * lerpf(1.2, 5.0, soft) * grip, 1.0 - exp(-delta * 7.0))
+	_slip = absf(_skid) * 1.1 + _patina * 0.45 + _brake * smoothstep(2.5, 7.0, absf(speed)) * 1.5
+	speed -= speed * minf(0.5, absf(_skid) * 0.10) * grip * delta
+
+
+# --- o que se vê: lataria, barro, torrões e luzes ---------------------------------------
+
+static var _paints := {} ## textura -> material da lataria
+
+func _paint(body: Node3D) -> void:
+	for m: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		var was := m.get_active_material(0) as BaseMaterial3D
+		if was == null or was.albedo_texture == null:
+			continue
+		var key := was.albedo_texture.resource_path + "/" + kind
+		if not _paints.has(key):
+			var p := ShaderMaterial.new()
+			p.shader = load("res://shaders/lataria.gdshader")
+			p.set_shader_parameter("skin", was.albedo_texture)
+			p.set_shader_parameter("eixo", float(spec.base) * 0.5)
+			_paints[key] = p
+		var skin: ShaderMaterial = _paints[key]
+		skin.set_shader_parameter("noise_tex", Game.world.noise_tex if Game.world else null)
+		skin.set_shader_parameter("terra", World.mata.get("soil", Vector3.ONE) if World.mata else Vector3.ONE)
+		m.material_override = skin
+		m.set_instance_shader_parameter("roda", 1.0 if String(m.name).begins_with("roda") or String(m.get_parent().name).begins_with("roda") else 0.0)
+		if m.name == "volante" or String(m.get_parent().name) == "volante": # as mãos o mantêm limpo
+			m.set_instance_shader_parameter("sujo", 0.0)
+		else:
+			_skins.append(m)
+	_dirt = 0.16 + 0.14 * absf(sin(float(hash(kind)) + position.x)) # ninguém chega aqui de carro lavado
+	_grime(false, 0.0)
+
+
+## A terra gruda enquanto anda: devagar no seco, depressa na poça. O rio e a chuva lavam.
+func _grime(in_pool: bool, delta: float) -> void:
+	var soft := clampf(wet() / 1.5, 0.0, 1.0)
+	if Relief.grid and absf(speed) > 0.5:
+		var river := absf(global_position.z - 10.0) < 6.0 and height(global_position) < Relief.WATER
+		if river:
+			_dirt = maxf(0.05, _dirt - 0.25 * delta)
+		else:
+			_dirt = minf(1.0, _dirt + (0.045 if in_pool else lerpf(0.0025, 0.0055, soft)) * clampf(absf(speed) / 6.0, 0.2, 1.4) * (1.0 + _slip) * delta)
+		_fresh = move_toward(_fresh, 1.0 if in_pool else soft * 0.8, delta * (0.8 if in_pool else 0.05))
+	if absf(_dirt - _dirt_shown) > 0.015:
+		_dirt_shown = _dirt
+		for m in _skins:
+			m.set_instance_shader_parameter("sujo", _dirt)
+			m.set_instance_shader_parameter("fresco", _fresh)
+
+
+## Torrões que saem das rodas de trás quando elas patinam, arrastam ou andam depressa na terra.
+func _throw(near: bool, delta: float) -> void:
+	if _clods.is_empty():
+		if not near:
+			return
+		for w in _wheels:
+			if not w.front:
+				_clods.append(_clod_source())
+	var on: bool = near and _slip + absf(speed) * 0.10 > 0.85 and Game.world.floor_of(global_position) == "terra"
+	var back := Basis(Vector3.UP, _yaw)
+	var i := 0
+	for w in _wheels:
+		if w.front:
+			continue
+		var c := _clods[i]
+		i += 1
+		c.emitting = on
+		if on:
+			c.global_position = global_position + back * ((w.at as Vector3) + Vector3(0, 0.10, float(w.r) * 0.8))
+			c.global_basis = back
+			var power := clampf(absf(speed) * 0.35 + _slip * 1.3, 1.0, 5.5)
+			c.initial_velocity_min = power * 0.5
+			c.initial_velocity_max = power * 1.25
+	_smoke -= delta
+	if _smoke <= 0.0 and near and gas > 0.4 and _on > 0.6 and absf(speed) < 7.0:
+		_smoke = 0.16
+		Fx.puff(frame.global_transform * (spec.pipe as Vector3), Game.world.dust(Color(0.34, 0.34, 0.36, 0.13)), 4.6, 0.8)
+
+
+static var _clod: ArrayMesh
+static var _clod_mat: StandardMaterial3D
+
+func _clod_source() -> CPUParticles3D:
+	if _clod == null: # um torrão: tetraedro torto
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var v := [Vector3(0, 0.030, 0), Vector3(0.028, -0.012, 0.010), Vector3(-0.020, -0.014, 0.024), Vector3(-0.006, -0.010, -0.030)]
+		for f: Array in [[0, 1, 2], [0, 2, 3], [0, 3, 1], [1, 3, 2]]:
+			for k: int in f:
+				st.add_vertex(v[k])
+		st.generate_normals()
+		_clod = st.commit()
+	if _clod_mat == null:
+		_clod_mat = StandardMaterial3D.new()
+		_clod_mat.roughness = 0.95
+		_clod_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var soil: Vector3 = World.mata.get("soil", Vector3.ONE)
+	_clod_mat.albedo_color = Game.world.dust(Color(0.17 * soil.x, 0.105 * soil.y, 0.060 * soil.z))
+	var p := CPUParticles3D.new()
+	p.mesh = _clod
+	p.material_override = _clod_mat
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.emitting = false
+	p.amount = 16
+	p.lifetime = 0.75
+	p.local_coords = false
+	p.direction = Vector3(0, 0.75, 1)
+	p.spread = 20.0
+	p.gravity = Vector3(0, -9.8, 0)
+	p.angle_max = 360.0
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.9
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.09
+	add_child(p)
+	return p
+
+
+static var _glow_mesh: QuadMesh
+static var _glow_mats := {}
+
+func _glow_at(at: Vector3, c: Color, size: float) -> MeshInstance3D:
+	if _glow_mesh == null:
+		_glow_mesh = QuadMesh.new()
+		_glow_mesh.size = Vector2.ONE
+	if not _glow_mats.has(c):
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.10, 0.34, 1.0])
+		g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.38), Color(1, 1, 1, 0.07), Color(1, 1, 1, 0)])
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.0, 0.5)
+		t.width = 64
+		t.height = 64
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		m.billboard_keep_scale = true
+		m.disable_fog = true
+		m.albedo_texture = t
+		m.albedo_color = c
+		_glow_mats[c] = m
+	var n := MeshInstance3D.new()
+	n.mesh = _glow_mesh
+	n.material_override = _glow_mats[c]
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.position = at
+	n.scale = Vector3.ONE * size
+	n.visible = false
+	frame.add_child(n)
+	return n
+
+
+## Faróis no escuro e na chuva, lanternas, e a luz de freio a qualquer hora.
+func _lights(lit: bool) -> void:
+	var heads: Array = spec.get("beams", [spec.lamp])
+	if _glows.is_empty():
+		for at: Vector3 in heads:
+			_glows.append(_glow_at(at + Vector3(0, 0, -0.06), Color(1.0, 0.90, 0.68), 0.75 if heads.size() > 1 else 0.85))
+		for at: Vector3 in spec.tail:
+			_glows.append(_glow_at(at + Vector3(0, 0, 0.05), Color(0.72, 0.06, 0.03), 0.3))
+	for i in _glows.size():
+		if i < heads.size():
+			_glows[i].visible = lit
+		else:
+			var stop := _on > 0.0 and _brake > 0.15 and driver() != null
+			_glows[i].visible = lit or stop
+			_glows[i].scale = Vector3.ONE * (0.70 if stop else 0.30)
+	if lit and _beams.is_empty() and float(World.CLIMAS[Game.world.clima].density) > 0.005: # o facho só aparece com névoa ou chuva no ar
+		for at: Vector3 in heads:
+			var cone := CylinderMesh.new()
+			cone.top_radius = 0.07
+			cone.bottom_radius = 1.05
+			cone.height = 7.5
+			cone.cap_top = false
+			cone.cap_bottom = false
+			cone.radial_segments = 18
+			cone.rings = 1
+			var m := ShaderMaterial.new()
+			m.shader = load("res://shaders/facho.gdshader")
+			m.set_shader_parameter("forca", 0.085 / float(World.CLIMAS[Game.world.clima].exposure))
+			var n := MeshInstance3D.new()
+			n.mesh = cone
+			n.material_override = m
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.basis = Basis(Vector3.RIGHT, PI * 0.5 - 0.06)
+			n.position = at + n.basis * Vector3(0, -3.75, 0)
+			frame.add_child(n)
+			_beams.append(n)
+	for b in _beams:
+		b.visible = lit
 
 
 func wet() -> float:
@@ -949,6 +1188,7 @@ func _engine(delta: float) -> void:
 			_noise = 0.45
 			Game.noise(global_position, lerpf(10.0, spec.noise, clampf(_rpm, 0.0, 1.0)))
 	var dark: bool = Game.world != null and World.CLIMAS[Game.world.clima].get("lamps", false)
+	_lights(on and (dark or World.CLIMAS[Game.world.clima].get("falls", "") == "chuva") if Game.world and Game.world.clima else false)
 	var lit := on and dark and driver() == Game.player # um farol só: cada luz pesa na placa de vídeo integrada
 	if lit and _lamp == null:
 		_lamp = SpotLight3D.new()

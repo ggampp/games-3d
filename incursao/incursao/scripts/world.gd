@@ -154,6 +154,10 @@ func _camp() -> void:
 	_block("caixa", Vector3(1.08, 1.1, 1.08), in_camp(Vector2(site.stacked[0], site.stacked[1]), 1.08), site.stacked[2], false)
 	for b: Array in site.sandbags:
 		_block("sacos", Vector3(3.9, 1.0, 0.8), in_camp(Vector2(b[0], b[1])), turned(b[2]))
+	if "defesa" in Missions.goals(mission):
+		for b: Array in site.more_bags:
+			_block("sacos", Vector3(3.9, 1.0, 0.8), in_camp(Vector2(b[0], b[1])), turned(b[2]))
+		_flagpole(in_camp(site.flag), 7.5, Vector2(2.4, 1.68))
 	for b: Array in plot.sandbags:
 		_block("sacos", Vector3(3.9, 1.0, 0.8), warp(b[0], b[1]), b[2] * float(lay.flip))
 	# fogueira
@@ -361,7 +365,8 @@ func _rising(n: int, life: float, size: float, c: Color, speed: float, soft: flo
 	return p
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	super(delta)
 	_swap_lods()
 	RenderingServer.global_shader_parameter_set("ceu_anda", fmod(Time.get_ticks_msec() * 0.001 * float(CLIMAS[clima].wind), 1000.0))
 	if _rain and Game.camera:
@@ -591,7 +596,7 @@ func spawn_enemy(pos: Vector3, route: Array[Vector3], gun := "", look := "") -> 
 	var e := Enemy.new()
 	e.gun = gun
 	if _looks.is_empty(): # ninguém se repete até acabarem todas
-		_looks = Themes.now.foes.duplicate()
+		_looks = (_known if _known else Themes.now.foes).duplicate()
 		_looks.shuffle()
 	e.look = look if look else String(_looks.pop_back())
 	e.route = route
@@ -640,7 +645,8 @@ func spawn_garrison() -> void:
 	var routes: Array = plot.routes.map(func(l: Array) -> Array: return l.map(to_map)) + site.guards.map(func(l: Array) -> Array: return l.map(in_camp))
 	var more: Array = mission.get("posts", []) + plot.extra
 	var picks: Array = range(routes.size())
-	if "defesa" in goals: # o posto está vazio: só há gente na mata
+	if "defesa" in goals: # o posto é amigo: inimigos, só na mata em volta
+		_friends()
 		picks = range(out)
 		more = plot.defense.map(func(k: int) -> Array: return plot.extra[k])
 	for t: int in plot.thin:
@@ -681,6 +687,7 @@ func spawn_garrison() -> void:
 		if e.gun not in _brought and (e.gun == "" or e.gun in Arsenal.long_guns()):
 			_brought.append(e.gun)
 	_guns = []
+	_warm()
 
 
 ## Caminho de um comboio até perto do acampamento, um ponto por metro; vazio se a equipe o veria surgir.
@@ -886,6 +893,68 @@ func tidy() -> void:
 		(Game.ammo_drops.pop_front() as Node3D).queue_free()
 
 
+## Mastro com a bandeira, de 12 m e 4,5 por 3,15 m na base e menor no posto, na adriça, e a base de concreto caiado.
+func _flagpole(pole: Vector3, TOP := 12.0, SIZE := Vector2(4.5, 3.15)) -> void:
+	var steel := mat(Color(0.66, 0.66, 0.63), 0.42, 0.5)
+	var lime := mat(Color(0.74, 0.72, 0.66), 0.95)
+	_mesh(_cyl(0.045, 0.085, TOP, 14), steel, pole + Vector3.UP * TOP * 0.5)
+	_mesh(_cyl(0.75, 0.82, 0.22, 24), lime, pole + Vector3.UP * 0.11)
+	_mesh(_cyl(0.42, 0.46, 0.24, 24), lime, pole + Vector3.UP * 0.33)
+	_mesh(_cyl(0.13, 0.16, 0.30, 14), steel, pole + Vector3.UP * 0.58)
+	var ball := SphereMesh.new()
+	ball.radius = 0.11
+	ball.height = 0.22
+	ball.radial_segments = 16
+	ball.rings = 8
+	_mesh(ball, mat(Color(0.72, 0.53, 0.18), 0.30, 0.8), pole + Vector3.UP * (TOP + 0.09))
+	var cord := mat(Color(0.80, 0.78, 0.70), 0.9)
+	_mesh(_cyl(0.008, 0.008, TOP - 1.4, 5), cord, pole + Vector3(0.115, (TOP + 1.3) * 0.5, 0)) # adriça
+	_mesh(_box_mesh(Vector3(0.05, 0.20, 0.03)), steel, pole + Vector3(0.10, 1.35, 0))
+	var pc := CylinderShape3D.new()
+	pc.radius = 0.62
+	pc.height = 4.0
+	_collider(pc, pole + Vector3.UP * 2.0)
+	if Themes.now.flag == "":
+		return
+	var cloth := PlaneMesh.new()
+	cloth.size = SIZE
+	cloth.subdivide_width = 63
+	cloth.subdivide_depth = 31
+	cloth.orientation = PlaneMesh.FACE_Z
+	var skin := ShaderMaterial.new()
+	skin.shader = load("res://shaders/bandeira.gdshader")
+	skin.set_shader_parameter("pano", load(Themes.now.flag))
+	skin.set_shader_parameter("tamanho", SIZE)
+	_flag = _mesh(cloth, skin, pole + Vector3(0.13, TOP - 0.25, 0)) # o shader mede do canto de cima do mastro
+	_flag.custom_aabb = AABB(Vector3(0, -SIZE.y - 0.8, -0.8), Vector3(SIZE.x, SIZE.y + 1.2, 1.6))
+
+
+# --- o posto amigo ------------------------------------------------------------------
+
+var _flag: MeshInstance3D
+var posts := [] ## [lugar atrás da barricada, rumo para fora] de cada defensor
+
+
+## Barricadas nos lados que faltam, a bandeira e os soldados que seguram o posto até a equipe chegar.
+func _friends() -> void:
+	posts = []
+	for p: Array in site.posts:
+		var at := in_camp(Vector2(p[0], p[1]))
+		var out := at - CAMP
+		posts.append([at, atan2(-out.x, -out.z)])
+	var team: Array = mission.get("friends", ["Sargento", "Socorrista", "Soldado", "Soldado", "Soldado", "Soldado"])
+	for i in team.size():
+		var a := Ally.new()
+		a.title = team[i]
+		a.medic = team[i].begins_with("Socorrista")
+		a.look = Themes.now.staff.officer if i == 0 else Themes.now.staff.soldier
+		a.gun = ["mk18", "m4", "m16", "m4", "fal", "m16"][i % 6]
+		a.post = [0, 4, 1, 2, 3, 5, 6, 7][i % 8]
+		a.position = (posts[a.post][0] as Vector3) + Vector3.UP * 0.05
+		Game.allies.append(a)
+		add_child(a)
+
+
 ## Uma onda contra o posto, de dois lados que mudam a cada vez.
 func send_wave(count: int, wave: int) -> Array[Enemy]:
 	var gates: Array = plot.gates.map(to_map)
@@ -895,11 +964,39 @@ func send_wave(count: int, wave: int) -> Array[Enemy]:
 	for i in count - out.size():
 		var from: Vector3 = gates[(wave * 2 + i % (2 if wave < 3 else 3)) % gates.size()]
 		var p := Game.on_nav(from + Vector3(rng.randf_range(-4, 4), 0, rng.randf_range(-4, 4)))
-		var e := spawn_enemy(p, [World.CAMP] as Array[Vector3], _draw_gun(), Themes.now.elite[0] if wave == 3 and i % 4 == 0 else "")
-		e.hunter = true
-		e.alert(Game.player.global_position)
-		out.append(e)
+		Game.rush.append([p, Themes.now.elite[0] if wave == 3 and i % 4 == 0 else ""])
 	return out
+
+
+func attacker(at: Vector3, look: String) -> Enemy:
+	var e := spawn_enemy(at, [World.CAMP] as Array[Vector3], _draw_gun(), look)
+	e.hunter = true
+	e.alert(e._quarry())
+	return e
+
+
+## Quem chega depois da guarnição só usa corpos que já estão abertos: abrir um no meio da luta para o jogo por
+## uns 200 ms. Se a guarnição é pequena, abre mais alguns agora, para não virem todos iguais.
+func _warm() -> void:
+	for e in Game.enemies:
+		if e.look not in _known:
+			_known.append(e.look)
+	var more: Array = [Themes.now.elite[0]] if mission.has("waves") else []
+	var rest: Array = Themes.now.foes.duplicate()
+	rest.shuffle()
+	for id: String in more + rest:
+		if id not in _known and (_known.size() < 10 or id in more):
+			_known.append(id)
+			var r := Rig.new()
+			add_child(r)
+			r.setup(id)
+			r.queue_free()
+	_kept = _known.map(func(id: String) -> Resource: return load("res://models/corpo_%s.glb" % id))
+	_looks = []
+
+
+var _known: Array = [] ## corpos de inimigo já abertos
+var _kept: Array = [] ## e os arquivos deles, que sem isto seriam soltos quando o último morresse
 
 
 ## Repõe a munição do posto entre uma onda e outra.

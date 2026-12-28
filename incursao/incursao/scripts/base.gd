@@ -21,7 +21,6 @@ static var returning := false ## voltando de uma missão: a equipe começa ao la
 
 var main: Node ## quem abre as telas
 var here: Dictionary ## a base em que se está: uma de tema.gd
-var _flag: MeshInstance3D
 var _seated := [] ## [aparência, lugar, rumo, altura do assento]
 
 
@@ -168,44 +167,6 @@ func _command() -> void:
 	_collider(s, TABLE + Vector3.UP * 0.47)
 	_post(TABLE, 2.9, "Escolher a missão no mapa", "Mapa das missões", func() -> void: main.open_map())
 	_flagpole(Vector3(5.6, 0, -10.5))
-
-
-## Mastro de 12 m com a bandeira de 4,5 por 3,15 m, na adriça, e a base de concreto caiado.
-func _flagpole(pole: Vector3) -> void:
-	const TOP := 12.0
-	const SIZE := Vector2(4.5, 3.15)
-	var steel := mat(Color(0.66, 0.66, 0.63), 0.42, 0.5)
-	var lime := mat(Color(0.74, 0.72, 0.66), 0.95)
-	_mesh(_cyl(0.045, 0.085, TOP, 14), steel, pole + Vector3.UP * TOP * 0.5)
-	_mesh(_cyl(0.75, 0.82, 0.22, 24), lime, pole + Vector3.UP * 0.11)
-	_mesh(_cyl(0.42, 0.46, 0.24, 24), lime, pole + Vector3.UP * 0.33)
-	_mesh(_cyl(0.13, 0.16, 0.30, 14), steel, pole + Vector3.UP * 0.58)
-	var ball := SphereMesh.new()
-	ball.radius = 0.11
-	ball.height = 0.22
-	ball.radial_segments = 16
-	ball.rings = 8
-	_mesh(ball, mat(Color(0.72, 0.53, 0.18), 0.30, 0.8), pole + Vector3.UP * (TOP + 0.09))
-	var cord := mat(Color(0.80, 0.78, 0.70), 0.9)
-	_mesh(_cyl(0.008, 0.008, TOP - 1.4, 5), cord, pole + Vector3(0.115, (TOP + 1.3) * 0.5, 0)) # adriça
-	_mesh(_box_mesh(Vector3(0.05, 0.20, 0.03)), steel, pole + Vector3(0.10, 1.35, 0))
-	var pc := CylinderShape3D.new()
-	pc.radius = 0.62
-	pc.height = 4.0
-	_collider(pc, pole + Vector3.UP * 2.0)
-	if Themes.now.flag == "":
-		return
-	var cloth := PlaneMesh.new()
-	cloth.size = SIZE
-	cloth.subdivide_width = 63
-	cloth.subdivide_depth = 31
-	cloth.orientation = PlaneMesh.FACE_Z
-	var skin := ShaderMaterial.new()
-	skin.shader = load("res://shaders/bandeira.gdshader")
-	skin.set_shader_parameter("pano", load(Themes.now.flag))
-	skin.set_shader_parameter("tamanho", SIZE)
-	_flag = _mesh(cloth, skin, pole + Vector3(0.13, TOP - 0.25, 0)) # o shader mede do canto de cima do mastro
-	_flag.custom_aabb = AABB(Vector3(0, -SIZE.y - 0.8, -0.8), Vector3(SIZE.x, SIZE.y + 1.2, 1.6))
 
 
 const OPEN := {"tenda_camuflada": Vector2(6.4, 4.1), "alojamento": Vector2(6.6, 6.4), "tenda_lona": Vector2(5.0, 6.0), "pavilhao": Vector2(8.0, 5.8)}

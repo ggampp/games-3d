@@ -17,6 +17,8 @@ var aim_point := Vector3.ZERO
 var downed := false
 var dead := false
 var target_mask := 0
+var hidden_in_bush := false
+var visibility := 1.0 ## quanto se nota: agachado, menos
 var wreck := 1.0 ## quanto o tiro vale contra o cenário, sobre o dano da arma
 var rig: Rig
 var _path := PackedVector3Array()
@@ -479,6 +481,10 @@ func _animate(delta: float) -> void:
 ## A bota no chão: mais forte correndo, quase nada agachado, e conforme o piso.
 func _footstep(speed: float) -> void:
 	steps += 1
+	if Road.line and Road.water(global_position.x, global_position.z) > 0.008: # pisou na poça
+		Game.world.stir(global_position - global_basis.z * 0.2, 0.16 + 0.05 * speed)
+		Fx.splash(global_position + Vector3.UP * 0.05, 0.10 + 0.05 * speed)
+		Sfx.play_at("poca", global_position, -13.0 + 1.6 * minf(speed, 5.0))
 	var db := -13.0 if crouching else lerpf(-5.0, 2.0, smoothstep(2.2, 5.0, speed))
 	Sfx.foot(Game.world.floor_of(global_position), global_position, db + _tread().x, _tread().y, speed > 4.2)
 

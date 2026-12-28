@@ -161,6 +161,37 @@ func mud(pos: Vector3, power: float) -> void:
 
 
 var _mud_mat: StandardMaterial3D
+var _sheet_mat: StandardMaterial3D
+
+
+## A lâmina de água barrenta que o pneu joga para o lado ao cortar a poça.
+func sheet(pos: Vector3, way: Vector3, power: float) -> void:
+	if Game.camera == null or Game.camera.eye().distance_to(pos) > 40.0:
+		return
+	if _sheet_mat == null:
+		_sheet_mat = _drop_mat.duplicate()
+		_sheet_mat.albedo_color = Color(0.40, 0.31, 0.21, 0.42)
+	var p := CPUParticles3D.new()
+	p.mesh = _drop
+	p.material_override = _sheet_mat
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.one_shot = true
+	p.explosiveness = 0.82
+	p.amount = int(12 + 16 * power)
+	p.lifetime = 0.6
+	p.direction = (way.normalized() + Vector3.UP * 0.75).normalized()
+	p.spread = 20.0
+	p.gravity = Vector3(0, -9.8, 0)
+	p.initial_velocity_min = 1.2 + 1.2 * power
+	p.initial_velocity_max = 2.2 + 3.0 * power
+	p.scale_amount_min = 1.6
+	p.scale_amount_max = 4.2
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.12
+	add_child(p)
+	p.global_position = pos
+	p.emitting = true
+	p.finished.connect(p.queue_free)
 
 
 ## Respingos: gotas que sobem e caem.

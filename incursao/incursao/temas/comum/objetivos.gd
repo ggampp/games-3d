@@ -21,7 +21,7 @@ const OBJETIVOS := {
 	"escavadeira": {"task": "Siga a marca da esteira e ache a escavadeira", "hint": "A marca da esteira sai do acampamento e entra na mata.", "found": "Há uma máquina debaixo dessa palha!", "label": "Tirar a palha",
 		"bare": "É a escavadeira. Arme a carga no motor.", "arm": "Armar a carga no motor", "uncover": "Tire a palha de cima da máquina", "charge": "Arme a carga no motor da escavadeira", "away": "Afastem-se da escavadeira!",
 		"done": "Escavadeira destruída! Sigam para a extração.", "won": "depois de destruir a escavadeira."},
-	"defesa": {"task": "Recupere os dados na tenda de comando", "locate": "Chegue ao posto de vigilância", "hint": "", "taken": "Posto ocupado. Reforcem as barricadas e peguem munição: eles estão vindo!",
-		"ready": "Preparem-se: onda %d de %d em %d s", "hold": "Defenda o posto: onda %d de %d, %s", "left": ["falta 1", "faltam %d"],
-		"done": "O posto resistiu! Sigam para a extração.", "won": "depois de segurar o posto."},
+	"defesa": {"task": "Recupere os dados na tenda de comando", "locate": "Socorram o posto amigo", "hint": "Sigam para o norte, na direção dos tiros.", "taken": "“Que bom ver vocês! Escolham uma barricada e peguem munição: eles estão voltando!”",
+		"ready": "Preparem-se: ataque %d de %d em %d s", "hold": "Defendam o posto: ataque %d de %d, %s", "left": ["falta 1", "faltam %d"],
+		"done": "O posto resistiu! Sigam para a extração.", "won": "depois de salvar o posto.", "lost": "O posto caiu: nenhum soldado sobreviveu."},
 }
