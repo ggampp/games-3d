@@ -27,6 +27,11 @@ p { max-width: 66ch; }
 .colunas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 0 56px; }
 ol, ul { padding-left: 22px; } li { margin: 8px 0; max-width: 60ch; } li::marker { color: var(--ambar); }
 table { border-collapse: collapse; width: 100%; } td { padding: 7px 0; border-bottom: 1px solid #26352c; } td:first-child { color: var(--ambar); width: 44%; padding-right: 14px; }
+form label { display: block; margin: 16px 0 6px; } form input:not([type=checkbox]) { width: min(440px, 100%); background: var(--folha); color: inherit; border: 1px solid #5b6c60; padding: 11px 12px; font: inherit; }
+.caixa { display: flex; gap: 10px; align-items: baseline; max-width: 60ch; } .caixa input { width: 18px; height: 18px; flex: none; translate: 0 3px; accent-color: var(--ambar); }
+button { border: 0; cursor: pointer; font-family: inherit; } form .baixar { margin-top: 14px; } button[disabled] { opacity: .6; } button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid var(--osso); outline-offset: 2px; }
+.codigo { font-size: clamp(30px, 6vw, 46px); font-weight: 700; color: var(--ambar); letter-spacing: .03em; margin: 6px 0 10px; } .copiar { background: var(--folha); color: var(--osso); font-size: 17px; padding: 10px 18px; }
+#pronto { margin-top: 20px; } details { margin-top: 24px; } summary { cursor: pointer; color: var(--ambar); } details p { margin-top: 8px; }
 footer { color: var(--musgo); font-size: 15px; padding: 56px 0 48px; } footer p { max-width: 90ch; margin-top: 8px; } code { overflow-wrap: anywhere; }
 </style>
 </head>
@@ -34,10 +39,42 @@ footer { color: var(--musgo); font-size: 15px; padding: 56px 0 48px; } footer p 
 <header><div class="largo">
   <h1>Incursão</h1>
   <p class="lema">Três operadores. A maior floresta do mundo.</p>
-  <a class="baixar" href="@ARQUIVO@" download>Baixar a demonstração</a>
-  <p class="nota">Versão @VERSAO@ para Windows, ZIP de @TAMANHO@ MB. Não precisa instalar.</p>
+  <a class="baixar" href="#codigo">Pegar código e baixar</a>
+  <p class="nota">Demonstração, versão @VERSAO@, para Windows</p>
 </div></header>
 <main class="largo">
+  <section id="codigo">
+    <h2>1. Pegue o seu código</h2>
+    <p>O jogo pede este código na primeira vez que abre. Com ele, quem fez o jogo sabe como a demonstração roda no seu computador, e vocês conversam por dentro do jogo.</p>
+    <form id="cadastro">
+      <label for="nome">Seu nome ou apelido</label>
+      <input id="nome" name="nome" maxlength="60" autocomplete="nickname" required>
+      <label for="contato">E-mail ou telefone, se quiser</label>
+      <input id="contato" name="contato" maxlength="120" autocomplete="off">
+      <label class="caixa"><input type="checkbox" id="aceito" required> <span>Concordo que o jogo envie os dados abaixo a quem o fez.</span></label>
+      <button class="baixar">Gerar meu código</button>
+      <p id="recado" class="nota" role="alert"></p>
+    </form>
+    <div id="pronto" hidden>
+      <p>Anote ou copie, <b id="quem"></b>:</p>
+      <p class="codigo" id="numero"></p>
+      <button class="copiar" id="copiar" type="button">Copiar código</button>
+    </div>
+    <details>
+      <summary>O que o jogo envia</summary>
+      <ul>
+        <li><b>Do computador:</b> versão do Windows, processador, memória, placa de vídeo e driver, tamanho da tela e idioma.</li>
+        <li><b>Das partidas:</b> quando abriu e fechou, as missões jogadas, o resultado, os quadros por segundo e se o jogo fechou sozinho.</li>
+        <li><b>Mensagens:</b> só o que você escrever, com a missão em que estava.</li>
+      </ul>
+      <p>Não vão nome do computador, arquivos, senhas nem localização. Como em qualquer site, o servidor vê o endereço de internet da conexão; ele não entra no seu cadastro. As partidas são apagadas depois de um ano. Para apagar tudo antes, é só pedir. Quem preferir pode jogar sem código, e aí nada é enviado.</p>
+    </details>
+  </section>
+  <section id="baixar">
+    <h2>2. Baixe o jogo</h2>
+    <a class="baixar" href="@ARQUIVO@" download>Baixar a demonstração</a>
+    <p class="nota">ZIP de @TAMANHO@ MB para Windows. Não precisa instalar.</p>
+  </section>
   <section>
     <h2>A missão é sua</h2>
     <p>Você comanda a Batedora, o Líder e o Pesado em incursões pela Amazônia. Escolha a missão na mesa do mapa, embarque no helicóptero e entre na mata: chegue sem ser visto ou no tiro, cumpra o objetivo e volte com todos vivos.</p>
@@ -68,6 +105,7 @@ footer { color: var(--musgo); font-size: 15px; padding: 56px 0 48px; } footer p 
         <li>8 GB de memória</li>
         <li>Placa de vídeo com Vulkan</li>
         <li>Teclado e mouse</li>
+        <li>Internet só para o código e as mensagens; o jogo roda sem ela</li>
       </ul>
       <p class="nota">Ficou lento? No jogo, aperte Esc, abra Opções e ponha a Resolução interna em 77%.</p>
     </section>
@@ -84,12 +122,12 @@ footer { color: var(--musgo); font-size: 15px; padding: 56px 0 48px; } footer p 
     </section>
     <section>
       <h2>Conte como foi</h2>
-      <p>Responda a quem mandou o link:</p>
+      <p>No jogo, aperte Esc e abra “Falar com o autor”. A resposta aparece lá mesmo. Ajuda muito saber:</p>
       <ul>
-        <li>Qual é a sua placa de vídeo, e se o jogo ficou lento</li>
+        <li>Se o jogo ficou lento, e onde</li>
         <li>Até que missão chegou, em que dificuldade, e se estava fácil ou difícil demais</li>
         <li>O que não deu para entender sozinho</li>
-        <li>Qualquer coisa estranha, com foto da tela, se puder</li>
+        <li>Qualquer coisa estranha, e o que você estava fazendo</li>
       </ul>
     </section>
   </div>
@@ -98,5 +136,27 @@ footer { color: var(--musgo); font-size: 15px; padding: 56px 0 48px; } footer p 
   <p>Feito no Godot. Imagens, modelos 3D, sons e parte do código foram feitos com ajuda de inteligência artificial. Os créditos estão em CREDITOS.txt, dentro do ZIP.</p>
   <p>Para conferir o arquivo, SHA-256: <code>@SHA@</code></p>
 </div></footer>
+<script>
+const $ = (id) => document.getElementById(id);
+const mostra = (nome, codigo) => { $('quem').textContent = nome; $('numero').textContent = codigo; $('cadastro').hidden = true; $('pronto').hidden = false; };
+try { const j = JSON.parse(localStorage.getItem('incursao')); if (j) mostra(j.nome, j.codigo); } catch {}
+$('cadastro').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const botao = e.target.querySelector('button');
+  botao.disabled = true; $('recado').textContent = 'Gerando…';
+  try {
+    const r = await fetch('registro', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nome: $('nome').value, contato: $('contato').value, aceito: $('aceito').checked }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.erro || 'Não deu certo. Tente de novo daqui a pouco.');
+    try { localStorage.setItem('incursao', JSON.stringify(d)); } catch {}
+    mostra(d.nome, d.codigo);
+  } catch (x) { $('recado').textContent = x instanceof TypeError ? 'Sem conexão. Tente de novo.' : x.message; }
+  botao.disabled = false;
+});
+$('copiar').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('numero').textContent); $('copiar').textContent = 'Copiado'; }
+  catch { getSelection().selectAllChildren($('numero')); }
+});
+</script>
 </body>
 </html>

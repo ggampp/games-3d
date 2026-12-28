@@ -104,6 +104,10 @@ func _ready() -> void:
 		get_tree().paused = true
 	if leave_now:
 		launch()
+	if not auto:
+		Contato.place(mode, World.mission)
+		if screen == Screen.TITLE:
+			Contato.welcome()
 
 
 func _process(delta: float) -> void:
@@ -148,6 +152,8 @@ func play() -> void:
 func _on_ended(won: bool, _reason: String) -> void:
 	if won and not auto:
 		Missions.done(mission, Game.elapsed)
+	if not auto:
+		Contato.mission_over("vitória" if won else "derrota")
 	if not won: # a queda ainda se vê por um instante; na vitória, o voo já foi a despedida
 		await get_tree().create_timer(1.5).timeout
 	screen = Screen.END
@@ -167,6 +173,8 @@ func _notification(what: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if Contato.screen: # a tela do código e das mensagens está por cima
+		return
 	match screen:
 		Screen.TITLE, Screen.PAUSE:
 			menu.input(event, hud)

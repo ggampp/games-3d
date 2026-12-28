@@ -17,6 +17,11 @@ D="$OUT/$V/$NAME"
 mkdir -p "$D"
 rm -f "$D/Incursao.exe"
 HERE=$(cygpath -m "$PWD")
+if [ -n "$DEMO" ]; then # a demonstração pede o código e troca mensagens com a página de download (scripts/contato.gd)
+  [ -f versao/site/local.env ] || { echo "falta versao/site/local.env, com ENDERECO=nome.do.site"; exit 1; }
+  trap 'rm -f dados/servidor.json' EXIT
+  echo "{\"url\": \"https://$(sed -n 's/^ENDERECO=//p' versao/site/local.env | tr -d '\r')\"}" > dados/servidor.json
+fi
 "$G" --headless --audio-driver Dummy --path "$HERE" --export-release $PRESET "$D/Incursao.exe" > "$OUT/$V/exportar-$NAME.log" 2>&1
 if ! grep -aqF "dados/cmu.json" "$D/Incursao.exe"; then echo "a exportação falhou: veja $OUT/$V/exportar-$NAME.log"; exit 1; fi
 if grep -aqF "dados/fuzil.json" "$D/Incursao.exe"; then echo "o arquivo da Rokoko entrou no programa; parei"; exit 1; fi
@@ -24,6 +29,7 @@ if [ -n "$DEMO" ]; then # fase nova de outra base tem de entrar em exclude_filte
   for f in $(grep -L '"base": "harpia"' temas/amazonia/fases/*.gd); do
     if grep -aqF "${f%.gd}." "$D/Incursao.exe"; then echo "$f entrou na demonstração; acrescente em export_presets.cfg"; exit 1; fi
   done
+  grep -aqF "dados/servidor.json" "$D/Incursao.exe" || { echo "a demonstração ficou sem dados/servidor.json"; exit 1; }
   V="$V, demonstração"
 fi
 "$G" --headless --audio-driver Dummy --path "$HERE" --script res://versao/creditos.gd -- "$D/CREDITOS.txt" > /dev/null 2>&1

@@ -1,3 +1,4 @@
 .godot/
 *.tmp
 shots/
+dados/servidor.json
