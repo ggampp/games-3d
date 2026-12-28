@@ -153,6 +153,13 @@ func _camp() -> void:
 # --- por cima: o que se mexe ----------------------------------------------------------------
 
 ## `to` leva um ponto do mundo à tela, `turn` é quanto o mapa está girado e `k`, o tamanho dos sinais.
+static func _cross(hud: Hud, p: Vector2, k: float) -> void:
+	hud.draw_circle(p, 9.0 * k, Color(0, 0, 0, 0.8))
+	hud.draw_circle(p, 7.5 * k, Hud.FALLEN)
+	hud.draw_rect(Rect2(p - Vector2(1.5, 5.0) * k, Vector2(3.0, 10.0) * k), Color.WHITE)
+	hud.draw_rect(Rect2(p - Vector2(5.0, 1.5) * k, Vector2(10.0, 3.0) * k), Color.WHITE)
+
+
 static func _marks(hud: Hud, to: Callable, turn: float, k: float, inside: Callable) -> void:
 	var bone := Hud.BONE
 	var amber := Hud.AMBER
@@ -202,6 +209,14 @@ static func _marks(hud: Hud, to: Callable, turn: float, k: float, inside: Callab
 		if o == Game.player or o.dead:
 			continue
 		var p: Vector2 = to.call(o.global_position)
+		if o.downed: # cruz branca em disco vermelho; no minimapa, fica na borda se estiver longe
+			var me: Vector2 = to.call(Game.player.global_position)
+			for step in 40:
+				if inside.call(p):
+					break
+				p = p.lerp(me, 0.06)
+			_cross(hud, p, k)
+			continue
 		if inside.call(p):
 			_arrow(hud, p, -o.global_rotation.y - turn, 7.5 * k, Color(0.72, 0.80, 0.42) if o.active() else Hud.RED, inside)
 			if k > 1.1 and Game.squad.all(func(x: Operative) -> bool: return x == o or Game.flat_dist(x.global_position, o.global_position) > 7.0): # juntos, os nomes se cobririam
@@ -347,7 +362,7 @@ static func _side(hud: Hud, right: float) -> void:
 	hud.draw_multiline_string(hud.font, Vector2(x, y + 36), hint, HORIZONTAL_ALIGNMENT_LEFT, right - x, 22, 4, Hud.BONE)
 	y += 170.0
 	var all := func(_p: Vector2) -> bool: return true
-	var rows := ["Você", "Equipe", "Inimigo marcado ou em combate", "Objetivo", "Veículo", "Helicóptero", "Rastro", "Curva de nível, a cada metro", "Munição caída"]
+	var rows := ["Você", "Equipe", "Inimigo marcado ou em combate", "Objetivo", "Veículo", "Helicóptero", "Rastro", "Curva de nível, a cada metro", "Munição caída", "Companheiro caído"]
 	if World.ROADS:
 		rows.append("Estrada de terra")
 	for i in rows.size():
@@ -367,7 +382,8 @@ static func _side(hud: Hud, right: float) -> void:
 			8:
 				hud.draw_rect(Rect2(p - Vector2(5, 7), Vector2(10, 14)), Color(0, 0, 0, 0.75))
 				hud.draw_rect(Rect2(p - Vector2(3, 5), Vector2(6, 10)), Color(1.0, 0.82, 0.32))
-			9:
+			9: _cross(hud, p, 1.3)
+			10:
 				hud.draw_line(p - Vector2(14, 0), p + Vector2(14, 0), Color(0.16, 0.12, 0.07), 9.0)
 				hud.draw_line(p - Vector2(14, 0), p + Vector2(14, 0), Color(0.70, 0.58, 0.38), 6.0)
 		hud._text(hud.font, p + Vector2(32, 7), rows[i], 21, Hud.BONE)

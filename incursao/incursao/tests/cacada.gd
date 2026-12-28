@@ -62,6 +62,7 @@ func _chase(road: bool, pace: Dictionary) -> void:
 	var most := 0
 	var rode := 0
 	var slow := 0.0
+	var apart: Array[float] = []
 	var waves := {} ## onda -> quantos vieram nela
 	var steps := 0
 	while steps < 60 * 95:
@@ -80,6 +81,15 @@ func _chase(road: bool, pace: Dictionary) -> void:
 				var eye := Game.camera.eye()
 				var d := e.head() - eye
 				visible_ += 1 if d.length() < 90.0 and d.normalized().dot(Game.camera.look_dir()) > 0.6 and Game.can_see(eye, e.head()) else 0
+		if steps % 30 == 0: # quem ainda vem correndo: a que distância está o mais próximo dele
+			var far := Game.enemies.filter(func(e: Enemy) -> bool: return e.hunter and not e.dead and e.mount == null and Game.flat_dist(e.global_position, Game.player.global_position) > 18.0)
+			for e: Enemy in far:
+				var gap := INF
+				for o: Enemy in far:
+					if o != e:
+						gap = minf(gap, Game.flat_dist(o.global_position, e.global_position))
+				if gap < INF:
+					apart.append(gap)
 		most = maxi(most, Game.enemies.filter(func(e: Enemy) -> bool: return not e.dead).size())
 		if steps % 900 == 0: # de quinze em quinze segundos, os que chegaram morrem
 			for e in Game.enemies.duplicate():
@@ -89,6 +99,9 @@ func _chase(road: bool, pace: Dictionary) -> void:
 	check("surgem longe e fora da vista", close > 36.0 and visible_ == 0, "o mais perto a %d m, %d à vista" % [close, visible_])
 	var full := range(1, Game.escape_waves + (0 if Game._coming or Game._due else 1)) # a última pode estar no meio
 	check("cada onda traz um a mais, a partir de 4", full.size() >= 3 and full.all(func(w: int) -> bool: return waves.get(w, 0) == 3 + w), waves)
+	apart.sort()
+	if apart:
+		print("a caminho, o vizinho mais próximo está a %.1f m na mediana; a menos de 2 m em %d%% das vezes" % [apart[apart.size() / 2], 100 * apart.filter(func(x: float) -> bool: return x < 2.0).size() / apart.size()])
 	check("nunca passam do limite", most <= Game.ESCAPE_CROWD, [most, Game.ESCAPE_CROWD])
 	if road:
 		check("na estrada vêm de motor", rode > 0, rode)

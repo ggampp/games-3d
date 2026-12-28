@@ -20,6 +20,7 @@ var bold: SystemFont
 var messages: Array[Dictionary] = []
 var icons := {}
 var seen := Rect2() ## onde está o mapa das missões, enquanto se aproxima de um estado
+var region := false ## a carta da região aberta por cima do mapa das missões
 const SHEET := 504.0 ## largura da ficha da missão, à direita do mapa
 
 
@@ -159,6 +160,7 @@ func _play() -> void:
 	else:
 		_objective()
 		_ammo(p)
+		_fallen(p)
 		FieldMap.mini(self)
 	_squad()
 	if p.mount is Vehicle:
@@ -255,6 +257,41 @@ func _objective() -> void:
 		_text(font, s + Vector2(-110, 32), "%d m" % int(Game.flat_dist(Game.objective_pos(), Game.player.global_position)) if Game.boarding or not Game.in_extraction(Game.player) else "", 18, BONE, HORIZONTAL_ALIGNMENT_CENTER, 220)
 
 
+## Companheiro caído: o sinal fica sempre na tela, a qualquer distância, com o tempo que resta. Fora do quadro,
+## encosta na borda e uma seta mostra para onde virar.
+func _fallen(p: Operative) -> void:
+	var cam := Game.camera.cam
+	for o in Game.squad:
+		if o == p or not o.downed or o.dead:
+			continue
+		var at := o.global_position + Vector3.UP * 1.5
+		var s := cam.unproject_position(at)
+		var mid := size * 0.5
+		var back := cam.is_position_behind(at)
+		if back: # atrás da câmera a projeção sai espelhada
+			s = mid + (mid - s).normalized() * size.x
+		var room := Rect2(80, 180, size.x - 160, size.y - 420)
+		var off := back or not room.has_point(s)
+		var way := (s - room.get_center()).normalized()
+		if off:
+			var k := minf(room.size.x * 0.5 / maxf(absf(way.x), 0.001), room.size.y * 0.5 / maxf(absf(way.y), 0.001))
+			s = room.get_center() + way * k
+		var beat := 0.5 + 0.5 * sin(Time.get_ticks_msec() * (0.012 if o.bleed < 20.0 else 0.006))
+		var near := Game.flat_dist(o.global_position, p.global_position)
+		draw_circle(s, 25.0 + 7.0 * beat, Color(RED, 0.30 * (1.0 - beat)), true, -1.0, true)
+		draw_circle(s, 22.0, Color(0.10, 0.02, 0.02, 0.85), true, -1.0, true)
+		draw_arc(s, 22.0, -PI * 0.5, -PI * 0.5 + TAU * o.bleed / Operative.BLEED_TIME, 32, FALLEN, 4.0, true)
+		draw_rect(Rect2(s - Vector2(3.5, 11), Vector2(7, 22)), BONE)
+		draw_rect(Rect2(s - Vector2(11, 3.5), Vector2(22, 7)), BONE)
+		if off:
+			var tip := s + way * 42.0
+			var side := way.orthogonal() * 9.0
+			draw_colored_polygon([tip, tip - way * 14.0 + side, tip - way * 14.0 - side], FALLEN)
+		_tag(s + Vector2(0, 48), "%s caído" % o.info.name, 21, BONE)
+		_tag(s + Vector2(0, 72), "%d m   %d s" % [roundi(near), ceili(o.bleed)], 19, Color(1.0, 0.62, 0.52))
+
+
+const FALLEN := Color(1.0, 0.30, 0.18)
 const AMMO_FAR := 40.0 ## de quão longe se vê o sinal da munição caída
 
 
@@ -561,9 +598,11 @@ func _map() -> void:
 	var shade := Color(SHADE, 0.82)
 	var none := Color(shade, 0.0)
 	draw_polygon([Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x, 120), Vector2(0, 120)], [shade, shade, none, none])
-	_text(bold, Vector2(64, 78), "Escolha a missão", 52, BONE)
-	_experience(Vector2(66, 112))
 	var m: Dictionary = Missions.LIST[main.mission]
+	var near := RegionMap.has(m)
+	if not (near and region):
+		_text(bold, Vector2(64, 78), "Escolha a missão", 52, BONE)
+		_experience(Vector2(66, 112))
 	var t := Time.get_ticks_msec() * 0.001
 	# rota do helicóptero até a missão escolhida
 	var home := _map_pin(Themes.post.at)
@@ -610,6 +649,8 @@ func _map() -> void:
 		if Missions.best.has(x.id): # já cumprida
 			draw_circle(p + Vector2(14, -13), 9.0, Color(0.42, 0.56, 0.22))
 			draw_polyline([p + Vector2(10, -13), p + Vector2(13, -10), p + Vector2(19, -17)], BONE, 2.5, true)
+	if near and region:
+		_region(m)
 	# ficha da missão
 	var left := size.x - SHEET
 	draw_rect(Rect2(left, 0, SHEET, size.y), Color(0.035, 0.045, 0.025, 0.93))
@@ -673,7 +714,22 @@ func _map() -> void:
 	else:
 		draw_rect(b, AMBER)
 		draw_string(bold, b.position + Vector2(0, 41), "Partir", HORIZONTAL_ALIGNMENT_CENTER, b.size.x, 32, Color(0.08, 0.07, 0.03))
-	_text(font, Vector2(64, size.y - 30), "A D: missão     " + ("Q E: estado     " if Themes.now.bases.size() > 1 else "") + "W S: dificuldade     Enter: partir     Esc: voltar à base", 20, AMBER)
+	_text(font, Vector2(64, size.y - 30), "A D: missão     " + ("Q E: estado     " if Themes.now.bases.size() > 1 else "") + "W S: dificuldade     " + ("" if not near or region else "C: carta da região     ") + "Enter: partir     " + ("C ou Esc: fechar a carta" if near and region else "Esc: voltar à base"), 20, AMBER)
+
+
+## A carta da região, no lugar do mapa do estado.
+func _region(m: Dictionary) -> void:
+	var room := Rect2(0, 0, size.x - SHEET, size.y)
+	draw_rect(room, Color(SHADE, 0.86))
+	var wide := minf(room.size.x - 128.0, (room.size.y - 260.0) * 16.0 / 9.0)
+	var box := Rect2(Vector2((room.size.x - wide) * 0.5, 150.0), Vector2(wide, wide * 9.0 / 16.0))
+	_text(bold, Vector2(box.position.x, 78), m.name, 52, BONE)
+	_text(font, Vector2(box.position.x, 118), "%s.  Carta da região, %d × %d km" % [m.place, roundi(m.region.km), roundi(m.region.km * 9.0 / 16.0)], 22, AMBER)
+	RegionMap.draw(self, m, box)
+	RegionMap.rule(self, m, box, Vector2(box.position.x + 22, box.end.y - 22))
+	draw_rect(box, Color(BONE, 0.45), false, 2.0)
+	_text(bold, Vector2(box.end.x - 40, box.position.y + 36), "N", 26, BONE)
+	draw_colored_polygon([Vector2(box.end.x - 32, box.position.y + 44), Vector2(box.end.x - 24, box.position.y + 68), Vector2(box.end.x - 32, box.position.y + 62), Vector2(box.end.x - 40, box.position.y + 68)], BONE)
 
 
 var sheet_end := 0.0 ## até onde o texto da ficha desceu
@@ -703,10 +759,19 @@ func _tag(at: Vector2, text: String, px: int, c: Color) -> void:
 	draw_string(bold, at + Vector2(-150, 0), text, HORIZONTAL_ALIGNMENT_CENTER, 300, px, c)
 
 
+const NEAR_FROM := 0.66 ## em que ponto do voo a carta da região entra
+
+
 ## O voo até a missão: o mapa acompanha o helicóptero, visto de cima, com a rota e a distância.
 func _trip() -> void:
 	var m: Dictionary = Missions.LIST[main.mission]
 	var u: float = main.trip
+	var near := 0.0 ## com carta da região: 0 no mapa do estado, 1 já nela, onde o voo termina
+	var close := 0.0
+	if RegionMap.has(m):
+		near = smoothstep(NEAR_FROM, NEAR_FROM + 0.12, u)
+		close = smoothstep(NEAR_FROM, 1.0, u)
+		u = minf(1.0, u / (NEAR_FROM + 0.06))
 	var k := smoothstep(0.0, 1.0, u)
 	var a := Chart.to_px(Themes.post.at)
 	var b := Chart.to_px(m.at)
@@ -744,6 +809,18 @@ func _trip() -> void:
 	_tag(goal + Vector2(0, 78 if goal.y > home.y else -62), m.name, 26, BONE)
 	var at: Vector2 = pin.call(here)
 	var course: Vector2 = on.call(minf(1.0, k + 0.01)) - on.call(maxf(0.0, k - 0.01))
+	if near > 0.0:
+		var span := maxf(size.x, size.y * 16.0 / 9.0) * lerpf(1.0, 1.12, close)
+		var box := Rect2(Vector2.ZERO, Vector2(span, span * 9.0 / 16.0))
+		box.position = (size * 0.5 - RegionMap.spot(m, box)).clamp(size - box.size, Vector2.ZERO)
+		RegionMap.draw(self, m, box, near)
+		var end := RegionMap.spot(m, box)
+		var from := end - (b - a).normalized() * size.x * 0.42
+		var now := from.lerp(end, close)
+		draw_line(from, now, Color(AMBER, near), 5.0, true)
+		draw_dashed_line(now, end, Color(BONE, 0.55 * near), 3.0, 12.0)
+		at = at.lerp(now, near)
+		course = course.normalized().lerp((b - a).normalized(), near)
 	var ship := _heli_top()
 	var wide_ := 190.0
 	for pass_ in 2: # sombra na mata, depois o helicóptero
@@ -758,8 +835,11 @@ func _trip() -> void:
 	_text(font, Vector2(66, size.y - h - 112), "%s.  %s" % [m.place, m.when], 24, AMBER)
 	_text(bold, Vector2(64, size.y - h - 54), m.name, 58, BONE)
 	_text(font, Vector2(66, size.y - h - 20), m.task, 23, BONE)
-	var far := Missions.distance(main.mission)
-	_text(bold, Vector2(size.x - 364, size.y - h - 54), "%d km" % roundi(far * (1.0 - k)) if u < 1.0 else "Chegando", 46, BONE, HORIZONTAL_ALIGNMENT_RIGHT, 300)
+	var far := Missions.distance(main.mission) * (1.0 - k)
+	if near > 0.0:
+		far = maxf(far, 0.42 * float(m.region.km) * (1.0 - close))
+		u = main.trip
+	_text(bold, Vector2(size.x - 364, size.y - h - 54), "%d km" % ceili(far) if u < 1.0 else "Chegando", 46, BONE, HORIZONTAL_ALIGNMENT_RIGHT, 300)
 	_text(font, Vector2(size.x - 364, size.y - h - 20), "até a área da missão" if u < 1.0 else "Preparando as cordas", 21, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 300)
 	if u < 1.0:
 		_text(font, Vector2(size.x - 364, size.y - h * 0.38), "Enter: pular", 20, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 300)

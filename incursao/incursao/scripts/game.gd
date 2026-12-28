@@ -622,6 +622,8 @@ func switch_to(op: Operative) -> void:
 	if op == player or op.downed or op.dead or flying:
 		return
 	player = op
+	for o in squad: # a ordem de avançar era de quem estava no comando: os outros voltam a seguir
+		o.order = Vector3.INF
 	if op.mount is Vehicle and op.seat != 0: # quem o jogador controla sempre dirige
 		(op.mount as Vehicle).swap(op.seat)
 	op.on_control()

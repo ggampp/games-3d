@@ -718,14 +718,15 @@ func landed(weight: float) -> void:
 
 
 ## Afasta um pouco de companheiros próximos, para não andarem sobrepostos.
-func _separation(group: Array) -> Vector3:
+## `room`: quanto espaço cada um quer em volta.
+func _separation(group: Array, room := 1.1) -> Vector3:
 	var push := Vector3.ZERO
 	for s: Soldier in group:
 		if s != self and s.active():
 			var d := global_position - s.global_position
 			d.y = 0
-			if d.length() < 1.1:
-				push += d.normalized() * (1.1 - d.length())
+			if d.length() < room:
+				push += d.normalized() * (room - d.length()) * (1.1 / room)
 	return push
 
 
