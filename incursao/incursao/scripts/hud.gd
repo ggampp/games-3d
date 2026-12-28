@@ -158,6 +158,7 @@ func _play() -> void:
 		_base()
 	else:
 		_objective()
+		_ammo(p)
 		FieldMap.mini(self)
 	_squad()
 	if p.mount is Vehicle:
@@ -252,6 +253,44 @@ func _objective() -> void:
 		s = s.clamp(Vector2(50, 150), size - Vector2(50, 200))
 		draw_colored_polygon([s + Vector2(0, -11), s + Vector2(9, 0), s + Vector2(0, 11), s + Vector2(-9, 0)], AMBER)
 		_text(font, s + Vector2(-110, 32), "%d m" % int(Game.flat_dist(Game.objective_pos(), Game.player.global_position)) if Game.boarding or not Game.in_extraction(Game.player) else "", 18, BONE, HORIZONTAL_ALIGNMENT_CENTER, 220)
+
+
+const AMMO_FAR := 40.0 ## de quão longe se vê o sinal da munição caída
+
+
+## A munição que os inimigos largaram: um sinal sobre cada uma das seis mais próximas, com a distância. Fica fraco
+## na mira, para não cobrir o inimigo, e quando a equipe não tem onde guardar mais.
+func _ammo(p: Operative) -> void:
+	if p.mount or not p.active():
+		return
+	var me := p.global_position
+	var near: Array = Game.ammo_drops.filter(func(d: Node3D) -> bool: return Game.flat_dist(d.global_position, me) < AMMO_FAR)
+	near.sort_custom(func(a: Node3D, b: Node3D) -> bool: return Game.flat_dist(a.global_position, me) < Game.flat_dist(b.global_position, me))
+	var cam := Game.camera.cam
+	var k := (0.35 if p.aiming else 1.0) * (1.0 if p.ammo_room() else 0.4)
+	var used: Array[Vector2] = []
+	for d: Node3D in near.slice(0, 6):
+		var at := d.global_position + Vector3.UP * 1.1
+		if cam.is_position_behind(at):
+			continue
+		var s := cam.unproject_position(at)
+		if not Rect2(30, 130, size.x - 60, size.y - 330).has_point(s) or used.any(func(u: Vector2) -> bool: return u.distance_to(s) < 40.0):
+			continue
+		used.append(s)
+		var far := Game.flat_dist(d.global_position, me)
+		var a := k * clampf((AMMO_FAR - far) / 12.0, 0.25, 1.0)
+		cartridges(s, 1.0, a)
+		_text(bold, s + Vector2(-50, 36), "%d m" % roundi(far), 18, Color(BONE, a), HORIZONTAL_ALIGNMENT_CENTER, 100)
+
+
+## Três cartuchos em um disco escuro: o sinal de munição, na tela e na legenda do mapa.
+func cartridges(at: Vector2, k: float, a := 1.0) -> void:
+	draw_circle(at, 17.0 * k, Color(0.03, 0.05, 0.03, 0.72 * a), true, -1.0, true)
+	draw_arc(at, 17.0 * k, 0, TAU, 28, Color(AMBER, a), 2.0 * k, true)
+	for i in 3:
+		var x := at.x + (i - 1) * 7.0 * k
+		draw_rect(Rect2(x - 2.4 * k, at.y - 2.0 * k, 4.8 * k, 10.0 * k), Color(AMBER, a))
+		draw_colored_polygon([Vector2(x - 2.4 * k, at.y - 3.4 * k), Vector2(x, at.y - 10.0 * k), Vector2(x + 2.4 * k, at.y - 3.4 * k)], Color(BONE, a))
 
 
 const RANGE_HELP := [["F", "Próximo objeto da mesa de testes"], ["G", "Distância da mesa de testes"], ["T", "Próxima arma (Shift volta)"], ["B", "Arsenal"], ["Espaço", "Pular ou escalar (pista à esquerda)"], ["Enter", "Repor tudo e zerar"], ["Esc", "Pausa e sair"]]

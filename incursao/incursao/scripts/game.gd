@@ -18,6 +18,8 @@ const L_DEBRIS := 128 ## pedaço de coisa quebrada que ainda rola: só bate no c
 const L_VEHICLE := 64 ## moto ou quadriciclo parado: só barra quem o jogador controla
 
 const EXTRACT_TIME := 25.0
+const ESCAPE_FIRST := 4 ## missão cumprida: a primeira onda traz 4, e cada uma das seguintes, um a mais
+const ESCAPE_CROWD := 16 ## perseguidores vivos ao mesmo tempo: a onda que passaria disso espera a equipe abrir espaço
 const QUIET_SECS := 20.0 ## objetivo cumprido em silêncio: tempo até darem pela falta
 
 var phase := Phase.LOCATE
@@ -56,6 +58,8 @@ var hit_flash := 0.0
 var _waiting := false ## já avisou que falta o pesquisador
 var hunt_t := 0.0 ## caçada: quanto falta para o próximo grupo
 var hunts := 0 ## grupos que já vieram
+var escape_waves := 0 ## ondas que vieram depois da missão cumprida
+var _due := 0 ## quantos da onda não couberam nos veículos e ainda não acharam por onde entrar
 var _coming: Array[Vector3] = [] ## de onde ainda falta sair gente do grupo: um de cada vez, para não engasgar
 var _quiet := 0.0 ## há quanto tempo a equipe foge sem que ninguém tenha dado o alarme
 var kills := 0
@@ -99,6 +103,8 @@ func reset() -> void:
 	kills = 0
 	hunt_t = 0.0
 	hunts = 0
+	escape_waves = 0
+	_due = 0
 	_coming.clear()
 	_quiet = 0.0
 	elapsed = 0.0
@@ -135,6 +141,7 @@ func _physics_process(delta: float) -> void:
 
 
 ## Dado o alarme, não param de chegar inimigos até a equipe entrar na clareira e o helicóptero ser chamado.
+## Com a missão cumprida, vêm em ondas inteiras, cada uma com um inimigo a mais que a anterior.
 ## Quem sai com o objetivo cumprido sem fazer barulho ganha uns segundos: depois dão pela falta.
 func _hunt(delta: float) -> void:
 	if _coming:
@@ -154,20 +161,30 @@ func _hunt(delta: float) -> void:
 		return
 	var pace := Missions.pace(world.mission)
 	world.tidy()
+	if _due > 0: # o resto da onda, a pé
+		_coming = world.hunt_spots(_due)
+		_due -= _coming.size()
+		hunt_t = 2.0 if _due > 0 else float(pace.every)
+		return
 	var after := enemies.filter(func(e: Enemy) -> bool: return e.hunter and not e.dead).size()
-	var n := mini(pace.size, int(pace.most) - after)
-	if n <= 0:
-		hunt_t = 5.0
+	var escape := phase == Phase.EXTRACT
+	var n := ESCAPE_FIRST + escape_waves if escape else mini(pace.size, int(pace.most) - after)
+	if n <= 0 or escape and after > 0 and after + n > ESCAPE_CROWD:
+		hunt_t = 3.0 if escape else 5.0
 		return
 	var riders := world.chase(n, hunts)
-	if riders == 0:
-		_coming = world.hunt_spots(n)
-		if _coming.is_empty(): # nenhum canto fora da vista: tenta de novo logo
+	if riders < n:
+		_coming = world.hunt_spots(n - riders)
+		if riders == 0 and _coming.is_empty(): # nenhum canto fora da vista: tenta de novo logo
 			hunt_t = 2.0
 			return
+		_due = n - riders - _coming.size()
 	hunts += 1
-	hunt_t = pace.every
-	if hunts == 1 or phase == Phase.EXTRACT and hunts % 3 == 0:
+	hunt_t = 2.0 if _due > 0 else float(pace.every)
+	if escape:
+		escape_waves += 1
+		say("Onda %d: %d inimigos atrás de vocês%s" % [escape_waves, n, ", de motor!" if riders else "!"], 4.0)
+	elif hunts == 1:
 		say("Vem mais gente atrás de vocês, de motor!" if riders else "Mais inimigos na mata. Eles não vão parar de chegar!", 4.0)
 
 

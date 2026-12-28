@@ -175,6 +175,11 @@ static func _marks(hud: Hud, to: Callable, turn: float, k: float, inside: Callab
 	for t in Game.tasks:
 		if found() and not t.done:
 			sign_.call(t.pos, amber, 4.0 * k)
+	for d in Game.ammo_drops: # munição que os inimigos largaram
+		var p: Vector2 = to.call(d.global_position)
+		if inside.call(p):
+			hud.draw_rect(Rect2(p - Vector2(3.5, 5.0) * k, Vector2(7.0, 10.0) * k), Color(0, 0, 0, 0.75))
+			hud.draw_rect(Rect2(p - Vector2(2.0, 3.5) * k, Vector2(4.0, 7.0) * k), Color(1.0, 0.82, 0.32))
 	for a in Game.allies:
 		if not a.dead:
 			_arrow(hud, to.call(a.global_position), -a.rotation.y - turn, 6.0 * k, Color(0.45, 0.82, 0.62) if a.active() else Color(1.0, 0.55, 0.25), inside)
@@ -342,7 +347,7 @@ static func _side(hud: Hud, right: float) -> void:
 	hud.draw_multiline_string(hud.font, Vector2(x, y + 36), hint, HORIZONTAL_ALIGNMENT_LEFT, right - x, 22, 4, Hud.BONE)
 	y += 170.0
 	var all := func(_p: Vector2) -> bool: return true
-	var rows := ["Você", "Equipe", "Inimigo marcado ou em combate", "Objetivo", "Veículo", "Helicóptero", "Rastro", "Curva de nível, a cada metro"]
+	var rows := ["Você", "Equipe", "Inimigo marcado ou em combate", "Objetivo", "Veículo", "Helicóptero", "Rastro", "Curva de nível, a cada metro", "Munição caída"]
 	if World.ROADS:
 		rows.append("Estrada de terra")
 	for i in rows.size():
@@ -360,6 +365,9 @@ static func _side(hud: Hud, right: float) -> void:
 			6: hud.draw_dashed_line(p - Vector2(14, 0), p + Vector2(14, 0), Color(0.86, 0.74, 0.50), 4.0, 7.0)
 			7: hud.draw_arc(p + Vector2(0, 12), 16.0, PI * 1.15, PI * 1.85, 12, Color(0.55, 0.62, 0.38), 2.0, true)
 			8:
+				hud.draw_rect(Rect2(p - Vector2(5, 7), Vector2(10, 14)), Color(0, 0, 0, 0.75))
+				hud.draw_rect(Rect2(p - Vector2(3, 5), Vector2(6, 10)), Color(1.0, 0.82, 0.32))
+			9:
 				hud.draw_line(p - Vector2(14, 0), p + Vector2(14, 0), Color(0.16, 0.12, 0.07), 9.0)
 				hud.draw_line(p - Vector2(14, 0), p + Vector2(14, 0), Color(0.70, 0.58, 0.38), 6.0)
 		hud._text(hud.font, p + Vector2(32, 7), rows[i], 21, Hud.BONE)
