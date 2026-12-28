@@ -1,10 +1,10 @@
 extends RefCounted
 
 const FASE := {
-	"id": "galeria_to", "base": "curio", "mata": "galeria", "name": "A Galeria", "place": "Oeste do Tocantins", "at": Vector2(-48.85, -7.85),
+	"id": "galeria_to", "after": "teles", "base": "curio", "mata": "galeria", "name": "A Galeria", "place": "Oeste do Tocantins", "at": Vector2(-48.85, -7.85),
 	"tents": ["tenda_lona", "barraca", "toldo", "barraca_domo"],
 	"gear": [["estante_lab", -13.5, 13.0, 0.3], ["caixa_metal", 15.8, -4.4, 1.2], ["cama_rede", -17.6, -0.6, 1.5], ["corda_rolo", -14.0, 12.6, 0.8]],
-	"goal": "amostras", "convoy": [], "clima": "neblina", "when": "Madrugada com neblina", "level": 2, "foes": 16, "seed": 6311,
+	"goal": "amostras", "convoy": [], "clima": "neblina", "when": "Madrugada com neblina", "level": 1, "foes": 13, "seed": 6311,
 	"lay": {"flip": 1.0, "start": 10.0, "river": 5.0, "camp": -5.0}, "mix": {"palmeira": 1.2},
 	"say": {"amostras": {"hint": "Os lotes estão nas caixas do acampamento e em volta dele."}},
 	"task": "Recuperar três lotes de amostras roubadas",

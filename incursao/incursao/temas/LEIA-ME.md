@@ -41,7 +41,9 @@ Copie um arquivo de `fases/`, dê o próximo número e mude os valores. Ela apar
 | `at` | longitude e latitude no mapa; `"tag": -1` põe o nome acima do alfinete |
 | `goal` | `dados`, `combustivel`, `refem`, `chefe`, `cargas`, `amostras`, `escavadeira` ou `defesa`; uma lista é cumprida em ordem |
 | `waves` | só na defesa: inimigos de cada onda, no Normal |
-| `level`, `foes` | perigo de 1 a 4 (do 3 em diante há tropa de elite) e inimigos no Normal |
+| `level`, `foes` | perigo de 1 a 4 (do 3 em diante há tropa de elite) e inimigos no Normal. O perigo também diz a experiência que a fase pede e a que ela rende, e o ritmo dos inimigos que chegam depois do alarme |
+| `after` | `id` da fase que é preciso cumprir antes desta, ou uma lista deles; sem isto, só a experiência conta |
+| `escape` | `true` põe a extração longe do acampamento, no lugar que o traçado diz em `far` (`extraction` e `trail`, o rastro que leva a ela) |
 | `clima` | um de `climas.gd` ou do tema |
 | `seed` | outro número muda morros, árvores e mato |
 | `tracado` | um de `tracados/`; sem isto, `ribeira`. `estrada` e `estrada_encosta` são os mapas compridos, em que se chega de jipe ou de moto |

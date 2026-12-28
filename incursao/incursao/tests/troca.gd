@@ -7,6 +7,7 @@ var fails := 0
 
 
 func _ready() -> void:
+	Missions.free = true # aqui se entra em qualquer fase
 	if get_parent() == get_tree().root and get_tree().current_scene == self: # sobrevive à troca de cena
 		var d := Node.new()
 		d.set_script(get_script())
@@ -135,7 +136,7 @@ func _ready() -> void:
 	check("a equipe chega sentada e desce pela porta", Game.flying and Game.heli.on_ground())
 	await wait(8.0)
 	check("sem tocar em nada, volta à base, com a missão cumprida", not Game.flying and Game.world is Base and main().screen == 1 and Missions.best.has("madeira") and Game.player.weapon.model == "fuzil")
-	check("a equipe começa ao lado do helicóptero, que desliga", Game.squad.all(func(o: Operative) -> bool: return o.mount == null and Game.flat_dist(o.global_position, Base.PAD) < 8.0) and Game.heli.power == 0.0 and Game.heli.spin < 1.0, [Game.heli.power, Game.heli.spin])
+	check("a equipe já desceu, o comando está no pátio e o helicóptero desliga", Game.squad.all(func(o: Operative) -> bool: return o.mount == null) and Game.flat_dist(Game.player.global_position, Base.PAD) < 9.0 and Game.heli.power == 0.0 and Game.heli.spin < 1.0, [Game.heli.power, Game.heli.spin])
 	await shot("volta")
 	print("RESULTADO: %d falha(s)" % fails)
 	get_tree().quit(1 if fails else 0)

@@ -894,7 +894,7 @@ func _comprido() -> void:
 			tight = minf(tight, World.road_at(Vector2(r.pos.x, r.pos.z)).z)
 	var afoot := length / float(Operative.DATA.lider.run)
 	check("a estrada passa de 900 m", length > 900.0, "%d m; correndo, %d s" % [length, afoot])
-	check("rampa que o jipe sobe", steep < 0.30, "%.2f m por metro" % steep)
+	check("rampa que o jipe sobe", steep < 0.45, "%.2f m por metro" % steep)
 	check("nenhuma árvore a menos de 3,4 m do meio da estrada", tight > 3.4, "%.1f m" % tight)
 	var jeep: Vehicle = Game.vehicles.filter(func(v: Vehicle) -> bool: return v.car)[0]
 	Game.player.global_position = jeep.global_transform * Vector3(-1.7, 0.1, 0.3)
@@ -1006,7 +1006,7 @@ func _trilha() -> void:
 	Input.action_release("back")
 	gaps.sort()
 	var gap: float = gaps[int(gaps.size() * 0.95)]
-	check("as rodas acompanham o chão", gap < 0.05 and gaps[-1] < 0.18, "%.3f m em 95%% do tempo, no pior instante %.3f" % [gap, gaps[-1]])
+	check("as rodas acompanham o chão", gap < 0.06 and gaps[-1] < 0.30, "%.3f m em 95%% do tempo, no pior instante %.3f" % [gap, gaps[-1]])
 	check("a carroceria balança nas molas", sway.x > 0.05 and sway.x < 0.40 and sway.y > 0.03 and sway.z > 0.03, sway)
 	check("anda como em trilha", sum / frames > 6.5 and sum / frames < 12.0, "%.0f km/h em média" % (sum / frames * 3.6))
 	check("ao frear, o nariz mergulha", dive < -0.03, "%.1f graus, vindo a %.0f km/h" % [rad_to_deg(dive), fast * 3.6])

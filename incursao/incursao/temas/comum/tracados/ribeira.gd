@@ -15,6 +15,8 @@ const TRACADO := {
 		[Vector2(-4, 54), Vector2(-26, 42), Vector2(-44, 28), Vector2(-48, 14), Vector2(-48, 4), Vector2(-42, -14), Vector2(-30, -34), Vector2(-18, -45)],
 		[Vector2(12, -50), Vector2(28, -62), Vector2(40, -78), Vector2(48, -92)],
 	],
+	## Nas fases com `escape`, a extração é esta, do outro lado do rio, e este é o rastro que leva a ela; o de cima continua lá.
+	"far": {"extraction": Vector2(-40, 82), "trail": [Vector2(-44, 28), Vector2(-50, 46), Vector2(-46, 66), Vector2(-40, 82)]},
 	"rides": [], "parked": [], # veículos prontos, da equipe e do inimigo: só onde há estrada (ver estrada.gd)
 	"cargoes": [Vector2(-27.5, 47.5), Vector2(-40.5, -8.5), Vector2(9.5, -60.5)], # cargas de contrabando
 	"ammo": [Vector2(3.5, 88)], # munição fora do acampamento

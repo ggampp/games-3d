@@ -18,6 +18,7 @@ const L_DEBRIS := 128 ## pedaço de coisa quebrada que ainda rola: só bate no c
 const L_VEHICLE := 64 ## moto ou quadriciclo parado: só barra quem o jogador controla
 
 const EXTRACT_TIME := 25.0
+const QUIET_SECS := 20.0 ## objetivo cumprido em silêncio: tempo até darem pela falta
 
 var phase := Phase.LOCATE
 var alarm := false
@@ -50,6 +51,10 @@ var extract_left := EXTRACT_TIME
 var player_shot_ago := 99.0
 var hit_flash := 0.0
 var _waiting := false ## já avisou que falta o pesquisador
+var hunt_t := 0.0 ## caçada: quanto falta para o próximo grupo
+var hunts := 0 ## grupos que já vieram
+var _coming: Array[Vector3] = [] ## de onde ainda falta sair gente do grupo: um de cada vez, para não engasgar
+var _quiet := 0.0 ## há quanto tempo a equipe foge sem que ninguém tenha dado o alarme
 var kills := 0
 var elapsed := 0.0
 var end_text := ""
@@ -87,6 +92,10 @@ func reset() -> void:
 	_waiting = false
 	player_shot_ago = 99.0
 	kills = 0
+	hunt_t = 0.0
+	hunts = 0
+	_coming.clear()
+	_quiet = 0.0
 	elapsed = 0.0
 	end_text = ""
 	victory = false
@@ -115,6 +124,44 @@ func _physics_process(delta: float) -> void:
 		machine.watch()
 	if phase == Phase.EXTRACT:
 		_update_extraction(delta)
+	_hunt(delta)
+
+
+## Dado o alarme, não param de chegar inimigos até a equipe entrar na clareira e o helicóptero ser chamado.
+## Quem sai com o objetivo cumprido sem fazer barulho ganha uns segundos: depois dão pela falta.
+func _hunt(delta: float) -> void:
+	if _coming:
+		world.hunter(_coming.pop_back())
+		return
+	if world.mission.is_empty() or phase not in [Phase.LOCATE, Phase.DATA, Phase.EXTRACT] or extract_left < EXTRACT_TIME:
+		return
+	if phase == Phase.DATA and goal() == "defesa": # lá quem manda são as ondas
+		return
+	if not alarm:
+		_quiet += delta if phase == Phase.EXTRACT else 0.0
+		if _quiet > QUIET_SECS:
+			raise_alarm()
+		return
+	hunt_t -= delta * (1.35 if phase == Phase.EXTRACT else 1.0)
+	if hunt_t > 0.0:
+		return
+	var pace := Missions.pace(world.mission)
+	world.tidy()
+	var after := enemies.filter(func(e: Enemy) -> bool: return e.hunter and not e.dead).size()
+	var n := mini(pace.size, int(pace.most) - after)
+	if n <= 0:
+		hunt_t = 5.0
+		return
+	var riders := world.chase(n, hunts)
+	if riders == 0:
+		_coming = world.hunt_spots(n)
+		if _coming.is_empty(): # nenhum canto fora da vista: tenta de novo logo
+			hunt_t = 2.0
+			return
+	hunts += 1
+	hunt_t = pace.every
+	if hunts == 1 or phase == Phase.EXTRACT and hunts % 3 == 0:
+		say("Vem mais gente atrás de vocês, de motor!" if riders else "Mais inimigos na mata. Eles não vão parar de chegar!", 4.0)
 
 
 ## Quem o jogador controla recolhe a munição ao passar por cima.
@@ -251,7 +298,7 @@ func objective_text() -> String:
 			if goal() == "escavadeira" and machine and machine.found:
 				return Missions.say("escavadeira", ["uncover", "charge", "away", "away"][machine.state])
 			return Missions.goal_text(goal(), depots_left() if goal() == "combustivel" else tasks_left())
-		Phase.EXTRACT: return "Embarque no helicóptero" if boarding else "Chegue à clareira de extração"
+		Phase.EXTRACT: return "Embarque no helicóptero" if boarding else ("Fuja para a clareira de extração" if World.mission.get("escape", false) else "Chegue à clareira de extração")
 		Phase.RANGE: return "Campo de tiro"
 		Phase.BASE: return Themes.home()
 	return ""
@@ -298,6 +345,7 @@ func locate_camp() -> void:
 	phase = Phase.DATA
 	if goal() == "defesa":
 		alarm = true
+		hunt_t = 12.0
 		wave_t = 14.0
 		say(Missions.say("defesa", "taken"), 6.0)
 		return
@@ -337,7 +385,9 @@ func leave(text: String) -> void:
 			say(text.get_slice("!", 0) + "! " + Missions.say(goal(), "hint") if text else Missions.say(goal(), "hint"), 6.0)
 			return
 	phase = Phase.EXTRACT
-	if text:
+	if text and World.mission.get("escape", false):
+		say(text.replace(" Sigam para a extração.", "") + " A extração fica longe, a %d m: fujam!" % roundi(flat_dist(player.global_position, World.EXTRACTION)), 6.0)
+	elif text:
 		say(text, 5.0)
 
 
@@ -428,6 +478,7 @@ func raise_alarm() -> void:
 	if alarm or phase == Phase.ENDED:
 		return
 	alarm = true
+	hunt_t = Missions.pace(world.mission).every
 	Sfx.play("alarm", -8.0)
 	for e in enemies:
 		if not e.dead and flat_dist(e.global_position, World.CAMP) < 45.0:

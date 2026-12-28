@@ -1,10 +1,10 @@
 extends RefCounted
 
 const FASE := {
-	"id": "tabocal", "base": "envira", "mata": "tabocal", "name": "O Tabocal", "place": "Alto Rio Gregório, Acre", "at": Vector2(-71.15, -8.75),
+	"id": "tabocal", "after": "anaua", "base": "envira", "mata": "tabocal", "name": "O Tabocal", "place": "Alto Rio Gregório, Acre", "at": Vector2(-71.15, -8.75),
 	"tents": ["barraca_pau", "toldo", "barraca_remendada", "barraca_pau"],
 	"gear": [["caixa_metal", -13.5, 13.0, 0.3], ["mesa_radio", 15.8, -4.4, 1.2], ["cama_rede", -17.6, -0.6, 1.5], ["corda_rolo", -14.0, 12.6, 0.8]],
-	"goal": "dados", "convoy": [], "clima": "chuva", "when": "Tempo de chuva", "level": 2, "foes": 17, "seed": 2591,
+	"goal": "dados", "convoy": [], "clima": "chuva", "when": "Tempo de chuva", "level": 1, "foes": 14, "seed": 2591,
 	"lay": {"flip": -1.0, "start": 6.0, "river": -5.0, "camp": 3.0}, "mix": {"bambu": 1.6},
 	"say": {"dados": {"task": "Copie o caderno na tenda de comando", "label": "Copiar o caderno", "done": "Caderno copiado! Sigam para a extração.", "hint": "O caderno de quem tira a madeira está na tenda.", "won": "com o caderno do tabocal."}},
 	"task": "Copiar o caderno de quem tira a madeira",

@@ -6,6 +6,7 @@ var fails := 0
 
 
 func _ready() -> void:
+	Missions.free = true # aqui se entra em qualquer fase
 	if get_parent() == get_tree().root and get_tree().current_scene == self: # sobrevive à troca de cena
 		var d := Node.new()
 		d.set_script(get_script())

@@ -146,6 +146,12 @@ func _end() -> void:
 	_text(font, Vector2(126, y + 110), "Tempo %d:%02d      Inimigos neutralizados: %d      Dificuldade: %s" % [int(Game.elapsed) / 60, int(Game.elapsed) % 60, Game.kills, Missions.level().name], 24, DIM)
 	_text(bold, Vector2(126, y - 118), String(World.mission.get("name", "")), 34, AMBER)
 	_text(bold, Vector2(126, y + 190), "Voltando à base em %d" % ceili(maxf(0.0, main.end_left)), 34, AMBER)
+	if Game.victory and not main.auto:
+		var xp := Missions.experience()
+		_text(bold, Vector2(780, y + 190), "%s   %d de experiência" % [Missions.RANKS[Missions.rank(xp)][0], xp], 28, BONE)
+		_text(font, Vector2(780, y + 222), "+%d nesta missão" % Missions.gain if Missions.gain else "Repetir só rende mais em uma dificuldade maior", 22, AMBER if Missions.gain else DIM)
+		if Missions.opened:
+			_text(font, Vector2(780, y + 254), "Novas fases no mapa: " + ", ".join(Missions.opened.slice(0, 3)) + (" e mais %d" % (Missions.opened.size() - 3) if Missions.opened.size() > 3 else ""), 22, BONE, HORIZONTAL_ALIGNMENT_LEFT, size.x - 840)
 	draw_rect(Rect2(126, y + 208, 420, 6), Color(BONE, 0.15))
 	draw_rect(Rect2(126, y + 208, 420 * clampf(main.end_left / main.END_SECS, 0.0, 1.0), 6), AMBER)
 	_text(font, Vector2(126, y + 250), "Enter: ir agora      R: repetir a missão", 22, DIM)
@@ -252,7 +258,7 @@ func _objective() -> void:
 		sub = "Helicóptero em %d s. Fique na clareira." % ceili(Game.extract_left)
 	_text(font, Vector2(40, 88), sub, 21, DIM)
 	if Game.alarm:
-		_text(bold, Vector2(40, 124), "Alarme acionado", 24, RED)
+		_text(bold, Vector2(40, 124), "Alarme acionado. Eles não param de chegar" if Game.hunts > 0 and Game.extract_left == Game.EXTRACT_TIME else "Alarme acionado", 24, RED)
 	_compass()
 	if Game.phase == Game.Phase.LOCATE or Game.phase == Game.Phase.ENDED:
 		return
@@ -517,7 +523,7 @@ func map_click(at: Vector2) -> bool:
 		return false
 	for b: Dictionary in Themes.now.bases:
 		if b != Themes.post and _map_pin(b.at).distance_to(at) < 30.0:
-			main.pick_mission(Missions.of_base(b.id)[0])
+			main.pick_mission(Missions.suggest(b.id))
 			break
 	return false
 
@@ -532,6 +538,7 @@ func _map() -> void:
 	var none := Color(shade, 0.0)
 	draw_polygon([Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x, 120), Vector2(0, 120)], [shade, shade, none, none])
 	_text(bold, Vector2(64, 78), "Escolha a missão", 52, BONE)
+	_experience(Vector2(66, 112))
 	var m: Dictionary = Missions.LIST[main.mission]
 	var t := Time.get_ticks_msec() * 0.001
 	# rota do helicóptero até a missão escolhida
@@ -548,7 +555,7 @@ func _map() -> void:
 		if i not in mine:
 			var p := _map_pin(Missions.LIST[i].at)
 			draw_circle(p, 6.0, Color(0.05, 0.06, 0.03, 0.8))
-			draw_circle(p, 4.0, Color(0.42, 0.56, 0.22) if Missions.best.has(Missions.LIST[i].id) else Color(0.62, 0.58, 0.46, 0.8))
+			draw_circle(p, 4.0, Color(0.42, 0.56, 0.22) if Missions.best.has(Missions.LIST[i].id) else (Color(0.62, 0.58, 0.46, 0.8) if Missions.is_open(i) else Color(0.30, 0.29, 0.25, 0.9)))
 	var bow := (goal - home).orthogonal() * 0.10
 	var last := home
 	for i in 41:
@@ -569,8 +576,12 @@ func _map() -> void:
 		if on:
 			draw_arc(p, 24.0 + 5.0 * sin(t * 4.0), 0, TAU, 40, Color(AMBER, 0.8), 2.5, true)
 		draw_circle(p, 16.0, Color(0.05, 0.06, 0.03, 0.92))
-		draw_circle(p, 13.0, AMBER if on else Color(0.62, 0.58, 0.46))
-		draw_string(bold, p + Vector2(-16, 8), str(mine.find(i) + 1), HORIZONTAL_ALIGNMENT_CENTER, 32, 22, Color(0.08, 0.07, 0.03))
+		var shut := not Missions.is_open(i)
+		draw_circle(p, 13.0, (AMBER if on else Color(0.62, 0.58, 0.46)) if not shut else Color(0.36, 0.33, 0.24) if on else Color(0.24, 0.23, 0.19))
+		if shut:
+			_padlock(p, 1.0, AMBER if on else Color(0.62, 0.58, 0.46))
+		else:
+			draw_string(bold, p + Vector2(-16, 8), str(mine.find(i) + 1), HORIZONTAL_ALIGNMENT_CENTER, 32, 22, Color(0.08, 0.07, 0.03))
 		_tag(p + Vector2(0, 40 if x.get("tag", 1) > 0 else -30), x.name, 21, BONE if on else DIM)
 		if Missions.best.has(x.id): # já cumprida
 			draw_circle(p + Vector2(14, -13), 9.0, Color(0.42, 0.56, 0.22))
@@ -590,13 +601,14 @@ func _map() -> void:
 	var px := 22 if String(m.brief).length() < 235 else 18
 	draw_multiline_string(font, Vector2(at.x, y), m.brief, HORIZONTAL_ALIGNMENT_LEFT, 434, px, -1, BONE)
 	y += font.get_multiline_string_size(m.brief, HORIZONTAL_ALIGNMENT_LEFT, 434, px).y + 26
-	var clock := "Ainda não cumprida"
+	var shut_ := not Missions.is_open(main.mission)
+	var clock := "Bloqueada. %s." % Missions.why(main.mission) if shut_ else "Ainda não cumprida. Vale %d de experiência" % Missions.worth(m, Missions.hard)
 	if Missions.best.has(m.id):
 		clock = "Cumprida em %d:%02d, no %s" % [int(Missions.best[m.id]) / 60, int(Missions.best[m.id]) % 60, Missions.LEVELS[Missions.peak.get(m.id, 1)].name]
-	for f: Array in [["Objetivo", m.task], ["Condições", m.when], ["Distância", "%d km da base" % Missions.distance(main.mission)], ["Situação", clock]]:
+	for f: Array in [["Objetivo", m.task], ["Condições", m.when], ["Distância", "%d km da base" % Missions.distance(main.mission)], ["Extração", Missions.way_out(m)], ["Situação", clock]]:
 		_text(font, Vector2(at.x, y), f[0], 18, DIM)
-		draw_multiline_string(font, Vector2(at.x + 116, y), f[1], HORIZONTAL_ALIGNMENT_LEFT, 318, 21, -1, BONE)
-		y += maxf(38.0, font.get_multiline_string_size(f[1], HORIZONTAL_ALIGNMENT_LEFT, 318, 21).y + 12.0)
+		draw_multiline_string(font, Vector2(at.x + 116, y), f[1], HORIZONTAL_ALIGNMENT_LEFT, 318, 21, -1, BONE if f[0] != "Situação" or not shut_ else AMBER.lerp(RED, main.refused))
+		y += maxf(34.0, font.get_multiline_string_size(f[1], HORIZONTAL_ALIGNMENT_LEFT, 318, 21).y + 9.0)
 	_text(font, Vector2(at.x, y), "Perigo", 18, DIM)
 	for i in 4:
 		draw_rect(Rect2(at.x + 116 + i * 34, y - 13, 28, 11), AMBER if i < m.level else Color(BONE, 0.15))
@@ -605,13 +617,21 @@ func _map() -> void:
 		for w: int in m.waves:
 			n += roundi(w * float(Missions.level().foes))
 	_text(font, Vector2(at.x + 266, y), "%d inimigos" % n, 19, BONE)
-	y += 40
-	for i in 3: # quem vai e com o quê
-		var o := Game.squad[i]
-		draw_texture_rect_region(faces, Rect2(at.x, y - 10, 42, 42), FACES[o.id])
-		_text(bold, Vector2(at.x + 54, y + 8), o.info.name, 19, BONE)
-		_text(font, Vector2(at.x + 54, y + 28), "%s  /  %s" % [o.guns[0].name, o.guns[1].name], 17, DIM)
-		y += 49
+	y += 30
+	sheet_end = y
+	var room := _level_button(0).position.y - 58.0 - y
+	if room > 146.0:
+		for i in 3: # quem vai e com o quê
+			var o := Game.squad[i]
+			draw_texture_rect_region(faces, Rect2(at.x, y, 42, 42), FACES[o.id])
+			_text(bold, Vector2(at.x + 54, y + 18), o.info.name, 19, BONE)
+			_text(font, Vector2(at.x + 54, y + 38), "%s  /  %s" % [o.guns[0].name, o.guns[1].name], 17, DIM)
+			y += 49
+	elif room > 40.0: # texto comprido: só os rostos e os nomes
+		for i in 3:
+			var o := Game.squad[i]
+			draw_texture_rect_region(faces, Rect2(at.x + i * 146, y, 38, 38), FACES[o.id])
+			_text(bold, Vector2(at.x + i * 146 + 46, y + 26), o.info.name, 18, BONE)
 	# dificuldade: quatro botões
 	_text(font, Vector2(at.x, _level_button(0).position.y - 34), "Dificuldade", 18, DIM)
 	_text(font, Vector2(at.x, _level_button(0).position.y - 11), Missions.level().note, 19, BONE)
@@ -621,9 +641,37 @@ func _map() -> void:
 		draw_rect(box, AMBER if on else Color(BONE, 0.10))
 		draw_string(bold, box.position + Vector2(0, 26), Missions.LEVELS[i].name, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 20, Color(0.08, 0.07, 0.03) if on else BONE)
 	var b := _launch_button()
-	draw_rect(b, AMBER)
-	draw_string(bold, b.position + Vector2(0, 41), "Partir", HORIZONTAL_ALIGNMENT_CENTER, b.size.x, 32, Color(0.08, 0.07, 0.03))
+	if shut_:
+		b.position.x += sin(main.refused * 40.0) * 7.0 * main.refused
+		draw_rect(b, Color(0.17, 0.17, 0.13))
+		_padlock(b.position + Vector2(b.size.x * 0.5 - 84, 31), 1.3, DIM)
+		draw_string(bold, b.position + Vector2(18, 41), "Bloqueada", HORIZONTAL_ALIGNMENT_CENTER, b.size.x, 32, DIM)
+	else:
+		draw_rect(b, AMBER)
+		draw_string(bold, b.position + Vector2(0, 41), "Partir", HORIZONTAL_ALIGNMENT_CENTER, b.size.x, 32, Color(0.08, 0.07, 0.03))
 	_text(font, Vector2(64, size.y - 30), "A D: missão     Q E: estado     W S: dificuldade     Enter: partir     Esc: voltar à base", 20, AMBER)
+
+
+var sheet_end := 0.0 ## até onde o texto da ficha desceu
+
+
+## Um cadeado, para as fases em que ainda não se entra.
+func _padlock(p: Vector2, k: float, c: Color) -> void:
+	draw_arc(p + Vector2(0, -2) * k, 4.2 * k, PI, TAU, 12, c, 2.2 * k, true)
+	draw_rect(Rect2(p + Vector2(-6, -2) * k, Vector2(12, 9) * k), c)
+
+
+## O degrau da equipe e quanto falta para o próximo.
+func _experience(at: Vector2) -> void:
+	var xp := Missions.experience()
+	var r := Missions.rank(xp)
+	var top := r == Missions.RANKS.size() - 1
+	var from: int = Missions.RANKS[r][1]
+	var to: int = xp if top else Missions.RANKS[r + 1][1]
+	_text(bold, at, Missions.RANKS[r][0], 24, AMBER)
+	_text(font, at + Vector2(0, 30), "%d de experiência" % xp if top else "%d de %d para %s" % [xp, to, String(Missions.RANKS[r + 1][0]).to_lower()], 19, BONE)
+	draw_rect(Rect2(at + Vector2(0, 42), Vector2(330, 6)), Color(BONE, 0.18))
+	draw_rect(Rect2(at + Vector2(0, 42), Vector2(330.0 * (1.0 if top else clampf(float(xp - from) / (to - from), 0.0, 1.0)), 6)), AMBER)
 
 
 func _tag(at: Vector2, text: String, px: int, c: Color) -> void:

@@ -1,7 +1,7 @@
 extends RefCounted
 
 const FASE := {
-	"id": "caroebe", "base": "jacamim", "mata": "terra_firme", "water": "clara", "name": "Noite no Caroebe", "place": "Sudeste de Roraima", "at": Vector2(-59.85, 0.65),
+	"id": "caroebe", "after": "galeria_rr", "escape": true, "base": "jacamim", "mata": "terra_firme", "water": "clara", "name": "Noite no Caroebe", "place": "Sudeste de Roraima", "at": Vector2(-59.85, 0.65),
 	"tents": ["barraca_pau", "barraca_remendada", "toldo", "barraca_pau"],
 	"gear": [["caixa_metal", -13.5, 13.0, 0.3], ["lampiao", 15.8, -4.4, 1.2], ["cama_rede", -17.6, -0.6, 1.5], ["corda_rolo", -14.0, 12.6, 0.8]],
 	"goal": "refem", "convoy": [], "clima": "noite", "when": "Noite fechada", "level": 3, "foes": 21, "seed": 3947,

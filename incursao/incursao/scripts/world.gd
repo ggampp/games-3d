@@ -21,10 +21,12 @@ const HOVER := 8.0 ## a que altura ele paira para a equipe descer
 
 var hostage: Hostage
 var _guns: Array = [] ## monte de armas dos inimigos
+var _brought: Array = [] ## armas longas que a guarnição trouxe
 var _looks: Array = [] ## monte de aparências dos inimigos
 var fauna: Fauna
 var _fire_light: OmniLight3D
 var heli: Heli
+var _lent: Array[Vehicle] = [] ## os que já trouxeram alguém: longe e largados, voltam para `convoy`
 var convoy: Array[Vehicle] = [] ## veículos em que os reforços virão, prontos e escondidos: montar na hora engasga
 
 
@@ -379,6 +381,7 @@ func _resupply() -> void:
 
 
 func _extraction() -> void:
+	EXTRACTION = Relief.on(EXTRACTION) # na beira da estrada, a clareira acompanha o morro
 	var t := TorusMesh.new()
 	t.inner_radius = EXTRACTION_R - 0.25
 	t.outer_radius = EXTRACTION_R
@@ -619,10 +622,11 @@ func drop_ammo(pos: Vector3) -> void:
 	Game.ammo_drops.append(d)
 
 
-## Próxima arma longa do monte embaralhado; a padrão dos inimigos ("") vai no meio.
+## Próxima arma longa do monte embaralhado; a padrão dos inimigos ("") vai no meio. Quem chega depois da
+## guarnição usa só o que ela já trouxe: abrir um modelo de arma no meio da luta engasga.
 func _draw_gun() -> String:
 	if _guns.is_empty():
-		_guns = Arsenal.long_guns() + [""]
+		_guns = _brought.duplicate() if _brought.size() > 3 else Arsenal.long_guns() + [""]
 		_guns.shuffle()
 	return _guns.pop_back()
 
@@ -673,6 +677,10 @@ func spawn_garrison() -> void:
 			e.max_hp = 105.0
 			continue
 		spawn_enemy(list[0], list, sidearms.pop_back() if i - out in site.sidearms else _draw_gun())
+	for e in Game.enemies:
+		if e.gun not in _brought and (e.gun == "" or e.gun in Arsenal.long_guns()):
+			_brought.append(e.gun)
+	_guns = []
 
 
 ## Caminho de um comboio até perto do acampamento, um ponto por metro; vazio se a equipe o veria surgir.
@@ -682,7 +690,7 @@ func _way_in() -> PackedVector3Array:
 	if ROADS:
 		ways.append(ROADS[0].slice(-4) + PATHS[0].slice(1))
 	else:
-		var back: Array = PATHS[2].duplicate()
+		var back: Array = PATHS[-1].duplicate() # o último rastro sai sempre do acampamento para o nordeste
 		back.reverse()
 		ways = [PATHS[0], back]
 	ways.shuffle()
@@ -717,11 +725,12 @@ func _way_in() -> PackedVector3Array:
 
 
 ## Até `n` inimigos chegam em até `most` veículos do comboio, em fila. Devolve quem veio.
-func ride_in(n: int, most := 9) -> Array[Enemy]:
+func ride_in(n: int, most := 9, way := PackedVector3Array()) -> Array[Enemy]:
 	var out: Array[Enemy] = []
 	if convoy.is_empty() or n <= 0:
 		return out
-	var way := _way_in()
+	if way.is_empty():
+		way = _way_in()
 	if way.is_empty():
 		return out
 	var line: Array[Vehicle] = []
@@ -735,6 +744,7 @@ func ride_in(n: int, most := 9) -> Array[Enemy]:
 		v.process_mode = Node.PROCESS_MODE_INHERIT
 		v.ride_in(way, (line.size() - 1 - k) * 7, line[k - 1] if k else null)
 		Game.vehicles.append(v)
+		_lent.append(v)
 		for i in v.seats.size():
 			if out.size() == n:
 				break
@@ -760,6 +770,120 @@ func spawn_reinforcements() -> bool:
 		e.hunter = true
 		e.alert(Game.player.global_position)
 	return riding > 0
+
+
+# --- a caçada: quem não para de chegar até a equipe alcançar a clareira ------------------------
+
+## Um inimigo a mais, já sabendo para que lado a equipe foi.
+func hunter(at: Vector3) -> Enemy:
+	var tough: bool = mission.get("level", 1) >= 4 and rng.randf() < 0.3
+	var e := spawn_enemy(at, [World.CAMP] as Array[Vector3], _draw_gun(), Themes.now.elite[rng.randi() % Themes.now.elite.size()] if tough else "")
+	if tough:
+		e.hp = 105.0
+		e.max_hp = 105.0
+	e.hunter = true
+	e.alert(Game.player.global_position)
+	return e
+
+
+## De onde sai o próximo grupo: a uns 50 m, por trás de quem foge ou de lado, e nunca à vista.
+func hunt_spots(n: int) -> Array[Vector3]:
+	var me := Game.player.global_position
+	var out: Array[Vector3] = []
+	var to := (EXTRACTION if Game.phase == Game.Phase.EXTRACT else CAMP) - me
+	var ahead := atan2(to.x, to.z)
+	for k in 24:
+		var turn := rng.randf_range(1.3, PI) if Game.phase == Game.Phase.EXTRACT else rng.randf_range(0.6, PI)
+		var a := ahead + turn * (1.0 if rng.randf() < 0.5 else -1.0)
+		var p := me + Vector3(sin(a), 0, cos(a)) * rng.randf_range(44.0, 60.0)
+		if absf(p.x) > HALF_X - 8.0 or p.z < NORTH + 8.0 or p.z > SOUTH - 8.0 or absf(p.z - 10.0) < 8.0 or Game.flat_dist(p, EXTRACTION) < EXTRACTION_R + 6.0:
+			continue
+		p = Game.on_nav(p)
+		if not unseen(p, 38.0):
+			continue
+		var path := NavigationServer3D.map_get_path(get_world_3d().navigation_map, p, Game.on_nav(me), true)
+		if path.is_empty() or Game.flat_dist(path[-1], me) > 4.0: # uma ilha no meio das pedras
+			continue
+		for i in n:
+			var q := Game.on_nav(p + Vector3(rng.randf_range(-3.0, 3.0), 0, rng.randf_range(-3.0, 3.0)))
+			out.append(q if Game.flat_dist(q, p) < 6.0 and unseen(q, 38.0) else p)
+		return out
+	return out
+
+
+## Pode surgir ali sem ninguém ver? Longe de todos e fora do quadro, ou com algo na frente.
+func unseen(p: Vector3, far: float) -> bool:
+	if Game.squad.any(func(o: Operative) -> bool: return o.active() and Game.flat_dist(o.global_position, p) < far):
+		return false
+	var eye := Game.camera.eye()
+	var d := p + Vector3.UP * 1.2 - eye
+	return d.length() > 95.0 or d.normalized().dot(Game.camera.look_dir()) < 0.35 or not Game.can_see(eye, p + Vector3.UP * 1.2) and not Game.can_see(eye, p + Vector3.UP * 1.9)
+
+
+## Na estrada, a perseguição vem de motor: por trás e, uma vez em cada três, também pela frente. Devolve quantos.
+func chase(n: int, turn: int) -> int:
+	if ROADS.is_empty() or convoy.is_empty():
+		return 0
+	var line := Road.line
+	var at := 0
+	var gap := INF
+	var me := Vector2(Game.player.global_position.x, Game.player.global_position.z)
+	for i in range(0, line.size(), 4):
+		if line[i].distance_to(me) < gap:
+			gap = line[i].distance_to(me)
+			at = i
+	if gap > 16.0:
+		return 0
+	# a trilha vai da chegada, ao sul, até o rastro: quem foge para o sul os tem no fim da linha
+	var step := -1 if turn % 3 != 2 else 1
+	if Game.phase != Game.Phase.EXTRACT or EXTRACTION.z < me.y:
+		step = 1
+	var from := -1
+	for back in range(75, 150, 6): # o primeiro ponto, dali para trás, que uma curva ou um morro esconde
+		var here := at - step * int(back / Road.STEP)
+		if here < 0 or here >= line.size():
+			break
+		var hidden := true
+		for more: int in [0, 9]: # o segundo veículo sai na frente do primeiro
+			var p := line[here + step * int(more / Road.STEP)]
+			hidden = hidden and unseen(Vector3(p.x, Relief.at(p.x, p.y), p.y), 55.0)
+		if hidden:
+			from = here
+			break
+	if from < 0:
+		return 0
+	var way := PackedVector3Array()
+	var each := step * int(1.0 / Road.STEP)
+	var i := from
+	while i >= 0 and i < line.size() and way.size() < 700:
+		way.append(Vector3(line[i].x, 0, line[i].y))
+		i += each
+	return ride_in(n, 2, way).size()
+
+
+## Some com o que ficou para trás: perseguidor que se perdeu, corpo velho e veículo largado, longe e fora da vista.
+func tidy() -> void:
+	var gone := func(p: Vector3, far: float) -> bool: return unseen(p, far)
+	for v in _lent.duplicate():
+		if v.seats.count(null) == v.seats.size() and v.collision_layer != 0 and gone.call(v.global_position, 90.0):
+			_lent.erase(v)
+			Game.vehicles.erase(v)
+			v.visible = false
+			v.process_mode = Node.PROCESS_MODE_DISABLED
+			convoy.append(v)
+	var bodies := Game.enemies.filter(func(e: Enemy) -> bool: return e.dead)
+	var spare := bodies.size() - 14
+	for e: Enemy in bodies:
+		if spare > 0 and gone.call(e.global_position, 32.0):
+			spare -= 1
+			Game.enemies.erase(e)
+			e.queue_free()
+	for e: Enemy in Game.enemies.duplicate():
+		if e.hunter and not e.dead and e.mount == null and e.target == null and gone.call(e.global_position, 95.0):
+			Game.enemies.erase(e)
+			e.queue_free()
+	while Game.ammo_drops.size() > 24:
+		(Game.ammo_drops.pop_front() as Node3D).queue_free()
 
 
 ## Uma onda contra o posto, de dois lados que mudam a cada vez.

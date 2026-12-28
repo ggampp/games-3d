@@ -18,6 +18,7 @@ var stage: Stage ## personagem em 3D do arsenal; criado na primeira vez
 const END_SECS := 5.0 ## tempo da tela de resultado antes de voltar à base
 var end_left := END_SECS
 const TRIP_SECS := 7.0 ## o voo no mapa, da base à missão
+var refused := 0.0 ## tentou partir para uma fase bloqueada: o motivo pisca
 var trip := -1.0 ## andamento dele, de 0 a 1; negativo quando não há
 var _spin := false ## arrastando o mouse para girar o personagem
 
@@ -34,7 +35,7 @@ func _ready() -> void:
 	if mode == "missao":
 		Themes.post = Themes.base_of(Missions.LIST[mission])
 	elif Themes.base_of(Missions.LIST[mission]) != Themes.post: # outra base: outras fases
-		mission = Missions.of_base(Themes.post.id)[0]
+		mission = Missions.suggest(Themes.post.id)
 	World.plan(Missions.LIST[mission] if mode == "missao" else {})
 	Arsenal.chosen = {}
 	if not auto: # os testes usam sempre as armas de origem
@@ -98,6 +99,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	refused = maxf(0.0, refused - delta)
 	if screen == Screen.END and not auto:
 		end_left -= delta
 		if end_left <= 0.0:
@@ -262,13 +264,11 @@ func _next_place(step: int) -> void:
 		go("base", title)
 
 
-## Próxima base do mapa, com a primeira fase dela que ainda não foi cumprida.
+## Próxima base do mapa, com a primeira fase dela que está aberta e ainda não foi cumprida.
 func pick_base(step: int) -> void:
 	var ids: Array = Themes.now.bases.map(func(b: Dictionary) -> String: return b.id)
 	Themes.move_to(ids[posmod(ids.find(Themes.post.id) + step, ids.size())])
-	var here := Missions.of_base(Themes.post.id)
-	var left := here.filter(func(i: int) -> bool: return not Missions.best.has(Missions.LIST[i].id))
-	mission = left[0] if left else here[0]
+	mission = Missions.suggest(Themes.post.id)
 	Missions.save()
 	Sfx.play("click", -4.0)
 
@@ -366,6 +366,10 @@ func set_level(to: int) -> void:
 
 
 func launch() -> void:
+	if not Missions.is_open(mission): # vê-se a fase, mas ainda não se entra
+		refused = 1.0
+		Sfx.play("click", -2.0)
+		return
 	if (Game.world as Base).here != Themes.post: # a fase é de outro estado: parte-se da base de lá
 		Base.leaving = true
 		go("base")

@@ -80,6 +80,10 @@ static func plan(m: Dictionary) -> void:
 	plot = Themes.part("tracados", m.get("tracado", "ribeira"), "TRACADO")
 	if plot.has("base"): # traçado feito sobre outro: só diz o que muda
 		plot = Themes.join(Themes.part("tracados", plot.base, "TRACADO"), plot)
+	if m.get("escape", false) and plot.has("far"): # a extração fica longe: é preciso fugir até ela
+		plot = plot.duplicate()
+		plot.trails = plot.trails.slice(0, 2) + [plot.far.trail] + plot.trails.slice(2)
+		plot.extraction = plot.far.extraction
 	site = Themes.part("acampamentos", m.get("acampamento", plot.camp_id), "ACAMPAMENTO")
 	var area: Rect2 = plot.get("area", AREA)
 	HALF_X = area.end.x
@@ -553,6 +557,9 @@ func _swell(p: Vector2) -> float:
 	var road := road_at(p)
 	if road.z < 14.0: # o leito da estrada é cortado no morro: não inclina para o lado
 		p = p.lerp(Vector2(road.x, road.y), 1.0 - smoothstep(3.2, 14.0, road.z))
+	var gap := p.distance_to(Vector2(EXTRACTION.x, EXTRACTION.z)) # a clareira da extração, quando fica na beira da estrada, é plana
+	if gap < EXTRACTION_R + 16.0:
+		p = p.lerp(Vector2(EXTRACTION.x, EXTRACTION.z), 1.0 - smoothstep(EXTRACTION_R + 1.0, EXTRACTION_R + 16.0, gap))
 	var lift := maxf(0.0, 0.45 + 0.9 * _hill.get_noise_2d(p.x * 0.22 + 40.0, p.y * 0.22))
 	return high * lift * smoothstep(SWELL_FROM, SWELL_FROM + 110.0, p.y) * smoothstep(START_R + 6.0, START_R + 80.0, p.distance_to(Vector2(START.x, START.z)))
 
@@ -580,7 +587,20 @@ func _rise(p: Vector2) -> float:
 				h = 0.50 + 3.0 * float(Themes.now.hills) * maxf(0.0, _hill.get_noise_2d(p.x, p.y) + 0.10) + 0.30 * _hill.get_noise_2d(p.x * 5.0, p.y * 5.0)
 				h += 2.4 * smoothstep(HALF_X - 16.0, HALF_X + 14.0, absf(p.x)) + 2.4 * smoothstep(0.0, 30.0, maxf(p.y - SOUTH, NORTH - p.y) + 16.0) # fecha o horizonte
 				h *= k * lerpf(1.0, float(plot.get("rough", 1.0)), smoothstep(SWELL_FROM, SWELL_FROM + 110.0, p.y))
-	return h + _swell(p) - _bed(p.x, p.y - 10.0)
+	return h + _swell(p) + _heave(p) - _bed(p.x, p.y - 10.0)
+
+
+## O leito da trilha dos veículos ondula: lombadas e baixadas a cada dez ou vinte metros, e um lado mais alto
+## que o outro. O que é menor que isso está em Road.dent.
+func _heave(p: Vector2) -> float:
+	if ROADS.is_empty() or p.y < SWELL_FROM - 20.0:
+		return 0.0
+	var road := road_at(p).z
+	if road > 9.0:
+		return 0.0
+	var k := (1.0 - smoothstep(3.0, 9.0, road)) * smoothstep(SWELL_FROM - 20.0, SWELL_FROM + 10.0, p.y)
+	k *= smoothstep(START_R, START_R + 9.0, p.distance_to(Vector2(START.x, START.z))) * smoothstep(EXTRACTION_R + 1.0, EXTRACTION_R + 8.0, p.distance_to(Vector2(EXTRACTION.x, EXTRACTION.z)))
+	return k * (0.95 * _hill.get_noise_2d(p.x * 2.4 + 800.0, p.y * 2.4) + 0.32 * _hill.get_noise_2d(p.x * 5.0, p.y * 5.0 + 600.0))
 
 
 ## Quanto o leito do rio desce, a `dz` metros do meio dele. A beira serpenteia, menos nas pontes.
@@ -649,6 +669,17 @@ func _ground() -> void:
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			n.visibility_range_end = 150.0
 			n.set_meta("trilha", true)
+		var bark := StandardMaterial3D.new()
+		bark.albedo_texture = load("res://art/mata/casca_escura.png")
+		bark.albedo_color = Color(0.92, 0.80, 0.66)
+		bark.normal_enabled = true
+		bark.normal_texture = load("res://art/mata/casca_escura_n.png")
+		bark.roughness = 0.95
+		bark.cull_mode = BaseMaterial3D.CULL_DISABLED
+		for m: ArrayMesh in Road.root_meshes():
+			var n := _mesh(m, bark, Vector3.ZERO)
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.visibility_range_end = 70.0
 	# limites do mapa
 	for sx: float in [-1.0, 1.0]:
 		_barrier(Vector3(2, 12, all.size.y), Vector3(sx * (HALF_X - 1), 5, all.get_center().y))

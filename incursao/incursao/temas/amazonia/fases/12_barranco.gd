@@ -1,7 +1,7 @@
 extends RefCounted
 
 const FASE := {
-	"id": "barranco", "base": "arara", "mata": "garimpo", "name": "O Barranco", "place": "Rio Jamanxim, sudoeste do Pará", "at": Vector2(-55.55, -7.15), "tag": -1,
+	"id": "barranco", "after": "tapajos", "base": "arara", "mata": "garimpo", "name": "O Barranco", "place": "Rio Jamanxim, sudoeste do Pará", "at": Vector2(-55.55, -7.15), "tag": -1,
 	"tents": ["barraca_pau", "barraca_remendada", "barraca_domo", "toldo"],
 	"gear": [["barril", -13.5, 13.0, 0.3], ["botijao", 15.6, -4.2, 1.1], ["lampiao", -14.0, 12.6, 0.8], ["cadeira", -17.6, -0.6, 1.5]],
 	"tracado": "estrada", "goal": "chefe", "rides": ["quadri_areia", "moto", "jipe_militar"], "clima": "sol", "when": "Meio-dia, sol a pino", "level": 3, "foes": 22, "seed": 1901,

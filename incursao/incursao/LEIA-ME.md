@@ -65,7 +65,7 @@ O jogo é só para PC, mas usa o renderizador `mobile` do Godot de propósito: n
 - A chave `trees` do tema é a porcentagem de cada espécie.; a da mata e a da fase (`mix`) multiplicam por cima
 - Chão: folhiço e musgo, terra batida nos rastros, rocha onde a rampa passa de uns 40%. A máscara que `_ground()` monta diz ao shader onde fica cada coisa (R rastro, G meio do rastro, A rocha), e o capim não nasce na rocha. Manchas de 200 m (`n0`) impedem que o chão se repita visto do alto
 - Mapa comprido (`temas/comum/tracados/estrada.gd`): 200 por 1.060 m, com 1 km de estrada de terra entre morros de até 12 m (`_swell()`), rochedos nas encostas (`_boulders()`) e a clareira da chegada 800 m ao sul do rastro. Cabe no mesmo orçamento porque tudo é local: as árvores ficam em blocos de 24 m (`Forest._cells`) e só as de perto são conferidas a cada quadro, o mato troca de malha em volta de quem olha (`Flora._lod_at`), e relevo e máscara são calculados em várias linhas ao mesmo tempo. Carga: 5,4 s, contra 1,5 s do mapa original
-- Trilha dos veículos (`scripts/road.gd`, `shaders/trilha.gdshader`): a linha do traçado é arredondada e serpenteia (`wind`), e ganha dois sulcos na bitola do jipe, buracos a cada 3 a 10 m e um atoleiro a cada 75 a 130 m (`lay`), com água conforme o clima (`flood`). O relevo tem um ponto por metro e não guarda isso: a trilha tem malha própria, e `dent` é somado ao chão em tudo que o toca (`Ragdoll.ground`). Debaixo dela o chão comum sai, para não ser desenhado duas vezes. O capim usa uma máscara de 25 cm (`mask`), e `Flora._verge` põe o mato que toma as beiras e as mudas no meio do caminho
+- Trilha dos veículos (`scripts/road.gd`, `shaders/trilha.gdshader`): a linha do traçado é arredondada e serpenteia (`wind`), e ganha dois sulcos na bitola do jipe, buracos a cada 2 a 7 m, um atoleiro a cada 75 a 130 m e, a cada 16 a 42 m, algo que a corta de lado a lado: valeta de enxurrada, calombo ou raízes (`lay`, `root_meshes`), com água conforme o clima (`flood`). O relevo tem um ponto por metro e não guarda isso: a trilha tem malha própria, e `dent` é somado ao chão em tudo que o toca (`Ragdoll.ground`). O leito ainda ondula e pende para os lados a cada dez ou vinte metros, já no relevo (`Terrain._heave`). Debaixo dela o chão comum sai, para não ser desenhado duas vezes. O capim usa uma máscara de 25 cm (`mask`), e `Flora._verge` põe o mato que toma as beiras e as mudas no meio do caminho
 - Terrain3D (addon de terreno, medido em 2026-12-27 com `res://tests/terreno3d.tscn`, em 1 km² só de chão): com o shader dele, 15 a 23 ms na UHD 770, contra 5 a 8 ms do nosso; com o shader leve dele, 9 a 12 ms; com a malha dele e a nossa pintura, o mesmo que o nosso. Não entrou no jogo. O teste só mede o Terrain3D com o addon em `addons/terrain_3d`
 - Vento e passos: `shaders/vento.gdshaderinc` e `scripts/vento.gd`. O vento é um desenho de manchas que caminha pelo campo; onde passa a clara, a folha deita, e cada uma balança no próprio ritmo. A força vem da chave `wind` do clima. Gente, bicho, veículo e explosão carimbam um mapa de 45 m em volta da câmera (para onde, quanto e quando), e a folha volta sozinha, como mola. O rotor do helicóptero sopra o mato em volta. Material de mato rasteiro novo: `_low()` em `scripts/flora.gd`. O capim cresce em matas que dividem altura e lado, em `grass.gdshader`
 - Mata fechada: fora das estradas dos mapas compridos, só há um rastro que some e volta (`_mask_at()`). `THICKET_R` é o raio do cinturão de mato alto do acampamento, que barra a visão dos dois lados (`Game.thicket()`)
@@ -116,6 +116,7 @@ Com o executável de console do Godot, nesta pasta. Acrescente `--audio-driver D
 - Jipe: `-- jipe`, no mesmo teste, leva a equipe inteira até a ponte; `-- montar jipe_militar` mostra o gesto
 - Mapa da missão: `--path . res://tests/mapa.tscn -- 3`
 - Mapa comprido: `--headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- comprido 2` confere a estrada (livre de árvores, rampa, comprimento) e leva o jipe por ela inteira. Com janela, mede o quadro na viagem e salva `shots/comprido_<tema>_2.jpg` e `_relevo.jpg`; com `relevo` no fim, só as fotos do relevo
+- Caçada: `--headless --fixed-fps 60 --path . res://tests/cacada.tscn -- 3` (com `estrada`, a perseguição de motor nas fases de estrada; com `calada`, a saída em silêncio) confere de onde eles surgem, quantos são e quando param
 - Trilha e peso do carro: `--headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- trilha 2` confere buracos, curvas, rodas no chão, balanço, marcas, mudas e se alguém está atravessado pelo jipe
 - Malha de navegação: aguenta 65 mil vértices. No mapa comprido, tronco fino a mais de 7 m da estrada fica fora dela (`off_nav`, em `Flora._trees`); `perfil` diz quantos há
 - Tempo de montagem de cada etapa do mapa: `--headless --path . res://tests/perfil.tscn -- 2` (com `tracado=estrada`, qualquer fase no mapa comprido)
@@ -148,50 +149,56 @@ O jogo começa na base (`scripts/base.gd`). Na mesa do mapa ou no helicóptero, 
 
 Cada fase é um arquivo em `temas/<tema>/fases/`: lugar, traçado, semente do terreno, clima, objetivo, inimigos, barracas e objetos do acampamento. Para criar outra, copie um e mude os valores ([guia](temas/LEIA-ME.md)). Tempo e dificuldade de cada uma ficam em `user://progresso.cfg`.
 
-| Base | Nº | Fase | Mata | Quando | Objetivo |
-|---|---|---|---|---|---|
-| Base Harpia, AM | 1 | Eco no Rio Negro | igapo | amanhecer com neblina | Copiar os dados da tenda de comando |
-|  | 3 | Noite no Javari | terra firme | noite de lua | Libertar o pesquisador e levá-lo até a extração |
-|  | 4 | Tempestade no Madeira | varzea | tarde de chuva | Neutralizar o chefe da madeireira |
-|  | 6 | Laboratório no Juruá | tabocal | madrugada com neblina | Recuperar três lotes de amostras roubadas |
-|  | 10 | O Caderno de Maués | garimpo | manhã, rio amarelo | Copiar o livro da cantina e tirar Elias de lá |
-|  | 11 | Arroto no Madeira | varzea | tarde de chuva | Queimar o diesel que alimenta as dragas |
-|  | 15 | O Estrado | varzea | inverno, mata alagada | Copiar o caderno do estrado |
-| Base Arara, PA | 2 | Garimpo em Chamas | garimpo | meio-dia, sol forte | Destruir os três depósitos de combustível |
-|  | 7 | Cerco no Trombetas | escudo | fim de tarde, chuva | Chegar ao posto e resistir a três ondas |
-|  | 9 | Pista Fantasma | escudo | fim de tarde | Queimar o combustível dos aviões e copiar o plano de voo |
-|  | 12 | O Barranco | garimpo | meio-dia, sol a pino | Neutralizar o dono do barranco |
-| Base Envira, AC | 13 | O Canal Seco | tabocal | verão, água na canela | Marcar os fardos no igarapé seco |
-|  | 16 | O Tabocal | tabocal | tempo de chuva | Copiar o caderno de quem tira a madeira |
-|  | 17 | A Praia do Purus | praia | verão, noite de lua | Tirar Nilo do acampamento da praia |
-|  | 18 | O Ramal | terra firme | fim de tarde | Neutralizar o chefe do ramal |
-| Base Mutum, RO | 14 | Verão no Jamari | praia | verão, rio no osso | Queimar o diesel deixado na areia |
-|  | 19 | O Machado no Osso | escudo | verão, rio baixo | Recuperar três lotes de amostras roubadas |
-|  | 20 | O Furo | varzea | inverno, noite de temporal | Copiar o caderno do estrado |
-|  | 21 | O Ramal do Mutum | galeria | tarde de chuva | Neutralizar o chefe da serraria clandestina |
-| Base Jacamim, RR | 5 | Rota do Contrabando | galeria | manhã de sol | Marcar três cargas para apreensão |
-|  | 22 | Igapó do Anauá | igapo | manhã de névoa | Copiar o caderno do igapó |
-|  | 23 | Mata de Galeria | galeria | verão, sol forte | Queimar o diesel escondido na galeria |
-|  | 24 | Noite no Caroebe | terra firme | noite fechada | Tirar Dora do acampamento |
-| Base Anhuma, MT | 8 | Operação Harpia | terra firme | noite de tempestade | Copiar os dados, queimar o combustível e neutralizar o chefe |
-|  | 25 | Praia do Teles Pires | praia | verão, sol forte | Marcar três fardos na praia |
-|  | 26 | Cerco no Aripuanã | escudo | tarde de chuva | Ocupar o posto e resistir a três ondas |
-|  | 27 | O Córrego | terra firme | madrugada com neblina | Recuperar três lotes de amostras roubadas |
-| Base Ararajuba, AP | 28 | Igarapé do Jari | escudo | manhã de névoa | Copiar o caderno da balsa |
-|  | 29 | Barranco do Araguari | escudo | tempo de chuva | Queimar o diesel do barranco |
-|  | 30 | Cheia da Foz | varzea | inverno, noite de temporal | Tirar Caetano do estrado |
-|  | 31 | A Moita | escudo | fim de tarde | Recuperar três lotes de amostras roubadas |
-| Base Babaçu, MA | 32 | O Babaçu | cocais | manhã de sol | Marcar três fardos no palmeiral |
-|  | 33 | O Pindaré | cocais | primeira chuva, rio baixo | Queimar o diesel deixado na margem |
-|  | 34 | O Ramal dos Cocais | cocais | fim de tarde | Neutralizar o chefe do ramal |
-|  | 35 | Noite nos Cocais | cocais | noite de lua | Copiar o caderno das cargas |
-| Base Curió, TO | 36 | Igarapé do Bico | varzea | inverno, noite de temporal | Copiar o caderno do estrado |
-|  | 37 | Praia do Tocantins | praia | verão, sol forte | Marcar três fardos na praia |
-|  | 38 | A Galeria | galeria | madrugada com neblina | Recuperar três lotes de amostras roubadas |
-|  | 39 | O Ramal do Bico | galeria | noite de lua | Tirar Luzia do acampamento |
-|  | 40 | Debaixo da Palha | garimpo | fim de tarde | Achar e destruir a escavadeira |
+| Base | Nº | Fase | Perigo | Depois de | Extração | Mata | Quando | Objetivo |
+|---|---|---|---|---|---|---|---|---|
+| Base Harpia, AM | 1 | Eco no Rio Negro | 1 | — | perto | igapo | amanhecer com neblina | Copiar os dados da tenda de comando |
+|  | 3 | Noite no Javari | 3 | 6 | perto | terra firme | noite de lua | Libertar o pesquisador e levá-lo até a extração |
+|  | 4 | Tempestade no Madeira | 4 | 3 | longe | varzea | tarde de chuva | Neutralizar o chefe da madeireira |
+|  | 6 | Laboratório no Juruá | 2 | 1 | perto | tabocal | madrugada com neblina | Recuperar três lotes de amostras roubadas |
+|  | 10 | O Caderno de Maués | 3 | 3 | longe | garimpo | manhã, rio amarelo | Copiar o livro da cantina e tirar Elias de lá |
+|  | 11 | Arroto no Madeira | 2 | 6 | perto | varzea | tarde de chuva | Queimar o diesel que alimenta as dragas |
+|  | 15 | O Estrado | 2 | 6 | longe | varzea | inverno, mata alagada | Copiar o caderno do estrado |
+| Base Arara, PA | 2 | Garimpo em Chamas | 2 | 1 | perto | garimpo | meio-dia, sol forte | Destruir os três depósitos de combustível |
+|  | 7 | Cerco no Trombetas | 3 | 2 | perto | escudo | fim de tarde, chuva | Chegar ao posto e resistir a três ondas |
+|  | 9 | Pista Fantasma | 4 | 12 | longe | escudo | fim de tarde | Queimar o combustível dos aviões e copiar o plano de voo |
+|  | 12 | O Barranco | 3 | 2 | perto | garimpo | meio-dia, sol a pino | Neutralizar o dono do barranco |
+| Base Envira, AC | 13 | O Canal Seco | 2 | 16 | perto | tabocal | verão, água na canela | Marcar os fardos no igarapé seco |
+|  | 16 | O Tabocal | 1 | 22 | perto | tabocal | tempo de chuva | Copiar o caderno de quem tira a madeira |
+|  | 17 | A Praia do Purus | 3 | 13 | perto | praia | verão, noite de lua | Tirar Nilo do acampamento da praia |
+|  | 18 | O Ramal | 3 | 13 | longe | terra firme | fim de tarde | Neutralizar o chefe do ramal |
+| Base Mutum, RO | 14 | Verão no Jamari | 2 | 19 | longe | praia | verão, rio no osso | Queimar o diesel deixado na areia |
+|  | 19 | O Machado no Osso | 1 | 25 | perto | escudo | verão, rio baixo | Recuperar três lotes de amostras roubadas |
+|  | 20 | O Furo | 3 | 14 | longe | varzea | inverno, noite de temporal | Copiar o caderno do estrado |
+|  | 21 | O Ramal do Mutum | 4 | 20 | longe | galeria | tarde de chuva | Neutralizar o chefe da serraria clandestina |
+| Base Jacamim, RR | 5 | Rota do Contrabando | 2 | 22 | perto | galeria | manhã de sol | Marcar três cargas para apreensão |
+|  | 22 | Igapó do Anauá | 1 | 1 | perto | igapo | manhã de névoa | Copiar o caderno do igapó |
+|  | 23 | Mata de Galeria | 2 | 22 | perto | galeria | verão, sol forte | Queimar o diesel escondido na galeria |
+|  | 24 | Noite no Caroebe | 3 | 23 | longe | terra firme | noite fechada | Tirar Dora do acampamento |
+| Base Anhuma, MT | 8 | Operação Harpia | 4 | 4, 40 | longe | terra firme | noite de tempestade | Copiar os dados, queimar o combustível e neutralizar o chefe |
+|  | 25 | Praia do Teles Pires | 1 | 1 | perto | praia | verão, sol forte | Marcar três fardos na praia |
+|  | 26 | Cerco no Aripuanã | 3 | 27 | perto | escudo | tarde de chuva | Ocupar o posto e resistir a três ondas |
+|  | 27 | O Córrego | 2 | 25 | perto | terra firme | madrugada com neblina | Recuperar três lotes de amostras roubadas |
+| Base Ararajuba, AP | 28 | Igarapé do Jari | 1 | 1 | perto | escudo | manhã de névoa | Copiar o caderno da balsa |
+|  | 29 | Barranco do Araguari | 3 | 31 | longe | escudo | tempo de chuva | Queimar o diesel do barranco |
+|  | 30 | Cheia da Foz | 4 | 29 | longe | varzea | inverno, noite de temporal | Tirar Caetano do estrado |
+|  | 31 | A Moita | 2 | 28 | perto | escudo | fim de tarde | Recuperar três lotes de amostras roubadas |
+| Base Babaçu, MA | 32 | O Babaçu | 1 | 28 | perto | cocais | manhã de sol | Marcar três fardos no palmeiral |
+|  | 33 | O Pindaré | 2 | 32 | perto | cocais | primeira chuva, rio baixo | Queimar o diesel deixado na margem |
+|  | 34 | O Ramal dos Cocais | 3 | 35 | perto | cocais | fim de tarde | Neutralizar o chefe do ramal |
+|  | 35 | Noite nos Cocais | 2 | 33 | longe | cocais | noite de lua | Copiar o caderno das cargas |
+| Base Curió, TO | 36 | Igarapé do Bico | 2 | 38 | longe | varzea | inverno, noite de temporal | Copiar o caderno do estrado |
+|  | 37 | Praia do Tocantins | 3 | 36 | perto | praia | verão, sol forte | Marcar três fardos na praia |
+|  | 38 | A Galeria | 1 | 25 | perto | galeria | madrugada com neblina | Recuperar três lotes de amostras roubadas |
+|  | 39 | O Ramal do Bico | 4 | 37 | longe | galeria | noite de lua | Tirar Luzia do acampamento |
+|  | 40 | Debaixo da Palha | 3 | 27 | perto | garimpo | fim de tarde | Achar e destruir a escavadeira |
 
-O número é o do arquivo, e o que os testes pedem. Objetivos com regra própria: `scripts/hostage.gd` (refém), `scripts/machine.gd` (escavadeira: a marca da esteira leva até ela, tira-se a palha e a carga no motor dá 8 segundos para sair de perto; também se destrói com o morteiro do Líder, em duas chamadas, ou a tiros, com uns cinco carregadores de fuzil), `World.CARGOES` (cargas), `Game._defend` e `World.send_wave` (defesa); `goal` com mais de um item é cumprido em ordem.
+O número é o do arquivo, e o que os testes pedem. "Extração longe" é a que obriga a fugir da base inimiga (chave `escape`): do outro lado do rio, a uns 130 m, ou na beira da estrada, a uns 520 m.
+
+**Experiência** (`Missions.RANKS`). A campanha começa com uma fase só aberta. Todas aparecem no mapa, mas para entrar é preciso ter cumprido a que vem antes (chave `after`) e juntado experiência: perigo 1 não pede nada, 2 pede 200, 3 pede 1.000 e 4 pede 3.000. Cada fase cumprida vale o perigo dela vezes 100, com 0,7 no Fácil, 1,3 no Difícil e 1,6 no Veterano; repetir só rende a diferença de uma dificuldade maior. Nada disso é guardado à parte: sai dos tempos de `user://progresso.cfg`, e o que já foi cumprido continua aberto. `Missions.free = true` abre tudo, para testes. O teste `temas` joga a campanha no papel nas quatro dificuldades e acusa se alguma fase ficar inalcançável.
+
+**Caçada** (`Game._hunt`). Dado o alarme, não param de chegar inimigos até a equipe entrar na clareira de extração; quem cumpre o objetivo em silêncio tem 20 s até darem pela falta. O ritmo está em `Missions.PACE`, por perigo da fase, e cresce com a dificuldade. Eles surgem a uns 50 m, por trás ou de lado, nunca à vista (`World.hunt_spots`, `unseen`); na estrada, vêm de motor e às vezes também pela frente (`World.chase`). `World.tidy` recolhe corpos velhos, perseguidores perdidos e veículos largados, e quem chega usa só armas que a guarnição já trouxe, porque abrir um modelo novo no meio da luta engasga.
+
+ Objetivos com regra própria: `scripts/hostage.gd` (refém), `scripts/machine.gd` (escavadeira: a marca da esteira leva até ela, tira-se a palha e a carga no motor dá 8 segundos para sair de perto; também se destrói com o morteiro do Líder, em duas chamadas, ou a tiros, com uns cinco carregadores de fuzil), `World.CARGOES` (cargas), `Game._defend` e `World.send_wave` (defesa); `goal` com mais de um item é cumprido em ordem.
 
 **Dificuldade** (`Missions.LEVELS`): Fácil, Normal, Difícil e Veterano mudam quantos inimigos há, quanto machucam, quanto enxergam e quantos vêm no alarme. Escolhe-se no mapa, com W e S ou clicando.
 
