@@ -995,10 +995,13 @@ func _bot() -> void:
 			Game.camera.pitch = -0.08
 			Input.action_press("forward")
 			jam = jam + 1 if p.velocity.length() < 0.4 else maxi(0, jam - 2)
+			Input.action_release("jump")
+			if jam % 60 == 30: # tronco ou mureta no caminho: passa por cima, como uma pessoa faria
+				Input.action_press("jump")
 			if jam > 60: # preso atrás de algo que a malha não conhece, como uma moto largada na trilha: contorna
 				Input.action_press("right" if (jam / 90) % 2 == 0 else "left")
 				Game.camera.yaw += 0.9 if (jam / 90) % 2 == 1 else -0.9
-	for a in ["forward", "left", "right", "fire", "aim", "interact"]:
+	for a in ["forward", "left", "right", "fire", "aim", "interact", "jump"]:
 		Input.action_release(a)
 
 

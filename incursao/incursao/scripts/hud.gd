@@ -98,6 +98,7 @@ func _title() -> void:
 		_text(font, Vector2(81, y - 42), Themes.now.tagline, 23, BONE)
 		if Themes.all().size() > 1 or Themes.now.bases.size() > 1:
 			_theme_choice(Vector2(80, size.y - 44))
+		_text(font, Vector2(size.x - 280, size.y - 44), "Versão %s" % ProjectSettings.get_setting("application/config/version"), 18, BONE, HORIZONTAL_ALIGNMENT_RIGHT, 240)
 	main.menu.draw(self)
 
 
