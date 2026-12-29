@@ -1,16 +1,8 @@
 # Acabamento dos anos 90 (carros arredondados): para-choques envolventes que acompanham a curva da carroceria.
-def choque(m) = m | mat("cromo", color=(0.78, 0.8, 0.83), metallic=0.95, roughness=0.18) if cromado == 1 else m | mat("preto", color=(0.05, 0.052, 0.06), roughness=0.62)
+def choque(m) = m | cromo() if cromado == 1 else (m | tinta() if pcCor == 2 else (m | cinza() if pcCor == 3 else m | preto()))
 def azul(m) = m | mat("azul", color=(0.02, 0.05, 0.2), metallic=0.1, roughness=0.35)
+envolve = 1
 _g0 = _corpo | scale(1.008, 1, 1)
-parachoqueF_grade = reg(M - 0.15, M - 0.02, 0 - gradeL, gradeL, gradeB, gradeA) | preto()
-parachoqueF_frisos = union([reg(M - 0.04, M - 0.01, 0 - gradeL + 0.01, gradeL - 0.01, z, z + 0.009) for z in [le(gradeB, gradeA, (i + 0.8) / 3.6) for i in range(3)]]) | cromo()
-farolE = boca(farol, M - 0.36, M - 0.008) | lente()
-farolD = farolE | scale(0 - 1, 1, 1) | lente()
-farolE_luz = acesa(dentro(farol, 0.9, 0.86), M - 0.36, M + 0.003) | luz()
-farolD_luz = farolE_luz | scale(0 - 1, 1, 1) | luz()
-_pisca = reg(M - 0.18, M + 0.02, pisca0, W * 1.2, piscaB, piscaA)
-paralamaE_pisca = _corpo | scale(1.008, 1.003, 1) | intersect(_pisca) | seta()
-paralamaD_pisca = paralamaE_pisca | scale(0 - 1, 1, 1) | seta()
 # Para-choques envolventes: seguem a curvatura do corpo arredondado sem sobrar nas quinas.
 _envol = _corpo | scale(1.028, 1.022, 1)
 parachoqueF_barra = choque(_envol | intersect(reg(M - 0.38, M + 0.12, 0 - 2, 2, pcB, pcA)))
@@ -19,13 +11,6 @@ def placa(m) = m | mat("placa", color=(0.72, 0.73, 0.74), roughness=0.5)
 parachoqueF_placa = reg(M * 1.022 - 0.02, M * 1.022 + 0.016, 0 - 0.19, 0.19, pcB + 0.02, pcB + 0.14) | placa()
 malas_placa = reg(0 - M - 0.032, 0 - M + 0.02, 0 - 0.19, 0.19, placaT, placaT + 0.12) | placa()
 # Traseira: lanterna em duas cores, painel e cano
-lanternaE = _g0 | intersect(_rlant | scale(0.985, 1, 1)) | intersect(reg(0 - M - 0.004, 0 - M + 0.18, 0, W * 0.88, 0, 3)) | rubi()
-lanternaD = lanternaE | scale(0 - 1, 1, 1) | rubi()
-lanternaE_luz = acesa(dentro(lant, 0.94, 0.72), 0 - M - 0.01, 0 - M + 0.18) | intersect(reg(0 - 9, 9, 0, W * 0.87, 0, 3)) | cut(reg(0 - 9, 9, W * 0.66, W * 0.675, 0, 3)) | verm()
-lanternaD_luz = lanternaE_luz | scale(0 - 1, 1, 1) | verm()
-lateralE_pisca = _corpo | scale(1.008, 1.004, 1) | intersect(_rlant | scale(0.985, 1, 1)) | intersect(reg(0 - M - 0.02, 0 - M + 0.18, W * 0.885, 3, 0, 3)) | seta()
-lateralD_pisca = lateralE_pisca | scale(0 - 1, 1, 1) | seta()
-malas_painel = reg(0 - M - 0.006, 0 - M + 0.1, 0 - painelL, painelL, painelB, painelA) | preto()
 parachoqueT_escape = cyl(0.024, 0.16, segs=8, axis=y, at=(W * 0.45, M - 0.04, sol + 0.1)) | cromo()
 # Laterais: friso preto, maçanetas e espelhos
 _rl = reg(0 - M + 0.38, M - 0.38, 0 - 3, 3, frisoB, frisoB + 0.045) | cut(_arcos)

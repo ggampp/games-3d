@@ -1,20 +1,26 @@
 import * as THREE from 'three';
 import { clamp, hash, smooth } from '../core/util.ts';
-import { ALT_CALCADA, BEIRA, CEL, type Cidade, type Modelo, type Predio, type Rampa, type Servico, type Via } from '../city/cidade.ts';
+import { ALT_CALCADA, BEIRA, CEL, FAVELA, FUME, SOBRADO, VIDRO, type Cidade, type Modelo, type Predio, type Rampa, type Servico, type Via } from '../city/cidade.ts';
 import { abreMalha, Blocos, type Malha, type MalhaCrua, type Pronto } from './blocos.ts';
 import { MOLDES } from '../city/edificios.ts';
-import { ASFALTO as T_ASFALTO, CONCRETO, CONTEINER, LAJE, LOJA, ONDA, PEDRA, TELHA, TERRENO } from './camadas.ts';
+import { ASFALTO as T_ASFALTO, CONCRETO, CONTEINER, daFachada, LAJE, LOJA, ONDA, PEDRA, TELHA, TERRENO } from './camadas.ts';
 
 /** Lado de um quarteirão de desenho, em metros. */
 export const BL = 384;
 export const chaveBloco = (x: number, z: number) => `${Math.floor(x / BL)},${Math.floor(z / BL)}`;
 const C = (h: number) => new THREE.Color(h);
-const ASFALTO = C(0x6a6a6b), ASFALTO_PONTE = C(0x747476), CALCADA = C(0xdccbb0), FAIXA = C(0xf3efe2), AMARELA = C(0xf0b93a), RAMPINHA = C(0xc9bfa9), BRANCO = C(0xffffff);
-const PALETA = [0xf6e2c0, 0xf2b8a0, 0xa9d5c8, 0x9cc3e0, 0xf4d58d, 0xe9a0a8, 0xd8e2dc, 0xc9b6e4, 0xf7cdb0, 0xb8d8a8, 0xe8e4da, 0xd99a7c];
+const ASFALTO = C(0x6a6a6b), ASFALTO_PONTE = C(0x747476), CALCADA = C(0xdccbb0), FAIXA = C(0xf3efe2), AMARELA = C(0xf0b93a), RAMPINHA = C(0xc9bfa9), MEIOFIO = C(0xb9b4a8), BRANCO = C(0xffffff);
+/** Cores de parede por tipo de fachada, na ordem de `estilo`: bege, creme e pastilha nos prédios; só os sobrados são coloridos. */
+const PALETAS = [
+  [0xf5efe0, 0xe9dcc3, 0xf0e4d2, 0xd9cdb8, 0xe3c9ac, 0xd3d9d5], [0xffffff, 0xe6e2d8, 0xd3dade], [0xf2cf7a, 0xe8a07c, 0xe9b9ae, 0x9fc4cf, 0xb9cf9f, 0xf4ead2, 0xd98a6a, 0xf0dfb8, 0xf7f1e2], [0xf1e8d6, 0xe2d3bb, 0xd8dcd2],
+  [0xefe3c9, 0xdcc6a0, 0xc6d0ca, 0xd6bd9a, 0xc4a884, 0xf4ece0, 0xa9c0ba, 0xe2bfa4, 0xb4c4d0, 0xf0e8d8], [0xf0e8d8, 0xdfd3bd, 0xd2cbbd, 0xe6d6b8, 0xf6f0e4], [0xfff6e4, 0xf3e2c0, 0xf2d8bc, 0xe2d8c8, 0xf6e6c6, 0xdfe2d6],
+  [0xf6ecda, 0xf0c8a4, 0xa8d0cc, 0xf2cf74, 0xe4aaa8, 0xd6dccc], [0xfaf0dc, 0xf0d6a4, 0xe4cab0, 0xd0dcc8, 0xf4dccc, 0xece6da, 0xc4d6da], [0xffffff, 0xf0ece2, 0xdfe4e6],
+];
+const corDe = (p: Predio) => { const l = PALETAS[p.estilo]; return l[p.cor % l.length]; };
 /** Avenidas de frente para o mar: calçadão de ondas. */
 const ORLA = /Jornalista Alberto|Almirante Tamandaré|Sylvio Picanço|Florestan Fernandes|Praia d[eo]|Avenida Atlântica|Quintino Bocaiúva|Avenida Rio Branco|Beira-Mar/;
 
-type Aqui = { vias: Via[]; nos: string[]; predios: Predio[]; rampas: Rampa[]; marcos: Cidade['marcos']; servicos: Servico[]; modelos: Modelo[] };
+type Aqui = { vias: Via[]; nos: string[]; predios: Predio[]; rampas: Rampa[]; marcos: Cidade['marcos']; servicos: Servico[]; modelos: Modelo[]; fios: number[][] };
 export interface Pecas { solo: Pronto | null; pred: Pronto | null; luz: Pronto | null }
 /** Recebe o que cai fora do quarteirão pedido e joga fora. */
 class Nada extends Blocos { override quad() { /* fora */ } override tri() { /* fora */ } }
@@ -27,7 +33,7 @@ export class Fabrica {
   private malhas = new Map<string, Malha>(); private crus: Record<string, MalhaCrua>;
   constructor(cid: Cidade, crus: Record<string, MalhaCrua>) {
     this.cid = cid; this.crus = crus;
-    const em = (x: number, z: number) => { const k = chaveBloco(x, z); let a = this.indice.get(k); if (!a) this.indice.set(k, (a = { vias: [], nos: [], predios: [], rampas: [], marcos: [], servicos: [], modelos: [] })); return a; };
+    const em = (x: number, z: number) => { const k = chaveBloco(x, z); let a = this.indice.get(k); if (!a) this.indice.set(k, (a = { vias: [], nos: [], predios: [], rampas: [], marcos: [], servicos: [], modelos: [], fios: [] })); return a; };
     for (const v of cid.vias) { const tem = new Set<Aqui>(), f = v.meia + 26; for (let i = 0; i < v.px.length; i++) for (const a of [-f, f]) for (const b of [-f, f]) { const q = em(v.px[i] + a, v.pz[i] + b); if (!tem.has(q)) { tem.add(q); q.vias.push(v); } } }
     for (const id in cid.ligacoes) if (cid.ligacoes[id].length) em(cid.nos[id].x, cid.nos[id].z).nos.push(id);
     for (const p of cid.predios) em(p.x, p.z).predios.push(p);
@@ -35,6 +41,7 @@ export class Fabrica {
     for (const p of cid.marcos) em(p.x, p.z).marcos.push(p);
     for (const p of cid.servicos) em(p.x, p.z).servicos.push(p);
     for (const p of cid.modelos) em(p.x, p.z).modelos.push(p);
+    for (const p of cid.fios) em(p[0], p[2]).fios.push(p);
     // As ruas de cada quarteirão seguem a ordem do mapa, para as pistas sobrepostas ficarem sempre iguais.
     for (const a of this.indice.values()) a.vias.sort((p, q) => p.i - q.i);
   }
@@ -44,17 +51,17 @@ export class Fabrica {
 
   pecas(k: string): Pecas {
     const c = this.cid, [bi, bj] = k.split(',').map(Number), cel = (b: number, t0: number, n: number) => clamp(Math.ceil((b * BL - t0) / CEL), 0, n);
-    this.aqui = this.indice.get(k) ?? { vias: [], nos: [], predios: [], rampas: [], marcos: [], servicos: [], modelos: [] };
+    this.aqui = this.indice.get(k) ?? { vias: [], nos: [], predios: [], rampas: [], marcos: [], servicos: [], modelos: [], fios: [] };
     this.celas = [cel(bi, c.tx0, c.tnx), cel(bi + 1, c.tx0, c.tnx), cel(bj, c.tz0, c.tnz), cel(bj + 1, c.tz0, c.tnz)];
     const solo = new Map<string, Blocos>(), pred = new Map<string, Blocos>(), luz = new Map<string, Blocos>(), nada = new Nada();
     const em = (m: Map<string, Blocos>, x: number, z: number) => { if (chaveBloco(x, z) !== k) return nada; let b = m.get(k); if (!b) m.set(k, (b = new Blocos())); return b; };
-    this.terreno(solo, em); this.ruas(solo, luz, em); this.predios(solo, pred, em); this.rampas(solo, luz, em); this.marcos(solo, em); this.modelos(solo, pred, em);
+    this.terreno(solo, em); this.ruas(solo, luz, em); this.predios(solo, pred, em); this.rampas(solo, luz, em); this.marcos(solo, em); this.modelos(solo, pred, em); this.fiacao(em(solo, (bi + 0.5) * BL, (bj + 0.5) * BL));
     const d = (m: Map<string, Blocos>) => { const b = m.get(k); return b && !b.vazio ? b.dados() : null; };
     return { solo: d(solo), pred: d(pred), luz: d(luz) };
   }
 
   private terreno(solo: Map<string, Blocos>, em: (m: Map<string, Blocos>, x: number, z: number) => Blocos) {
-    const A = this.cid.alturas, areia = C(0xf3dfae), grama = C(0x8cc063), mata = C(0x4f9a56), pedra = C(0xa39a8d), piso = C(0xb9b6a6), fundo = C(0x2d8f9c), K = [new THREE.Color(), new THREE.Color(), new THREE.Color()];
+    const A = this.cid.alturas, areia = C(0xf3dfae), grama = C(0x8cc063), mata = C(0x457f4b), pedra = C(0xa39a8d), piso = C(0x8b887e), quintal = C(0x7fa257), fundo = C(0x2d8f9c), K = [new THREE.Color(), new THREE.Color(), new THREE.Color()];
     const [i0, i1, j0, j1] = this.celas;
     for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
       const k = j * (this.cid.tnx + 1) + i, h = [A[k], A[k + 1], A[k + this.cid.tnx + 1], A[k + this.cid.tnx + 2]];
@@ -66,8 +73,9 @@ export class Fabrica {
       const w = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], copa = this.cid.areia(x + 6, z + 6), praia = copa ? 1 : this.praia(i, j);
       const t = (q: number, n: number, y: number) => {
         const sa = Math.max(1 - smooth(2.7, 3.45, y), praia * (1 - (copa ? smooth(8, 10, y) : smooth(4.4, 5.4, y)))), ma = urb ? 0 : smooth(13, 20, y), pe = inc > 0.95 ? smooth(0.95, 1.5, inc) : 0;
-        w[n * 4] = sa * (1 - pe); w[n * 4 + 1] = ma * (1 - sa) * (1 - pe); w[n * 4 + 2] = pe; w[n * 4 + 3] = urb ? (1 - sa) * (1 - ma) * (1 - pe) : 0;
-        const cor = K[n].copy(urb ? piso : grama).lerp(areia, sa);
+        w[n * 4] = sa * (1 - pe); w[n * 4 + 1] = ma * (1 - sa) * (1 - pe); w[n * 4 + 2] = pe; const X = x + (n === 2 || (n === 0 && q) ? CEL : 0), Z = z + (n === 1 || (n === 2 && q) ? CEL : 0), qu = urb ? smooth(0.5, 0.75, 0.5 + 0.3 * Math.sin(X * 0.051 + Math.sin(Z * 0.033)) + 0.3 * Math.cos(Z * 0.061 - X * 0.021)) * 0.8 : 0;
+        w[n * 4 + 3] = urb ? (1 - sa) * (1 - ma) * (1 - pe) * (1 - qu) : 0;
+        const cor = K[n].copy(urb ? piso : grama).lerp(quintal, qu).lerp(areia, sa);
         if (ma > 0) cor.lerp(mata, ma * (0.6 + hash(i, j, 5) * 0.4));
         if (y < 0.2) cor.lerp(fundo, clamp(0.4 - y * 0.3, 0, 1));
         if (inc > 0.95) cor.lerp(pedra, smooth(0.95, 1.5, inc));
@@ -104,6 +112,8 @@ export class Fabrica {
       this.saias(v, S);
       for (const c of cid.calcadas(v)) {
         this.fita(v, S, c.lado > 0 ? m : -m - c.larg, c.lado > 0 ? m + c.larg : -m, c.quina ? -0.02 : ALT_CALCADA, CALCADA, c.s, c.e, 8, ORLA.test(v.nome) ? ONDA : PEDRA);
+        // Meio-fio: fecha o degrau entre a pista e a calçada.
+        if (!c.quina) for (let s = c.s, n = Math.max(1, Math.round((c.e - c.s) / 8)), k = 0; k < n; k++) { const e = s + (c.e - c.s) / n, p = cid.ponto(v, s, c.lado * (m - 0.02)), q = cid.ponto(v, e, c.lado * (m - 0.02)); S(p.x, p.z).quad([p.x, p.y - 0.08, p.z], [q.x, q.y - 0.08, q.z], [q.x, q.y + ALT_CALCADA + 0.005, q.z], [p.x, p.y + ALT_CALCADA + 0.005, p.z], MEIOFIO); s = e; }
         // Borda de fora: desce até o terreno, sem deixar uma vala entre a calçada e o prédio.
         if (c.quina) continue;
         const l = c.lado * (m + c.larg), p = cid.ponto(v, c.s, l), q = cid.ponto(v, c.e, l), fora = c.larg < 4 ? 0.05 : BEIRA, P = cid.ponto(v, c.s, l + c.lado * fora), R = cid.ponto(v, c.e, l + c.lado * fora), a = cid.terreno(P.x, P.z), e = cid.terreno(R.x, R.z); if (Math.max(p.y - a, q.y - e) < 0.05) continue;
@@ -130,6 +140,15 @@ export class Fabrica {
       const v = cid.vias[l[0].via], p = cid.ponto(v, v.a === id ? 0 : v.len), r = cid.raioNo[id] * (l.length > 1 ? 1.04 : 1), b = S(p.x, p.z), n = 18; b.camada = T_ASFALTO;
       for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832, c = ((i + 1) / n) * 6.2832; b.tri([p.x, p.y + 0.085, p.z], [p.x + Math.sin(a) * r, p.y + 0.085, p.z + Math.cos(a) * r], [p.x + Math.sin(c) * r, p.y + 0.085, p.z + Math.cos(c) * r], ASFALTO); }
       b.camada = 0;
+    }
+  }
+
+  /** Três fios com barriga entre um poste e outro. */
+  private fiacao(b: Blocos) {
+    const N = 4, cor = C(0x24282c);
+    for (const [ax, ay, az, bx, by, bz] of this.aqui.fios) {
+      const l = Math.hypot(bx - ax, bz - az), nx = (bz - az) / l, nz = -(bx - ax) / l;
+      for (const [o, h, q] of [[-0.45, 0, 0.7], [0.45, 0, 0.8], [0, -0.75, 1.05]]) { const P = (t: number, d: number) => [ax + (bx - ax) * t + nx * o, ay + (by - ay) * t + h - 4 * q * t * (1 - t) + d, az + (bz - az) * t + nz * o]; for (let i = 0; i < N; i++) b.quad(P(i / N, 0), P((i + 1) / N, 0), P((i + 1) / N, 0.05), P(i / N, 0.05), cor); }
     }
   }
 
@@ -187,15 +206,16 @@ export class Fabrica {
   private predios(solo: Map<string, Blocos>, pred: Map<string, Blocos>, em: (m: Map<string, Blocos>, x: number, z: number) => Blocos) {
     for (const p of this.aqui.predios) {
       if (p.forma) { this.contorno(p, em(pred, p.x, p.z), em(solo, p.x, p.z)); continue; }
-      const b = em(pred, p.x, p.z), s = em(solo, p.x, p.z), cor = p.tipo ? MOLDES[p.tipo].cor! : PALETA[p.cor % PALETA.length], loja = [0xf1dcc0, 0xe8cdb2, 0xd9e0cf, 0xd3dce6, 0xf4e2b8][p.cor % 5];
+      const b = em(pred, p.x, p.z), s = em(solo, p.x, p.z), cor = p.tipo ? MOLDES[p.tipo].cor! : corDe(p), loja = [0xf1dcc0, 0xe8cdb2, 0xd9e0cf, 0xd3dce6, 0xf4e2b8][p.cor % 5];
+      if (p.estilo === FAVELA && p.casa) { this.barraco(p, b, s); continue; }
       if (p.casa) { // casa baixa: parede, janelas e telhado
-        b.camada = 3; b.caixa(p.x, p.y, p.z, p.w, p.h, p.d, cor, p.yaw, 3.6, 0xb7b2a8, 1, (p.cor % 97) / 4, 0); b.camada = 0;
+        b.camada = daFachada(p.estilo); b.caixa(p.x, p.y, p.z, p.w, p.h, p.d, cor, p.yaw, 3.6, 0xb7b2a8, 1, (p.cor % 97) / 4, 0); b.camada = 0;
         s.camada = TELHA; s.telhado(p.x, p.y + p.h, p.z, p.w + 0.9, 1.7, p.d + 0.9, p.cor % 5 ? 0xc8694a : 0xa3968a, p.yaw, 0.5); s.camada = 0;
         continue;
       }
       // Miolo de quarteirão, longe de qualquer rua: só paredes e laje. Loja e marquise ali ninguém vê.
       if (this.cid.livre(p.x, p.z, Math.hypot(p.w, p.d) / 2 + 17)) {
-        b.camada = p.estilo + 1; b.caixa(p.x, p.y, p.z, p.w, p.h, p.d, cor, p.yaw, 3.6, 0xb7b2a8, 1, (p.cor % 97) / 4, Math.floor(p.cor / 10) / 4); b.camada = 0;
+        b.camada = daFachada(p.estilo); b.caixa(p.x, p.y, p.z, p.w, p.h, p.d, cor, p.yaw, 3.6, 0xb7b2a8, 1, (p.cor % 97) / 4, Math.floor(p.cor / 10) / 4); b.camada = 0;
         if (p.h > 14) s.caixa(p.x, p.y + p.h, p.z, p.w * 0.3, 2.4, p.d * 0.25, 0xd9d4c7, p.yaw); continue;
       }
       if (p.h < 6) { s.caixa(p.x, p.y, p.z, p.w, p.h, p.d, loja, p.yaw); s.caixa(p.x, p.y + p.h, p.z, p.w + 0.5, 0.3, p.d + 0.5, 0xb7b2a8, p.yaw); continue; }
@@ -208,14 +228,14 @@ export class Fabrica {
         const P = (a: number, y: number) => { const l = nx * e + nz * a, f = nz * e - nx * a; return [p.x + l * co + f * sn, p.y + y, p.z - l * sn + f * co]; };
         b.quad(P(-larg / 2, 0.45), P(larg / 2, 0.45), P(larg / 2, 4.38), P(-larg / 2, 4.38), branco, [u, 0.004 - fila, u + n / 3, 0.004 - fila, u + n / 3, 0.498 - fila, u, 0.498 - fila]);
       });
-      b.camada = p.estilo + 1; const du = (p.cor % 97) / 4, dv = Math.floor(p.cor / 10) / 4;
+      const vidro = p.estilo === VIDRO || p.estilo === FUME; b.camada = daFachada(p.estilo); const du = (p.cor % 97) / 4, dv = Math.floor(p.cor / 10) / 4;
       const h = p.h - 4.4;
-      if (p.estilo === 1 && h > 26) { const h1 = Math.round(h * 0.62 / 3.2) * 3.2; b.caixa(p.x, p.y + 4.4, p.z, p.w, h1, p.d, cor, p.yaw, 3.6, 0xb7b2a8, 1, du, dv); b.caixa(p.x, p.y + 4.4 + h1, p.z, p.w * 0.66, h - h1, p.d * 0.66, cor, p.yaw, 3.6, 0xb7b2a8, 1, du, dv); }
-      else b.caixa(p.x, p.y + 4.4, p.z, p.w, h, p.d, cor, p.yaw, 3.6, p.estilo === 2 ? 0xc97b5a : 0xb7b2a8, 1, du, dv);
+      if (vidro && h > 26) { const h1 = Math.round(h * 0.62 / 3.2) * 3.2; b.caixa(p.x, p.y + 4.4, p.z, p.w, h1, p.d, cor, p.yaw, 3.6, 0xb7b2a8, 1, du, dv); b.caixa(p.x, p.y + 4.4 + h1, p.z, p.w * 0.66, h - h1, p.d * 0.66, cor, p.yaw, 3.6, 0xb7b2a8, 1, du, dv); }
+      else b.caixa(p.x, p.y + 4.4, p.z, p.w, h, p.d, cor, p.yaw, 3.6, p.estilo === SOBRADO ? 0xc97b5a : 0xb7b2a8, 1, du, dv);
       b.camada = 0;
       const top = p.y + p.h;
-      if (p.estilo !== 2 || p.h > 14) { // laje: um tapete fino sobre o topo liso do prédio
-        const k = p.estilo === 1 && h > 26 ? 0.33 : 0.5, sn2 = Math.sin(p.yaw), co2 = Math.cos(p.yaw), Q = (a: number, e: number) => [p.x + a * p.w * co2 + e * p.d * sn2, top + 0.05, p.z - a * p.w * sn2 + e * p.d * co2]; s.camada = LAJE; s.quad(Q(-k, k), Q(k, k), Q(k, -k), Q(-k, -k), 0xb5b0a5); s.camada = 0; s.caixa(p.x, top, p.z, p.w * 0.3, 2.4, p.d * 0.25, 0xd9d4c7, p.yaw); if (p.cor % 3 === 0) s.cilindro(p.x + 2, top, p.z + 2, 1.2, 1.2, 2, 0x4c9bd1, 7); }
+      if (p.estilo !== SOBRADO || p.h > 14) { // laje: um tapete fino sobre o topo liso do prédio
+        const k = vidro && h > 26 ? 0.33 : 0.5, sn2 = Math.sin(p.yaw), co2 = Math.cos(p.yaw), Q = (a: number, e: number) => [p.x + a * p.w * co2 + e * p.d * sn2, top + 0.05, p.z - a * p.w * sn2 + e * p.d * co2]; s.camada = LAJE; s.quad(Q(-k, k), Q(k, k), Q(k, -k), Q(-k, -k), 0xb5b0a5); s.camada = 0; s.caixa(p.x, top, p.z, p.w * 0.3, 2.4, p.d * 0.25, 0xd9d4c7, p.yaw); if (p.cor % 3 === 0) s.cilindro(p.x + 2, top, p.z + 2, 1.2, 1.2, 2, 0x4c9bd1, 7); }
       else { s.camada = TELHA; s.telhado(p.x, top, p.z, p.w + 0.9, 1.8, p.d + 0.9, 0xc8694a, p.yaw, 0.55); s.camada = 0; }
     }
   }
@@ -236,7 +256,7 @@ export class Fabrica {
 
   /** Prédio de contorno livre: lojas embaixo, janelas em cada parede e laje no topo. */
   private contorno(p: Predio, b: Blocos, s: Blocos) {
-    const F = p.forma!, n = F.length / 2, X = (i: number) => p.x + F[(i % n) * 2], Z = (i: number) => p.z + F[(i % n) * 2 + 1], cor = C(p.tipo ? MOLDES[p.tipo].cor! : PALETA[p.cor % PALETA.length]), pe = cor.clone().multiplyScalar(0.8), topo = p.y + p.h, rua = !p.casa && !this.cid.livre(p.x, p.z, Math.hypot(p.w, p.d) / 2 + 17), terreo = rua ? Math.min(4.4, p.h) : 0, h = p.h - terreo, du = (p.cor % 97) / 4, dv = p.casa ? 0 : Math.floor(p.cor / 10) / 4, fila = (p.cor & 1) * 0.5 + 0.5, loja = C([0xf1dcc0, 0xe8cdb2, 0xd9e0cf, 0xd3dce6, 0xf4e2b8][p.cor % 5]), beira = C(0xf4efe4);
+    const F = p.forma!, n = F.length / 2, X = (i: number) => p.x + F[(i % n) * 2], Z = (i: number) => p.z + F[(i % n) * 2 + 1], cor = C(p.tipo ? MOLDES[p.tipo].cor! : corDe(p)), pe = cor.clone().multiplyScalar(0.8), topo = p.y + p.h, rua = !p.casa && !this.cid.livre(p.x, p.z, Math.hypot(p.w, p.d) / 2 + 17), terreo = rua ? Math.min(4.4, p.h) : 0, h = p.h - terreo, du = (p.cor % 97) / 4, dv = p.casa ? 0 : Math.floor(p.cor / 10) / 4, fila = (p.cor & 1) * 0.5 + 0.5, loja = C([0xf1dcc0, 0xe8cdb2, 0xd9e0cf, 0xd3dce6, 0xf4e2b8][p.cor % 5]), beira = C(0xf4efe4);
     for (let i = 0; i < n; i++) {
       const ax = X(i), az = Z(i), bx = X(i + 1), bz = Z(i + 1), l = Math.hypot(bx - ax, bz - az); if (l < 0.3) continue; const nx = (bz - az) / l, nz = -(bx - ax) / l;
       const lado = (y0: number, y1: number, fora: number, k: THREE.Color, uv?: number[], kt?: THREE.Color, q = b) => q.quad([bx + nx * fora, y0, bz + nz * fora], [ax + nx * fora, y0, az + nz * fora], [ax + nx * fora, y1, az + nz * fora], [bx + nx * fora, y1, bz + nz * fora], k, uv, kt);
@@ -248,7 +268,7 @@ export class Fabrica {
         // Marquise: frente e tampa.
         if (h > 0.5 && frente) { lado(p.y + terreo, p.y + terreo + 0.35, 0.8, beira, undefined, beira, s); s.quad([ax, p.y + terreo + 0.35, az], [ax + nx * 0.8, p.y + terreo + 0.35, az + nz * 0.8], [bx + nx * 0.8, p.y + terreo + 0.35, bz + nz * 0.8], [bx, p.y + terreo + 0.35, bz], beira); }
       }
-      if (h > 0.5) { const m = Math.max(1, Math.round(l / 3.6)) / 4, v = Math.max(1, Math.round(h / 3.2)) / 4; if (l > 1.6 && h > 2.2) b.camada = p.estilo + 1; lado(p.y + terreo, topo, 0, pe, [du + m, dv, du, dv, du, dv + v, du + m, dv + v], cor); b.camada = 0; }
+      if (h > 0.5) { const m = Math.max(1, Math.round(l / 3.6)) / 4, v = Math.max(1, Math.round(h / 3.2)) / 4; if (l > 1.6 && h > 2.2) b.camada = daFachada(p.estilo); lado(p.y + terreo, topo, 0, pe, [du + m, dv, du, dv, du, dv + v, du + m, dv + v], cor); b.camada = 0; }
     }
     // Laje: o contorno em triângulos. A platibanda some na conta: a borda fica só um fio acima.
     const v = Array.from({ length: n }, (_, i) => new THREE.Vector2(X(i), Z(i))); s.camada = LAJE; const k = C(0xb5b0a5);
@@ -256,6 +276,12 @@ export class Fabrica {
     s.camada = 0;
     // Caixa-d'água no canto mais largo: perto do centro, se ele estiver dentro do contorno.
     if (!p.casa && p.h > 9) { let dentro = false; for (let i = 0, j = n - 1; i < n; j = i++) if ((Z(i) > p.z) !== (Z(j) > p.z) && p.x < ((X(j) - X(i)) * (p.z - Z(i))) / (Z(j) - Z(i)) + X(i)) dentro = !dentro; if (dentro) s.caixa(p.x, topo, p.z, Math.min(5, p.w * 0.25), 2.4, Math.min(5, p.d * 0.25), 0xd9d4c7, p.yaw); }
+  }
+  /** Casa de favela: tijolo à vista ou reboco pintado, laje e, em muitas, a caixa-d'água azul. */
+  private barraco(p: Predio, b: Blocos, s: Blocos) {
+    b.camada = daFachada(FAVELA); b.caixa(p.x, p.y, p.z, p.w, p.h, p.d, corDe(p), p.yaw, 3.4, 0xaaa59a, 1, (p.cor % 16) / 4, Math.floor(p.cor / 16) / 4, 0.86); b.camada = 0;
+    const sn = Math.sin(p.yaw), c = Math.cos(p.yaw), l = p.w * 0.24 * (p.cor % 2 ? 1 : -1), f = p.d * 0.22, x = p.x + l * c + f * sn, z = p.z - l * sn + f * c, y = p.y + p.h;
+    if (p.cor % 5 < 2) s.cilindro(x, y, z, 0.62, 0.72, 1.05, 0x2f74c0, 6); else if (p.cor % 5 === 2) { const cor = C(0xb9b2a4), pe = C(0x8e887c), L = (u: number, v: number, h: number) => [p.x + u * p.w * c + v * p.d * sn, y + h, p.z - u * p.w * sn + v * p.d * c]; s.quad(L(-0.52, 0.52, 2.2), L(0.52, 0.52, 2.2), L(0.52, -0.52, 2.7), L(-0.52, -0.52, 2.7), cor, undefined, pe); s.caixa(x, y, z, 0.12, 2.3, 0.12, 0x7d776c); s.caixa(2 * p.x - x, y, 2 * p.z - z, 0.12, 2.3, 0.12, 0x7d776c); }
   }
   /** Especiais e pontos famosos. Um alicerce de pedra cobre o desnível do terreno. */
   private modelos(solo: Map<string, Blocos>, pred: Map<string, Blocos>, em: (m: Map<string, Blocos>, x: number, z: number) => Blocos) {

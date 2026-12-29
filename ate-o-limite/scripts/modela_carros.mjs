@@ -9,7 +9,7 @@ import { BufferAttribute, BufferGeometry, DoubleSide, Matrix4, Quaternion, Ray, 
 import { MeshBVH } from 'three-mesh-bvh';
 
 const SCULTA = 'sculta-3d@0.6.0', SAIDA = 'src/crash/modelos.json', T = 'artifacts/carros';
-/** id do carro: [moldes, maior aresta em metros, troca de materiais] */
+/** id do carro: [moldes, maior aresta em metros, troca de materiais, grupos de peças opcionais que nunca aparecem juntos] */
 export const FROTA = JSON.parse(readFileSync('modelos/frota.json', 'utf8'));
 const PECAS = ['miolo', 'parachoqueF', 'parachoqueT', 'capo', 'malas', 'portaE', 'portaD', 'paralamaE', 'paralamaD', 'lateralE', 'lateralD', 'teto', 'parabrisa', 'vidroT', 'vidroE', 'vidroD', 'farolE', 'farolD', 'lanternaE', 'lanternaD'];
 const VINCO = Math.cos((33 * Math.PI) / 180);
@@ -94,6 +94,14 @@ function luz(tris) {
   });
 }
 
+/** Peças opcionais (material op_...) não podem esconder as do carro nem as de outro grupo: cada grupo é olhado à parte. */
+function luzPorGrupo(tris, grupos) {
+  const op = tris.filter((t) => t.mat.startsWith('op_')); if (!op.length) return luz(tris);
+  const base = tris.filter((t) => !t.mat.startsWith('op_')), gs = grupos ?? [[...new Set(op.map((t) => t.mat))]];
+  const extras = gs.flatMap((g) => luz([...base, ...op.filter((t) => g.includes(t.mat))]).filter((t) => t.mat.startsWith('op_')).map((t) => ({ ...t })));
+  return [...luz(base), ...extras];
+}
+
 const CLASSE = {}; const TABELA = [];
 const classe = (m) => { if (!(m.name in CLASSE)) { const p = m.pbrMetallicRoughness; CLASSE[m.name] = TABELA.length; TABELA.push({ nome: m.name, cor: p.baseColorFactor.slice(0, 3).map((v) => +v.toFixed(4)), r: +p.roughnessFactor.toFixed(3), m: +p.metallicFactor.toFixed(3) }); } return CLASSE[m.name]; };
 
@@ -118,14 +126,16 @@ function monta(tris) {
 // Cada carro num processo próprio; no fim as partes são juntadas, sempre na mesma ordem.
 const args = process.argv.slice(2);
 if (args[0] === '--um') {
-  const id = args[1], [, aresta, troca] = FROTA[id], t0 = performance.now(), bruto = sculta(id, troca), t = luz(divide(bruto, aresta)), m = monta(t);
+  const id = args[1], [, aresta, troca, grupos] = FROTA[id], t0 = performance.now(), bruto = sculta(id, troca), t = luzPorGrupo(divide(bruto, aresta), grupos), m = monta(t);
   writeFileSync(`${T}/${id}.json`, JSON.stringify({ carimbo: carimbo(id), classes: TABELA, m }));
   const lim = (k) => t.flatMap((q) => q.v.map((v) => v[k])).reduce(([a, b], v) => [Math.min(a, v), Math.max(b, v)], [9, -9]).map((v) => v.toFixed(2)).join('..'), por = {};
   for (const q of t) por[q.peca] = (por[q.peca] ?? 0) + 1;
   console.log(id.padEnd(13), `${bruto.length} -> ${m.t} triângulos, x ${lim('x')} y ${lim('y')} z ${lim('z')}, ${((performance.now() - t0) / 1000).toFixed(0)} s`, process.env.V ? Object.entries(por).map(([k, v]) => `${PECAS[k]} ${v}`).join(', ') : '');
 } else {
   const fila = Object.keys(FROTA).filter((id) => (args.length ? args.includes(id) : !pronto(id)));
-  await Promise.all(Array.from({ length: Math.max(2, Math.min(8, availableParallelism() - 2)) }, async () => { for (let id; (id = fila.shift()); ) await new Promise((ok) => { const f = spawn(process.execPath, [process.argv[1], '--um', id], { stdio: 'inherit' }); f.on('exit', (c) => { if (c) { console.log('FALHOU', id); process.exitCode = 1; } ok(); }); }); }));
+  await Promise.all(Array.from({ length: Math.max(2, Math.min(8, availableParallelism() - 2, 6)) }, async () => { for (let id; (id = fila.shift()); ) await new Promise((ok) => { const f = spawn(process.execPath, [process.argv[1], '--um', id], { stdio: 'inherit' }); f.on('exit', (c) => { if (c) { console.log('FALHOU', id); process.exitCode = 1; } ok(); }); }); }));
+  // SEM_JUNTAR=1: só refaz as partes, para olhar as prévias sem recarregar o jogo que estiver aberto.
+  if (process.env.SEM_JUNTAR) process.exit();
   const classes = [], modelos = {};
   for (const id of Object.keys(FROTA)) {
     if (!existsSync(`${T}/${id}.json`)) { console.log('sem modelo:', id); continue; }

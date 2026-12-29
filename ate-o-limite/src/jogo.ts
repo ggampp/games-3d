@@ -342,7 +342,7 @@ export class Jogo {
       case 'explosao': S.um('explosao', { dist: dist(e.p) * 0.4 }); if (o.clarao) this.hud.clarao(0.55); this.ent.vibra(1, 500); break;
       case 'agua': S.um('cai_na_baia', { dist: dist(e.p) * 0.6 }); break;
       case 'mureta': S.um('mureta_quebra', { dist: dist(e.p) }); break;
-      case 'objeto': S.um(e.o.tipo === 'placa' || e.o.tipo === 'cabine' || e.o.tipo === 'poste' ? 'peca_cai' : 'batida_leve', { vol: 0.6 }); if (e.o.n === ATALHO && this.t - this.semAtalho > 6) { this.semAtalho = this.t; this.hud.aviso('Atalho!', 'bom'); } this.achou(e.o.tipo, e.o.n); break;
+      case 'objeto': S.um(e.o.tipo === 'placa' || e.o.tipo === 'cabine' || e.o.tipo === 'poste' || e.o.tipo === 'ponto' || e.o.tipo === 'banca' ? 'peca_cai' : 'batida_leve', { vol: 0.6 }); if (e.o.n === ATALHO && this.t - this.semAtalho > 6) { this.semAtalho = this.t; this.hud.aviso('Atalho!', 'bom'); } this.achou(e.o.tipo, e.o.n); break;
       case 'turbo': S.um('turbo_liga', { vol: 0.8 }); break;
       case 'combustao': this.hud.destaque('Combustão!', `x${e.n}`, 'azul'); this.narra('combustao'); break;
       case 'fina': S.um('passa_raspando', { vol: 0.9 }); if (this.R.next() < 0.12) this.narra('fina'); if (this.R.next() < 0.2) S.um('buzina_carro', { vol: 0.5 }); break;

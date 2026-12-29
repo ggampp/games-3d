@@ -577,7 +577,7 @@ export class Mundo {
       if (o.tipo === 'conteiner' && Math.abs(v.v) > 22 && c.protegido <= 0) { this.quebrados.add(o.id); this.ev.push({ t: 'objeto', o, p: [o.x, o.y, o.z], v: vel }); this.bate(c, Math.abs(v.v) * 0.7, [o.x - dx * 0.5, v.y + 0.7, o.z - dz * 0.5], [-dx / (Math.hypot(dx, dz) || 1), 0.1, -dz / (Math.hypot(dx, dz) || 1)], 'parede'); return; }
       this.quebrados.add(o.id);
       this.ev.push({ t: 'objeto', o, p: [o.x, o.y, o.z], v: vel });
-      const pesa = o.tipo === 'arvore' || o.tipo === 'quiosque' || o.tipo === 'cabine' || o.tipo === 'poste' ? 1 : 0;
+      const pesa = PESADOS.has(o.tipo);
       if (pesa) { v.v *= 0.965; this.amassa(c, [v.x + s * v.f.comp / 2 + (dx * 0.4), v.y + 0.6, v.z + co * v.f.comp / 2 + dz * 0.4], [-s, 0, -co], 5.5); }
     }
   }
@@ -600,6 +600,8 @@ export class Mundo {
   }
 }
 
+/** O que faz o carro perder embalo e amassar ao ser derrubado. */
+const PESADOS = new Set<string>(['arvore', 'sombreiro', 'ipe', 'quiosque', 'cabine', 'poste', 'banca', 'ponto']);
 export const comandoParado = PARADO;
 export const paraFrente = (yaw: number) => [Math.sin(yaw), Math.cos(yaw)];
 export { wrap };

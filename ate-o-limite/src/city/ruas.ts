@@ -37,6 +37,11 @@ export interface Planta {
   longe: { cel: number; nx: number; nz: number; h: string };
   /** Cortes por terreno livre, de uma rua a outra: x e z da entrada e da saída. Achados por scripts/acha_atalhos.mjs. */
   atalhos?: number[][];
+  /**
+   * De scripts/prepara_epoca.py: o que há na rua de verdade. `arvores`: três números de 16 bits por árvore (x e z em meios metros, espécie e altura em decímetros).
+   * `casas` de favela: quatro números de 16 bits (x e z a 0,3 m do canto do mapa, largura, fundo, giro e altura). `favela`: um bit por quadrado. Pontos de ônibus e bancas: x, z e giro.
+   */
+  epoca?: { credito: string; arvores: string; casas: string; favela: string; ponto: number[][]; banca: number[][] };
 }
 
 export interface No { x: number; z: number; y: number; r: Regiao }

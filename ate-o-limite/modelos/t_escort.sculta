@@ -43,3 +43,11 @@ placaT = 0.6
 frisoB = 0.5
 cromado = 0
 taxi = 0
+# Cara
+nf = 4
+gcor = 2
+gfino = 0.014
+emb = 2
+embR = 0.034
+lt = 1
+ng = 2

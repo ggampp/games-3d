@@ -19,6 +19,7 @@ npm run dev        # http://127.0.0.1:5190
 | `node scripts/olha.mjs scripts/fotos_frota.mjs` | Folha com fotos dos carros; `BATE=1` mostra a frota amassada. `fotos_cidade.mjs` faz o mesmo com as ruas e `fotos_efeitos.mjs` com fumaça, batida e explosão |
 | `node scripts/olha.mjs scripts/fotos_cenas.mjs` | Folha com abertura, largada, derrubadas, batidas, chegada, placas, rampas e atalhos |
 | `node scripts/olha.mjs scripts/fotos_predios.mjs` | Folha com os pontos famosos no lugar; `SO=igreja,escola` mostra os especiais |
+| `node scripts/olha.mjs scripts/fotos_rua.mjs` | Folha com árvores, pontos de ônibus, bancas, orelhões e barracas de perto |
 | `node scripts/olha.mjs scripts/mede_missoes.mjs` | Tempo de cada quadro com o robô correndo |
 
 ## Controles
@@ -36,10 +37,12 @@ Para começar uma missão, pare no facho de luz do cruzamento e segure W + S.
 - `python scripts/baixa_mapa.py` baixa os dados abertos para `originais/mapas/` (fora do Git). Só é preciso uma vez.
 - `python scripts/prepara_mapa.py` gera `src/city/niteroi.json` e uma planta em `artifacts/mapa.png`. Leva cerca de um minuto e precisa de numpy, scipy, numba e Pillow.
 - `PYTHONUTF8=1 python scripts/prepara_predios.py` corta os prédios reais pelas ruas do jogo e grava `src/city/predios.json`. Leva 10 segundos e precisa de shapely. Rodar depois de `prepara_mapa.py`.
+- `PYTHONUTF8=1 python scripts/baixa_prefeituras.py` baixa favelas do Rio, árvores e comunidades de Niterói. Só é preciso uma vez, e leva alguns minutos.
+- `PYTHONUTF8=1 python scripts/prepara_epoca.py` põe árvores, casas de favela, pontos de ônibus e bancas no lugar e grava `src/city/epoca.json`. Leva 50 segundos. Rodar depois de `prepara_predios.py` e `acha_atalhos.mjs`.
 - `node --no-warnings scripts/acha_atalhos.mjs` procura os atalhos e grava `src/city/atalhos.json`. Rodar depois de refazer o mapa.
 - `node scripts/olha.mjs scripts/prova-guia.mjs` clica no mapa e dirige seguindo as setas até chegar. `fotos_lugares.mjs` e `fotos_marcos.mjs` fotografam os bairros e os marcos. `VSYNC=1 ... scripts/mede_travessia.mjs` cruza a cidade e conta os engasgos.
 
-Ruas, prédios e áreas verdes: © colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright). O arquivo `src/city/niteroi.json` é um banco de dados derivado deles e segue a licença ODbL. Relevo: Terrain Tiles (Mapzen, SRTM).
+Ruas, prédios e áreas verdes: © colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright). O arquivo `src/city/niteroi.json` é um banco de dados derivado deles e segue a licença ODbL. Relevo: Terrain Tiles (Mapzen, SRTM). Casas de favela do Rio: Prefeitura do Rio / Instituto Pereira Passos ([DATA.RIO](https://www.data.rio), CC BY 4.0). Árvores e comunidades de Niterói: Prefeitura de Niterói ([SIGeo](https://www.sigeo.niteroi.rj.gov.br)); a camada não informa a licença.
 
 ## No ar
 
@@ -65,7 +68,7 @@ https://ateolimite.meusaplicativos.com, com usuário e senha. O jogo só é entr
 | `src/replay` | Gravação e sala de replay |
 | `src/sim` | O mundo que junta tudo, sem Three.js, e o robô |
 | `src/render`, `src/ui`, `src/audio`, `src/save` | Visual, telas, som e salvamento |
-| `modelos` | Os carros em Sculta: `_carro` e `_cabine` são o molde comum, com a forma vinda de `_curvo` (carros do jogador, com `_detalhe`) ou `_reto` (rua dos anos 80 e 90, com `_epoca`); `_arcos` ou `_abas` fazem a borda das rodas, `_tiras` a faixa lateral e `_numero` o número na porta; cada carro traz medidas, faróis, placa e enfeites próprios. A Fubica é um Fusca com molde só dela: `python scripts/casco_fusca.py` calcula o casco, e as peças estão em `fubica_extra.sculta` |
+| `modelos` | Os carros em Sculta: `_carro` e `_cabine` são o molde comum, com a forma vinda de `_curvo` (carros do jogador, com `_detalhe`) ou `_reto` (rua dos anos 80 e 90, com `_epoca`); `_cara` faz a frente e a traseira de cada um e `_cacamba` as picapes; `_arcos` ou `_abas` fazem a borda das rodas, `_tiras` a faixa lateral e `_numero` o número na porta; cada carro traz medidas, faróis, placa e enfeites próprios. A Fubica é um Fusca com molde só dela: `python scripts/casco_fusca.py` calcula o casco, e as peças estão em `fubica_extra.sculta` |
 | `site` | O site com login: `entrada` (tela), `servidor/porteiro.py` (sessão), `conf` (nginx) |
 | `data` | Falas da rádio e do narrador e origem de cada som |
 

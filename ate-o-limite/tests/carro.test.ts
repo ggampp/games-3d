@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../src/core/util.ts';
 import { Dano, FUNDO_MAX, INTEIRA } from '../src/crash/dano.ts';
-import { larguraRoda, molde, P } from '../src/crash/forma.ts';
-import { CARROS, ficha, TODOS } from '../src/drive/carros.ts';
+import { larguraRoda, molde, P, PECAS } from '../src/crash/forma.ts';
+import { CARROS, ficha, FREQUENCIA, TODOS, TRAFEGO } from '../src/drive/carros.ts';
 import { PARADO, Veiculo, quebradas, type Comando } from '../src/drive/veiculo.ts';
 import { pista } from './mapa.ts';
 
@@ -155,5 +155,26 @@ describe('destruição', () => {
     expect(a.pos).toEqual(b.pos);
     a.limpa();
     expect(a.pos).toEqual(m.pos);
+  });
+});
+
+describe('carros da rua', () => {
+  it('a frequência cobre todos e soma 100', () => {
+    expect(Object.keys(FREQUENCIA).sort()).toEqual(TRAFEGO.map((f) => f.id).sort());
+    expect(Object.values(FREQUENCIA).reduce((s, v) => s + v, 0)).toBeCloseTo(100, 6);
+  });
+  it('todos têm as peças que caem na batida e cabem na própria ficha', () => {
+    for (const f of TRAFEGO) {
+      const m = molde(f), tem = new Set(m.peca);
+      // Atrás da cabine do caminhão há a carga, não um vidro.
+      expect(PECAS.filter((q, i) => !tem.has(i) && !(q === 'vidroT' && (f.forma === 'caminhao' || f.forma === 'tanque'))), f.id).toEqual([]);
+      let l = 0, h = 0; for (let i = 0; i < m.peca.length; i++) { l = Math.max(l, Math.abs(m.pos[i * 3 + 2])); h = Math.max(h, m.pos[i * 3 + 1]); }
+      expect(Math.abs(l - f.comp / 2), `${f.id} comprimento`).toBeLessThan(0.16); expect(Math.abs(h - f.alt), `${f.id} altura`).toBeLessThan(0.3);
+      expect(Math.max(...m.idx), f.id).toBeLessThan(m.peca.length);
+    }
+  });
+  it('peça opcional só aparece na pintura que a pede', () => {
+    const n = (id: string) => molde(ficha(id)).peca.length;
+    expect(n('t_ambulancia')).toBeGreaterThan(n('t_caravan')); expect(n('t_lotacao')).toBeGreaterThan(n('t_kombi')); expect(n('t_bombeiros')).not.toBe(n('t_1113'));
   });
 });

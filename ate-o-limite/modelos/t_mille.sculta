@@ -39,7 +39,14 @@ piscaB = 0.605
 piscaA = 0.715
 pcB = 0.29
 pcA = 0.56
-placaT = 0.4
+placaT = 0.745
 frisoB = 0.45
 cromado = 0
 taxi = 0
+# Cara
+nf = 2
+gcor = 2
+emb = 3
+embR = 0.04
+lt = 2
+ng = 1

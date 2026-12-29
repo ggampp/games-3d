@@ -1,5 +1,5 @@
 import { FAMOSOS, MOLDES, type Especial } from './edificios.ts';
-import { clamp, Grid, lerp, Rng } from '../core/util.ts';
+import { clamp, Grid, hash, lerp, Rng } from '../core/util.ts';
 import { TIPOS, type Planta, type No, type Regiao, type Tipo } from './ruas.ts';
 
 export interface Segmento { ax: number; ay: number; az: number; bx: number; by: number; bz: number; dx: number; dz: number; len: number; s: number; meia: number; via: number; tipo: Tipo }
@@ -15,8 +15,11 @@ export interface Predio { x: number; z: number; w: number; d: number; h: number;
   tipo?: Especial }
 /** Modelo pronto posto no mapa, com a frente virada para `yaw`. `base`: até onde desce o alicerce. */
 export interface Modelo { m: string; nome: string; x: number; y: number; z: number; yaw: number; sx: number; sy: number; sz: number; base: number; w: number; d: number; famoso?: boolean; placa?: [number, number, number] }
-export type TipoObj = 'poste' | 'arvore' | 'palmeira' | 'quiosque' | 'cone' | 'placa' | 'portao' | 'lixeira' | 'conteiner' | 'cabine' | 'barril' | 'seta' | 'salto';
-export interface Objeto { id: number; tipo: TipoObj; x: number; y: number; z: number; yaw: number; r: number; alt: number; n: number }
+export type TipoObj = 'poste' | 'arvore' | 'palmeira' | 'quiosque' | 'cone' | 'placa' | 'portao' | 'lixeira' | 'conteiner' | 'cabine' | 'barril' | 'seta' | 'salto' | 'sombreiro' | 'ipe' | 'orelhao' | 'banca' | 'ponto' | 'barraca';
+/** `esc`: tamanho em relação ao modelo. `var`: qual das cores ou espécies. */
+export interface Objeto { id: number; tipo: TipoObj; x: number; y: number; z: number; yaw: number; r: number; alt: number; n: number; esc?: number; var?: number }
+/** Fachadas, na ordem de `estilo` em Predio. */
+export const VARANDA = 0, VIDRO = 1, SOBRADO = 2, COBOGO = 3, PASTILHA = 4, REPARTICAO = 5, DECO = 6, FAVELA = 7, GRADE = 8, FUME = 9;
 export interface Rampa { x: number; z: number; yaw: number; comp: number; larg: number; y0: number; y1: number; tipo: 'salto' | 'plataforma' | 'acesso'; salto: number }
 export type TipoServico = 'oficina' | 'posto' | 'pintura' | 'ferrovelho';
 export interface Servico { id: number; tipo: TipoServico; x: number; y: number; z: number; yaw: number }
@@ -57,6 +60,8 @@ export class Cidade {
   modelos: Modelo[] = [];
   objetos: Objeto[] = [];
   gradeObj = new Grid<Objeto>(24);
+  /** Fiação de poste a poste, nas ruas estreitas: as duas pontas. */
+  fios: number[][] = [];
   rampas: Rampa[] = [];
   gradeRampa = new Grid<Rampa>(40);
   servicos: Servico[] = [];
@@ -82,8 +87,9 @@ export class Cidade {
     this.nos = Object.fromEntries(mapa.nos.map(([x, z, y], i) => [this.idNo(i), { x, z, y, r: (x < RIO ? 'rio' : 'niteroi') as Regiao }]));
     this.montaVias(mapa); this.montaRelevo(mapa);
     this.montaParedes();
-    this.montaEspeciais(); this.montaPrediosReais(mapa);
-    this.montaPredios();
+    this.favela = mapa.epoca ? bytes(mapa.epoca.favela) : null;
+    this.montaEspeciais(); this.montaPrediosReais(mapa); this.montaFavelas(mapa);
+    this.montaPredios(); if (mapa.epoca) this.montaMiolos();
     this.montaObjetos(); this.montaSinais();
   }
 
@@ -105,7 +111,8 @@ export class Cidade {
   /** O quadrado do terreno é mata, parque ou gramado? */
   ehVerde(i: number, j: number) { return (this.verde[j * Math.ceil(this.tnx / 8) + (i >> 3)] >> (i & 7) & 1) === 1; }
   private inventa: Uint8Array | null = null;
-  private podeInventar(x: number, z: number) { const i = Math.floor((x - this.tx0) / CEL), j = Math.floor((z - this.tz0) / CEL); return !this.inventa || ((this.inventa[j * Math.ceil(this.tnx / 8) + (i >> 3)] >> (i & 7)) & 1) === 1; }
+  /** Em Niterói o mapa aberto só traz uma parte dos prédios: ali se completa em todo lugar que não seja praça ou parque. */
+  private podeInventar(x: number, z: number) { const i = Math.floor((x - this.tx0) / CEL), j = Math.floor((z - this.tz0) / CEL); return !this.inventa || (!!this.mapa.epoca && x > RIO && !this.ehVerde(i, j)) || ((this.inventa[j * Math.ceil(this.tnx / 8) + (i >> 3)] >> (i & 7)) & 1) === 1; }
   /** Miolo de trevo: perto de rodovia ou alça e longe de rua comum. É gramado, não calçamento. */
   ehTrevo(x: number, z: number) {
     let r = Infinity, c = Infinity;
@@ -234,10 +241,41 @@ export class Cidade {
     if (x < 1500 && z > 60 && z < 3300) return 'torre';
     return 'medio';
   }
+  private favela: Uint8Array | null = null;
+  ehFavela(x: number, z: number) { const i = Math.floor((x - this.tx0) / CEL), j = Math.floor((z - this.tz0) / CEL); return !!this.favela && i >= 0 && j >= 0 && i < this.tnx && j < this.tnz && ((this.favela[j * Math.ceil(this.tnx / 8) + (i >> 3)] >> (i & 7)) & 1) === 1; }
+  /** Que fachada combina com o bairro, a altura e a época do lugar. `g`: sorteio de 0 a 1, sempre o mesmo para o mesmo prédio. */
+  fachada(x: number, z: number, h: number, casa: boolean, g: number) {
+    const de = (...l: [number, number][]) => { let s = g; for (const [e, p] of l) if ((s -= p) < 0) return e; return l[0][0]; };
+    if (casa) return x < RIO && (x > -9000 && z > 1200 && z < 3900) ? de([SOBRADO, 0.7], [GRADE, 0.3]) : de([GRADE, 0.72], [SOBRADO, 0.28]);
+    if (this.zonaSul(x, z)) return h < 11 ? de([GRADE, 0.5], [SOBRADO, 0.3], [REPARTICAO, 0.2]) : z > 8300 ? de([PASTILHA, 0.44], [DECO, 0.32], [VARANDA, 0.2], [COBOGO, 0.04]) : de([PASTILHA, 0.44], [VARANDA, 0.26], [DECO, 0.2], [REPARTICAO, 0.06], [FUME, 0.04]);
+    if (x < RIO) return h < 15 ? de([SOBRADO, 0.58], [REPARTICAO, 0.27], [GRADE, 0.15]) : h > 48 ? de([FUME, 0.34], [REPARTICAO, 0.3], [PASTILHA, 0.18], [DECO, 0.1], [VIDRO, 0.08]) : de([REPARTICAO, 0.36], [DECO, 0.26], [PASTILHA, 0.3], [FUME, 0.08]);
+    const centro = z < 1500 && x < 600; // Centro de Niterói, com repartições; Icaraí e Santa Rosa, com apartamentos
+    if (h < 11) return de([GRADE, 0.5], [SOBRADO, 0.25], [REPARTICAO, 0.25]);
+    return centro ? de([REPARTICAO, 0.38], [PASTILHA, 0.3], [DECO, 0.14], [VARANDA, 0.12], [FUME, 0.06]) : de([PASTILHA, 0.4], [VARANDA, 0.4], [COBOGO, 0.08], [DECO, 0.08], [FUME, 0.04]);
+  }
+  /** Casas de favela, uma a uma. Longe das ruas elas só aparecem: ninguém chega lá para bater. */
+  private montaFavelas(r: Planta) {
+    if (!r.epoca) return;
+    const D = new Uint16Array(bytes(r.epoca.casas).buffer), B = new Uint8Array(D.buffer);
+    for (let i = 0; i < D.length; i += 4) {
+      const x = this.tx0 + D[i] * 0.3, z = this.tz0 + D[i + 1] * 0.3, w = B[i * 2 + 4] / 10, d = B[i * 2 + 5] / 10, yaw = (B[i * 2 + 6] / 255) * Math.PI, h = B[i * 2 + 7] / 10, s = Math.sin(yaw), c = Math.cos(yaw);
+      if (this.reservado(x, z)) continue;
+      let lo = Infinity, hi = -Infinity; for (const [l, f] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) { const t = this.terreno(x + l * w * c + f * d * s, z - l * w * s + f * d * c); lo = Math.min(lo, t); hi = Math.max(hi, t); }
+      if (lo < 1.5 || hi - lo > 9) continue;
+      const b: Predio = { x, z, w, d, h: h + (hi - lo) * 0.7 + 0.4, yaw, y: lo - 0.4, estilo: FAVELA, cor: (D[i] * 31 + D[i + 1] * 17) % 1000, casa: true }, raio = Math.hypot(w, d) / 2;
+      this.predios.push(b); this.ocup.add(x - raio, z - raio, x + raio, z + raio, b);
+      if (!this.livre(x, z, 45)) this.caixa(x, z, yaw, w, d, b.y - 2, b.y + b.h, false);
+    }
+  }
   /** Deste lado da rua, até 260 m, o mar chega antes de outra pista ou de um morro? */
   vaiAoMar(v: Via, s: number, lado: number) {
     for (let l = v.meia + 14; l < 260; l += 12) { const q = this.ponto(v, s, lado * l), t = this.terreno(q.x, q.z); if (t < 1.5) return true; if (t > 14 || !this.livre(q.x, q.z, 1, v.i)) return false; }
     return false;
+  }
+  /** Areia de praia: a de Copacabana inteira ou a faixa de até 70 m do mar. */
+  ehAreia(x: number, z: number) {
+    if (this.areia(x, z)) return true; const i = Math.floor((x - this.tx0) / CEL), j = Math.floor((z - this.tz0) / CEL);
+    for (let b = -5; b <= 5; b++) for (let a = -5; a <= 5; a++) { const u = i + a, w = j + b; if (u >= 0 && w >= 0 && u <= this.tnx && w <= this.tnz && this.alturas[w * (this.tnx + 1) + u] < 0) return !this.ehVerde(i, j) && this.terreno(x, z) < 4.6; } return false;
   }
   /** A praia de Copacabana: tudo o que fica entre a Avenida Atlântica e o mar. */
   areia(x: number, z: number) {
@@ -261,7 +299,7 @@ export class Cidade {
       if (!ok || lo < 1.2 || hi - lo > 14) continue;
       const casa = areia || (h0 ? h0 < 8.6 && area < 380 : area < 230 || (tipo === 'casa' && area < 700)), raio = Math.hypot(w, d) / 2;
       const h = areia ? 3.4 : h0 ? Math.max(3.4, h0) : casa ? 3.4 + 3.2 * Math.floor(g * 2.2) : area > 1500 ? 9.6 + 3.2 * Math.floor(g * 3) : this.zonaSul(x, z) && centro ? 25.6 + 3.2 * Math.floor(g * 4.6) : centro ? 12.8 + 3.2 * Math.floor(g ** 1.6 * 14) : tipo === 'medio' ? 9.6 + 3.2 * Math.floor(g * 5) : 7.6;
-      const b: Predio = { x, z, w, d, h: h + (hi - lo) + 0.5, yaw, y: lo - 0.5, estilo: casa ? 2 : area > 1500 ? 1 : R.int(4), cor, casa, forma }, esp = q[7] as Especial | undefined;
+      const b: Predio = { x, z, w, d, h: h + (hi - lo) + 0.5, yaw, y: lo - 0.5, estilo: this.ehFavela(x, z) && area < 420 && h < 24 ? FAVELA : (R.int(4), this.fachada(x, z, h, casa, ((cor * 7919) % 997) / 997)), cor, casa, forma }, esp = q[7] as Especial | undefined;
       if (esp && this.especial(b, esp, (q[8] as string) ?? '', lo, hi)) { this.ocup.add(x - raio, z - raio, x + raio, z + raio, b); continue; }
       this.predios.push(b); this.ocup.add(x - raio, z - raio, x + raio, z + raio, b);
       if (forma) for (let i = 1, n = P.length - 1; i <= n; i++) { const a = P[i], e = P[(i % n) + 1]; this.parede(a[0], a[1], e[0], e[1], b.y - 2, b.y + b.h, false); } else this.caixa(x, z, yaw, w, d, b.y - 2, b.y + b.h, false);
@@ -539,7 +577,7 @@ export class Cidade {
           if (!ok) continue;
           const [a0, a1] = bairro === 'medio' ? [9, 24] : this.zonaSul(p.x, p.z) ? [23, 38] : [12, 46], nobre = v.tipo === 'expressa' || v.tipo === 'avenida' ? 1.15 : 0.8;
           const h = casa ? 3.4 + 3.2 * R.int(2) : Math.round((a0 + (a1 - a0) * R.next() ** 1.7) * nobre / 3.2) * 3.2;
-          const b: Predio = { x: p.x, z: p.z, w: d, d: w, h: h + (hi - lo), yaw, y: lo - 0.5, estilo: casa ? 2 : R.int(4), cor: R.int(1000), casa: casa || undefined };
+          const e = casa ? 0 : R.int(4), cor = R.int(1000), b: Predio = { x: p.x, z: p.z, w: d, d: w, h: h + (hi - lo), yaw, y: lo - 0.5, estilo: this.ehFavela(p.x, p.z) && h < 24 ? FAVELA : this.fachada(p.x, p.z, h, casa, ((cor * 7919 + e * 251) % 997) / 997), cor, casa: casa || undefined };
           this.predios.push(b);
           ocup.add(p.x - raio, p.z - raio, p.x + raio, p.z + raio, b);
           this.caixa(b.x, b.z, yaw, b.w, b.d, b.y - 2, b.y + b.h, false);
@@ -550,7 +588,8 @@ export class Cidade {
 
   // ------------------------------------------------------------ objetos quebráveis
   private montaObjetos() {
-    const R = new Rng(515);
+    const R = new Rng(515), reais = new Grid<[number, number, number, number]>(60), temReal = (x: number, z: number, d: number) => { let t = false; reais.near(x, z, d, (a) => { if (!t && (a[0] - x) ** 2 + (a[1] - z) ** 2 < d * d) t = true; }); return t; };
+    if (this.mapa.epoca) { const A = new Int16Array(bytes(this.mapa.epoca.arvores).buffer); for (let i = 0; i < A.length; i += 3) { const x = A[i] / 2, z = A[i + 1] / 2; reais.add(x, z, x, z, [x, z, A[i + 2] & 255, ((A[i + 2] >> 8) & 255) / 10]); } }
     const naPraia = new Set(['Avenida Quintino Bocaiúva', 'Avenida Visconde do Rio Branco', 'Avenida Jornalista Alberto Francisco Torres', 'Avenida Almirante Tamandaré', 'Avenida Prefeito Sylvio Picanço', 'Avenida Milton Tavares de Souza', 'Avenida Professor Florestan Fernandes', 'Avenida Rodrigues Alves', 'Avenida Alfred Agache', 'Avenida Beira-Mar', 'Avenida Presidente Vargas', 'Avenida Atlântica', 'Praia de Botafogo', 'Praia do Flamengo', 'Avenida Infante Dom Henrique', 'Avenida das Nações Unidas']);
     const cabe = (x: number, z: number, y: number, via: number) => {
       if (!this.livre(x, z, 1.2, via) || Math.abs(this.terreno(x, z) - y) > 3) return false;
@@ -563,24 +602,47 @@ export class Cidade {
       if (v.tipo === 'tunel' || v.tipo === 'servico') continue;
       if (v.alto || v.tipo === 'rodovia' || v.tipo === 'alca') {
         const fora = v.alto ? -0.4 : 1.6;
-        for (let s = 14; s < v.len - 10; s += 40) { const p = this.ponto(v, s, v.meia + fora); if (this.livre(p.x, p.z, 0.2, v.i, p.y) && (v.alto || Math.abs(this.terreno(p.x, p.z) - p.y) < 2)) this.objeto('poste', p.x, p.z, Math.atan2(p.dx, p.dz) + Math.PI, 0.3, 9, p.y - 0.1); }
+        for (let s = 14; s < v.len - 10; s += 40) { const p = this.ponto(v, s, v.meia + fora); if (this.livre(p.x, p.z, 0.2, v.i, p.y) && (v.alto || Math.abs(this.terreno(p.x, p.z) - p.y) < 2)) this.objeto('poste', p.x, p.z, Math.atan2(p.dx, p.dz), 0.3, 9, p.y - 0.1); }
         continue;
       }
       const ini = this.raioNo[v.a] + 6, fim = v.len - this.raioNo[v.b] - 6, praia = naPraia.has(v.nome);
       if (v.tipo === 'ponte') {
-        for (let s = 20; s < v.len - 20; s += 44) for (const l of [-1, 1]) { const p = this.ponto(v, s, l * (v.meia - 0.5)); this.objeto('poste', p.x, p.z, Math.atan2(p.dx, p.dz) + (l > 0 ? Math.PI : 0), 0.3, 9, p.y); }
+        for (let s = 20; s < v.len - 20; s += 44) for (const l of [-1, 1]) { const p = this.ponto(v, s, l * (v.meia - 0.5)); this.objeto('poste', p.x, p.z, Math.atan2(p.dx, p.dz) + (l > 0 ? 0 : Math.PI), 0.3, 9, p.y); }
         continue;
       }
-      let k = 0;
+      let k = 0; const ult: Record<number, [number, Objeto]> = {};
       for (let s = ini; s < fim; s += 13, k++) for (const l of [-1, 1]) {
         const p = this.ponto(v, s + (l > 0 ? 6 : 0), l * (v.meia + 2)), yaw = Math.atan2(p.dx, p.dz);
         if (!cabe(p.x, p.z, p.y, v.i)) continue;
-        if (k % 3 === 0) this.objeto('poste', p.x, p.z, yaw + (l > 0 ? Math.PI : 0), 0.3, 8.5, p.y - 0.2);
+        if (k % 3 === 0) {
+          const o = this.objeto('poste', p.x, p.z, yaw + (l > 0 ? 0 : Math.PI), 0.3, 8.5, p.y - 0.2), a = ult[l]; ult[l] = [k, o];
+          if (v.tipo === 'rua' && l === (v.i % 2 ? 1 : -1) && a?.[0] === k - 3) this.fios.push([a[1].x, a[1].y + 7.6, a[1].z, o.x, o.y + 7.6, o.z]);
+        }
         else if (v.tipo === 'serra') { if (k % 3 === 1) this.objeto('arvore', p.x - p.dz * l * 5, p.z + p.dx * l * 5, R.range(0, 6), 0.6, 7); }
         else if (praia && k % 6 === 4 && l === -1) this.objeto('quiosque', p.x - p.dz * l * 3, p.z + p.dx * l * 3, yaw, 1.9, 3);
-        else if (k % 3 === 1) this.objeto(praia ? 'palmeira' : 'arvore', p.x, p.z, R.range(0, 6), 0.5, praia ? 9 : 6, p.y - 0.2);
+        // Onde há cadastro de árvores, valem as de verdade.
+        else if (k % 3 === 1) { const g = R.range(0, 6); if (!temReal(p.x, p.z, 75)) this.objeto(praia ? 'palmeira' : k % 2 ? 'arvore' : 'sombreiro', p.x, p.z, g, 0.5, praia ? 9 : 6, p.y - 0.2); }
         else if (R.next() < 0.25) this.objeto('lixeira', p.x, p.z, yaw, 0.6, 1.2, p.y);
       }
+    }
+    // O que a rua tem de verdade: pontos de ônibus, bancas, orelhões e árvores.
+    const vago = (x: number, z: number, d: number) => { let ok = true; this.gradeObj.near(x, z, d + 2, (o) => { if (ok && (o.x - x) ** 2 + (o.z - z) ** 2 < d * d) ok = false; }); return ok; };
+    const naCalcada = (x: number, z: number) => this.chao(x, z, this.terreno(x, z) + 1.5).y;
+    for (const t of ['ponto', 'banca'] as const) for (const [x, z, yaw] of this.mapa.epoca?.[t] ?? []) { const y = naCalcada(x, z); if (cabe(x, z, y, -1) && vago(x, z, 5)) this.objeto(t, x, z, yaw, t === 'ponto' ? 1.5 : 1.7, 2.6, y); }
+    if (this.mapa.epoca) for (const v of this.vias) {
+      if (v.alto || (v.tipo !== 'avenida' && v.tipo !== 'rua')) continue;
+      for (let s = this.raioNo[v.a] + 11 + ((v.i * 13) % 40); s < v.len - this.raioNo[v.b] - 9; s += 150) { const l = v.i % 2 ? 1 : -1, p = this.ponto(v, s, l * (v.meia + 2.9)); if (cabe(p.x, p.z, p.y, v.i) && vago(p.x, p.z, 3)) this.objeto('orelhao', p.x, p.z, Math.atan2(p.dx, p.dz) + (l > 0 ? 0 : Math.PI), 0.5, 2.1, p.y + ALT_CALCADA, -1).var = Math.floor(s) % 5 === 0 ? 1 : 0; }
+    }
+    const TIPO = ['arvore', 'sombreiro', 'palmeira', 'ipe', 'ipe', 'ipe'] as const, ALTO = { arvore: 6.4, sombreiro: 6.6, palmeira: 8.5, ipe: 6.2 };
+    if (this.mapa.epoca) { const A = new Int16Array(bytes(this.mapa.epoca.arvores).buffer); for (let i = 0; i < A.length; i += 3) {
+      const x = A[i] / 2, z = A[i + 1] / 2, e = A[i + 2] & 255, h = ((A[i + 2] >> 8) & 255) / 10, y = naCalcada(x, z), t = TIPO[e]; if (!cabe(x, z, y, -1) || !vago(x, z, 3.2) || this.reservado(x, z)) continue;
+      this.objeto(t, x, z, (i * 2.39) % 6.28, 0.5, Math.min(h, 7), y - 0.15); const o = this.objetos[this.objetos.length - 1]; o.esc = clamp(h / ALTO[t], 0.55, 1.7); o.var = e === 3 ? 0 : e === 4 ? 1 : e === 5 ? 2 : i % 5;
+    } }
+    // Barracas de praia: fileiras coloridas na areia, longe do calçadão.
+    if (this.mapa.epoca) for (const v of this.vias) if (naPraia.has(v.nome) && !v.alto) for (let s = 20; s < v.len - 20; s += 17) for (const l of [-1, 1]) {
+      const k = Math.floor(s * 7 + v.i * 31) % 97, p = this.ponto(v, s + (k % 9), l * (v.meia + 26 + (k % 30))), t = this.terreno(p.x, p.z);
+      if (k % 4 === 0 || t < 1.7 || t > 5 || !this.livre(p.x, p.z, 12) || this.reservado(p.x, p.z) || this.noAtalho(p.x, p.z, 7) || !this.ehAreia(p.x, p.z) || !vago(p.x, p.z, 4)) continue;
+      this.objeto('barraca', p.x, p.z, k, 0.9, 2.2, t).var = k % 5;
     }
     // Portões amarelos e placas: por enquanto só para quebrar. O número -1 diz que não contam para o progresso.
     const cand = this.vias.filter((v) => v.len > 90 && v.tipo !== 'tunel' && v.tipo !== 'ponte' && v.tipo !== 'servico' && v.tipo !== 'rodovia' && v.tipo !== 'alca' && !v.alto);
@@ -597,6 +659,23 @@ export class Cidade {
       let ok = this.livre(p.x, p.z, 2, v.i) && Math.abs(this.terreno(p.x, p.z) - p.y) < 2;
       this.gradeObj.near(p.x, p.z, 200, (o) => { if (o.tipo === 'placa' && Math.hypot(o.x - p.x, o.z - p.z) < 170) ok = false; });
       if (ok) this.placas++, this.objeto('placa', p.x, p.z, Math.atan2(p.dx, p.dz), 2.6, 3.6, p.y, -1);
+    }
+  }
+
+  /** Miolo dos quarteirões de Niterói: fundos de casas e prédios que o mapa aberto não traz. Viram paredes simples, sem loja. */
+  private montaMiolos() {
+    const P = 21;
+    for (let j = 0; j * P < this.tnz * CEL; j++) for (let i = 0; i * P < this.tnx * CEL; i++) {
+      const g = (k: number) => hash(i, j, k), x = this.tx0 + (i + 0.3 + g(1) * 0.4) * P, z = this.tz0 + (j + 0.3 + g(2) * 0.4) * P; if (x < RIO || g(3) > 0.72) continue;
+      const t = this.terreno(x, z); if (t < 2.4 || t > 30 || this.ehVerde(Math.floor((x - this.tx0) / CEL), Math.floor((z - this.tz0) / CEL)) || !this.livre(x, z, 17) || this.livre(x, z, 75)) continue;
+      const q = this.viaPerto(x, z, t, 110), bairro = this.bairro(x, z), casa = bairro === 'casa' || g(4) < 0.55; if (!q || (bairro === 'casa' && g(5) < 0.5) || this.vaiAoMar(q.via, q.s, 1) || this.vaiAoMar(q.via, q.s, -1)) continue;
+      const w = casa ? 8 + g(6) * 5 : 12 + g(6) * 5, d = casa ? 8 + g(7) * 6 : 12 + g(7) * 6, raio = Math.hypot(w, d) / 2, p = this.ponto(q.via, q.s), yaw = Math.atan2(p.dx, p.dz), sn = Math.sin(yaw), c = Math.cos(yaw);
+      let ok = !this.reservado(x, z), lo = Infinity, hi = -Infinity;
+      for (const [l, f] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) { const X = x + l * w * c + f * d * sn, Z = z - l * w * sn + f * d * c, y = this.terreno(X, Z); lo = Math.min(lo, y); hi = Math.max(hi, y); if (this.reservado(X, Z) || this.noAtalho(X, Z, 7)) ok = false; }
+      if (!ok || hi - lo > 5) continue;
+      this.ocup.near(x, z, raio, (o) => { if (ok && toca(x, z, yaw, w + 1, d + 1, o.x, o.z, o.yaw, o.w, o.d)) ok = false; }); if (!ok) continue;
+      const h = casa ? 3.4 + 3.2 * Math.floor(g(8) * 2.2) : bairro === 'torre' ? 12.8 + 3.2 * Math.floor(g(8) ** 1.4 * 9) : 9.6 + 3.2 * Math.floor(g(8) * 3), cor = Math.floor(g(9) * 1000), b: Predio = { x, z, w, d, h: h + (hi - lo), yaw, y: lo - 0.5, estilo: this.ehFavela(x, z) ? FAVELA : this.fachada(x, z, h, casa, g(10)), cor, casa: casa || undefined };
+      this.predios.push(b); this.ocup.add(x - raio, z - raio, x + raio, z + raio, b); this.caixa(x, z, yaw, w, d, b.y - 2, b.y + b.h, false);
     }
   }
 

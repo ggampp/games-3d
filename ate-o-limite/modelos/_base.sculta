@@ -30,3 +30,34 @@ capoL = 0.8
 placa_txt = "LIM1T3"
 # Contorno redondo, para farol e lanterna.
 def disco(x, z, r) = [(x + r * cos(i * pi / 6), z + r * sin(i * pi / 6)) for i in range(12)]
+# Cara dos carros da época (_cara): cada carro troca só o que tem de diferente.
+# gr: 1 frisos deitados, 2 colmeia, 3 barras em pé, 0 sem grade (chapa lisa). nf e nv: quantos deitados e em pé. gcor: 0 cromo, 1 cor do carro, 2 cinza.
+gr = 1
+nf = 3
+nv = 0
+gfino = 0.009
+gcor = 0
+gmold = 0
+# emb: emblema liso, 0 nenhum, 1 disco, 2 oval, 3 barrinha. embZ 0 = meio da grade.
+emb = 0
+embR = 0.045
+embZ = 0
+# fo: 0 farol do tamanho da boca, 1 redondo dentro dela, 2 par de redondos. faro = moldura cromada.
+fo = 0
+faro = 0
+fsep = 0.105
+# mil: farol de milha no para-choque. piscaP: pisca no para-choque em vez da ponta do para-lama.
+mil = 0
+piscaP = 0
+# lt: lanterna, 0 vermelha com a ponta laranja, 1 em três cores lado a lado, 2 laranja em cima, 3 toda vermelha, 4 branca no meio. ng: riscos deitados.
+lt = 0
+ng = 0
+# pcCor: para-choque, 0 preto (ou cromo, com cromado = 1), 2 cor do carro, 3 cinza.
+pcCor = 0
+# colC: coluna a mais na janela de trás das peruas.
+colC = 0
+def cinza(m) = m | mat("cinza", color=(0.2, 0.21, 0.225), roughness=0.55)
+def re(m) = m | mat("re", color=(0.8, 0.8, 0.78), roughness=0.2)
+def branco(m) = m | mat("branco", color=(0.86, 0.86, 0.83), metallic=0.1, roughness=0.32)
+# jan2: segunda janela da cabine.
+jan2 = 1
