@@ -1,0 +1,17 @@
+# Museu Nacional de Belas Artes: três pavilhões de telhado curvo e galeria de colunas. 66 x 44 m
+f = 0 - 22
+corpo = cx(64, 40, 16, 0, 2, 0) | pedra()
+pav = [cx(14, 8, 18, x, f + 3.6, 0) for x in [0 - 26, 0, 26]] | pedra()
+frisos = [cx(65, 41, 0.6, 0, 2, 15.8), cx(64.6, 40.6, 1.8, 0, 2, 0), cx(64.7, 40.7, 0.5, 0, 2, 6.2)] + [cx(14.8, 8.8, 0.6, x, f + 3.6, 17.8) for x in [0 - 26, 0, 26]] | branco()
+mansarda = [loft([(18.4, [(x - 7, f - 0.4), (x + 7, f - 0.4), (x + 7, f + 7.6), (x - 7, f + 7.6)]), (23, [(x - 4.6, f + 1.6), (x + 4.6, f + 1.6), (x + 4.6, f + 5.6), (x - 4.6, f + 5.6)])]) for x in [0 - 26, 0, 26]] | cobre()
+colunas = cols([0 - 17, 0 - 14.6, 0 - 12.2, 0 - 9.8, 9.8, 12.2, 14.6, 17], 0.5, 8, f + 0.8, 6.7) | branco()
+galeria = [cx(12, 3, 0.6, k * 13.4, f + 1.4, z) for k in [0 - 1, 1] for z in [6.2, 14.7]] | branco()
+fundo_g = vaosY([0 - 16, 0 - 13.4, 0 - 10.8, 10.8, 13.4, 16], 1.5, 6.4, 7, 0.1, 0 - 18) | vidro()
+terreo = arcosY([0 - 16, 0 - 13.4, 0 - 10.8, 10.8, 13.4, 16], 1.7, 3.8, 1.8, 40, 2) | vidro()
+portal = [arco(3.6, 6, 0.4, 0, f - 0.4, 0.2)] | madeira()
+pj = [arco(3.2, 7.2, 0.4, x, f - 0.4, 7.6) for x in [0 - 26, 0, 26]] + [arco(2.6, 3.6, 0.4, x, f - 0.4, 1.9) for x in [0 - 26, 26]] | vidro()
+lat = vaosX(xs(7, 5), 1.9, 5.4, 7.4, 64) | vidro()
+lat2 = vaosX(xs(7, 5), 1.9, 3, 2, 64) | vidro()
+degraus = add([cx(9 - i, 4 - i * 0.8, 0.4 * (i + 1), 0, f - 1.6 + i * 0.4, 0) for i in range(3)]) | pedra()
+grande = add([cil(5.4, 2, 0, 4, 16, n=16)]) | branco()
+cup = cupula(5.6, 4.6, 0, 4, 18, n=16) | cobre()

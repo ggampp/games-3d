@@ -112,7 +112,8 @@ export function texturizaPredio(m: THREE.MeshLambertMaterial) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', 'flat varying float vCam; varying vec3 vTb;\n#define vTx vTb.xy\n#define BORDA vTb.z\nuniform sampler2DArray fachadas; uniform float pronto, noite;\n#include <common>')
       .replace('#include <color_fragment>', `#include <color_fragment>
  vec3 aceso = vec3(0.0); { vec2 a = dFdx(vTx), b = dFdy(vTx); int k = pronto > 0.5 ? int(vCam + 0.5) : 0;
- if (k > 0) {
+ if (k > 5) aceso = k == 7 ? diffuseColor.rgb * mix(0.25, 0.9, noite) : noite * vec3(0.6, 0.3, 0.07);
+ else if (k > 0) {
   vec3 t = textureGrad(fachadas, vec3(vTx.x, -vTx.y, float(k - 1)), vec2(a.x, -a.y), vec2(b.x, -b.y)).rgb;
   // A cor do prédio pinta só a parede: vidro, grade e veneziana ficam com a cor deles.
   float parede = k == 5 ? 0.0 : smoothstep(0.42, 0.72, min(t.r, t.b)); diffuseColor.rgb = t * mix(vec3(1.0), diffuseColor.rgb * 1.08, parede);

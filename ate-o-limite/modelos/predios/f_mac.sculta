@@ -1,0 +1,11 @@
+# MAC de Niterói: o disco sobre o pé fino, espelho d'água e a rampa vermelha que dá voltas. 50 x 50 m
+agua = cil(11, 0.5, 0, 0, 0, n=28) | vidro()
+bordo = torus(11, 0.35, segs=28, rings=6, at=(0, 0, 0.45)) | branco()
+prato = revolve([(0, 0), (4.6, 0), (4.3, 2.4), (5.4, 4.6), (10, 6.6), (17.6, 9.8), (21.6, 12.6), (24, 15.2), (24.6, 16.4), (24, 16.9), (19, 17.6), (0, 18)], segs=36) | branco()
+faixa = revolve([(18.8, 10.35), (21.9, 12.45), (22.6, 13.2), (22.5, 13.5), (18.4, 11)], segs=36) | vidro()
+def ang(k) = 0 - 150 + k * 17
+def pr(k, r) = (r * cos(ang(k) * pi / 180), r * sin(ang(k) * pi / 180) - 14)
+rampa = [loft([(0 - 0.35 + 0.62 * k, [pr(k, 12), pr(k, 15.4), pr(k + 1, 15.4), pr(k + 1, 12)]), (0.35 + 0.62 * k, [pr(k, 12), pr(k, 15.4), pr(k + 1, 15.4), pr(k + 1, 12)])]) for k in range(11)] | verm()
+guarda_ = [loft([(0.3 + 0.62 * k, [pr(k, r), pr(k, r + 0.25), pr(k + 1, r + 0.25), pr(k + 1, r)]), (1.35 + 0.62 * k, [pr(k, r), pr(k, r + 0.25), pr(k + 1, r + 0.25), pr(k + 1, r)])]) for k in range(11) for r in [11.9, 15.2]] | branco()
+apoio = [cil(0.4, 0.62 * k, 13.7 * cos(ang(k) * pi / 180), 13.7 * sin(ang(k) * pi / 180) - 14, 0, n=8) for k in [4, 7, 10]] | branco()
+praca = cil(27, 0.16, 0, 0 - 2, 0, n=32) | concreto()

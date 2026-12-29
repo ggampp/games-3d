@@ -1,4 +1,5 @@
 """Transforma os dados abertos de um lugar real (scripts/baixa_mapa.py) num mapa do jogo.
+Depois dele, rodar prepara_predios.py e acha_atalhos.mjs.
 Uso: python scripts/prepara_mapa.py   -> src/city/niteroi.json e artifacts/mapa.png
 O que faz: escolhe as vias principais, une as duas pistas das avenidas, corta o que não leva a lugar nenhum, fecha as pontas com
 retornos, resolve a altura dos viadutos e assenta o terreno embaixo das ruas."""
@@ -510,24 +511,7 @@ for _ in range(40):
     if not r_.any(): break
     for dj, di in ((0, 0), (0, 1), (1, 0), (1, 1)): q = np.zeros_like(T); np.maximum.at(q, (j_[r_] + dj, i_[r_] + di), f[r_]); T = T - q * .7
 
-# ---------------------------------------------------------------- 8. prédios de verdade, como caixas
-def caixa_minima(p):
-    p = np.array(p); m = None
-    for a, b in zip(p, p[1:]):
-        l = math.dist(a, b)
-        if l < 1: continue
-        u = (b - a) / l; w = np.array([-u[1], u[0]]); s, t = p @ u, p @ w; ar_ = np.ptp(s) * np.ptp(t)
-        if m is None or ar_ < m[0]: c = u * (s.max() + s.min()) / 2 + w * (t.max() + t.min()) / 2; m = (ar_, c[0], c[1], np.ptp(t), np.ptp(s), math.atan2(u[0], u[1]))
-    return m
-predios = []
-for w in le('predios'):
-    p = [xz(q) for q in w['geometry']]
-    if len(p) < 4: continue
-    m = caixa_minima(p)
-    if not m or m[0] < 90 or min(m[3], m[4]) < 7 or not (TX0 + 40 < m[1] < TX0 + TNX * CEL - 40 and TZ0 + 40 < m[2] < TZ0 + TNZ * CEL - 40): continue
-    a = np.array(p); area = abs(np.dot(a[:-1, 0], a[1:, 1]) - np.dot(a[1:, 0], a[:-1, 1])) / 2; t = w['tags']; an = t.get('building:levels', ''); h = float(an) * 3.2 if an.replace('.', '').isdigit() else 0
-    if area / m[0] < .45: continue
-    predios.append([round(m[1], 1), round(m[2], 1), round(m[3], 1), round(m[4], 1), round(m[5], 3), round(h, 1)])
+# ---------------------------------------------------------------- 8. áreas verdes (os prédios ficam em prepara_predios.py)
 verde = Image.new('1', (TNX, TNZ)); dv = ImageDraw.Draw(verde)
 for w in le('verde'):
     p = [((a - TX0) / CEL, (b - TZ0) / CEL) for a, b in (xz(q) for q in w['geometry'] if q)]
@@ -542,7 +526,7 @@ saida = dict(nome='Niterói real', credito='Ruas e prédios: © colaboradores do
     grade=[TX0, TZ0, TNX, TNZ], lugares={k: nid[v] for k, v in APELIDO.items()},
     nos=[[round(X[i], 1), round(Z[i], 1), round(y[i], 2)] for i in range(NP)],
     trechos=[dict(a=nid[t[0]], b=nid[t[1]], tipo=t[3]['tipo'], nome=t[3]['nome'], faixas=t[3]['faixas'], meia=round(t[3]['meia'], 1), mao=int(t[3]['mao']), alto=int(t[3]['nivel'] > 0), pts=[[round(X[i], 1), round(Z[i], 1), round(y[i], 2)] for i in idx]) for t, idx in zip(tr, cam)],
-    alturas=b64(np.round(T * 20).astype('<i2')), verde=b64(np.packbits(np.asarray(verde, dtype=bool), axis=1, bitorder='little')), predios=predios,
+    alturas=b64(np.round(T * 20).astype('<i2')), verde=b64(np.packbits(np.asarray(verde, dtype=bool), axis=1, bitorder='little')),
     longe=dict(cel=LCEL, nx=lx, nz=lz, h=b64(np.round(LONGE).astype('<u2'))))
 if __name__ == '__main__':
     pathlib.Path('src/city/niteroi.json').write_text(json.dumps(saida, ensure_ascii=False, separators=(',', ':')), encoding='utf8', newline='\n')
@@ -550,7 +534,7 @@ if __name__ == '__main__':
     for t in tr: km[t[3]['tipo'] + (' (alto)' if t[3]['nivel'] else '')] += compr(t[2]) / 1000
     print('cruzamentos', NP, 'trechos', len(tr), 'km', round(sum(km.values()), 1), {k: round(v, 1) for k, v in km.items()}); print('trechos com menos de 40 m:', sum(compr(t[2]) < 40 for t in tr), ' mais curto', round(min(compr(t[2]) for t in tr)))
     print('lugares longe do pedido:', {k: round(math.dist(pos[v], LUGARES[k])) for k, v in APELIDO.items() if k in LUGARES and math.dist(pos[v], LUGARES[k]) > 120})
-    print('rampa máxima %.1f%%, acima de 9%%: %d; cruzamentos em desnível: %d, folga mínima %.1f m, abaixo de 5 m: %d' % (inc.max() * 100, (inc > .09).sum(), len(U), sep.min(), (sep < 5).sum())); print('altura das ruas', y.min().round(1), y.max().round(1), 'prédios', len(predios), 'arquivo MB', round(pathlib.Path('src/city/niteroi.json').stat().st_size / 1e6, 2))
+    print('rampa máxima %.1f%%, acima de 9%%: %d; cruzamentos em desnível: %d, folga mínima %.1f m, abaixo de 5 m: %d' % (inc.max() * 100, (inc > .09).sum(), len(U), sep.min(), (sep < 5).sum())); print('altura das ruas', y.min().round(1), y.max().round(1), 'arquivo MB', round(pathlib.Path('src/city/niteroi.json').stat().st_size / 1e6, 2))
     E_ = .2; W = Image.new('RGB', (int(TNX * CEL * E_), int(TNZ * CEL * E_))); q = lambda a, b: ((a - TX0) * E_, (b - TZ0) * E_)
     TT = np.clip((T + 4) / 60, 0, 1); f = Image.fromarray(np.uint8(np.dstack([np.where(T < 0, 60, 110 + 120 * TT), np.where(T < 0, 130, 130 + 80 * TT), np.where(T < 0, 170, 110 + 60 * TT)]))).resize((int((TNX + 1) * CEL * E_), int((TNZ + 1) * CEL * E_))); W.paste(f, tuple(int(v) for v in q(TX0, TZ0))); d = ImageDraw.Draw(W)
     for t, idx in sorted(zip(tr, cam), key=lambda k: k[0][3]['nivel']):

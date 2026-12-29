@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { hash } from '../core/util.ts';
-import { CEL, type Cidade, type Objeto, type Parede, type TipoObj } from '../city/cidade.ts';
+import { CEL, type Cidade, type Modelo, type Objeto, type Parede, type TipoObj } from '../city/cidade.ts';
 import { quebradas } from '../drive/veiculo.ts';
 import { Blocos, geoDe } from './blocos.ts';
 import { BL, chaveBloco, Fabrica, type Pecas } from './fabrica.ts';
 import { CARTAZ, CONTEINER, FOLHA, luzNoite, texturizaChao, texturizaPredio } from './texturas.ts';
 
 const C = (h: number) => new THREE.Color(h);
-interface Bloco { g: THREE.Group; perto: THREE.Object3D[]; x: number; z: number; objetos: number[]; railes: number[] }
+interface Bloco { g: THREE.Group; placas: THREE.Mesh[]; perto: THREE.Object3D[]; x: number; z: number; objetos: number[]; railes: number[] }
 
 /** Mostra a cidade. Na baía tudo é montado no começo; num mapa grande, só os quarteirões em volta da câmera existem. */
 export class CidadeMalha {
@@ -23,7 +23,7 @@ export class CidadeMalha {
   /** O que está quebrado agora, para o quarteirão que voltar a ser montado já aparecer assim. */
   private sumidos = new Set<number>();
   private G = {} as Record<TipoObj, THREE.BufferGeometry>; private gRaile!: THREE.BufferGeometry;
-  private objDe = new Map<string, Objeto[]>(); private raiDe = new Map<string, Parede[]>();
+  private placaDe = new Map<string, Modelo[]>(); private objDe = new Map<string, Objeto[]>(); private raiDe = new Map<string, Parede[]>();
   agua!: THREE.Mesh;
   private matAgua!: THREE.ShaderMaterial;
   private cid: Cidade;
@@ -37,6 +37,7 @@ export class CidadeMalha {
     this.cid = cid;
     const junta = <T>(m: Map<string, T[]>, k: string, v: T) => { const l = m.get(k); if (l) l.push(v); else m.set(k, [v]); };
     for (const o of cid.objetos) junta(this.objDe, chaveBloco(o.x, o.z), o);
+    for (const m of cid.modelos) if (m.placa && m.nome) junta(this.placaDe, chaveBloco(m.x, m.z), m);
     for (const p of cid.paredes) if (p.quebra) junta(this.raiDe, chaveBloco((p.ax + p.bx) / 2, (p.az + p.bz) / 2), p);
     this.formas(); this.mar();
     this.agua.matrixAutoUpdate = false; this.raiz.matrixAutoUpdate = false;
@@ -45,23 +46,26 @@ export class CidadeMalha {
       this.operario = new Worker(new URL('./fabrica.worker.ts', import.meta.url), { type: 'module' });
       this.operario.onmessage = (e: MessageEvent<{ k: string; p: Pecas }>) => this.chegou.push(e.data);
       // Sem o segundo processo, a página monta sozinha, um quarteirão por quadro.
-      this.operario.onerror = () => { this.operario = null; this.pedidos.clear(); this.fab ??= new Fabrica(cid); };
+      this.operario.onerror = () => { this.operario = null; this.pedidos.clear(); void this.sozinha(); };
       this.operario.postMessage({ mapa: cid.mapa });
-    } catch { this.fab = new Fabrica(cid); }
+    } catch { void this.sozinha(); }
   }
+  private async sozinha() { const m = await import('./edificios.json'); this.fab ??= new Fabrica(this.cid, m.default); }
 
   private monta(k: string, p: Pecas) {
     if (this.blocos.has(k)) return;
-    const [i, j] = k.split(',').map(Number), b: Bloco = { g: new THREE.Group(), perto: [], x: (i + 0.5) * BL, z: (j + 0.5) * BL, objetos: [], railes: [] };
+    const [i, j] = k.split(',').map(Number), b: Bloco = { g: new THREE.Group(), placas: [], perto: [], x: (i + 0.5) * BL, z: (j + 0.5) * BL, objetos: [], railes: [] };
     if (p.solo) { const m = new THREE.Mesh(geoDe(p.solo), this.mat); m.receiveShadow = true; b.g.add(m); }
     if (p.pred) { const m = new THREE.Mesh(geoDe(p.pred), this.matPredio); m.castShadow = m.receiveShadow = true; b.g.add(m); }
     if (p.luz) b.g.add(new THREE.Mesh(geoDe(p.luz), this.matLuz));
     this.objetos(b, this.objDe.get(k) ?? []); this.railes(b, this.raiDe.get(k) ?? []);
+    this.letreiros(b, this.placaDe.get(k) ?? []);
     b.g.traverse((o) => { o.matrixAutoUpdate = false; });
     this.blocos.set(k, b); this.raiz.add(b.g);
   }
   private desmonta(k: string) {
     const b = this.blocos.get(k); if (!b) return;
+    for (const p of b.placas) { const m = p.material as THREE.MeshBasicMaterial; m.map?.dispose(); m.dispose(); }
     for (const o of b.g.children) { if (o instanceof THREE.InstancedMesh) o.dispose(); else (o as THREE.Mesh).geometry.dispose(); }
     for (const id of b.objetos) this.inst.delete(id); for (const id of b.railes) this.muretas.delete(id);
     b.g.removeFromParent(); this.blocos.delete(k);
@@ -79,6 +83,17 @@ export class CidadeMalha {
     falta.sort((a, b) => a.d - b.d);
     if (this.operario) for (const q of falta.slice(0, 4 - this.pedidos.size)) { this.pedidos.add(q.t.k); this.operario.postMessage({ k: q.t.k }); }
     else if (this.fab) this.monta(falta[0].t.k, this.fab.pecas(falta[0].t.k));
+  }
+
+  /** Nome na fachada dos prédios especiais. Só aparece de perto. */
+  private letreiros(b: Bloco, l: Modelo[]) {
+    for (const m of l) {
+      const [alt, larg, frente] = m.placa!, c = document.createElement('canvas'); c.width = 512; c.height = 64; const g = c.getContext('2d')!; let t = 46;
+      g.fillStyle = '#17324a'; g.fillRect(0, 0, 512, 64); g.strokeStyle = '#f4efe1'; g.lineWidth = 4; g.strokeRect(5, 5, 502, 54); g.fillStyle = '#fdf8e8'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      do g.font = `800 ${t}px "Barlow Condensed"`; while (g.measureText(m.nome).width > 474 && (t -= 2) > 16); g.fillText(m.nome, 256, 34);
+      const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; const w = larg * m.sx, p = new THREE.Mesh(new THREE.PlaneGeometry(w, Math.min(w / 8, 1.5)), new THREE.MeshBasicMaterial({ map: tx, toneMapped: false })), f = frente * m.sz + 0.08;
+      p.position.set(m.x + Math.sin(m.yaw) * f, m.y + alt * m.sy, m.z + Math.cos(m.yaw) * f); p.rotation.y = m.yaw; p.updateMatrix(); p.visible = false; b.placas.push(p); b.g.add(p);
+    }
   }
 
   // ------------------------------------------------------------ o que quebra
@@ -191,6 +206,7 @@ export class CidadeMalha {
       b.g.visible = d < this.alcance + BL * 0.7;
       const p = d < 430 + BL * 0.5;
       for (const o of b.perto) o.visible = p;
+      for (const o of b.placas) o.visible = p && Math.hypot(o.position.x - cam.x, o.position.z - cam.z) < 190;
     }
   }
 }

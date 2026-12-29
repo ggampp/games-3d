@@ -12,11 +12,13 @@ npm run dev        # http://127.0.0.1:5190
 | `npm test` | Regras, física, replay e o robô jogando todas as missões |
 | `npm run build` | Confere os tipos e gera `dist/` |
 | `npm run carros` | Refaz os carros a partir de `modelos/*.sculta` (só os que mudaram) |
+| `npm run predios` | Refaz os prédios especiais e os pontos famosos a partir de `modelos/predios/*.sculta` (só os que mudaram) |
 | `npm run texturas` | Refaz `public/texturas/` a partir de `originais/texturas/` (fora do Git) |
 | `npm run sons` | Refaz `public/audio/` a partir de `originais/sons/` (fora do Git) |
 | `node scripts/olha.mjs scripts/prova-navegador.mjs` | Com o `npm run dev` ligado, passa por cada recurso no Chrome, sem som e sem janela |
 | `node scripts/olha.mjs scripts/fotos_frota.mjs` | Folha com fotos dos carros; `BATE=1` mostra a frota amassada. `fotos_cidade.mjs` faz o mesmo com as ruas e `fotos_efeitos.mjs` com fumaça, batida e explosão |
 | `node scripts/olha.mjs scripts/fotos_cenas.mjs` | Folha com abertura, largada, derrubadas, batidas, chegada, placas, rampas e atalhos |
+| `node scripts/olha.mjs scripts/fotos_predios.mjs` | Folha com os pontos famosos no lugar; `SO=igreja,escola` mostra os especiais |
 | `node scripts/olha.mjs scripts/mede_missoes.mjs` | Tempo de cada quadro com o robô correndo |
 
 ## Controles
@@ -33,6 +35,7 @@ Para começar uma missão, pare no facho de luz do cruzamento e segure W + S.
 
 - `python scripts/baixa_mapa.py` baixa os dados abertos para `originais/mapas/` (fora do Git). Só é preciso uma vez.
 - `python scripts/prepara_mapa.py` gera `src/city/niteroi.json` e uma planta em `artifacts/mapa.png`. Leva cerca de um minuto e precisa de numpy, scipy, numba e Pillow.
+- `PYTHONUTF8=1 python scripts/prepara_predios.py` corta os prédios reais pelas ruas do jogo e grava `src/city/predios.json`. Leva 10 segundos e precisa de shapely. Rodar depois de `prepara_mapa.py`.
 - `node --no-warnings scripts/acha_atalhos.mjs` procura os atalhos e grava `src/city/atalhos.json`. Rodar depois de refazer o mapa.
 - `node scripts/olha.mjs scripts/prova-guia.mjs` clica no mapa e dirige seguindo as setas até chegar. `fotos_lugares.mjs` e `fotos_marcos.mjs` fotografam os bairros e os marcos. `VSYNC=1 ... scripts/mede_travessia.mjs` cruza a cidade e conta os engasgos.
 

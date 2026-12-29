@@ -675,6 +675,17 @@ Feito em 2026-12-29 a partir de um vídeo que o usuário mandou (https://www.you
 - **Boas-Vindas:** o percurso ia até as Barcas e exigia meia-volta contra os prédios. Sem esse ponto, o robô passou de 2 para 21 vitórias em 24. Outras seis missões ainda têm meia-volta: 103, 111, 123, 127, 134 e 140.
 - **Custo:** 0,1 a 0,3 ms por quadro, medido alternando as duas versões na mesma cena.
 
+## 15g. Prédios de verdade
+
+Feito em 2026-12-29, depois de o usuário sugerir a Urban Export. Ela usa a mesma base que já tínhamos, então os dados vieram direto do OpenStreetMap.
+
+- **Contorno e altura:** `scripts/prepara_predios.py` gera `src/city/predios.json`, com 37,7 mil prédios: 15,9 mil com contorno próprio e 16,4 mil com altura real, quase todos no Rio. Em Niterói a altura ainda é estimada pelo bairro. Prédio que ficou no caminho das ruas largas é cortado rente à calçada, em vez de sumir.
+- **Prédio inventado:** só em bairro sem dados ou no lugar de um que a rua comeu. As praças reais ficaram vazias, como são.
+- **Especiais:** 13 modelos no Sculta (`modelos/predios`, `npm run predios`), em cerca de 1.300 lugares reais: igreja, capela, escola, hospital, posto, terminal, estação, delegacia, hotel, teatro, museu, palacete e shopping. `MOLDES`, em `edificios.ts`, diz quais são o prédio inteiro e quais são só a frente, colada no contorno real.
+- **Nomes na fachada:** só de igrejas católicas, ensino público e cultura. Comércio e clínicas ficam sem marca.
+- **Pontos famosos:** 22 modelos próprios (`FAMOSOS`), a menos de 60 m do lugar real. Ao passar por um deles, o jogo diz o nome. A Candelária, a Central e o MAC antigos foram trocados.
+- **Custo:** de -0,8 a +1,0 ms por quadro contra a versão anterior, em quatro lugares, alternando as duas na mesma cena. Prédio longe da rua não tem loja nem marquise.
+
 ## 16. Medições
 
 Em 28/12/2026, Chrome sem janela, 1920 × 1080, Intel UHD 770, com o robô dirigindo. O tempo é do quadro inteiro, simulação mais desenho, esperando a placa terminar (`scripts/mede_missoes.mjs`):

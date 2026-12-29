@@ -1,3 +1,4 @@
+import { FAMOSOS, MOLDES, type Especial } from './edificios.ts';
 import { clamp, Grid, lerp, Rng } from '../core/util.ts';
 import { TIPOS, type Planta, type No, type Regiao, type Tipo } from './ruas.ts';
 
@@ -9,7 +10,11 @@ export interface Via {
   mao?: boolean; alto?: boolean;
 }
 export interface Parede { ax: number; az: number; bx: number; bz: number; nx: number; nz: number; y0: number; y1: number; quebra: boolean; id: number }
-export interface Predio { x: number; z: number; w: number; d: number; h: number; yaw: number; y: number; estilo: number; cor: number; casa?: boolean }
+export interface Predio { x: number; z: number; w: number; d: number; h: number; yaw: number; y: number; estilo: number; cor: number; casa?: boolean;
+  /** Contorno, quando não é um retângulo: x e z a partir do centro, com o lado de fora à direita de quem anda. */ forma?: number[];
+  tipo?: Especial }
+/** Modelo pronto posto no mapa, com a frente virada para `yaw`. `base`: até onde desce o alicerce. */
+export interface Modelo { m: string; nome: string; x: number; y: number; z: number; yaw: number; sx: number; sy: number; sz: number; base: number; w: number; d: number; famoso?: boolean; placa?: [number, number, number] }
 export type TipoObj = 'poste' | 'arvore' | 'palmeira' | 'quiosque' | 'cone' | 'placa' | 'portao' | 'lixeira' | 'conteiner' | 'cabine' | 'barril' | 'seta' | 'salto';
 export interface Objeto { id: number; tipo: TipoObj; x: number; y: number; z: number; yaw: number; r: number; alt: number; n: number }
 export interface Rampa { x: number; z: number; yaw: number; comp: number; larg: number; y0: number; y1: number; tipo: 'salto' | 'plataforma' | 'acesso'; salto: number }
@@ -49,12 +54,13 @@ export class Cidade {
   paredes: Parede[] = [];
   gradePar = new Grid<Parede>(24);
   predios: Predio[] = [];
+  modelos: Modelo[] = [];
   objetos: Objeto[] = [];
   gradeObj = new Grid<Objeto>(24);
   rampas: Rampa[] = [];
   gradeRampa = new Grid<Rampa>(40);
   servicos: Servico[] = [];
-  marcos: { tipo: 'igreja' | 'disco' | 'guindaste' | 'navio' | 'arcos' | 'barca' | 'relogio' | 'amanha' | 'roda' | 'catedral' | 'apoteose' | 'pracinhas' | 'mam' | 'outeiro' | 'palace' | 'forte' | 'posto' | 'bondinho'; x: number; y: number; z: number; yaw: number;
+  marcos: { tipo: 'guindaste' | 'navio' | 'arcos' | 'barca' | 'amanha' | 'roda' | 'catedral' | 'apoteose' | 'pracinhas' | 'mam' | 'outeiro' | 'palace' | 'forte' | 'posto' | 'bondinho'; x: number; y: number; z: number; yaw: number;
     /** Outra ponta do cabo do bondinho. */ ate?: [number, number, number] }[] = [];
   placas = 0;
   portoes = 0;
@@ -93,11 +99,13 @@ export class Cidade {
   private montaRelevo(r: Planta) {
     const h = new Int16Array(bytes(r.alturas).buffer);
     for (let i = 0; i < h.length; i++) this.alturas[i] = h[i] / 20;
-    this.verde = bytes(r.verde);
+    this.verde = bytes(r.verde); this.inventa = r.inventa ? bytes(r.inventa) : null;
     this.abreBocas();
   }
   /** O quadrado do terreno é mata, parque ou gramado? */
   ehVerde(i: number, j: number) { return (this.verde[j * Math.ceil(this.tnx / 8) + (i >> 3)] >> (i & 7) & 1) === 1; }
+  private inventa: Uint8Array | null = null;
+  private podeInventar(x: number, z: number) { const i = Math.floor((x - this.tx0) / CEL), j = Math.floor((z - this.tz0) / CEL); return !this.inventa || ((this.inventa[j * Math.ceil(this.tnx / 8) + (i >> 3)] >> (i & 7)) & 1) === 1; }
   /** Miolo de trevo: perto de rodovia ou alça e longe de rua comum. É gramado, não calçamento. */
   ehTrevo(x: number, z: number) {
     let r = Infinity, c = Infinity;
@@ -125,9 +133,7 @@ export class Cidade {
         this.marcos.push({ tipo, x, y, z, yaw }); this.reserva(x, z, folga + 8); if (w) this.caixa(x, z, yaw, w, d, y - 2, y + alt); return;
       }
     };
-    marco('disco', -1292, 2609, 0, 17, 7, 7, 9);                 // museu no mirante da Boa Viagem
-    marco('igreja', -6611, 1841, 1.9, 19, 22, 30, 30);           // Candelária
-    marco('relogio', -8026, 2173, 0.35, 15, 15, 15, 60);         // Central do Brasil
+    for (const f of FAMOSOS) this.famoso(f);
     marco('amanha', -6785, 1122, 0.35, 20, 24, 96, 14);          // museu no píer Mauá
     marco('roda', -8950, 1010, 1.15, 16, 12, 9, 8);              // roda-gigante do Porto
     marco('catedral', -6918, 2936, 0, 30, 42, 42, 50);
@@ -169,6 +175,50 @@ export class Cidade {
       });
     }
   }
+  /** Qual das direções (radianos) dá para a rua mais perto. */
+  private paraRua(x: number, z: number, l: number[]) {
+    const q = l.length > 1 ? this.viaPerto(x, z, this.terreno(x, z), 160) : null; if (!q) return l[0];
+    const p = this.ponto(q.via, q.s), k = (a: number) => Math.sin(a) * (p.x - x) + Math.cos(a) * (p.z - z); return l.reduce((a, b) => (k(b) > k(a) + 1e-6 ? b : a));
+  }
+  /** Na frente dos pontos famosos nada se inventa: x, z, direção, meia largura e alcance. */
+  private clareiras: number[][] = [];
+  /** Ponto famoso no lugar de verdade. As pistas do jogo são largas: se não couber, ele chega um pouco para o lado ou encolhe. */
+  private famoso(f: (typeof FAMOSOS)[number]) {
+    const g = [f.frente].flat().map((a) => (a * Math.PI) / 180), yaw = this.paraRua(f.x, f.z, g), s = Math.sin(yaw), c = Math.cos(yaw);
+    const cantos = (x: number, z: number, k: number) => { const r: [number, number][] = [], w = f.w * k, d = f.d * k, n = Math.ceil(w / 9), m = Math.ceil(d / 9); for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) if (!i || !j || i === n || j === m || (i + j) % 3 === 0) { const l = (i / n - 0.5) * w, q = (j / m - 0.5) * d; r.push([x + l * c + q * s, z - l * s + q * c]); } return r; };
+    for (const k of [1, 0.88, 0.76, 0.65]) for (let r = 0; r <= 48; r += 6) for (let a = 0; a < 6.2; a += r ? 0.52 : 9) {
+      const x = f.x + Math.sin(a) * r, z = f.z + Math.cos(a) * r, P = cantos(x, z, k), H = P.map((p) => this.terreno(p[0], p[1])), lo = Math.min(...H), hi = Math.max(...H);
+      if (f.mar ? r + hi > 0 && r > 0 : lo < 0.6 || P.some((p) => this.reservado(p[0], p[1]) || !this.livre(p[0], p[1], 5))) continue;
+      const y = f.mar ? 0 : hi + 0.05 - Math.min(1.3, (hi - lo) * 0.45); this.modelos.push({ m: f.m, nome: f.nome, x, y, z, yaw, sx: k, sy: k, sz: k, base: f.mar ? 0 : lo - 1, w: f.w * k, d: f.d * k, famoso: true });
+      this.caixa(x, z, yaw, f.w * k, f.d * k, Math.min(y, lo) - 2, y + f.h * k);
+      // Reserva o terreno com uma fila de círculos ao longo do lado maior.
+      const [L, M, ux, uz] = f.w > f.d ? [f.w * k, f.d * k, c, -s] : [f.d * k, f.w * k, s, c]; for (let q = -(L - M) / 2; q <= (L - M) / 2 + 0.1; q += Math.max(6, M / 2)) this.reserva(x + ux * q, z + uz * q, M * 0.62 + 2);
+      this.clareiras.push([x, z, s, c, f.w * k * 0.5 + 8, f.d * k * 0.5 + 62]);
+      return;
+    }
+  }
+  /** Igreja, escola, posto...: o modelo inteiro no lugar do prédio, ou só a frente colada na parede que dá para a rua. Devolve se o prédio comum some. */
+  private especial(b: Predio, tipo: Especial, nome: string, lo: number, hi: number) {
+    const T = MOLDES[tipo], fr = this.paraRua(b.x, b.z, [0, 1, 2, 3].map((i) => b.yaw + (i * Math.PI) / 2)), giro = Math.abs(Math.sin(fr - b.yaw)) > 0.7, W = giro ? b.d : b.w, D = giro ? b.w : b.d;
+    if (T.inteiro) {
+      const e = tipo === 'posto' ? 1 : 1.5; let sx = clamp(W / T.w, 0.55, e), sz = clamp(D / T.d, 0.55, e), sy = clamp(Math.sqrt(sx * sz), 0.7, 1.35); const anda = Math.max(0, (D - T.d * sz) / 2), sn = Math.sin(fr), co = Math.cos(fr), x0 = b.x + sn * anda, z0 = b.z + co * anda;
+      // Não cabe rente à rua? Recua, depois encolhe; em último caso fica o prédio comum.
+      let k = 1, r = 0; const cabe = () => { const l = (T.w * sx * k) / 2, f = (T.d * sz * k) / 2; for (const [a, e] of [[-1, 1], [-0.5, 1], [0, 1], [0.5, 1], [1, 1], [1, 0], [-1, 0], [1, -1], [0, -1], [-1, -1]]) { const px = x0 - sn * r + a * l * co + e * f * sn, pz = z0 - co * r - a * l * sn + e * f * co; if (!this.livre(px, pz, 4.6) || this.reservado(px, pz)) return false; } return true; };
+      while (!cabe()) { if (r < 6) r += 1.5; else if (k > 0.7) { k -= 0.1; r = 0; } else return false; }
+      sx *= k; sz *= k; sy *= Math.sqrt(k); const w = T.w * sx, d = T.d * sz, x = x0 - sn * r, z = z0 - co * r, y = hi + 0.05 - Math.min(0.9, (hi - lo) * 0.4);
+      this.modelos.push({ m: tipo, nome, x, y, z, yaw: fr, sx, sy, sz, base: lo - 0.6, w, d, placa: nome ? T.placa : undefined });
+      if (tipo === 'posto') { const s = Math.sin(fr), c = Math.cos(fr); this.caixa(x - s * 5.4 * sz, z - c * 5.4 * sz, fr, 14 * sx, 4.6 * sz, y - 2, y + 4 * sy); for (const l of [-4.6, 4.6]) this.caixa(x + c * l * sx + s * 2.6 * sz, z - s * l * sx + c * 2.6 * sz, fr, 1.2, 5.4 * sz, y - 2, y + 2.2); } else this.caixa(x, z, fr, w, d, lo - 2, y + T.h * sy);
+      return true;
+    }
+    // A parede mais comprida que olha para a rua.
+    const F = b.forma ?? [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([l, f]) => { const s = Math.sin(b.yaw), c = Math.cos(b.yaw), p = (l * b.w) / 2, q = (f * b.d) / 2; return [p * c + q * s, -p * s + q * c]; }), n = F.length / 2, q = this.viaPerto(b.x, b.z, lo, 160); if (!q) return false;
+    const rua = this.ponto(q.via, q.s); let m: { x: number; z: number; nx: number; nz: number; l: number } | null = null, nota = 0;
+    for (let i = 0; i < n; i++) { const ax = F[i * 2], az = F[i * 2 + 1], bx = F[((i + 1) % n) * 2], bz = F[((i + 1) % n) * 2 + 1], l = Math.hypot(bx - ax, bz - az); if (l < 9) continue; const nx = (bz - az) / l, nz = -(bx - ax) / l, x = b.x + (ax + bx) / 2, z = b.z + (az + bz) / 2, dx = rua.x - x, dz = rua.z - z, k = Math.hypot(dx, dz) || 1, v = ((nx * dx + nz * dz) / k) * Math.min(l, T.w * 1.2) - k * 0.25; if (v > nota || !m) { nota = v; m = { x, z, nx, nz, l }; } }
+    if (!m) return false;
+    const s = clamp((m.l * 0.86) / T.w, 0.5, 1.2), yaw = Math.atan2(m.nx, m.nz), fora = 0.7 - (T.d / 2) * s, y = Math.max(this.terreno(m.x + m.nx * 2, m.z + m.nz * 2), lo) + 0.05;
+    this.modelos.push({ m: tipo, nome, x: m.x + m.nx * fora, y, z: m.z + m.nz * fora, yaw, sx: s, sy: s, sz: s, base: lo - 0.5, w: T.w * s, d: T.d * s, placa: nome ? T.placa : undefined });
+    b.h = Math.max(b.h, y - b.y + T.h * s - 0.4); b.tipo = tipo; b.casa = undefined; return false;
+  }
   /** Pés dos Arcos da Lapa, um a cada 9 m, menos onde há pista. */
   pesDosArcos(x: number, y: number, z: number, yaw: number) {
     const r: [number, number][] = [];
@@ -198,30 +248,23 @@ export class Cidade {
   }
   private beira: number[][] | null = null;
   private ocup = new Grid<Predio>(40);
-  /** Os prédios do OpenStreetMap, como caixas. As ruas do jogo são mais largas que as de verdade: o que ficou no caminho encolhe ou sai. */
+  /** Os prédios do OpenStreetMap, já cortados rente às ruas do jogo por scripts/prepara_predios.py. */
   private montaPrediosReais(r: Planta) {
     const R = new Rng(99);
-    for (const [x, z, w0, d0, yaw, h0] of r.predios) {
-      const g = R.next(), cor = R.int(1000), sn = Math.sin(yaw), c = Math.cos(yaw), tipo = this.bairro(x, z), centro = tipo === 'torre';
+    for (const q of r.predios) {
+      const [x, z, w, d, yaw, h0] = q as number[], cont = q[6] as number[], g = R.next(), cor = R.int(1000), sn = Math.sin(yaw), c = Math.cos(yaw), tipo = this.bairro(x, z), centro = tipo === 'torre', area = w * d;
       // Na areia de Copacabana só há quiosque e posto: nada de prédio alto tapando o mar.
-      const areia = this.areia(x, z); if (areia && w0 * d0 > 230) continue;
-      for (const k of [1, 0.82, 0.64]) {
-        const w = w0 * k, d = d0 * k; if (Math.min(w, d) < 6.5) break;
-        let ok = true, lo = Infinity, hi = -Infinity;
-        for (const [l, f] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5], [0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]]) {
-          const px = x + l * w * c + f * d * sn, pz = z - l * w * sn + f * d * c, t = this.terreno(px, pz); lo = Math.min(lo, t); hi = Math.max(hi, t);
-          if (this.reservado(px, pz) || !this.livre(px, pz, 5.2)) { ok = false; break; }
-        }
-        if (!ok) continue;
-        if (lo < 1.5 || hi - lo > 9) break;
-        const area = w * d, casa = areia || (!h0 && (area < 230 || (tipo === 'casa' && area < 700))), raio = Math.hypot(w, d) / 2;
-        this.ocup.near(x, z, raio, (o) => { if (ok && toca(x, z, yaw, w * 0.94, d * 0.94, o.x, o.z, o.yaw, o.w * 0.94, o.d * 0.94)) ok = false; });
-        if (!ok) break;
-        const h = areia ? 3.4 : h0 || (casa ? 3.4 + 3.2 * Math.floor(g * 2.2) : area > 1500 ? 9.6 + 3.2 * Math.floor(g * 3) : this.zonaSul(x, z) && centro ? 25.6 + 3.2 * Math.floor(g * 4.6) : centro ? 12.8 + 3.2 * Math.floor(g ** 1.6 * 14) : tipo === 'medio' ? 9.6 + 3.2 * Math.floor(g * 5) : 7.6);
-        const b: Predio = { x, z, w, d, h: Math.max(casa ? 3.4 : 7.6, h) + (hi - lo), yaw, y: lo - 0.5, estilo: casa ? 2 : area > 1500 ? 1 : R.int(4), cor, casa };
-        this.predios.push(b); this.ocup.add(x - raio, z - raio, x + raio, z + raio, b); this.caixa(x, z, yaw, w, d, b.y - 2, b.y + b.h, false);
-        break;
-      }
+      const areia = this.areia(x, z); if (areia && area > 230) continue;
+      const forma = cont?.length ? cont.map((v) => v / 10) : undefined, P: number[][] = [[x, z]];
+      if (forma) for (let i = 0; i < forma.length; i += 2) P.push([x + forma[i], z + forma[i + 1]]); else for (const [l, f] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) P.push([x + l * w * c + f * d * sn, z - l * w * sn + f * d * c]);
+      let lo = Infinity, hi = -Infinity, ok = true; for (const [a, b] of P) { if (this.reservado(a, b) || this.noAtalho(a, b, 6)) { ok = false; break; } const t = this.terreno(a, b); lo = Math.min(lo, t); hi = Math.max(hi, t); }
+      if (!ok || lo < 1.2 || hi - lo > 14) continue;
+      const casa = areia || (h0 ? h0 < 8.6 && area < 380 : area < 230 || (tipo === 'casa' && area < 700)), raio = Math.hypot(w, d) / 2;
+      const h = areia ? 3.4 : h0 ? Math.max(3.4, h0) : casa ? 3.4 + 3.2 * Math.floor(g * 2.2) : area > 1500 ? 9.6 + 3.2 * Math.floor(g * 3) : this.zonaSul(x, z) && centro ? 25.6 + 3.2 * Math.floor(g * 4.6) : centro ? 12.8 + 3.2 * Math.floor(g ** 1.6 * 14) : tipo === 'medio' ? 9.6 + 3.2 * Math.floor(g * 5) : 7.6;
+      const b: Predio = { x, z, w, d, h: h + (hi - lo) + 0.5, yaw, y: lo - 0.5, estilo: casa ? 2 : area > 1500 ? 1 : R.int(4), cor, casa, forma }, esp = q[7] as Especial | undefined;
+      if (esp && this.especial(b, esp, (q[8] as string) ?? '', lo, hi)) { this.ocup.add(x - raio, z - raio, x + raio, z + raio, b); continue; }
+      this.predios.push(b); this.ocup.add(x - raio, z - raio, x + raio, z + raio, b);
+      if (forma) for (let i = 1, n = P.length - 1; i <= n; i++) { const a = P[i], e = P[(i % n) + 1]; this.parede(a[0], a[1], e[0], e[1], b.y - 2, b.y + b.h, false); } else this.caixa(x, z, yaw, w, d, b.y - 2, b.y + b.h, false);
     }
   }
 
@@ -476,6 +519,8 @@ export class Cidade {
           // Bairro de casas é mais solto: tem jardim, terreno vazio e mata entre uma e outra.
           s += w + (casa ? (R.next() < 0.3 ? R.range(18, 60) : R.range(3, 9)) : R.next() < 0.22 ? R.range(5, 9) : R.range(0.6, 2));
           const yaw = Math.atan2(p.dx, p.dz), sn = Math.sin(yaw), c = Math.cos(yaw);
+          // Onde os dados são completos, só se inventa no lugar de um prédio que a rua larga comeu.
+          if (!this.podeInventar(p.x, p.z) || this.clareiras.some(([x, z, a, b, l, q]) => { const f = (p.x - x) * a + (p.z - z) * b; return f > 0 && f < q && Math.abs((p.x - x) * b - (p.z - z) * a) < l + 9; })) continue;
           // Do lado do mar não se constrói: a orla fica aberta para a praia.
           const vista = this.ponto(v, s - w / 2, lado * (v.meia + 46)), beira = this.ponto(v, s - w / 2, lado * (v.meia + 40));
           if (this.terreno(vista.x, vista.z) < 1.5 || this.terreno(beira.x, beira.z) < 1.5) continue;
@@ -486,7 +531,7 @@ export class Cidade {
           for (const [l, f] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5], [0, 0], [0.5, 0], [-0.5, 0]]) {
             const x = p.x + l * d * c + f * w * sn, z = p.z - l * d * sn + f * w * c, h = this.terreno(x, z);
             lo = Math.min(lo, h); hi = Math.max(hi, h);
-            if (this.reservado(x, z) || !this.livre(x, z, 3.2, l * lado < 0 ? v.i : -1)) { ok = false; break; }
+            if (this.reservado(x, z) || this.noAtalho(x, z, 7) || !this.livre(x, z, 3.2, l * lado < 0 ? v.i : -1)) { ok = false; break; }
           }
           if (!ok || lo < 2 || hi - lo > 6) continue;
           const raio = Math.hypot(w, d) / 2;

@@ -1,9 +1,10 @@
 import { Cidade } from '../src/city/cidade.ts';
 import atalhos from '../src/city/atalhos.json';
 import dados from '../src/city/niteroi.json';
+import predios from '../src/city/predios.json';
 import type { Planta, Tipo } from '../src/city/ruas.ts';
 
-export const niteroi = () => new Cidade({ ...(dados as unknown as Planta), atalhos });
+export const niteroi = () => new Cidade({ ...(dados as unknown as Planta), ...(predios as unknown as Pick<Planta, 'predios'>), atalhos });
 
 /**
  * Pista de prova: uma avenida reta e plana de 3 km, uma ponte de 3 km sobre o mar com uma crista no meio

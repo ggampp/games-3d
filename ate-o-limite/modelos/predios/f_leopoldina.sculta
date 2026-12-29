@@ -1,0 +1,18 @@
+# Estação da Leopoldina: frente larga de tijolo e pedra, dois torreões e a gare atrás. 90 x 50 m
+f = 0 - 25
+corpo = cx(90, 16, 19, 0, f + 8, 0) | mat("tijolo", color=(0.66, 0.36, 0.26), roughness=0.85)
+base = cx(90.6, 16.6, 6, 0, f + 8, 0) | creme()
+torreoes = [cx(15, 18, 25, k * 37.6, f + 8, 0) for k in [0 - 1, 1]] | mat("tijolo", color=(0.66, 0.36, 0.26), roughness=0.85)
+centro = cx(24, 18, 22, 0, f + 8, 0) | creme()
+frisos = [cx(91, 17, 0.6, 0, f + 8, z) for z in [6, 18.8]] + [cx(15.9, 18.9, 0.7, k * 37.6, f + 8, z) for k in [0 - 1, 1] for z in [6, 18.8, 24.8]] + [cx(24.9, 18.9, 0.7, 0, f + 8, z) for z in [6, 21.8]] | branco()
+tetos = [loft([(25.4, [(x - 7, f), (x + 7, f), (x + 7, f + 16), (x - 7, f + 16)]), (30, [(x - 3, f + 5), (x + 3, f + 5), (x + 3, f + 11), (x - 3, f + 11)])]) for x in [0 - 37.6, 37.6]] | escura()
+arc = arcosY([0 - 27, 0 - 22, 0 - 17, 17, 22, 27], 3.2, 4.8, 0.4, 16.6, f + 8) | vidro()
+portal = arcosY([0 - 7.4, 0, 7.4], 4.6, 5.6, 0.1, 18.2, f + 8) | vidro()
+jan = [cx(2.2, 16.3, h, x, f + 8, z) for x in [0 - 27, 0 - 22, 0 - 17, 17, 22, 27] for (h, z) in [(4.4, 7.4), (3.4, 13.8)]] | vidro()
+jcen = arcosY(xs(5, 4.4), 2.6, 9.6, 8.6, 18, f + 8) | vidro()
+jtor = [arco(3, h, 18.4, k * 37.6 + d, f + 8, z) for k in [0 - 1, 1] for d in [0 - 3.4, 3.4] for (h, z) in [(4.6, 0.6), (7.6, 8.4), (3.4, 20)]] | vidro()
+gare = extrude2d([(22 * cos(pi * k / 12), 6 + 9 * sin(pi * k / 12)) for k in range(13)], f + 16, 25, plane="xz") | ferro()
+gp = [cx(0.8, 33, 6.4, k * 21.6, 8, 0) for k in [0 - 1, 1]] | creme()
+marquise = cx(30, 5, 0.5, 0, f - 2, 5.8) | ferro()
+rel_ = anel(1.7, 18.5, 0, f + 8, 20) | branco()
+hr = ponteiros(1.6, 0, f - 1.35, 20) | ferro()

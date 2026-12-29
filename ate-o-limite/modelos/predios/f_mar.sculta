@@ -1,0 +1,16 @@
+# Museu de Arte do Rio: palacete e prédio de vidro unidos por uma cobertura em onda. 54 x 24 m
+f = 0 - 12
+palacete = cx(24, 22, 17, 0 - 14, 0, 0) | creme()
+pf = [cx(24.8, 22.8, 0.6, 0 - 14, 0, z) for z in [5.6, 11, 16.8]] | branco()
+pj = [arco(1.9, 3.4, 22.3, 0 - 14 + x, 0, z) for x in xs(6, 3.7) for z in [1, 6.8, 12.2]] | vidro()
+pl = [cx(24.3, 1.8, 3, 0 - 14, y, z) for y in xs(5, 4) for z in [1.4, 7, 12.4]] | vidro()
+torre = cx(6, 6, 3.4, 0 - 23, f + 3.4, 17) | creme()
+tcup = cupula(3.2, 3, 0 - 23, f + 3.4, 20.4, n=12) | cobre()
+moderno = cx(22, 20, 17, 15, 0, 3.4) | mat("translucido", color=(0.72, 0.84, 0.84), roughness=0.4)
+lajes = [cx(22.5, 20.5, 0.4, 15, 0, z) for z in [3.2, 6.8, 10.3, 13.8, 17.2, 20.3]] | branco()
+montantes = [cx(0.14, 20.4, 17, 15 + x, 0, 3.4) for x in xs(12, 1.9)] | branco()
+pilotis = [cil(0.4, 3.4, 15 + x, y, 0, n=8) for x in xs(4, 6) for y in [0 - 7, 7]] | concreto()
+hall = cx(14, 12, 3.2, 15, 1, 0) | vidro()
+onda = extrude2d([(0 - 28 + 56 * k / 24, 23.6 + 1.5 * sin(k * 0.62)) for k in range(25)] + [(0 - 28 + 56 * (24 - k) / 24, 22.9 + 1.5 * sin((24 - k) * 0.62)) for k in range(25)], 0 - 12.5, 12.5, plane="xz") | branco()
+apoios = [cil(0.22, 5.4, x, y, 17.4, n=6) for x in [0 - 24, 0 - 17, 0 - 10, 0 - 4] for y in [0 - 8, 8]] + [cil(0.22, 2.6, x, y, 20.6, n=6) for x in [6, 13, 20, 25] for y in [0 - 8, 8]] | concreto()
+ponte = cx(5, 6, 3, 1, 0, 9) | vidro()

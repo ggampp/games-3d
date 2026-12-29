@@ -29,8 +29,10 @@ export interface Planta {
   trechos: { a: number; b: number; tipo: Tipo; nome: string; faixas: number; meia: number; mao: number; alto: number; pts: number[][] }[];
   /** Terreno na grade do jogo, em 1/20 de metro, e um bit por quadrado de área verde. */
   alturas: string; verde: string;
-  /** x, z, profundidade, frente, giro e altura (0 = não informada). */
-  predios: number[][];
+  /** De scripts/prepara_predios.py: x, z, largura, fundo, giro, altura (0: não informada) e contorno em decímetros a partir do centro (vazio: retângulo). Os especiais trazem ainda o tipo e o nome. */
+  predios: (number | number[] | string)[][];
+  /** Um bit por quadrado do terreno: onde o jogo ainda pode inventar prédio. */
+  inventa?: string;
   /** Morros vistos de longe, até o Cristo e o Pão de Açúcar: lado do quadrado, contagem e alturas em metros. */
   longe: { cel: number; nx: number; nz: number; h: string };
   /** Cortes por terreno livre, de uma rua a outra: x e z da entrada e da saída. Achados por scripts/acha_atalhos.mjs. */
