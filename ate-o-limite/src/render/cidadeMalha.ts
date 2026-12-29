@@ -74,11 +74,13 @@ export class CidadeMalha {
   /** Os quarteirões em volta de um ponto já existem? */
   pronto(x: number, z: number, raio: number) { return this.todas.every((t) => this.blocos.has(t.k) || Math.max(Math.abs(t.x - x), Math.abs(t.z - z)) > raio + BL / 2); }
 
+  /** Outro lugar que deve ficar montado, mesmo longe da câmera: no menu, as ruas de onde o passeio começa. */
+  guarda: { x: number; z: number } | null = null;
   /** Pede o que falta, do mais perto para o mais longe, põe em cena um por quadro e larga o que ficou para trás. */
   private carrega(cam: THREE.Vector3, tudo: boolean) {
     for (let n = tudo ? 12 : 1; n > 0 && this.chegou.length; n--) { const c = this.chegou.shift()!; this.pedidos.delete(c.k); this.monta(c.k, c.p); }
     // Na neblina se vê pouco, mas a tela de espera pede as ruas até 640 m para cada lado: menos que isto, ela nunca abriria.
-    const longe = Math.max(this.alcance, 950) + BL * 0.7, falta = this.todas.map((t) => ({ t, d: Math.hypot(t.x - cam.x, t.z - cam.z) })).filter((q) => { if (q.d > longe + BL * 1.2) { this.desmonta(q.t.k); return false; } return q.d < longe && !this.blocos.has(q.t.k) && !this.pedidos.has(q.t.k); });
+    const longe = Math.max(this.alcance, 950) + BL * 0.7, g = this.guarda, falta = this.todas.map((t) => ({ t, d: Math.hypot(t.x - cam.x, t.z - cam.z) })).filter((q) => { if (g && Math.max(Math.abs(q.t.x - g.x), Math.abs(q.t.z - g.z)) < 700 + BL / 2) { q.d += q.d < longe ? 0 : 9999; return !this.blocos.has(q.t.k) && !this.pedidos.has(q.t.k); } if (q.d > longe + BL * 1.2) { this.desmonta(q.t.k); return false; } return q.d < longe && !this.blocos.has(q.t.k) && !this.pedidos.has(q.t.k); });
     if (!falta.length || this.pedidos.size >= 4) return;
     falta.sort((a, b) => a.d - b.d);
     if (this.operario) for (const q of falta.slice(0, 4 - this.pedidos.size)) { this.pedidos.add(q.t.k); this.operario.postMessage({ k: q.t.k }); }

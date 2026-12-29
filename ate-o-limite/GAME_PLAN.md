@@ -699,6 +699,20 @@ Feito em 2026-12-29, em três etapas pedidas pelo usuário: cores e árvores, ca
 - **Custo:** 0,7 a 2,0 ms por quadro contra a versão anterior, em quatro ruas, com trânsito; o maior tempo típico foi 16,2 ms.
 - **Fica de fora:** a altura real dos prédios de Niterói, que não foi encontrada em dados abertos, e a Perimetral, demolida depois da época do jogo.
 
+## 15i. Cara de pôster
+
+Feito em 2026-12-29. O usuário achou que o menu parecia aplicação web, viu quatro direções (placa de estrada, pintura de caminhão, painel do carro e pôster de corrida) e escolheu o pôster.
+
+- **Linguagem:** tinta preta, amarelo, papel e laranja de pôr do sol; faixas inclinadas em 11 graus, pincel seco, marca de pneu e retícula. As pinceladas de `public/ui` são máscaras, e a cor vem do `estilo.css`.
+- **Logo:** pintada no Muse, com o Fusca, o Pão de Açúcar, a ponte sem cabos e o calçadão. `prepara_menu.py` tira o fundo cinza.
+- **Letra Limite:** 124 sinais desenhados por código em `faz_fonte.py`, na mesma inclinação das faixas. Minúscula é maiúscula mais baixa, e os algarismos têm a mesma largura. Textos pequenos seguem em Barlow Condensed.
+- **Opções em faixa:** a escolhida fica amarela, avança e deixa marca de pneu. Setas, Enter e controle funcionam; antes o Enter não apertava botão nenhum.
+- **Cena do menu:** `cenaMenu.ts` leva o carro do jogador derrapando do Leme ao Posto Seis, ensaiado, em quatro planos de câmera. O piloto automático saiu do menu, porque às vezes batia; ele segue na tela de resultado.
+- **Telas internas:** a pausa congela a corrida em preto e amarelo; a garagem fica no calçadão; álbum, festa e opções têm pintura de fundo; barra de volume, chave e lista próprias; créditos em tela à parte.
+- **Troca de tela:** uma pincelada passa em 0,4 s. Quem pede menos movimento no sistema não a vê.
+- **Sons:** seta do carro ao passar, câmbio ao escolher, partida ao jogar.
+- **Login:** a mesma logo, letra e cena, com vídeo novo de 13 s.
+
 ## 16. Medições
 
 Em 28/12/2026, Chrome sem janela, 1920 × 1080, Intel UHD 770, com o robô dirigindo. O tempo é do quadro inteiro, simulação mais desenho, esperando a placa terminar (`scripts/mede_missoes.mjs`):

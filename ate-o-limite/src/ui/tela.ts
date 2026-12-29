@@ -9,6 +9,20 @@ export function el<K extends keyof HTMLElementTagNameMap>(t: K, c = '', ...f: Fi
   return e;
 }
 export const botao = (txt: string, f: () => void, c = '') => { const b = el('button', c, txt); b.type = 'button'; b.onclick = f; return b; };
+/** Ícones das opções, em linha grossa. */
+const ICONES = {
+  volante: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.4"/><path d="M3.4 10.5h6.3M14.3 10.5h6.3M12 14.4V21"/>',
+  mapa: '<path d="M3 6l6-2.5L15 6l6-2.5V18l-6 2.5L9 18l-6 2.5zM9 3.5V18M15 6v14.5"/>',
+  chave: '<path d="M20.4 6.6a5 5 0 0 1-6.7 6L6 20.4a2 2 0 0 1-2.8-2.8l7.8-7.8a5 5 0 0 1 6-6.6L14 6.1l.6 3 3 .6z"/>',
+  camera: '<path d="M3 7.5h4.3L9 5h6l1.700 2.5H21V19H3z"/><circle cx="12" cy="13" r="3.6"/>',
+  bandeira: '<path d="M5 21V4h15v10H5"/><path d="M5 4h5v5H5zM10 9h5v5h-5zM15 4h5v5h-5z" fill="currentColor" stroke="none"/>',
+  engrenagem: '<path d="M12 2.8l1.500 2.900 3.200-.9.9 3.200 2.900 1.500-1.600 2.900 1.600 2.900-2.900 1.500-.9 3.200-3.200-.9L12 21.800l-1.500-2.700-3.200.9-.9-3.200-2.900-1.500 1.600-2.900-1.600-2.900 2.900-1.500.9-3.200 3.200.9z"/><circle cx="12" cy="12.300" r="3"/>',
+  toca: '<path d="M7 4l12 8-12 8z" fill="currentColor"/>', refaz: '<path d="M19.500 12a7.500 7.500 0 1 1-2.400-5.500M19.800 3v4.500h-4.500"/>', sai: '<path d="M6 6l12 12M18 6L6 18" stroke-width="3.200"/>', casa: '<path d="M3.500 11.500L12 4l8.500 7.500M6 10v10h12V10M10 20v-5.500h4V20"/>',
+};
+/** Opção de menu em faixa: ícone no bloco preto e o nome ao lado. */
+export const opcao = (txt: string, ic: keyof typeof ICONES, f: () => void) => { const b = botao(txt, f, 'opcao'), i = el('span', 'ic'); i.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONES[ic]}</svg>`; b.prepend(i); b.onpointerenter = () => b.focus({ preventScroll: true }); return b; };
+/** A logo, com o nome para quem não vê a imagem. */
+export const logo = () => { const i = el('img'); i.src = `${import.meta.env.BASE_URL}ui/logo.webp`; i.alt = 'Até o Limite'; i.draggable = false; return el('h1', 'logo', i); };
 export const estrelas = (n: number, de = 3) => { const s = el('span', 'estrelas'); s.setAttribute('aria-label', `${n} de ${de} estrelas`); for (let i = 0; i < de; i++) s.append(el('i', i < n ? 'cheia' : '', '★')); return s; };
 export const COR_TIPO: Record<TipoMissao, string> = { corrida: '#ffc400', furia: '#ff4d3d', alvo: '#b14aed', manobras: '#12c2a9', chamas: '#ff8a1f', cruzamento: '#ff5fa2', eliminacao: '#4aa3ff', ataque: '#9be564', volta: '#f5f5f0' };
 
@@ -52,7 +66,7 @@ export class Mapa {
       g.save(); g.translate(px, pz); g.fillStyle = p.cor; g.strokeStyle = '#10232b'; g.lineWidth = 2 / k;
       if (p.pisca) { const q = (t * 1.6) % 1; g.globalAlpha = 1 - q; g.beginPath(); g.arc(0, 0, r * (1 + q * 3), 0, 7); g.fill(); g.globalAlpha = 1; }
       if (p.forma === 'seta') { g.rotate(-yaw + Math.PI); g.scale(1, -1); g.beginPath(); g.moveTo(0, r * 1.7); g.lineTo(r * 1.1, -r); g.lineTo(0, -r * 0.4); g.lineTo(-r * 1.1, -r); g.closePath(); g.rotate(Math.PI); g.fill(); g.stroke(); }
-      else if (p.forma === 'losango') { if (gira) g.rotate(-yaw - Math.PI); g.rotate(Math.PI / 4); g.beginPath(); g.rect(-r, -r, r * 2, r * 2); g.fill(); g.stroke(); if (p.txt) { g.rotate(-Math.PI / 4); g.fillStyle = '#10232b'; g.font = `800 ${r * 1.7}px "Barlow Condensed"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(p.txt, 0, r * 0.1); } }
+      else if (p.forma === 'losango') { if (gira) g.rotate(-yaw - Math.PI); g.rotate(Math.PI / 4); g.beginPath(); g.rect(-r, -r, r * 2, r * 2); g.fill(); g.stroke(); if (p.txt) { g.rotate(-Math.PI / 4); g.fillStyle = '#10232b'; g.font = `400 ${r * 1.5}px Limite`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(p.txt, 0, r * 0.1); } }
       else if (p.forma === 'alfinete') { if (gira) g.rotate(-yaw - Math.PI); g.beginPath(); g.moveTo(0, 0); g.lineTo(-r * 0.86, -r * 1.7); g.arc(0, -r * 2.2, r, Math.PI * 0.83, Math.PI * 0.17); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(0, -r * 2.2, r * 0.42, 0, 7); g.fill(); }
       else { g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.stroke(); }
       g.restore();

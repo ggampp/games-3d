@@ -1,18 +1,22 @@
-/* A mesma cara do menu do jogo (src/ui/estilo.css): painel à esquerda sobre a cidade em movimento. */
+/* A mesma cara do menu do jogo (src/ui/estilo.css): tinta preta em pincelada sobre a orla em movimento, faixas inclinadas e a letra Limite. */
 @font-face { font-family: 'Barlow Condensed'; font-weight: 600; font-display: swap; src: url(barlow-600.woff2) format('woff2'); }
 @font-face { font-family: 'Barlow Condensed'; font-weight: 800; font-display: swap; src: url(barlow-800.woff2) format('woff2'); }
-@font-face { font-family: 'Barlow Condensed'; font-weight: 800; font-style: italic; font-display: swap; src: url(barlow-800i.woff2) format('woff2'); }
-:root { --noite: #10232b; --amarelo: #ffc400; --branco: #fdfbf3; --coral: #ff4d3d; }
+@font-face { font-family: Limite; font-display: block; src: url(limite.woff2) format('woff2'); }
+:root { --noite: #121317; --amarelo: #ffc400; --branco: #f8f2e3; --laranja: #ff7a1a; }
 * { box-sizing: border-box; }
-html, body { margin: 0; min-height: 100%; background: #f7c99a; color: var(--branco); font: 600 clamp(16px, 1.05vw + 6px, 21px)/1.3 'Barlow Condensed', 'Arial Narrow', sans-serif; }
+html, body { margin: 0; min-height: 100%; background: #121317; color: var(--branco); font: 600 clamp(16px, 1.05vw + 6px, 21px)/1.3 'Barlow Condensed', 'Arial Narrow', sans-serif; font-synthesis: none; }
 #fundo { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-main { position: relative; min-height: 100vh; min-height: 100dvh; width: min(100%, max(24em, 29vw)); padding: 5vh 2.4vw; display: flex; flex-direction: column; justify-content: center; background: linear-gradient(90deg, rgba(16, 35, 43, .88), rgba(16, 35, 43, .7) 75%, transparent); }
-h1 { font-size: clamp(3.4em, 6.4vw, 6.2em); line-height: .78; font-weight: 800; font-style: italic; margin: 0 0 .32em; } h1 span { display: block; color: var(--amarelo); }
-form { display: flex; flex-direction: column; width: min(17em, 100%); }
-label { font-weight: 800; margin-bottom: .2em; }
-input { font: inherit; font-size: 1.15em; color: var(--noite); background: var(--branco); border: 0; border-radius: 9px; padding: .42em .7em .5em; margin-bottom: .75em; width: 100%; }
-button { font: inherit; font-size: 1.3em; font-weight: 800; text-align: left; color: var(--noite); background: var(--amarelo); border: 0; border-radius: 9px; padding: .45em .8em .5em; margin-top: .35em; cursor: pointer; box-shadow: 0 4px 0 #b98a00; transition: transform .08s, box-shadow .08s, filter .12s; }
-button:hover { filter: brightness(1.08); } button:active { transform: translateY(3px); box-shadow: 0 1px 0 #b98a00; } button:disabled { opacity: .6; cursor: progress; }
-input:focus-visible, button:focus-visible { outline: 3px solid var(--branco); outline-offset: 2px; } input:focus-visible { outline-color: var(--amarelo); }
-#aviso { margin: 0 0 .9em; padding: .4em .7em .5em; background: #b3261a; border-radius: 8px; line-height: 1.2; }
-@media (max-width: 640px) { main { width: 100%; padding-inline: 7vw; background: rgba(16, 35, 43, .66); } h1 { font-size: 4.2em; } }
+main { position: relative; isolation: isolate; min-height: 100vh; min-height: 100dvh; width: max(26em, 44vw); max-width: 100%; padding: 4vh 0 4vh 2.8vw; display: flex; flex-direction: column; justify-content: center; }
+main::before { content: ''; position: absolute; inset: 0 -4vw 0 0; z-index: -2; background: rgba(13, 14, 17, .94); -webkit-mask: url(pincelada.webp) left / 100% 100% no-repeat; mask: url(pincelada.webp) left / 100% 100% no-repeat; }
+main::after { content: ''; position: fixed; left: -6em; bottom: -7em; z-index: -1; width: 21em; aspect-ratio: 1; background: var(--laranja); opacity: .85; -webkit-mask: url(respingo.webp) center / contain no-repeat; mask: url(respingo.webp) center / contain no-repeat; pointer-events: none; }
+h1 { margin: 0 0 1.1em; } h1 img { display: block; width: min(31em, 92%); height: auto; }
+form { display: flex; flex-direction: column; width: min(19em, 86%); margin-left: .6em; }
+label { font: 400 1.05em Limite, 'Barlow Condensed', sans-serif; color: var(--amarelo); margin-bottom: .3em; }
+input { font: inherit; font-size: 1.2em; color: var(--noite); background: var(--branco); border: 0; border-left: .35em solid var(--laranja); border-radius: 0; padding: .4em .7em .46em; margin-bottom: .9em; width: 100%; box-shadow: .2em .2em 0 #0b0c0f; }
+button { align-self: flex-start; position: relative; isolation: isolate; font: 400 1.75em Limite, 'Barlow Condensed', sans-serif; color: var(--noite); background: none; border: 0; padding: .38em 2.4em .35em .9em; margin: .35em 0 0 .15em; cursor: pointer; transition: transform .1s; }
+button::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--amarelo); transform: skewX(-11deg); box-shadow: .18em .18em 0 #0b0c0f; } button::after { content: ''; position: absolute; left: 101%; top: 6%; width: 5.5em; height: 88%; background: #0b0c0f; -webkit-mask: url(marca_pneu.webp) left / 100% 100% no-repeat; mask: url(marca_pneu.webp) left / 100% 100% no-repeat; transform: scaleX(0); transform-origin: 0 50%; transition: transform .2s; pointer-events: none; }
+button:hover, button:focus-visible { transform: translateX(.3em) scale(1.05); outline: none; } button:hover::after, button:focus-visible::after { transform: none; } button:focus-visible::before { outline: 3px solid var(--branco); outline-offset: 2px; } button:active { transform: translate(.45em, .1em); } button:disabled { opacity: .6; cursor: progress; }
+input:focus-visible { outline: 3px solid var(--amarelo); outline-offset: 2px; }
+#aviso { margin: 0 0 .9em; padding: .4em .7em .5em; background: #b3261a; border-left: .35em solid var(--amarelo); line-height: 1.2; }
+@media (max-width: 640px) { main { width: 100%; padding-inline: 5vw; } main::before { inset: 0; -webkit-mask: none; mask: none; background: rgba(13, 14, 17, .8); } }
+@media (prefers-reduced-motion: reduce) { button, button::after { transition: none; } }
