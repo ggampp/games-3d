@@ -13,12 +13,14 @@ const FACES := {"batedora": Rect2(0, 0, 160, 160), "lider": Rect2(160, 0, 160, 1
 
 var main: Node
 var art: Texture2D
+var logo: Texture2D ## a do tema; sem ela, a tela inicial escreve o nome
 var faces: Texture2D
 var backdrop: Texture2D ## mata desfocada atrás do personagem, no arsenal
 var font: SystemFont
 var bold: SystemFont
 var messages: Array[Dictionary] = []
 var icons := {}
+var _haze := ColorRect.new() ## a mata desfocada atrás da pausa
 var seen := Rect2() ## onde está o mapa das missões, enquanto se aproxima de um estado
 var region := false ## a carta da região aberta por cima do mapa das missões
 const SHEET := 504.0 ## largura da ficha da missão, à direita do mapa
@@ -28,6 +30,14 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
+	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS # a logo e as chapas são guardadas maiores do que aparecem
+	_haze.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_haze.mouse_filter = MOUSE_FILTER_IGNORE
+	_haze.show_behind_parent = true
+	_haze.visible = false
+	_haze.material = ShaderMaterial.new()
+	_haze.material.shader = preload("res://shaders/pausa.gdshader")
+	add_child(_haze)
 	BONE = Themes.color("bone")
 	AMBER = Themes.color("amber")
 	RED = Themes.color("red")
@@ -35,6 +45,7 @@ func _ready() -> void:
 	DIM = Themes.color("dim")
 	SHADE = Themes.color("shade")
 	art = load(Themes.now.cover)
+	logo = load(Themes.now.logo) if Themes.now.logo else null
 	faces = load("res://art/retratos.webp")
 	backdrop = load(Themes.now.backdrop)
 	font = SystemFont.new()
@@ -54,6 +65,7 @@ func _process(delta: float) -> void:
 		for m in messages:
 			m.left -= delta
 		messages = messages.filter(func(m: Dictionary) -> bool: return m.left > 0.0)
+	_haze.visible = main.screen == 2
 	queue_redraw()
 
 
@@ -85,30 +97,32 @@ func _cover_art() -> void:
 	draw_texture_rect(art, Rect2(Vector2((size.x - ts.x * k) * 0.5, (size.y - ts.y * k) * 0.12), ts * k), false)
 
 
-## A capa, o emblema e o nome; a lista ao lado é de pause_menu.gd.
+## A capa e a logo; a lista ao lado é de pause_menu.gd.
 func _title() -> void:
 	_cover_art()
-	var w := size.x * 0.42
-	var dark := Color(0.01, 0.04, 0.025, 0.72)
+	var w := size.x * 0.46
+	var dark := Color(0.008, 0.04, 0.02, 0.88)
 	var clear := Color(dark, 0)
 	draw_polygon([Vector2.ZERO, Vector2(w, 0), Vector2(w, size.y), Vector2(0, size.y)], [dark, clear, clear, dark])
 	if main.menu.page == "titulo":
 		var y := PauseMenu.title_top(size.y)
-		draw_texture_rect(preload("res://art/incursao.svg"), Rect2(78, y - 268, 60, 60), false)
-		_text(bold, Vector2(153, y - 229), Themes.now.name.to_upper(), 26, AMBER)
-		_text(bold, Vector2(73, y - 88), Themes.now.title.to_upper(), 112, BONE)
-		_text(font, Vector2(81, y - 42), Themes.now.tagline, 23, BONE)
+		if logo:
+			var s := logo.get_size() * (560.0 / logo.get_size().x)
+			draw_texture_rect(logo, Rect2(Vector2(28, y - 34 - s.y), s), false)
+		else: # tema sem logo: o nome escrito
+			_text(MenuSkin.FACE, Vector2(73, y - 88), Themes.now.title, 124, BONE)
+			_text(MenuSkin.TEXT, Vector2(81, y - 42), Themes.now.tagline, 26, BONE)
 		if Themes.all().size() > 1 or Themes.now.bases.size() > 1:
-			_theme_choice(Vector2(80, size.y - 44))
-		_text(font, Vector2(size.x - 280, size.y - 44), ("Demonstração %s" if Themes.demo else "Versão %s") % ProjectSettings.get_setting("application/config/version"), 18, BONE, HORIZONTAL_ALIGNMENT_RIGHT, 240)
+			_theme_choice(Vector2(94, size.y - 40))
+		_text(MenuSkin.TEXT, Vector2(size.x - 280, size.y - 44), ("Demonstração %s" if Themes.demo else "Versão %s") % ProjectSettings.get_setting("application/config/version"), 20, BONE, HORIZONTAL_ALIGNMENT_RIGHT, 240)
 	main.menu.draw(self)
 
 
 ## Os temas instalados, com o atual aceso; com um tema só, a base em que se entra.
 func _theme_choice(at: Vector2) -> void:
 	if Themes.all().size() < 2:
-		_text(font, at, Controls.hint("A D  base:", "← →  base:"), 21, DIM)
-		_text(bold, at + Vector2(108, 0), "%s, %s" % [Themes.home(), Themes.post.state], 23, AMBER)
+		var x := MenuSkin.key(self, at, Controls.hint("A D", "← →"), "Base:")
+		_text(MenuSkin.FACE, Vector2(x - 20, at.y + 1), "%s, %s" % [Themes.home().trim_prefix("Base "), Themes.post.state], 25, AMBER)
 		return
 	_text(font, at, "A D  tema:", 21, DIM)
 	at.x += 108
@@ -122,7 +136,7 @@ func _end() -> void:
 	_cover_art()
 	draw_rect(Rect2(Vector2.ZERO, size), Color(SHADE, 0.84))
 	var y := size.y * 0.42
-	_text(bold, Vector2(120, y), "Missão cumprida" if Game.victory else "Missão fracassada", 110, BONE if Game.victory else RED)
+	_text(MenuSkin.FACE, Vector2(120, y), "Missão cumprida" if Game.victory else "Missão fracassada", 110, BONE if Game.victory else RED)
 	_text(font, Vector2(126, y + 56), Game.end_text, 30, BONE)
 	_text(font, Vector2(126, y + 110), "Tempo %d:%02d      Inimigos neutralizados: %d      Dificuldade: %s" % [int(Game.elapsed) / 60, int(Game.elapsed) % 60, Game.kills, Missions.level().name], 24, DIM)
 	_text(bold, Vector2(126, y - 118), String(World.mission.get("name", "")), 34, AMBER)

@@ -51,6 +51,13 @@ func _ready() -> void:
 func _title() -> void:
 	var m: PauseMenu = main().menu
 	check("abre na tela inicial, na primeira linha", main().screen == 0 and m.page == "titulo" and m.at == 0 and get_tree().paused)
+	check("a logo do tema aparece", main().hud.logo != null)
+	var missing := ""
+	for f: Font in [preload("res://fontes/incursao.ttf"), MenuSkin.TEXT]:
+		for c: String in "ABCDEFGHIJKLMNOPQRSTUVWXYZÁÂÃÀÉÊÍÓÔÕÚÇabcdefghijklmnopqrstuvwxyzáâãàéêíóôõúç0123456789.,:;?!%()/+-":
+			if not f.has_char(c.unicode_at(0)):
+				missing += c
+	check("as letras do menu têm todos os acentos", missing == "", missing)
 	await snap("capa")
 	await tap(KEY_ESCAPE)
 	check("Esc na tela inicial não faz nada", main().screen == 0 and m.page == "titulo" and get_tree().paused)
@@ -81,6 +88,8 @@ func _screens() -> void:
 	await pause()
 	await snap("inicio")
 	var m: PauseMenu = main().menu
+	var last: Rect2 = m.boxes(m.rows())[-1]
+	check("a lista cabe acima do rodapé", last.end.y < m.back_box(main().hud).position.y, [last.end.y, m.back_box(main().hud).position.y])
 	check("a pausa abre na lista principal", m.page == "inicio" and m.at == 0 and get_tree().paused)
 	# comandos
 	await choose("Comandos")

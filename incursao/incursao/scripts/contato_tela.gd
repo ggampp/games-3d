@@ -2,8 +2,8 @@ extends Control
 ## As duas telas do contato: pôr o código de instalação e conversar com quem fez o jogo. Quem guarda e envia é contato.gd.
 
 var first := false ## aberta sozinha, na primeira vez: depois do código, volta ao jogo
-var _font: SystemFont
-var _bold: SystemFont
+var _font: Font
+var _bold: Font
 var _body: VBoxContainer
 var _status: Label
 var _list: VBoxContainer
@@ -16,15 +16,11 @@ var _talk := false ## qual das duas está montada
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
-	_font = SystemFont.new()
-	_font.font_names = PackedStringArray(["Bahnschrift", "DIN Alternate", "Roboto Condensed", "Arial"])
-	_bold = _font.duplicate()
-	_bold.font_names = PackedStringArray(["Bahnschrift", "DIN Condensed", "DIN Alternate", "Roboto Condensed", "Arial"])
-	_bold.font_weight = 700
-	_bold.font_stretch = 75
+	_font = MenuSkin.TEXT
+	_bold = MenuSkin.FACE
 	var look := Theme.new()
 	look.default_font = _font
-	look.default_font_size = 22
+	look.default_font_size = 24
 	for kind: String in ["Label", "LineEdit", "TextEdit", "Button"]:
 		look.set_color("font_color", kind, Hud.BONE)
 	for kind: String in ["LineEdit", "TextEdit"]:
