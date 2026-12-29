@@ -308,15 +308,17 @@ func _task(at: Vector3, radius: float, label: String, secs: float) -> void:
 	Game.interactables.append({"pos": at, "radius": radius, "time": secs, "only": "", "label": label, "action": Game.task_done.bind(t)})
 
 
-## Tambores de combustível: explodem todos juntos, com a carga ou com tiro.
+## Tambores ou contêineres (chave `tanks`) de combustível: explodem todos juntos, com a carga ou com tiro.
 func _depot(pos: Vector3) -> void:
 	var depot := {"pos": pos, "burnt": false, "armed": false, "recs": []}
 	Game.depots.append(depot)
-	for i in 5:
-		var at := pos + Vector3(cos(i * 1.257), 0, sin(i * 1.257)) * (0.72 if i else 0.0)
+	var totes: bool = mission.get("tanks", "") == "conteiner" # contêineres de mil litros, como na beira dos garimpos grandes
+	for i in 2 if totes else 5:
+		var at := pos + (Vector3(-0.68 + i * 1.36, 0, 0.06 * i) if totes else Vector3(cos(i * 1.257), 0, sin(i * 1.257)) * (0.72 if i else 0.0))
+		var kind := "conteiner" if totes else "barril"
 		var s := BoxShape3D.new()
-		s.size = Vector3(0.60, 0.90, 0.60)
-		var rec := breaks.add("barril", _collider(s, at + Vector3.UP * 0.45), at, 0.3, {"node": _prop("barril", at, i * 1.1), "model": "barril"})
+		s.size = TOTE if totes else Vector3(0.60, 0.90, 0.60)
+		var rec := breaks.add(kind, _collider(s, at + Vector3.UP * s.size.y * 0.5), at, s.size.x * 0.5, {"node": _prop(kind, at, 0.0 if totes else i * 1.1), "model": kind})
 		rec.on_break = func() -> void: _blow.call_deferred(depot)
 		depot.recs.append(rec)
 	Game.covers.append(Vector3(pos.x, 1.1, pos.z))
@@ -494,6 +496,7 @@ func insertion() -> void:
 	await _pause(1.6)
 	if is_instance_valid(h):
 		h.depart(Vector3(40.0 * float(lay.flip), 44, 90), 10.0)
+	Falas.radio("posto" if Missions.goals(mission)[0] == "defesa" else "terra")
 	await _pause(1.4)
 	for o in Game.squad: # a segurança acaba quando ele vai embora
 		o._march = Vector3.INF
@@ -549,6 +552,7 @@ func _pause(secs: float) -> void:
 
 ## Decolagem com todos a bordo: vista do chão, depois da porta (ou de fora, com `second` 2).
 func take_off() -> void:
+	Falas.radio("decola", 1.0)
 	_leave(Vector3(-55.0 * float(lay.flip), 36, 70), heli.global_transform * Vector3(-10.5, 1.7, 3.2), Game.extracted)
 
 
@@ -662,7 +666,7 @@ func _split_river(whole: NavigationMesh) -> void:
 		var mid := Vector3.ZERO
 		for k in poly:
 			mid += vs[k] / poly.size()
-		(deep if mid.y < -0.6 and Relief.at(mid.x, mid.z) < Relief.WATER - 0.15 else dry).add_polygon(poly)
+		(deep if mid.y < Relief.WATER + 0.25 and Relief.at(mid.x, mid.z) < Relief.WATER - 0.15 else dry).add_polygon(poly)
 	nav.navigation_mesh = dry
 	river = NavigationRegion3D.new()
 	river.travel_cost = 3.0
@@ -689,7 +693,7 @@ func spawn_enemy(pos: Vector3, route: Array[Vector3], gun := "", look := "") -> 
 func drop_ammo(pos: Vector3) -> void:
 	var d := Node3D.new()
 	d.position = pos + Basis(Vector3.UP, rng.randf() * TAU) * Vector3(0.7, 0, 0)
-	d.position.y = Ragdoll.ground(d.position)
+	d.position.y = maxf(Ragdoll.ground(d.position), Relief.WATER - 0.05 if Relief.grid and Relief.at(d.position.x, d.position.z) < Relief.WATER else -INF) # na água, o anel boia
 	d.basis = Relief.lean(d.position) * Basis(Vector3.UP, rng.randf() * TAU)
 	add_child(d)
 	for i in 2:

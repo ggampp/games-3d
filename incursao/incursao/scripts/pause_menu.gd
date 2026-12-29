@@ -8,7 +8,7 @@ const LEFT := 100.0
 const WIDE := 400.0 ## largura da lista
 const TITLES := {"inicio": "Pausa", "base": "Trocar de base", "salvar": "Salvar jogo", "carregar": "Carregar jogo", "nova": "Nova campanha", "opcoes": "Opções", "comandos": "Comandos"}
 const SHORT := {"Entrar na base": "ENTER", "Arsenal": "B", "Campo de tiro": "T", "Comandos": "F1"} ## atalhos mostrados na tela inicial
-const PAGES := ["Em missão", "Preparação"]
+const PAGES := ["Em missão", "Preparação", "Controle de videogame"]
 const GUIDE := [
 	[
 		["Movimento", ["W A S D", "Mover (também pelas setas)"], ["Shift", "Segurar para correr"], ["C / Ctrl", "Agachar ou levantar"], ["Mouse", "Olhar ao redor"], ["E", "Segurar para interagir ou reanimar"], ["Espaço", "Pular, passar por cima, escalar"]],
@@ -19,8 +19,14 @@ const GUIDE := [
 		["Base e mapa de missões", ["E", "Interagir na base"], ["Q / E", "Mudar de estado no mapa"], ["A / D", "Selecionar missão"], ["W / S", "Ajustar dificuldade"], ["Enter", "Partir para a missão"], ["Esc", "Fechar mapa"]],
 		["Arsenal", ["B", "Abrir no início, pausa ou campo"], ["1  2  3", "Escolher operador"], ["W / S", "Arma principal ou secundária"], ["A / D", "Percorrer armas"], ["Arrastar", "Girar operador com botão esquerdo"], ["Btn. dir.", "Ver posição de mira"]],
 		["Campo de tiro", ["F", "Mudar objeto de teste"], ["G", "Mudar distância"], ["T", "Próxima arma"], ["Shift + T", "Arma anterior"], ["Enter", "Repor alvos e zerar resultados"], ["Esc, T", "Pausar e voltar à base"]]
+	],
+	[
+		["Movimento", ["Esquerdo", "Analógico: andar e dirigir"], ["L3", "Apertar para correr"], ["Direito", "Analógico: olhar e mirar"], ["A", "Pular, passar por cima, escalar"], ["B", "Agachar ou levantar"], ["X", "Segurar para interagir ou reanimar"]],
+		["Combate", ["RT", "Atirar"], ["LT", "Mirar; abrigado, sai para atirar"], ["X", "Recarregar, longe de algo a usar"], ["Y", "Trocar de arma"], ["LB", "Usar habilidade do operador"], ["RB", "Próximo operador disponível"]],
+		["Equipe e telas", ["↑", "Líder envia equipe ao ponto ou alvo"], ["↓", "Seguir ou esperar"], ["←", "Exibir ou ocultar minimapa"], ["View", "Mapa da missão; na base, este guia"], ["Start", "Pausar"], ["A  /  B", "Nos menus: escolher e voltar"]]
 	]
 ]
+const PAD_NOTES := [["Nas telas", "Direcional ou analógico escolhe. LB e RB mudam de estado no mapa."], ["Campo de tiro", "↑ objeto, ↓ distância, → arma, ← arsenal, View repõe."], ["Ajustes", "Mira e vibração ficam em Opções."]]
 const NOTES := [["Veículos", "E para subir ou descer. WASD para dirigir."], ["Helicóptero", "Segure E para embarcar. Enter pula o voo."], ["Exibição", "F2 alterna a densidade do gramado."]]
 
 var main: Node
@@ -55,6 +61,8 @@ func enter(where: String) -> void:
 		at = Themes.now.bases.find(Themes.post)
 	elif where == "nova":
 		at = Missions.hard
+	elif where == "comandos" and Controls.pad:
+		at = 2
 
 
 func back() -> void:
@@ -222,7 +230,7 @@ func input(event: InputEvent, hud: Hud) -> void:
 		if event.is_action_pressed("pause") or click and back_box(hud).has_point(spot):
 			back()
 		elif flip or click and next_box(hud).has_point(spot):
-			at = 1 - at
+			at = posmod(at + (-1 if event.is_action_pressed("left") or event.is_action_pressed("forward") else 1), PAGES.size())
 			Sfx.play("click", -10.0)
 		return
 	var list := rows()
@@ -315,7 +323,7 @@ func _yes() -> void:
 # --- desenho -----------------------------------------------------------------------------------
 
 func _tall() -> float:
-	return 40.0 if page == "opcoes" else ((44.0 if Contato.active else 49.0) if page == "titulo" else (43.0 if Contato.active else 46.0))
+	return 31.0 if page == "opcoes" else ((44.0 if Contato.active else 49.0) if page == "titulo" else (43.0 if Contato.active else 46.0))
 
 
 ## Onde começa a lista da tela inicial.
@@ -334,7 +342,7 @@ func boxes(list: Array) -> Array:
 		if head == " ":
 			y += 14.0
 		elif head:
-			y += 46.0 if i else 30.0
+			y += (38.0 if i else 24.0) if page == "opcoes" else (46.0 if i else 30.0)
 		out.append(Rect2(LEFT, y, WIDE if page != "opcoes" else 640.0, _tall() - 4.0))
 		y += _tall()
 	return out
@@ -407,8 +415,9 @@ func _row(h: Hud, line: Dictionary, box: Rect2, on: bool) -> void:
 	if on:
 		h.draw_rect(box, Hud.AMBER)
 	var ink := Color(0.08, 0.07, 0.03) if on else Hud.BONE
-	var base := box.position.y + box.size.y * 0.5 + 9.0
-	h.draw_string(h.bold, Vector2(box.position.x + 14, base), line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, ink)
+	var slim := box.size.y < 32.0
+	var base := box.position.y + box.size.y * 0.5 + (8.0 if slim else 9.0)
+	h.draw_string(h.bold, Vector2(box.position.x + 14, base), line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22 if slim else 26, ink)
 	if not line.has("value"):
 		return
 	if not line.has("step"):
@@ -417,7 +426,7 @@ func _row(h: Hud, line: Dictionary, box: Rect2, on: bool) -> void:
 	var mid := _value_x(h)
 	var id: String = line.id
 	if Options.row(id)[3]:
-		h.draw_string(h.font, Vector2(mid - 110, base), line.value, HORIZONTAL_ALIGNMENT_CENTER, 220, 23, ink)
+		h.draw_string(h.font, Vector2(mid - 110, base), line.value, HORIZONTAL_ALIGNMENT_CENTER, 220, 20 if slim else 23, ink)
 	else: # dez traços, cheios até o valor
 		for k in 10:
 			h.draw_rect(Rect2(mid - 88 + k * 18, box.get_center().y - 7, 13, 14), Color(ink, 1.0 if k < int(Options.now[id]) else 0.22))
@@ -498,7 +507,7 @@ func _cover(h: Hud) -> void:
 		h.draw_rect(box, Hud.AMBER if on else Color(0.04, 0.09, 0.07, 0.86))
 		h.draw_rect(box, Color(Hud.BONE, 0.9 if on else 0.20), false, 1.5)
 		h.draw_string(h.bold, box.position + Vector2(20, 30), list[i].text, HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Hud.SHADE if on else Hud.BONE)
-		if SHORT.has(list[i].text):
+		if SHORT.has(list[i].text) and not Controls.pad:
 			_chip(h, Rect2(box.end.x - 88, box.position.y + 7, 78, box.size.y - 14), SHORT[list[i].text], on)
 
 
@@ -527,19 +536,20 @@ func _guide(h: Hud) -> void:
 			h._text(h.bold, q + Vector2(108, 36), "%d   %s" % [i + 1, Operative.DATA[id].name], 26, Hud.BONE)
 			h._text(h.font, q + Vector2(108, 70), "Q   " + Operative.DATA[id].ability, 22, Hud.AMBER)
 		else:
-			h._text(h.bold, q + Vector2(0, 30), NOTES[i][0], 26, Hud.AMBER)
-			h._text(h.font, q + Vector2(0, 66), NOTES[i][1], 21, Hud.BONE)
+			var note: Array = (NOTES if at == 1 else PAD_NOTES)[i]
+			h._text(h.bold, q + Vector2(0, 30), note[0], 26, Hud.AMBER)
+			_wrap(h, q + Vector2(0, 66), note[1], wide - 40.0, Hud.BONE, 21)
 	_foot(h)
 	var box := next_box(h)
 	h.draw_rect(box, Color(Hud.BONE, 0.10))
-	h._text(h.bold, box.position + Vector2(0, 31), "A D   %s" % PAGES[1 - at], 22, Hud.BONE, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
+	h._text(h.bold, box.position + Vector2(0, 31), Controls.hint("A D", "← →") + "   " + PAGES[(at + 1) % PAGES.size()], 20, Hud.BONE, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
 
 
 func _foot(h: Hud) -> void:
 	var box := back_box(h)
 	h.draw_rect(box, Color(Hud.BONE, 0.10))
-	h._text(h.bold, box.position + Vector2(0, 31), "Esc  Continuar" if page == "inicio" else "Esc  Voltar", 22, Hud.BONE, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
-	var tip: String = {"opcoes": "A D: mudar", "comandos": "F1 abre este guia durante o jogo"}.get(page, "Enter: escolher")
+	h._text(h.bold, box.position + Vector2(0, 31), Controls.hint("Esc", "B") + ("  Continuar" if page == "inicio" else "  Voltar"), 22, Hud.BONE, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
+	var tip: String = {"opcoes": Controls.hint("A D: mudar", "← →: mudar"), "comandos": Controls.hint("F1 abre este guia durante o jogo", "")}.get(page, Controls.hint("Enter: escolher", "A: escolher"))
 	h._text(h.bold if said else h.font, box.position + Vector2(196, 31), said if said else tip, 22, Hud.AMBER if said else Hud.DIM)
 
 

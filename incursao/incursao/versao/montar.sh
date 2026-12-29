@@ -47,6 +47,8 @@ if grep -aqF "dados/fuzil.json" "$D/Incursao.exe"; then echo "o arquivo da Rokok
 if [ -n "$DEMO" ]; then # fase nova de outra base tem de entrar em exclude_filter do preset Demo
   for f in $(grep -L '"base": "harpia"' temas/amazonia/fases/*.gd); do
     if grep -aqF "${f%.gd}." "$D/Incursao.exe"; then echo "$f entrou na demonstração; acrescente em export_presets.cfg"; exit 1; fi
+    r="temas/amazonia/regioes/$(sed -n 's/.*"id": "\([a-z_]*\)".*/\1/p' "$f" | head -1).webp"
+    if grep -aqF "$r" "$D/Incursao.exe"; then echo "$r entrou na demonstração; acrescente em export_presets.cfg"; exit 1; fi
   done
   grep -aqF "dados/servidor.json" "$D/Incursao.exe" || { echo "a demonstração ficou sem dados/servidor.json"; exit 1; }
   V="$V, demonstração"

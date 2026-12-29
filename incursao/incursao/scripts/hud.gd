@@ -107,7 +107,7 @@ func _title() -> void:
 ## Os temas instalados, com o atual aceso; com um tema só, a base em que se entra.
 func _theme_choice(at: Vector2) -> void:
 	if Themes.all().size() < 2:
-		_text(font, at, "A D  base:", 21, DIM)
+		_text(font, at, Controls.hint("A D  base:", "← →  base:"), 21, DIM)
 		_text(bold, at + Vector2(108, 0), "%s, %s" % [Themes.home(), Themes.post.state], 23, AMBER)
 		return
 	_text(font, at, "A D  tema:", 21, DIM)
@@ -135,7 +135,7 @@ func _end() -> void:
 			_text(font, Vector2(780, y + 254), "Novas fases no mapa: " + ", ".join(Missions.opened.slice(0, 3)) + (" e mais %d" % (Missions.opened.size() - 3) if Missions.opened.size() > 3 else ""), 22, BONE, HORIZONTAL_ALIGNMENT_LEFT, size.x - 840)
 	draw_rect(Rect2(126, y + 208, 420, 6), Color(BONE, 0.15))
 	draw_rect(Rect2(126, y + 208, 420 * clampf(main.end_left / main.END_SECS, 0.0, 1.0), 6), AMBER)
-	_text(font, Vector2(126, y + 250), "Enter: ir agora      R: repetir a missão", 22, DIM)
+	_text(font, Vector2(126, y + 250), Controls.hint("Enter: ir agora      R: repetir a missão", "A: ir agora      X: repetir a missão"), 22, DIM)
 
 
 func _play() -> void:
@@ -187,7 +187,7 @@ func _flight() -> void:
 	elif Game.phase != Game.Phase.EXTRACT:
 		_text(bold, Vector2(64, size.y - h - 58), m.name, 46, BONE)
 		_text(font, Vector2(66, size.y - h - 26), "%s.  %s" % [m.place, m.when], 22, DIM)
-	_text(font, Vector2(size.x - 364, size.y - h * 0.38), "Enter: pular", 20, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 300)
+	_text(font, Vector2(size.x - 364, size.y - h * 0.38), Controls.hint("Enter: pular", "A: pular"), 20, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 300)
 
 
 ## Painel do veículo: velocidade e quem vai junto.
@@ -479,7 +479,7 @@ func _weapon(p: Operative) -> void:
 	var other: Dictionary = p.guns[1 - p.slot]
 	var spare := Rect2(right - 420, y - 60, 122, 42)
 	_gun_icon(other.model, spare, Color(BONE, 0.5))
-	_text(bold, Vector2(spare.position.x, spare.end.y + 24), "X", 20, AMBER, HORIZONTAL_ALIGNMENT_RIGHT, 78)
+	_text(bold, Vector2(spare.position.x, spare.end.y + 24), Controls.hint("X", "Y"), 20, AMBER, HORIZONTAL_ALIGNMENT_RIGHT, 78)
 	_text(font, Vector2(spare.position.x + 84, spare.end.y + 24), str(p.bags[1 - p.slot][0] + p.bags[1 - p.slot][1]), 18, DIM)
 	var bar := Rect2(right - 270, y + 66, 270, 38)
 	draw_rect(bar, INK)
@@ -488,7 +488,7 @@ func _weapon(p: Operative) -> void:
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * p.suppress_left / 6.0, 38)), Color(AMBER, 0.55))
 	elif charge < 1.0:
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * charge, 38)), Color(BONE, 0.14))
-	_text(bold, bar.position + Vector2(12, 27), "Q", 23, AMBER if charge >= 1.0 else DIM)
+	_text(bold, bar.position + Vector2(12 if not Controls.pad else 7, 27), Controls.hint("Q", "LB"), 23 if not Controls.pad else 19, AMBER if charge >= 1.0 else DIM)
 	_text(font, bar.position + Vector2(40, 26), p.info.ability, 20, BONE if charge >= 1.0 else DIM)
 
 
@@ -714,7 +714,7 @@ func _map() -> void:
 	else:
 		draw_rect(b, AMBER)
 		draw_string(bold, b.position + Vector2(0, 41), "Partir", HORIZONTAL_ALIGNMENT_CENTER, b.size.x, 32, Color(0.08, 0.07, 0.03))
-	_text(font, Vector2(64, size.y - 30), "A D: missão     " + ("Q E: estado     " if Themes.now.bases.size() > 1 else "") + "W S: dificuldade     " + ("" if not near or region else "C: carta da região     ") + "Enter: partir     " + ("C ou Esc: fechar a carta" if near and region else "Esc: voltar à base"), 20, AMBER)
+	_text(font, Vector2(64, size.y - 30), Controls.hint("A D: missão     ", "← →: missão     ") + (Controls.hint("Q E: estado     ", "LB RB: estado     ") if Themes.now.bases.size() > 1 else "") + Controls.hint("W S: dificuldade     ", "↑ ↓: dificuldade     ") + ("" if not near or region else Controls.hint("C: carta da região     ", "X: carta da região     ")) + Controls.hint("Enter: partir     ", "A: partir     ") + (Controls.hint("C ou Esc: fechar a carta", "X ou B: fechar a carta") if near and region else Controls.hint("Esc: voltar à base", "B: voltar à base")), 20, AMBER)
 
 
 ## A carta da região, no lugar do mapa do estado.
@@ -842,7 +842,7 @@ func _trip() -> void:
 	_text(bold, Vector2(size.x - 364, size.y - h - 54), "%d km" % ceili(far) if u < 1.0 else "Chegando", 46, BONE, HORIZONTAL_ALIGNMENT_RIGHT, 300)
 	_text(font, Vector2(size.x - 364, size.y - h - 20), "até a área da missão" if u < 1.0 else "Preparando as cordas", 21, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 300)
 	if u < 1.0:
-		_text(font, Vector2(size.x - 364, size.y - h * 0.38), "Enter: pular", 20, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 300)
+		_text(font, Vector2(size.x - 364, size.y - h * 0.38), Controls.hint("Enter: pular", "A: pular"), 20, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 300)
 
 
 ## O helicóptero do jogo visto de cima, com as hélices girando, para a viagem no mapa.
@@ -986,7 +986,7 @@ func _arsenal() -> void:
 		if on:
 			draw_rect(r, AMBER, false, 2.0)
 		_gun_thumb(list[i], r.grow(-7), BONE if on else Color(BONE, 0.62))
-	_center(font, size.y - 24, "1 2 3: personagem     W S: principal ou secundária     A D ou roda: trocar     Arraste: girar     Botão direito: mirar     Enter: pronto", 20, AMBER)
+	_center(font, size.y - 24, Controls.hint("1 2 3: personagem     W S: principal ou secundária     A D ou roda: trocar     Arraste: girar     Botão direito: mirar     Enter: pronto", "RB: personagem     ↑ ↓: principal ou secundária     ← →: trocar     Analógico direito: girar     LT: mirar     A: pronto"), 20, AMBER)
 
 
 ## Dados de uma arma de 0 a 1, para as barras.
@@ -1070,12 +1070,12 @@ func _interaction(p: Operative) -> void:
 	if p.interact.is_empty():
 		var o := p.can_pass # encostado em algo que dá para passar
 		if o.has("top") and not o.has("no") and not p.aiming and not p.leap.busy() and float(o.gap) < float(o.half) + 1.1:
-			_center(font, y, "Espaço   " + ("Pular" if o.top <= Travessia.HOP else ("Passar por cima" if o.top <= 1.2 else "Escalar")), 25, Color(BONE, 0.8))
+			_center(font, y, Controls.hint("Espaço", "A") + "   " + ("Pular" if o.top <= Travessia.HOP else ("Passar por cima" if o.top <= 1.2 else "Escalar")), 25, Color(BONE, 0.8))
 		return
 	if p.interact.has("blocked"):
 		_center(font, y, p.interact.label, 25, BONE)
 		return
-	_center(font, y, "E   " + p.interact.label, 27, BONE)
+	_center(font, y, Controls.hint("E", "X") + "   " + p.interact.label, 27, BONE)
 	var w := 220.0
 	var r := Rect2(size.x * 0.5 - w * 0.5, y + 14, w, 6)
 	draw_rect(r, INK)

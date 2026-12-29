@@ -23,6 +23,11 @@ SONS_={
  'prego':[(2.0,'Capuchin monkey, sharp chattering squeaks and trills'),(1.6,'Capuchin monkey cracking a nut with a stone, two knocks and a soft coo')],
  'cheiro':[(2.0,'Squirrel monkeys troop, many quick high peeps and chirps moving through trees'),(1.6,'Squirrel monkey, sharp cackling chuck calls')],
  'bugio':[(7.0,'Howler monkey, enormous deep roaring howl, guttural, rising and falling, echoing through the rainforest'),(6.0,'Two howler monkeys, long low rumbling roars at dawn')],
+ # estes quatro saíram do modelo eleven_text_to_sound_v3, pelo conector; os originais estão em ../originais/sons_bichos
+ 'onca':[(6.0,'Jaguar sawing call, deep hoarse rhythmic grunting roar repeated five times')]*2,
+ 'queixada':[(3.0,'White-lipped peccary herd, low guttural pig grunts and loud sharp teeth clacking')]*2,
+ 'aranha':[(3.0,'Black spider monkey long call, high-pitched whinny like a small horse neighing, rising and falling')]*2,
+ 'veado':[(1.5,'Small forest deer alarm snort, one short sharp explosive nasal blow followed by a hoof stamp on leaf litter')]*2,
  'asas':[(1.0,'Small bird taking off, quick light wing flutter'),(1.2,'Several small birds bursting out of a tree, fluttering wings'),(1.0,'Medium bird taking flight, soft feather flapping')],
  'asas_grandes':[(2.0,'Four slow heavy wing flaps of a huge bird, feathery whoosh, whoosh, whoosh, whoosh'),(1.6,'Pigeon-sized bird flapping its wings hard while flying past, feathers beating the air, five beats')],
  'folhagem':[(1.0,'Small animal running through dry leaves, quick rustle'),(1.2,'Branches shaking and leaves rustling as a monkey jumps between trees'),(0.9,'Bush leaves brushed aside, short rustle')],

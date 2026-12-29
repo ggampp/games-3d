@@ -18,6 +18,8 @@ Controls="*res://scripts/controls.gd"
 Sfx="*res://scripts/sfx.gd"
 Fx="*res://scripts/fx.gd"
 Game="*res://scripts/game.gd"
+Falas="*res://scripts/falas.gd"
+Trilha="*res://scripts/trilha.gd"
 Contato="*res://scripts/contato.gd"
 
 [display]

@@ -473,6 +473,8 @@ func _die() -> void:
 	dead = true
 	hp = 0.0
 	Game.kills += 1
+	if Game.player_shot_ago < 0.4 and Game.weapons_free():
+		Falas.team(Game.player, "abate", 0.4)
 	if boss:
 		Game.boss_down()
 	Game.world.drop_ammo(global_position)

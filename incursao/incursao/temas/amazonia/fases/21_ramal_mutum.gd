@@ -8,6 +8,7 @@ const FASE := {
 	"lay": {"flip": -1.0, "start": -8.0, "river": 5.0, "camp": 5.0}, "mix": {"embauba": 1.5},
 	"boss": {"look": "veterano", "gun": "fal"},
 	"say": {"chefe": {"hint": "O chefe está no acampamento: a Batedora pode marcá-lo com Q.", "done": "Chefe neutralizado! Sigam para a extração.", "won": "depois de neutralizar o chefe do ramal."}},
+	"region": {"km": 16.0, "x": 0.4, "names": [["Rio Palha", 0.073, 0.377, 10.9], ["Rio Machado", 0.735, 0.605, 1.6], ["Igarapé Grande", 0.566, 0.322, -34.8]]},
 	"task": "Neutralizar o chefe da serraria clandestina",
 	"brief": "O ramal acaba numa clareira de madeira, debaixo de chuva. O chefe dorme no alojamento e não sai sem escolta. Neutralizem-no e saiam. A descida é a 1 km, onde o apoio deixou jipe e motos. A chuva cobre o motor só de longe.",
 }

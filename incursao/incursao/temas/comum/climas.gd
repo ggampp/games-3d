@@ -2,7 +2,7 @@ extends RefCounted
 ## Luz e tempo, para qualquer tema. Um tema muda ou acrescenta climas na chave "climas" dele.
 ## `sun` é a inclinação do sol; `tom`, a cor da claridade que entra na mata (shaders/ambiente.gdshaderinc);
 ## `sight` e `hearing`, o quanto os inimigos enxergam e ouvem; `wet`, as poças; `falls`, o que cai do céu
-## ("chuva" ou "neve"); `snow`, o quanto há de neve no chão e nas folhas; `lamps`, faróis acesos.
+## ("chuva", "neve" ou "cinza"); `calm`, o quanto os bichos se calam, de 0 a 1; `snow`, o quanto há de neve no chão e nas folhas; `lamps`, faróis acesos.
 ## Céu (shaders/ceu.gdshader): `top` e `horizon`, o fundo; `clouds`, quanto as nuvens tapam, de 0 a 1; `cloud` e
 ## `belly`, a cor delas do lado do sol e por baixo; `wind`, a pressa delas; `veil`, a névoa no alto; `stars`, estrelas.
 ## Névoa (mata_nevoa): `fog` e `fog_energy`, a cor; `density`, a geral; `mist`, a rente ao chão, com `mist_high` metros
@@ -34,4 +34,14 @@ const CLIMAS := {
 		"ambient": 1.4, "exposure": 1.12, "fog": Color(0.78, 0.70, 0.55), "fog_energy": 0.7, "density": 0.004, "tom": Vector3(1.04, 0.98, 0.88), "shafts": 0.6, "wet": 0.3, "sight": 1.0, "hearing": 1.0,
 		"clouds": 0.5, "cloud": Color(1.0, 0.86, 0.66), "belly": Color(0.56, 0.50, 0.52), "veil": 0.06, "mist": 0.014, "mist_high": 1.8, "glare": 1.3, "wind": 0.0012,
 		"shadows": Color(0.006, 0.002, 0.012), "lights": Color(1.0, 0.965, 0.89), "saturation": 1.12, "contrast": 1.1},
+	# seca, com queimada por perto: sol vermelho e baixo atrás de um véu pardo, cinza caindo, vista curta para os dois lados
+	"fumaca": {"falls": "cinza", "calm": 0.5, "sun": Vector3(-34, 128, 0), "color": Color(1.0, 0.58, 0.30), "energy": 2.3, "top": Color(0.46, 0.41, 0.36), "horizon": Color(0.74, 0.58, 0.42),
+		"ambient": 1.4, "exposure": 1.18, "fog": Color(0.62, 0.50, 0.38), "fog_energy": 0.72, "density": 0.013, "tom": Vector3(0.98, 0.83, 0.66), "shafts": 0.35, "wet": 0.1, "sight": 0.75, "hearing": 1.0,
+		"clouds": 0.25, "cloud": Color(0.86, 0.68, 0.50), "belly": Color(0.52, 0.42, 0.34), "veil": 0.34, "mist": 0.014, "mist_high": 5.0, "glare": 1.5, "wind": 0.0012,
+		"shadows": Color(0.012, 0.006, 0.0), "lights": Color(1.0, 0.93, 0.82), "saturation": 0.94, "contrast": 1.08},
+	# frente fria que sobe do sul e derruba a temperatura na Amazônia: céu fechado e baixo, vento, luz fria e mata quieta
+	"friagem": {"calm": 1.0, "sun": Vector3(-52, 150, 0), "color": Color(0.80, 0.87, 0.95), "energy": 1.1, "top": Color(0.42, 0.47, 0.52), "horizon": Color(0.62, 0.66, 0.68),
+		"ambient": 1.3, "exposure": 1.24, "fog": Color(0.55, 0.61, 0.65), "fog_energy": 0.72, "density": 0.007, "tom": Vector3(0.74, 0.82, 0.90), "shafts": 0.0, "wet": 0.7, "sight": 0.92, "hearing": 0.8,
+		"clouds": 0.92, "cloud": Color(0.74, 0.78, 0.81), "belly": Color(0.44, 0.48, 0.52), "veil": 0.12, "mist": 0.018, "mist_high": 1.7, "glare": 0.6, "wind": 0.0036,
+		"shadows": Color(0.0, 0.006, 0.018), "lights": Color(0.96, 0.99, 1.0), "saturation": 0.86, "contrast": 1.08},
 }

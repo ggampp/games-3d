@@ -3,7 +3,7 @@ extends RefCounted
 ## Vídeo, som e controle: o que se escolhe em Pausa > Opções. Fica em user://opcoes.cfg, fora da campanha:
 ## carregar um jogo ou começar outro não mexe aqui.
 
-## id, grupo, nome, valores, padrão e explicação. Volumes e mouse são números de 0 (ou 1) a 10.
+## id, grupo, nome, valores, padrão e explicação. Volumes, mouse e mira são números de 0 (ou 1) a 10.
 const ROWS := [
 	["janela", "Vídeo", "Tela", ["Janela", "Cheia"], 0, "Tela cheia usa a resolução do monitor."],
 	["escala", "Vídeo", "Resolução interna", ["100%", "85%", "77%", "67%"], 0, "Desenha a mata menor e amplia. 77% rende uns 15 quadros por segundo a mais, com a imagem um pouco mais macia. Os textos não mudam."],
@@ -12,9 +12,13 @@ const ROWS := [
 	["borda", "Vídeo", "Suavização de bordas", ["Desligada", "2x", "4x"], 1, "Tira o serrilhado de folhas, cercas e armas."],
 	["grama", "Vídeo", "Gramado", ["Cheio", "Leve", "Desligado"], 0, "F2 também muda isto durante o jogo."],
 	["geral", "Som", "Volume geral", [], 10, "Todos os sons do jogo."],
+	["musica", "Som", "Música", [], 7, "A trilha, que muda conforme a missão esquenta. Em 0, fica só a mata."],
+	["vozes", "Som", "Vozes", [], 10, "As falas da equipe e do rádio. O que importa também aparece escrito."],
 	["ambiente", "Som", "Mata e chuva", [], 10, "Só o som de fundo: insetos, aves ao longe, vento e chuva."],
 	["mouse", "Controle", "Velocidade do mouse", [], 5, "5 é a velocidade de sempre."],
-	["inverte", "Controle", "Inverter mira vertical", ["Não", "Sim"], 0, "Mouse para a frente olha para baixo."],
+	["mira", "Controle", "Mira no controle", [], 5, "Velocidade da câmera no analógico direito do controle de videogame."],
+	["vibra", "Controle", "Vibração", ["Não", "Sim"], 1, "O controle treme com os tiros e com o que acerta quem você comanda."],
+	["inverte", "Controle", "Inverter mira vertical", ["Não", "Sim"], 0, "Mouse ou analógico para a frente olha para baixo."],
 ]
 const SCALES := [1.0, 0.85, 0.77, 0.67]
 const LIMITS := [30, 60, 120, 0]
@@ -37,7 +41,7 @@ static func row(id: String) -> Array:
 ## O menor e o maior valor de uma linha.
 static func span(id: String) -> Vector2i:
 	var names: Array = row(id)[3]
-	return Vector2i(0, names.size() - 1) if names else Vector2i(1 if id == "mouse" else 0, 10)
+	return Vector2i(0, names.size() - 1) if names else Vector2i(1 if id in ["mouse", "mira"] else 0, 10)
 
 
 static func text(id: String) -> String:
@@ -90,6 +94,8 @@ static func apply() -> void:
 	(Engine.get_main_loop() as SceneTree).call_group("gramado", "apply")
 	_loud(0, now.geral)
 	_loud(AudioServer.get_bus_index("Ambiente"), now.ambiente)
+	_loud(AudioServer.get_bus_index("Música"), now.musica)
+	_loud(AudioServer.get_bus_index("Vozes"), now.vozes)
 
 
 static func _loud(bus: int, v: int) -> void:

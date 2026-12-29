@@ -26,7 +26,7 @@ Protótipo em terceira pessoa para um jogador, feito no Godot 4.7. Para jogar, a
 A tela inicial e a pausa usam o mesmo menu (`scripts/pause_menu.gd`): uma lista com subtelas para trocar de base, salvar, carregar, nova campanha, opções e comandos. O guia de comandos está em `GUIDE` e `NOTES`, em duas folhas; mudou uma tecla em `controls.gd`, mude ali também. Setas ou W S escolhem, Enter ou clique entra, A D muda o valor, Esc volta. O que perde alguma coisa pergunta antes, com Cancelar já aceso.
 
 - Salvar e carregar (`scripts/campaign.gd`): o jogo guarda sozinho cada missão cumprida em `progresso.cfg` e as armas em `arsenal.cfg`. Uma das três vagas (`campanha_1.cfg` a `campanha_3.cfg`) é uma cópia dos dois. Antes de carregar ou de começar outra campanha, a atual vai para `campanha_automatica.cfg`. Missão em andamento não é guardada
-- Opções (`scripts/options.gd`): tela, resolução interna, limite de quadros, sombras, bordas, gramado, volumes e mouse, em `opcoes.cfg`, fora da campanha. Para acrescentar uma, inclua a linha em `ROWS` e o efeito em `apply()`
+- Opções (`scripts/options.gd`): tela, resolução interna, limite de quadros, sombras, bordas, gramado, volumes (geral, música, vozes, mata) e mouse, em `opcoes.cfg`, fora da campanha. Para acrescentar uma, inclua a linha em `ROWS` e o efeito em `apply()`
 
 ## Onde mexer
 
@@ -50,10 +50,14 @@ A tela inicial e a pausa usam o mesmo menu (`scripts/pause_menu.gd`): uma lista 
 - `sons/`: gravações feitas no ElevenLabs, com variações numeradas (`fuzil_1.ogg`, `fuzil_2.ogg`); acrescente outro número e o jogo passa a sortear também. Volumes em `RECORDED`, no `scripts/sfx.gd`
 - Motores (`moto_`, `quadri_`, `jipe_`: liga, lenta, acelera, desliga), `pneu`, `suspensao`, `poca` e `muda`: gerados no ElevenLabs e preparados por `models/fontes/veiculos/sons.py`, que faz os laços sem emenda e recorta as pancadas
 - Passos: `sons/passo_<piso>_<n>.ogg` andando (terra, folha, tábua, piso duro) e `sons/corre_<piso>_<n>.ogg` correndo (terra e folha), um passo por arquivo, recortados por `models/fontes/passos/sons.py` das caminhadas geradas no ElevenLabs. `Rig` avisa quando um pé toca o chão, `floor_of()` diz o piso (em `world.gd` e `base.gd`) e `Sfx.foot` toca: mais forte correndo, quase nada agachado, mais pesado no Pesado e mais leve na Batedora. Inimigos também soam, até 28 m. Na água, continua o som da água
+- Música: `scripts/trilha.gd` escolhe a faixa pelo momento (base, mata, combate, fuga) e cruza uma com a outra; vitória e derrota têm um fecho. Com o alarme dado, mas ninguém atirando, o combate toca mais baixo. Volumes em `LOOPS`
+- Vozes: `scripts/falas.gd`. `Falas.team(quem, "recarga")` faz alguém da equipe falar, `Falas.mate` um companheiro, `Falas.anyone` qualquer um de pé, e `Falas.radio("vindo")` entra na fila do rádio. Só uma voz da equipe por vez; as de `URGENT` cortam a comum; `AGAIN` diz quanto a mesma fala espera para se repetir. Antes do combate, falam baixo
+- `sons/voz_<quem>_<fala>_<n>.ogg` e `sons/musica_<nome>_1.ogg` saem de `models/fontes/vozes/sons.py`: ele tem o texto de cada fala e a voz do ElevenLabs de cada um, corta a gravação pelos silêncios, põe o chiado no rádio e acha onde emendar cada laço. `python sons.py conferir` ouve tudo com o Whisper e compara com o texto. Os originais ficam em `../originais/sons_vozes` e `sons_musica`
 - Árvores: `temas/comum/arvores.gd` define as espécies e as fotos de folha e casca; a porcentagem de cada uma está no `tema.gd`. Gramado: `scripts/grass.gd`
 - `art/armas/`: desenhos das armas na tela; rode `res://tests/icones.tscn` depois de mudar um modelo
 - Cenário que quebra: `scripts/breakables.gd`. A tabela `KINDS` diz quanto cada coisa aguenta (um tiro de fuzil tira uns 30). O que está em `PIECES` é montado em pedaços: o modelo é cortado em segundo plano na carga (cacos, `"tabua"` para caixas ou `"fibra"` para troncos), e cada pedaço sabe com quem está ligado. O tiro trinca e solta só os da área atingida, a bala seguinte passa pelo buraco, o que ficou sem apoio até o chão cai, e quando sobra pouco o resto desaba. `STUFF` diz como cada material se comporta: quanto segura, quanto passa ao vizinho, peso, quique e formato da lasca. São três camadas: pedaço grande com física (Jolt, até `MAX_ROLLING` ao mesmo tempo), lasca, e poeira. Para um modelo novo quebrar assim, basta uma linha em `PIECES`. Árvore tomba e deixa o toco; a ponte não quebra, para a missão nunca ficar sem caminho
-- `scripts/hud.gd`: interface; `scripts/controls.gd`: teclas
+- `scripts/hud.gd`: interface; `scripts/controls.gd`: teclas, mouse e controle de videogame
+- Controle de videogame: `PLAY`, `RANGE` e `MENU`, em `controls.gd`, dizem o que cada botão faz em jogo, no campo de tiro e nas telas. O botão vira a ação do teclado, e o resto do jogo não sabe a diferença. `Controls.pad` diz se o controle foi a última coisa usada, e `Controls.hint("E", "X")` escolhe a dica; texto novo que cite tecla precisa dela. Sobre um inimigo, a mira anda à metade
 
 ## Visual
 
@@ -201,6 +205,9 @@ Com o executável de console do Godot, nesta pasta. Acrescente `--audio-driver D
 - Mapa comprido: `--headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- comprido 2` confere a estrada (livre de árvores, rampa, comprimento) e leva o jipe por ela inteira. Com janela, mede o quadro na viagem e salva `shots/comprido_<tema>_2.jpg` e `_relevo.jpg`; com `relevo` no fim, só as fotos do relevo
 - Carta da região: `--path . res://tests/regiao.tscn` confere as fases que a têm e fotografa a escolha da missão e o fim do voo (`shots/regiao_*.jpg`)
 - Companheiros: `--headless --fixed-fps 60 --path . res://tests/seguir.tscn -- 3` tira os três de vários pontos do acampamento, com ondas chegando; com `ordens`, confere avançar, segurar, a troca de personagem e quem fica preso. `--path . res://tests/caido.tscn` fotografa um deles caído (`shots/caido_*.jpg`)
+- Música e vozes: `--headless --fixed-fps 60 --path . res://tests/som.tscn` confere a faixa de cada momento, se toda fala existe e é pedida em algum lugar do jogo, e se ninguém fala por cima de ninguém
+- Mata alagada e climas novos: `--path . res://tests/alagada.tscn -- 15` confere rastro seco, caminhos e quem se molha, e fotografa a fase (com `dia`, sob o sol)
+- Controle de videogame: `--path . res://tests/controle.tscn` simula botões e analógicos nos menus, na base e em missão, e fotografa as telas (também com `--headless`)
 - Munição caída: `--path . res://tests/municao.tscn` fotografa os sinais na mata, na mira e no mapa (`shots/municao_*.jpg`); com `--headless` e `-- regras`, confere quanto cabe
 - Caçada: `--headless --fixed-fps 60 --path . res://tests/cacada.tscn -- 3` (com `estrada`, a perseguição de motor nas fases de estrada; com `calada`, a saída em silêncio) confere de onde eles surgem, quantos são e quando param
 - Posto amigo: `--headless --fixed-fps 60 --path . res://tests/posto.tscn -- 7` confere os soldados, o socorro e a queda do posto; com janela, salva `shots/posto.jpg`
@@ -248,18 +255,18 @@ Cada fase é um arquivo em `temas/<tema>/fases/`: lugar, traçado, semente do te
 |  | 6 | Laboratório no Juruá | 2 | 1 | perto | tabocal | madrugada com neblina | Recuperar três lotes de amostras roubadas |
 |  | 10 | O Caderno de Maués | 3 | 3 | longe | garimpo | manhã, rio amarelo | Copiar o livro da cantina e tirar Elias de lá |
 |  | 11 | Arroto no Madeira | 2 | 6 | perto | varzea | tarde de chuva | Queimar o diesel que alimenta as dragas |
-|  | 15 | O Estrado | 2 | 6 | longe | varzea | inverno, mata alagada | Copiar o caderno do estrado |
+|  | 15 | O Estrado | 2 | 6 | longe | varzea alagada | inverno, mata alagada | Copiar o caderno do estrado |
 | Base Arara, PA | 2 | Garimpo em Chamas | 2 | 1 | perto | garimpo | meio-dia, sol forte | Destruir os três depósitos de combustível |
 |  | 7 | Cerco no Trombetas | 3 | 2 | perto | escudo | fim de tarde, chuva | Socorrer o posto e resistir a três ataques |
 |  | 9 | Pista Fantasma | 4 | 12 | longe | escudo | fim de tarde | Queimar o combustível dos aviões e copiar o plano de voo |
 |  | 12 | O Barranco | 3 | 2 | perto | garimpo | meio-dia, sol a pino | Neutralizar o dono do barranco |
-| Base Envira, AC | 13 | O Canal Seco | 2 | 16 | perto | tabocal | verão, água na canela | Marcar os fardos no igarapé seco |
+| Base Envira, AC | 13 | O Canal Seco | 2 | 16 | perto | tabocal | verão, dia de friagem | Marcar os fardos no igarapé seco |
 |  | 16 | O Tabocal | 1 | 22 | perto | tabocal | tempo de chuva | Copiar o caderno de quem tira a madeira |
 |  | 17 | A Praia do Purus | 3 | 13 | perto | praia | verão, noite de lua | Tirar Nilo do acampamento da praia |
-|  | 18 | O Ramal | 3 | 13 | longe | terra firme | fim de tarde | Neutralizar o chefe do ramal |
+|  | 18 | O Ramal | 3 | 13 | longe | terra firme | fim de tarde, com fumaça | Neutralizar o chefe do ramal |
 | Base Mutum, RO | 14 | Verão no Jamari | 2 | 19 | longe | praia | verão, rio no osso | Queimar o diesel deixado na areia |
-|  | 19 | O Machado no Osso | 1 | 25 | perto | escudo | verão, rio baixo | Recuperar três lotes de amostras roubadas |
-|  | 20 | O Furo | 3 | 14 | longe | varzea | inverno, noite de temporal | Copiar o caderno do estrado |
+|  | 19 | O Machado no Osso | 1 | 25 | perto | escudo | verão, fumaça de queimada | Recuperar três lotes de amostras roubadas |
+|  | 20 | O Furo | 3 | 14 | longe | varzea alagada | inverno, noite de temporal | Copiar o caderno do estrado |
 |  | 21 | O Ramal do Mutum | 4 | 20 | longe | galeria | tarde de chuva | Neutralizar o chefe da serraria clandestina |
 | Base Jacamim, RR | 5 | Rota do Contrabando | 2 | 22 | perto | galeria | manhã de sol | Marcar três cargas para apreensão |
 |  | 22 | Igapó do Anauá | 1 | 1 | perto | igapo | manhã de névoa | Copiar o caderno do igapó |
@@ -268,16 +275,16 @@ Cada fase é um arquivo em `temas/<tema>/fases/`: lugar, traçado, semente do te
 | Base Anhuma, MT | 8 | Operação Harpia | 4 | 4, 40 | longe | terra firme | noite de tempestade | Copiar os dados, queimar o combustível e neutralizar o chefe |
 |  | 25 | Praia do Teles Pires | 1 | 1 | perto | praia | verão, sol forte | Marcar três fardos na praia |
 |  | 26 | Cerco no Aripuanã | 3 | 27 | perto | escudo | tarde de chuva | Socorrer o posto e resistir a três ataques |
-|  | 27 | O Córrego | 2 | 25 | perto | terra firme | madrugada com neblina | Recuperar três lotes de amostras roubadas |
+|  | 27 | O Córrego | 2 | 25 | perto | terra firme | madrugada de friagem | Recuperar três lotes de amostras roubadas |
 | Base Ararajuba, AP | 28 | Igarapé do Jari | 1 | 1 | perto | escudo | manhã de névoa | Copiar o caderno da balsa |
 |  | 29 | Barranco do Araguari | 3 | 31 | longe | escudo | tempo de chuva | Queimar o diesel do barranco |
-|  | 30 | Cheia da Foz | 4 | 29 | longe | varzea | inverno, noite de temporal | Tirar Caetano do estrado |
+|  | 30 | Cheia da Foz | 4 | 29 | longe | varzea alagada | inverno, noite de temporal | Tirar Caetano do estrado |
 |  | 31 | A Moita | 2 | 28 | perto | escudo | fim de tarde | Recuperar três lotes de amostras roubadas |
 | Base Babaçu, MA | 32 | O Babaçu | 1 | 28 | perto | cocais | manhã de sol | Marcar três fardos no palmeiral |
 |  | 33 | O Pindaré | 2 | 32 | perto | cocais | primeira chuva, rio baixo | Queimar o diesel deixado na margem |
 |  | 34 | O Ramal dos Cocais | 3 | 35 | perto | cocais | fim de tarde | Neutralizar o chefe do ramal |
 |  | 35 | Noite nos Cocais | 2 | 33 | longe | cocais | noite de lua | Copiar o caderno das cargas |
-| Base Curió, TO | 36 | Igarapé do Bico | 2 | 38 | longe | varzea | inverno, noite de temporal | Copiar o caderno do estrado |
+| Base Curió, TO | 36 | Igarapé do Bico | 2 | 38 | longe | varzea alagada | inverno, noite de temporal | Copiar o caderno do estrado |
 |  | 37 | Praia do Tocantins | 3 | 36 | perto | praia | verão, sol forte | Marcar três fardos na praia |
 |  | 38 | A Galeria | 1 | 25 | perto | galeria | madrugada com neblina | Recuperar três lotes de amostras roubadas |
 |  | 39 | O Ramal do Bico | 4 | 37 | longe | galeria | noite de lua | Tirar Luzia do acampamento |
@@ -289,11 +296,19 @@ O número é o do arquivo, e o que os testes pedem. "Extração longe" é a que 
 
 **Experiência** (`Missions.RANKS`). A campanha começa com uma fase só aberta. Todas aparecem no mapa, mas para entrar é preciso ter cumprido a que vem antes (chave `after`) e juntado experiência: perigo 1 não pede nada, 2 pede 200, 3 pede 1.000 e 4 pede 3.000. Cada fase cumprida vale o perigo dela vezes 100, com 0,7 no Fácil, 1,3 no Difícil e 1,6 no Veterano; repetir só rende a diferença de uma dificuldade maior. Nada disso é guardado à parte: sai dos tempos de `user://progresso.cfg`, e o que já foi cumprido continua aberto. `Missions.free = true` abre tudo, para testes. O teste `temas` joga a campanha no papel nas quatro dificuldades e acusa se alguma fase ficar inalcançável.
 
-**Carta da região** (`scripts/region_map.gd`). Entre o mapa do estado e o da missão, uns 16 km em volta com relevo real: abre com C na escolha da missão e recebe o helicóptero no fim do voo. Por enquanto, só na fase 1. Serve de ambientação: os rios e morros dela não são os da fase. Para outra fase:
+**Mata alagada** (chave `flood`, fases 15, 20, 30 e 36). `Relief.WATER` sobe até a beira do rastro e `Terrain._rise` afunda a mata em volta: rastro, acampamento e clareiras ficam secos, e as partes altas viram ilhas (`_drowned`). `Terrain._flood` põe água só nos blocos de 20 m que precisam. Quem entra anda mais devagar, espirra e molha a roupa; de propósito ela não passa do joelho, para ainda se poder agachar. A IA prefere o rastro.
 
-1. Baixe o quadrado de 1 grau em `https://s3.amazonaws.com/elevation-tiles-prod/skadi/<N00>/<N00W068>.hgt.gz` (o nome é o canto sudoeste)
-2. `python versao/regiao.py <arquivo> <lon> <lat> temas/amazonia/regioes/<id>.webp 16 0.4`. O rio largo sai de onde o radar mede liso; os igarapés, de por onde a água escorreria
-3. Na fase: `"region": {"km": 16.0, "x": 0.4, "names": [["Rio Negro", 0.872, 0.62, 86.0]]}`, com texto, lugar de 0 a 1 e ângulo
+**Fumaça e friagem** (`temas/comum/climas.gd`). Na fumaça (18 e 19) a vista encurta para os dois lados e cai cinza; na friagem (13 e 27) venta, a luz esfria e os bichos quase se calam (`calm`).
+
+**Contêineres de diesel** (chave `tanks`, fases 11, 14, 29 e 33). No lugar dos tambores, dois de mil litros por depósito, feitos em código (`Terrain._tote`).
+
+**Carta da região** (`scripts/region_map.gd`). Entre o mapa do estado e o da missão, uns 16 km em volta com relevo e rios reais: abre com C na escolha da missão e recebe o helicóptero no fim do voo. Todas as fases têm a sua. Serve de ambientação: os rios e morros dela não são os da fase. Para uma fase nova:
+
+1. Baixe para uma pasta o quadrado de 1 grau em `https://s3.amazonaws.com/elevation-tiles-prod/skadi/<N00>/<N00W068>.hgt.gz` (o nome é o canto sudoeste); perto da borda são dois ou quatro, e o programa diz qual falta
+2. `python versao/rios.py <pasta> <id>` busca os rios e os nomes no OpenStreetMap
+3. `python versao/regiao.py <pasta dos .hgt.gz> <lon> <lat> temas/amazonia/regioes/<id>.webp 16 0.4 <pasta>/<id>.json` desenha a carta e escreve a linha `region` para colar na fase: textos, lugar de 0 a 1 e ângulo
+
+Só entram nomes de rio e de cidade. Povoados, sítios e chácaras ficam de fora de propósito: são casas de gente de verdade, e as fases são inventadas. Onde ninguém mapeou nome, a carta fica sem nenhum. Carta de fase que não é da Base Harpia também vai para `exclude_filter` dos presets da demonstração.
 
 **Companheiros** (`Operative._companion`). A ordem de avançar (F) termina quando quem comanda se afasta 14 m dali ou quando se troca de personagem; G chama de volta quem está em uma posição. Quem fica 6 s parado, longe e fora da vista, reaparece atrás da equipe (`_catch_up`). O mapa de caminhos perde os pedaços sem saída, como o de dentro das barracas fechadas (`World._drop_islands`): quem encostava na lona ficava preso. Caído, o companheiro tem facho vermelho, sinal na tela a qualquer distância (`Hud._fallen`) e cruz nos mapas.
 

@@ -691,6 +691,7 @@ func call_up() -> void:
 	Game.boarding = true
 	heli.start_engine()
 	Game.say("%s. Todos para o helicóptero!" % Missions.LIST[main.mission].name, 5.0)
+	Falas.radio("pronto", 0.6)
 
 
 func take_off() -> void:
@@ -709,6 +710,7 @@ func come_home() -> void:
 	for i in [1, 2, 0]: # o primeiro a sair fica mais perto da porta
 		heli.take(Game.squad[i], true)
 	heli.roll(0, heli.global_transform * Vector3(-9.0, 1.85, 1.6))
+	Falas.radio("base", 0.8)
 	await _pause(0.6)
 	var spots := [0, 1] # um vai para a fogueira e o outro para a mesa do refeitório
 	spots.shuffle()

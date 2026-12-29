@@ -412,7 +412,7 @@ func aboard() -> bool:
 func _water(delta: float) -> void:
 	var was := wade
 	wade = 0.0
-	if Relief.grid and absf(global_position.z - 10.0) < 6.5:
+	if Relief.grid and Relief.soaked(global_position.z, 6.5):
 		wade = maxf(0.0, Relief.WATER - global_position.y)
 	if wade < 0.05 and was < 0.05 and _soak <= 0.0:
 		return
@@ -764,7 +764,7 @@ func _shoot(point: Vector3, spread_deg: float) -> Soldier:
 		last = hit.position if hit else q.to
 		if last.y < Relief.WATER - 0.05 and from.y > Relief.WATER and Relief.grid: # o tiro que morre no rio
 			var skin := from.lerp(last, (from.y - Relief.WATER) / (from.y - last.y))
-			if absf(skin.z - 10.0) < 6.0 and Relief.at(skin.x, skin.z) < Relief.WATER:
+			if Relief.soaked(skin.z, 6.0) and Relief.at(skin.x, skin.z) < Relief.WATER:
 				Fx.splash(skin, 0.5)
 				Fx.ripple(skin, 0.7)
 				if not hit or hit.collider is not Soldier:

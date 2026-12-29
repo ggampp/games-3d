@@ -12,6 +12,7 @@ const RECORDED := {
 	# bichos (o volume de cada um está em scripts/bicho.gd)
 	"sapo": 0.0, "esquilo": 0.0, "saira": 0.0, "sagui": 0.0, "jaguatirica": 0.0, "quati": 0.0, "tatu": 0.0, "paca": 0.0,
 	"arara": 0.0, "tucano": 0.0, "galo": 0.0, "harpia": 0.0, "mico": 0.0, "prego": 0.0, "cheiro": 0.0, "bugio": 0.0,
+	"onca": 0.0, "queixada": 0.0, "aranha": 0.0, "veado": 0.0,
 	"asas": 0.0, "asas_grandes": 0.0, "folhagem": 0.0,
 	"agua": -9.0, "mergulho": -3.0, # travessia do rio
 	"moto_liga": -7.0, "moto_desliga": -9.0, "quadri_liga": -7.0, "quadri_desliga": -9.0, "derrapa": -6.0, "batida": -2.0, # os laços do motor ficam em vehicle.gd
@@ -37,8 +38,9 @@ func _ready() -> void:
 	bank.click = _make(0.06, func(t: float) -> float: return _n() * exp(-t * 120.0) * 0.5 + sin(TAU * 700.0 * t) * exp(-t * 90.0) * 0.3)
 	bank.radio = _make(0.35, func(t: float) -> float: return (_n() * 0.25 + sin(TAU * 1100.0 * t) * 0.2) * (1.0 if fmod(t, 0.14) < 0.09 else 0.0))
 	bank.alarm = _make(4.0, func(t: float) -> float: return sin(TAU * (520.0 * t + 40.0 * sin(TAU * 0.75 * t))) * 0.45 * minf(1.0, (4.0 - t)))
-	AudioServer.add_bus() # à parte, para as opções baixarem só o som de fundo
-	AudioServer.set_bus_name(AudioServer.bus_count - 1, "Ambiente")
+	for bus: String in ["Ambiente", "Música", "Vozes"]: # à parte, para as opções mexerem em cada um
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
 	_jungle = AudioStreamPlayer.new() # insetos e aves ao longe, sem parar
 	_jungle.volume_db = JUNGLE
 	_jungle.bus = "Ambiente"
@@ -91,13 +93,14 @@ func rain(on: bool) -> void:
 
 var _rain: AudioStreamPlayer
 const JUNGLE := -19.0
+var calm := 0.0 ## friagem ou fumaça: os bichos se calam; de 0 a 1 (chave "calm" do clima)
 var _jungle: AudioStreamPlayer
 var _where := ""
 
 
 ## A mata se cala depois de um tiro e volta aos poucos.
 func jungle(hush: float) -> void:
-	_jungle.volume_db = lerpf(_jungle.volume_db, JUNGLE - 14.0 * smoothstep(0.0, 6.0, hush), 0.04)
+	_jungle.volume_db = lerpf(_jungle.volume_db, JUNGLE - 9.0 * calm - 14.0 * smoothstep(0.0, 6.0, hush), 0.04)
 
 
 ## Voz de bicho: `unit` é o alcance; o rugido do bugio atravessa o mapa.

@@ -182,7 +182,7 @@ func _stage() -> void:
 			for n in 2:
 				Game.world._blow(Game.depots[n])
 			check("com dois depósitos queimados ainda falta um", Game.depots_left() == 1 and Game.phase == Game.Phase.DATA, Game.objective_text())
-			Game.world.breaks.hurt(Game.depots[2].recs[3], 9999.0, Vector3.UP, Game.depots[2].pos) # um tiro em um tambor basta
+			Game.world.breaks.hurt(Game.depots[2].recs[-1], 9999.0, Vector3.UP, Game.depots[2].pos) # um tiro em um tambor basta
 			await wait(0.4)
 			check("nenhum tambor sobra inteiro", Game.depots.all(func(d: Dictionary) -> bool: return d.recs.all(func(r: Dictionary) -> bool: return r.broken)))
 		"refem":
