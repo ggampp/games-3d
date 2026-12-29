@@ -713,6 +713,8 @@ Feito em 2026-12-29. O usuário achou que o menu parecia aplicação web, viu qu
 - **Sons:** seta do carro ao passar, câmbio ao escolher, partida ao jogar.
 - **Login:** a mesma logo, letra e cena, com vídeo novo de 13 s.
 
+- **Sem parada na primeira vez:** a placa de vídeo só preparava cada jeito de desenhar quando ele aparecia. A primeira noite e a primeira neblina paravam o jogo 0,4 s cada, no meio da corrida. `ensaia`, em `palco.ts`, faz tudo isso atrás da tela de espera, com e sem sombra e com e sem farol; a abertura leva o mesmo tempo. Quem criar material novo que só aparece durante o jogo deve pôr um exemplar ali.
+
 ## 16. Medições
 
 Em 28/12/2026, Chrome sem janela, 1920 × 1080, Intel UHD 770, com o robô dirigindo. O tempo é do quadro inteiro, simulação mais desenho, esperando a placa terminar (`scripts/mede_missoes.mjs`):

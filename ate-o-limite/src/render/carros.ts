@@ -121,6 +121,8 @@ export class Frota {
     this.sombra.renderOrder = 1;
     this.vultos.frustumCulled = false; this.vultos.castShadow = true; this.vultos.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.raiz.add(this.vultos);
   }
+  /** Um exemplar vazio do que só aparece na rua (carro do trânsito e peça solta), para a placa se preparar antes. */
+  ensaia() { this.lote(0, false); const m = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01), MAT_PECA); const n = m.geometry.attributes.position.count; m.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); m.castShadow = m.receiveShadow = true; return m; }
   inicio() { this.q++; this.nr = 0; this.nl.fill(0); this.nc = 0; this.nv = 0; this.ns = 0; this.cont = []; }
 
   private roda(fi: number, i: number, giro: number, vira: number, leve = false) {

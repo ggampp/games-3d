@@ -61,6 +61,7 @@ export class Palco {
 
   constructor(canvas: HTMLCanvasElement, cid: Cidade) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.r.debug.checkShaderErrors = import.meta.env.DEV; // conferir erro de desenho obriga a esperar a placa
     this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.info.autoReset = true;
     ajustaSombra(); void carregaTexturas(); this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap;
     const S = this.sol.shadow, sc = S.camera; this.sol.castShadow = true; S.mapSize.set(1536, 1536); S.radius = 1; S.bias = -0.0006; S.normalBias = 0.12; S.intensity = 0.72;
@@ -92,8 +93,7 @@ export class Palco {
 
   muda(c: Clima) {
     this.clima = c;
-    const q = CLIMAS[c], u = this.matCeu.uniforms, dir = new THREE.Vector3(0.62, q.alt, 0.46).normalize();
-    u.topo.value.set(q.topo); u.meio.value.set(q.meio); u.baixo.value.set(q.baixo); u.cs.value.set(q.sol); u.sol.value.copy(dir); u.estrela.value = c === 'noite' ? 1 : 0; u.nuvem.value = c === 'neblina' ? 0 : c === 'noite' ? 0.18 : 1;
+    const q = CLIMAS[c], dir = this.pintaCeu(this.matCeu, c);
     this.sol.color.set(q.sol); this.sol.intensity = q.forca; this.dirSol.copy(dir); this.sol.castShadow = c !== 'neblina' && this.sombreia; this.sol.shadow.intensity = c === 'noite' ? 0.5 : 0.78;
     estilo(c, this.sol.color, q.forca); this.amb.color.set(q.ceu); this.amb.groundColor.set(q.chao); this.amb.intensity = q.amb;
     const f = this.cena.fog as THREE.Fog; f.color.set(q.baixo); f.near = q.perto; f.far = q.longe;
@@ -102,9 +102,32 @@ export class Palco {
     this.cidade.ambiente(c === 'noite', new THREE.Color(q.baixo), q.perto, q.longe * 1.25, new THREE.Color(q.meio));
     this.farol.intensity = c === 'noite' ? 260 : c === 'neblina' ? 60 : 0; this.farol.visible = this.farol.intensity > 0; // apagado, ainda custaria conta em cada ponto da tela
     this.fx.fumo.ilumina(({ tarde: 0xfff0dc, dia: 0xffffff, noite: 0x7480a8, neblina: 0xe4e8e6 } as const)[c]);
-    // Reflexo barato na lataria: o próprio céu.
-    const pm = new THREE.PMREMGenerator(this.r), s = new THREE.Scene(), m = this.matCeu.clone(); m.depthWrite = false;
-    s.add(new THREE.Mesh(new THREE.SphereGeometry(10, 16, 12), m)); this.cena.environment?.dispose(); this.cena.environment = pm.fromScene(s, 0.02).texture; this.cena.environmentIntensity = c === 'noite' ? 0.5 : 0.55; pm.dispose();
+    // Reflexo barato na lataria: o próprio céu. Cada clima é feito uma vez só.
+    this.cena.environment = this.reflexo(c); this.cena.environmentIntensity = c === 'noite' ? 0.5 : 0.55;
+  }
+  private pintaCeu(m: THREE.ShaderMaterial, c: Clima) {
+    const q = CLIMAS[c], u = m.uniforms, dir = new THREE.Vector3(0.62, q.alt, 0.46).normalize();
+    u.topo.value.set(q.topo); u.meio.value.set(q.meio); u.baixo.value.set(q.baixo); u.cs.value.set(q.sol); u.sol.value.copy(dir); u.estrela.value = c === 'noite' ? 1 : 0; u.nuvem.value = c === 'neblina' ? 0 : c === 'noite' ? 0.18 : 1; return dir;
+  }
+  private reflexos = new Map<Clima, THREE.Texture>();
+  private reflexo(c: Clima) {
+    let e = this.reflexos.get(c); if (e) return e;
+    const pm = new THREE.PMREMGenerator(this.r), s = new THREE.Scene(), m = this.matCeu.clone(); m.depthWrite = false; this.pintaCeu(m, c); s.add(new THREE.Mesh(new THREE.SphereGeometry(10, 16, 12), m)); e = pm.fromScene(s, 0.02).texture; this.reflexos.set(c, e); pm.dispose(); m.dispose(); return e;
+  }
+  /**
+   * Prepara a placa de vídeo antes de alguém ver: sem isto, a primeira largada, a primeira batida, a primeira noite e a primeira neblina
+   * paravam o jogo de 0,1 a 0,5 s cada. Prepara com e sem sombra, com e sem farol, que é o que muda de um clima para outro.
+   */
+  async ensaia() {
+    const g = new THREE.Group(), cor = (m: THREE.InstancedMesh) => { m.setColorAt(0, new THREE.Color()); return m; }, caixa = new THREE.BoxGeometry(0.01, 0.01, 0.01);
+    caixa.setAttribute('color', new THREE.BufferAttribute(new Float32Array(caixa.attributes.position.count * 3), 3));
+    for (const c of Object.keys(CLIMAS) as Clima[]) this.reflexo(c);
+    // Semáforo, letreiros e fachos são feitos de novo a toda hora: estes exemplares ficam na cena, escondidos, e o preparo não se perde.
+    g.add(this.frota.ensaia(), new THREE.Mesh(caixa, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), new THREE.Mesh(caixa, new THREE.MeshBasicMaterial({ toneMapped: false })), new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(document.createElement('canvas')), toneMapped: false })), cor(new THREE.InstancedMesh(caixa, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false }), 1)));
+    g.visible = false; this.cena.add(g);
+    // Tudo de uma vez e antes de mostrar: preparar aos poucos, com o jogo já andando, atrasa os quadros em vez de poupar.
+    const S = this.sol, F = this.farol, com = (sombra: boolean, farol: boolean) => { const a = S.castShadow, b = F.visible; S.castShadow = sombra && this.sombreia; F.visible = farol; const p = this.r.compileAsync(this.cena, this.cam); S.castShadow = a; F.visible = b; return p; };
+    await Promise.all([com(true, false), com(true, true), com(false, true), com(false, false)]);
   }
 
   define(q: 'auto' | 'alta' | 'baixa') { this.qualidade = q; this.escalaRes = q === 'baixa' ? 0.65 : 1; this.sombreia = q !== 'baixa'; this.sol.castShadow = this.sombreia && this.clima !== 'neblina'; this.fx.intenso = q === 'baixa' ? 0.6 : 1; this.ajusta(); }
