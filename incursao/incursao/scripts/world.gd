@@ -494,6 +494,7 @@ func insertion() -> void:
 	await _pause(1.6)
 	if is_instance_valid(h):
 		h.depart(Vector3(40.0 * float(lay.flip), 44, 90), 10.0)
+	Falas.radio("posto" if Missions.goals(mission)[0] == "defesa" else "terra")
 	await _pause(1.4)
 	for o in Game.squad: # a segurança acaba quando ele vai embora
 		o._march = Vector3.INF
@@ -549,6 +550,7 @@ func _pause(secs: float) -> void:
 
 ## Decolagem com todos a bordo: vista do chão, depois da porta (ou de fora, com `second` 2).
 func take_off() -> void:
+	Falas.radio("decola", 1.0)
 	_leave(Vector3(-55.0 * float(lay.flip), 36, 70), heli.global_transform * Vector3(-10.5, 1.7, 3.2), Game.extracted)
 
 

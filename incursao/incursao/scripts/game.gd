@@ -69,6 +69,7 @@ var victory := false
 
 
 func reset() -> void:
+	Falas.clear()
 	phase = Phase.LOCATE
 	alarm = false
 	squad.clear()
@@ -184,7 +185,14 @@ func _hunt(delta: float) -> void:
 	if escape:
 		escape_waves += 1
 		say("Onda %d: %d inimigos atrás de vocês%s" % [escape_waves, n, ", de motor!" if riders else "!"], 4.0)
+		if riders:
+			Falas.anyone("motor")
+		elif escape_waves % 2 == 1:
+			Falas.anyone("onda")
+		else:
+			Falas.radio("onda")
 	elif hunts == 1:
+		Falas.anyone("motor" if riders else "onda")
 		say("Vem mais gente atrás de vocês, de motor!" if riders else "Mais inimigos na mata. Eles não vão parar de chegar!", 4.0)
 
 
@@ -215,6 +223,7 @@ func _update_extraction(delta: float) -> void:
 				say(Missions.say("refem", "wait"), 4.0)
 			return
 		say("Helicóptero a caminho. Segurem a clareira!", 5.0)
+		Falas.radio("vindo")
 	extract_left -= delta
 	if heli == null and extract_left < 14.0:
 		world.call_heli(maxf(1.0, extract_left))
@@ -222,6 +231,7 @@ func _update_extraction(delta: float) -> void:
 		extract_left = 0.0
 		boarding = true
 		say("Helicóptero no chão. Embarquem pela porta lateral!", 5.0)
+		Falas.radio("chao")
 
 
 ## Quem precisa estar a bordo para decolar.
@@ -377,6 +387,8 @@ func locate_camp() -> void:
 		say(Missions.say("defesa", "taken"), 6.0)
 		return
 	say(Themes.word("found") + Missions.say(goal(), "hint"), 5.0)
+	if not alarm:
+		Falas.team(player, "acampamento")
 	if _settled():
 		leave("")
 
@@ -412,6 +424,7 @@ func leave(text: String) -> void:
 			say(text.get_slice("!", 0) + "! " + Missions.say(goal(), "hint") if text else Missions.say(goal(), "hint"), 6.0)
 			return
 	phase = Phase.EXTRACT
+	Falas.radio("fuga" if World.mission.get("escape", false) else "cumprido", 1.2)
 	if text and World.mission.get("escape", false):
 		say(text.replace(" Sigam para a extração.", "") + " A extração fica longe, a %d m: fujam!" % roundi(flat_dist(player.global_position, World.EXTRACTION)), 6.0)
 	elif text:
@@ -467,6 +480,7 @@ func _defend(delta: float) -> void:
 		wave_t = 0.0
 		attackers.assign(world.send_wave(roundi(World.mission.waves[wave - 1] * float(Missions.level().foes)), wave))
 		Sfx.play("alarm", -10.0)
+		Falas.radio("defesa")
 		say("Onda %d de %d!%s" % [wave, World.mission.waves.size(), " Parte deles vem dirigindo." if attackers.any(func(e: Enemy) -> bool: return e.mount != null) else ""], 3.0)
 
 
@@ -547,7 +561,11 @@ func raise_alarm() -> void:
 	for e in enemies:
 		if not e.dead and flat_dist(e.global_position, World.CAMP) < 45.0:
 			e.alert(player.global_position)
-	say("ALARME! Motores se aproximam: são reforços inimigos." if world.spawn_reinforcements() else "ALARME! Reforços inimigos a caminho.", 5.0)
+	var motors: bool = world.spawn_reinforcements()
+	say("ALARME! Motores se aproximam: são reforços inimigos." if motors else "ALARME! Reforços inimigos a caminho.", 5.0)
+	Falas.anyone("alarme")
+	if motors:
+		Falas.mate("motor", 1.0, 4.0)
 
 
 ## Um som se espalha: quem estiver dentro do raio vai investigar.
@@ -635,6 +653,7 @@ func operative_fell() -> void:
 			if player.downed or player.dead:
 				switch_to(o)
 			return
+	Falas.radio("derrota", 1.5)
 	finish(false, "Toda a equipe foi abatida.")
 
 

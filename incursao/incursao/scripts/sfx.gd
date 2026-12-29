@@ -37,8 +37,9 @@ func _ready() -> void:
 	bank.click = _make(0.06, func(t: float) -> float: return _n() * exp(-t * 120.0) * 0.5 + sin(TAU * 700.0 * t) * exp(-t * 90.0) * 0.3)
 	bank.radio = _make(0.35, func(t: float) -> float: return (_n() * 0.25 + sin(TAU * 1100.0 * t) * 0.2) * (1.0 if fmod(t, 0.14) < 0.09 else 0.0))
 	bank.alarm = _make(4.0, func(t: float) -> float: return sin(TAU * (520.0 * t + 40.0 * sin(TAU * 0.75 * t))) * 0.45 * minf(1.0, (4.0 - t)))
-	AudioServer.add_bus() # à parte, para as opções baixarem só o som de fundo
-	AudioServer.set_bus_name(AudioServer.bus_count - 1, "Ambiente")
+	for bus: String in ["Ambiente", "Música", "Vozes"]: # à parte, para as opções mexerem em cada um
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
 	_jungle = AudioStreamPlayer.new() # insetos e aves ao longe, sem parar
 	_jungle.volume_db = JUNGLE
 	_jungle.bus = "Ambiente"

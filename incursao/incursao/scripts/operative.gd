@@ -432,6 +432,8 @@ func _fire_player() -> void:
 	if _shoot(aim_point, spread):
 		Game.hit_flash = 1.0
 		Sfx.play("hit", -8.0)
+	if ammo + reserve <= weapon.mag / 2 and suppress_left <= 0.0:
+		Falas.team(self, "municao")
 	if suppress_left > 0.0:
 		ammo = was
 		cooldown *= 0.7
@@ -520,6 +522,7 @@ func use_ability() -> void:
 			ammo = maxi(ammo, 20)
 			reload_left = 0.0
 			Game.say("Fogo de supressão! Segure o gatilho para travar os inimigos.", 3.0)
+			Falas.team(self, "supressao")
 
 
 func _mark_enemies() -> void:
@@ -540,6 +543,8 @@ func _mark_enemies() -> void:
 		Game.say("Nenhum inimigo à vista nessa direção.", 2.0)
 	elif Game.phase != Game.Phase.DATA or n > 0:
 		Game.say("%d inimigo%s marcado%s." % [n, "s" if n > 1 else "", "s" if n > 1 else ""], 2.0)
+	if n > 0:
+		Falas.team(self, "marca")
 
 
 func _call_mortar() -> void:
@@ -551,6 +556,7 @@ func _call_mortar() -> void:
 	p.y = maxf(Ragdoll.ground(p), Relief.WATER)
 	Sfx.play("radio")
 	Game.say("Morteiro a caminho. Afastem-se do alvo!", 3.0)
+	Falas.team(self, "morteiro")
 	Fx.ring(p, 6.0, Color(1.0, 0.45, 0.12, 1.0), 5.0)
 	for i in 4:
 		var o := Vector3(randf_range(-2.8, 2.8), 0, randf_range(-2.8, 2.8)) if i > 0 else Vector3.ZERO
@@ -581,9 +587,12 @@ func give_order() -> void:
 		i += 1
 	if foe:
 		Game.say("Equipe: fogo no alvo!", 2.0)
+		Falas.team(self, "fogo")
 	else:
 		Fx.ring(Vector3(p.x, Ragdoll.ground(p), p.z), 1.4, Color(0.95, 0.68, 0.15, 1.0), 1.6)
 		Game.say("Equipe: avancem para a posição.", 2.0)
+		Falas.team(self, "avancem")
+	Falas.mate("certo", 0.7, 2.1)
 
 
 ## G: quem está em uma posição, ou indo para ela, volta a seguir; com todos seguindo, segura onde está.
@@ -594,6 +603,8 @@ func toggle_hold() -> void:
 		o.order = Vector3.INF
 		o.hold_pos = Vector3.INF if Game.following else o.global_position
 	Game.say("Equipe: comigo." if Game.following else "Equipe: segurem posição.", 2.0)
+	Falas.team(self, "comigo" if Game.following else "segurem") # só o Líder tem estas; com outro, só vem a resposta
+	Falas.mate("certo", 0.7, 1.9)
 
 
 # --- interação ----------------------------------------------------------------------
@@ -632,6 +643,8 @@ func _update_interaction(delta: float) -> void:
 	if interact.is_empty() or interact.has("blocked") or not Input.is_action_pressed("interact"):
 		interact_t = 0.0
 		return
+	if interact_t == 0.0 and String(interact.label).begins_with("Reanimar"):
+		Falas.team(self, "socorre")
 	interact_t += delta
 	if interact_t >= interact.time:
 		interact_t = 0.0
@@ -668,6 +681,8 @@ func _companion(delta: float) -> void:
 		dist = Game.flat_dist(goal, global_position)
 		if dist < 1.6:
 			crouching = true
+			if _revive_t == 0.0:
+				Falas.team(self, "socorre")
 			_revive_t += delta
 			if _revive_t > 4.0:
 				_revive_t = 0.0
@@ -996,6 +1011,13 @@ func _pick_target() -> Enemy:
 	return best
 
 
+func start_reload() -> void:
+	var was := reload_left
+	super()
+	if reload_left > was and Game.weapons_free() and Game.phase != Game.Phase.RANGE:
+		Falas.team(self, "recarga", 0.7)
+
+
 # --- dano e reanimação -----------------------------------------------------------------
 
 func hurt(amount: float, from: Vector3) -> void:
@@ -1015,6 +1037,7 @@ func hurt(amount: float, from: Vector3) -> void:
 		if mount is Vehicle or _pending:
 			(mount as Vehicle if mount else _pending).leave(self, true)
 		Game.say("%s caiu! Reanime com E." % info.name, 4.0)
+		Falas.team(self, "ferido")
 		Game.operative_fell()
 
 
@@ -1027,6 +1050,7 @@ func _bleed(delta: float) -> void:
 		dead = true
 		_hide_fallen()
 		Game.say("Perdemos: %s." % info.name, 5.0)
+		Falas.radio("perda", 0.8)
 
 
 func revive() -> void:
@@ -1038,6 +1062,7 @@ func revive() -> void:
 	hurt_ago = 0.0
 	order = Vector3.INF
 	Game.say("%s de volta à ação." % info.name, 2.5)
+	Falas.team(self, "volta")
 
 
 ## Caído: facho e anel vermelhos sobre ele. O sinal na tela é de `Hud._fallen`, e a marca nos mapas, de `FieldMap`.

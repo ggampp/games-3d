@@ -12,6 +12,8 @@ const ROWS := [
 	["borda", "Vídeo", "Suavização de bordas", ["Desligada", "2x", "4x"], 1, "Tira o serrilhado de folhas, cercas e armas."],
 	["grama", "Vídeo", "Gramado", ["Cheio", "Leve", "Desligado"], 0, "F2 também muda isto durante o jogo."],
 	["geral", "Som", "Volume geral", [], 10, "Todos os sons do jogo."],
+	["musica", "Som", "Música", [], 7, "A trilha, que muda conforme a missão esquenta. Em 0, fica só a mata."],
+	["vozes", "Som", "Vozes", [], 10, "As falas da equipe e do rádio. O que importa também aparece escrito."],
 	["ambiente", "Som", "Mata e chuva", [], 10, "Só o som de fundo: insetos, aves ao longe, vento e chuva."],
 	["mouse", "Controle", "Velocidade do mouse", [], 5, "5 é a velocidade de sempre."],
 	["inverte", "Controle", "Inverter mira vertical", ["Não", "Sim"], 0, "Mouse para a frente olha para baixo."],
@@ -90,6 +92,8 @@ static func apply() -> void:
 	(Engine.get_main_loop() as SceneTree).call_group("gramado", "apply")
 	_loud(0, now.geral)
 	_loud(AudioServer.get_bus_index("Ambiente"), now.ambiente)
+	_loud(AudioServer.get_bus_index("Música"), now.musica)
+	_loud(AudioServer.get_bus_index("Vozes"), now.vozes)
 
 
 static func _loud(bus: int, v: int) -> void:
