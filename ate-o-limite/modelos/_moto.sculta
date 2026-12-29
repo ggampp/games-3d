@@ -1,0 +1,30 @@
+# Moto com piloto. e = meia distância entre eixos, rr = raio da roda. mergulho = quanto o piloto se deita.
+def cano(p, q) = tube(p, r=q)
+def traje(m) = m | mat("traje", color=(0.95, 0.7, 0.1), roughness=0.55)
+def calca(m) = m | mat("calca", color=(0.07, 0.08, 0.12), roughness=0.7)
+miolo = add(box(0.24, 0.42, 0.3, at=(0, 0.02, 0.48)) | bevel(all, 0.04), cano([(0, 0 - 0.36, 0.86), (0, 0 - 0.12, 0.62), (0, 0.3, 0.5), (0, e, rr)], 0.045)) | nucleo()
+miolo_motor = cyl(0.12, 0.34, segs=12, axis=x, at=[(0, 0.08, 0.42), (0, 0 - 0.12, 0.54)]) | cromo()
+_garfo = cano([(0.095, 0 - e, rr), (0.085, 0 - e + 0.2, 0.72), (0.08, 0 - e + 0.31, 0.98)], 0.028)
+paralamaE = _garfo | cromo()
+paralamaD = _garfo | scale(0 - 1, 1, 1) | cromo()
+_bal = cano([(0.11, 0.18, 0.46), (0.11, e, rr)], 0.032)
+lateralE_balanca = _bal | cromo()
+lateralD_balanca = _bal | scale(0 - 1, 1, 1) | cromo()
+parachoqueF = pipe(rr + 0.055, rr + 0.03, 0.17, segs=24) | rot(0, 90, 0) | cut(box(1, 2, 2, at=(0, 0, 0 - 0.86))) | move(0, 0 - e, rr) | tinta()
+teto = cano([(0 - 0.34, 0 - e + 0.42, 1.04), (0 - 0.12, 0 - e + 0.33, 1.02), (0.12, 0 - e + 0.33, 1.02), (0.34, 0 - e + 0.42, 1.04)], 0.02) | preto()
+teto_espelhos = box(0.12, 0.03, 0.07, at=[(0.34, 0 - e + 0.34, 1.17), (0 - 0.34, 0 - e + 0.34, 1.17)]) | cromo()
+# Piloto
+my = 0 - 0.02 - mergulho * 0.28
+mz = 1.42 - mergulho * 0.16
+_tr = loft([(0, rect2d(0.3, 0.21, r=0.07)), (0.24, rect2d(0.36, 0.24, r=0.08)), (0.46, rect2d(0.42, 0.24, r=0.09)), (0.56, rect2d(0.2, 0.15, r=0.05))]) | rot(18 + mergulho * 34, 0, 0) | move(0, 0.24, 0.88)
+_om = 0.24 - 0.46 * sin((18 + mergulho * 34) * pi / 180)
+_oz = 0.88 + 0.46 * cos((18 + mergulho * 34) * pi / 180)
+miolo_tronco = _tr | traje()
+miolo_bracos = union([cano([(k * 0.2, _om, _oz), (k * 0.31, _om - 0.14, _oz - 0.2), (k * 0.3, 0 - e + 0.42, 1.05)], 0.055) for k in [0 - 1, 1]]) | traje()
+miolo_luvas = icosphere(0.062, subdiv=1) | move(0.31, 0 - e + 0.42, 1.05) | mirror(x) | calca()
+miolo_pernas = union([cano([(k * 0.12, 0.22, 0.9), (k * 0.2, 0 - 0.16, 0.8), (k * 0.17, 0.14, 0.42)], 0.075) for k in [0 - 1, 1]]) | calca()
+miolo_botas = box(0.1, 0.27, 0.1, at=[(0.18, 0.08, 0.36), (0 - 0.18, 0.08, 0.36)]) | bevel(all, 0.025) | preto()
+_cy = _om - 0.09 - mergulho * 0.04
+_cz = _oz + 0.24 - mergulho * 0.05
+miolo_capacete = ellipsoid(0.145, 0.17, 0.16) | move(0, _cy, _cz) | tinta()
+miolo_viseira = ellipsoid(0.13, 0.15, 0.078) | move(0, _cy - 0.038, _cz + 0.012) | vidro()

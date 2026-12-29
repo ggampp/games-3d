@@ -1,0 +1,8 @@
+capo_base = reg(0.95, 1.5, 0 - 0.24, 0.24, altF - 0.06, altF + 0.1) | bevel(all, 0.02) | preto()
+capo_motor = reg(1.0, 1.45, 0 - 0.17, 0.17, altF + 0.09, altF + 0.21) | bevel(all, 0.02) | cromo()
+capo_correia = cyl(0.1, 0.05, segs=12, axis=y, at=(0, 0 - 1.49, altF + 0.13)) | cromo()
+capo_bocas = cyl(0.06, 0.13, segs=10, at=[(x, 0 - s, altF + 0.26) for x in [0 - 0.09, 0.09] for s in [1.1, 1.34]]) | tinta()
+def _chifre(k) = tube([(k * 0.06, 0 - M + 0.2, altF - 0.03), (k * 0.22, 0 - M + 0.19, altF + 0.05), (k * 0.36, 0 - M + 0.14, altF + 0.12), (k * 0.41, 0 - M + 0.06, altF + 0.26)], r=0.026)
+parachoqueF_chifres = add(_chifre(1), _chifre(0 - 1)) | cromo()
+miolo_descarga = pipe(0.05, 0.036, 1.4) | rot(90, 0, 0) | move(W * 0.95, 0.72, sol + 0.02) | mirror(x) | cromo()
+malas_rabo = extrude2d([(M - 0.3, altT - 0.02), (M - 0.02, altT + 0.09), (M + 0.0, altT + 0.05), (M - 0.03, altT - 0.05)], 0 - W * 0.8, W * 0.8, plane="yz") | tinta()

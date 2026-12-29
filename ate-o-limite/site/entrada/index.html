@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Entrar · Até o Limite</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💥</text></svg>" />
+    <link rel="preload" as="image" href="/entrada/fundo.webp" />
+    <link rel="stylesheet" href="/entrada/entrar.css" />
+  </head>
+  <body>
+    <video id="fundo" muted loop playsinline preload="auto" poster="/entrada/fundo.webp" aria-hidden="true" tabindex="-1"></video>
+    <main>
+      <h1>Até o <span>Limite</span></h1>
+      <form method="post" action="/entrar" id="ficha">
+        <p id="aviso" role="alert" hidden></p>
+        <label for="usuario">Usuário</label>
+        <input id="usuario" name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40" required autofocus />
+        <label for="senha">Senha</label>
+        <input id="senha" name="senha" type="password" autocomplete="current-password" maxlength="200" required />
+        <button>Entrar</button>
+      </form>
+    </main>
+    <script src="/entrada/entrar.js"></script>
+  </body>
+</html>

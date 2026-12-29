@@ -1,0 +1,8 @@
+def _anel(x) = torus(0.112, 0.016, segs=16, rings=6) | rot(90, 0, 0) | move(x, 0 - M + 0.02, 0.56)
+farolE_aro = _anel(0.47) | cromo()
+farolD_aro = _anel(0 - 0.47) | cromo()
+parachoqueF_barra = tube([(0 - 0.72, 0 - M + 0.2, 0.36), (0 - 0.6, 0 - M - 0.02, 0.36), (0, 0 - M - 0.07, 0.36), (0.6, 0 - M - 0.02, 0.36), (0.72, 0 - M + 0.2, 0.36)], r=0.036) | cromo()
+parachoqueT_barra = tube([(0 - 0.74, M - 0.2, 0.36), (0 - 0.62, M + 0.02, 0.36), (0, M + 0.07, 0.36), (0.62, M + 0.02, 0.36), (0.74, M - 0.2, 0.36)], r=0.036) | cromo()
+teto_grade = union([box(1.02, 0.03, 0.03, at=(0, y, H + 0.07)) for y in [0 - 0.2, 0.0, 0.2, 0.4]] + [box(0.03, 0.72, 0.03, at=(x, 0.1, H + 0.07)) for x in [0 - 0.5, 0.5]] + [box(0.03, 0.03, 0.16, at=(x, y, H - 0.0)) for x in [0 - 0.5, 0.5] for y in [0 - 0.2, 0.4]]) | cromo()
+teto_mala = box(0.62, 0.42, 0.19, at=(0.08, 0.1, H + 0.18)) | bevel(all, 0.03) | mat("couro", color=(0.34, 0.16, 0.07), roughness=0.7)
+teto_cinta = box(0.05, 0.435, 0.2, at=[(0 - 0.08, 0.1, H + 0.182), (0.24, 0.1, H + 0.182)]) | preto()

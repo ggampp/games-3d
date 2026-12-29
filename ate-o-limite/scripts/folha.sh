@@ -1,0 +1,4 @@
+#!/bin/sh
+# Junta fotos de artifacts/ numa folha só: scripts/folha.sh saida colunas foto1 foto2 ...
+o=$1; c=$2; shift 2; n=$#; r=$(( (n + c - 1) / c )); a=""; for f in "$@"; do a="$a -i artifacts/$f.jpg"; done
+ffmpeg -v error -y $a -filter_complex "$(i=0; for f in "$@"; do printf "[$i:v]scale=960:-1,pad=iw+6:ih+6:3:3[v$i];"; i=$((i+1)); done; i=0; for f in "$@"; do printf "[v$i]"; i=$((i+1)); done; if [ "$r" -gt 1 ]; then printf "xstack=inputs=$n:fill=black:layout="; i=0; while [ $i -lt $n ]; do x=$((i % c)); y=$((i / c)); p=""; q=""; k=0; while [ $k -lt $x ]; do p="$p+w0"; k=$((k+1)); done; k=0; while [ $k -lt $y ]; do q="$q+h0"; k=$((k+1)); done; printf "%s_%s" "${p#+}" "${q#+}" | sed 's/^_/0_/; s/_$/_0/'; i=$((i+1)); [ $i -lt $n ] && printf "|"; done; else printf "hstack=inputs=$n"; fi)" -q:v 4 "artifacts/$o.jpg"

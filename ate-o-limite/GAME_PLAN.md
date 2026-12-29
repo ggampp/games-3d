@@ -1,0 +1,631 @@
+# Até o Limite: plano do jogo
+
+Corrida e destruição em 3D no navegador, no espírito da série Burnout: velocidade absurda, turbo ganho por arriscar, rivais jogados para fora da pista e batidas que valem a pena assistir.
+
+Situação em 28/12/2026: fases 0 a 8 construídas, menos a publicação. Faltam jogar bastante para afinar a sensação, publicar e, se valer a pena, o passeio online. O que ficou diferente do planejado está na seção 15.
+
+---
+
+## 1. O que o jogo precisa cumprir
+
+| Seu pedido | Como o plano responde | Seção |
+|---|---|---|
+| Jogar na web | Abre direto no navegador, sem instalar | 10 |
+| Todas as funcionalidades do Burnout | Tabela comparando recurso por recurso, com a fase em que cada um entra | 3 |
+| Gráficos simples e divertidos | Estilo de brinquedo: poucos polígonos, cores fortes, exagero nos efeitos | 9 |
+| Foco na jogabilidade | A primeira fase só tem o carro e a pista, e só avança quando dirigir já for gostoso | 4 e 12 |
+| O carro destrói a parte que bateu | 12 zonas de dano, lataria que amassa no ponto do impacto e peças que se soltam | 5 |
+| Rever as batidas | Replay com linha do tempo, câmeras, câmera lenta, álbum e vídeo para baixar | 6 |
+| Mapa como Rio e Niterói, com a ponte no centro | Cinco regiões ligadas pela ponte, pelo túnel sob a baía e pelas barcas | 7 |
+| Sons, destaques e rádio pelo ElevenLabs | Motores, batidas, narrador e uma rádio que avisa onde estão os eventos | 9 |
+| Missões espalhadas no mapa | 40 missões em 5 regiões, com a ponte Rio–Niterói no centro do mapa | 7 e 8 |
+
+**Regras que decidem qualquer dúvida**
+
+1. Bater é prêmio, não castigo. A batida é bonita, dá para interferir nela e a volta à pista leva menos de 3 segundos.
+2. Arriscar sempre rende mais do que dirigir com cuidado.
+3. Do clique em "jogar" até estar acelerando: menos de 10 segundos. Reiniciar uma missão: menos de 1 segundo.
+4. Se um efeito bonito derrubar os 60 quadros por segundo, ele sai.
+
+**Limite legal:** as mecânicas servem de referência. Nome, marca, carros, mapa, músicas e textos do Burnout não entram; tudo aqui é original.
+
+---
+
+## 2. Como se joga
+
+**A cada segundo:** acelerar, desviar, arriscar, ganhar turbo, gastar turbo.
+**A cada minuto:** achar uma missão no cruzamento, tentar, bater, rever, tentar de novo.
+**A cada sessão:** ganhar estrelas, subir de licença, derrubar um rival nas ruas e ficar com o carro dele.
+
+### Controles
+
+| Ação | Teclado | Controle |
+|---|---|---|
+| Acelerar / frear e ré | W / S ou setas | RT / LT |
+| Virar | A / D ou setas | Analógico esquerdo |
+| Turbo | Shift | A |
+| Freio de mão (derrapar) | Espaço | X |
+| Olhar para trás | C | RB |
+| Girar no ar | A / D + Q / E | Analógico esquerdo |
+| Começar missão (parado no semáforo) | W + S juntos | RT + LT |
+| Conduzir os destroços depois da batida | A / D / W / S | Analógico esquerdo |
+| Explosão | F | B |
+| Show de Batidas (a qualquer momento) | T | LB + RB |
+| Rever a última batida | R | Direcional para cima |
+| Mapa | M | View |
+
+Todas as teclas podem ser trocadas nas opções.
+
+---
+
+## 3. Recursos do Burnout e onde entram
+
+"Origem" indica o jogo da série em que o recurso é mais lembrado.
+
+| Recurso | Origem | No Até o Limite | Fase |
+|---|---|---|---|
+| Turbo por direção perigosa | todos | Contramão, fina, derrapagem, salto e vácuo enchem a barra | 0 |
+| Corrente de turbo sem parar | 1, 2, Dominator | **Combustão**: esvaziar a barra inteira arriscando a enche de novo e soma na corrente | 0 |
+| Batida cinematográfica | todos | Destruição por zona e câmera lenta | 1 |
+| Impact Time e Aftertouch | 3 | **Tempo de Impacto**: câmera lenta em que você conduz os destroços contra os rivais | 1 |
+| Crashbreaker | 3, Revenge | **Explosão**: detona o carro destruído | 1 |
+| Takedown | 3 | **Derrubada**: parede, tráfego, esmagamento, lateral, susto, dupla, com os destroços | 3 |
+| Takedown vertical | Revenge | Cair em cima do rival | 3 |
+| Takedown de assinatura | 3 | Uma **Derrubada Famosa** em cada região, em lugar marcado | 6 |
+| Empurrar o tráfego | Revenge | **Empurrão**: carro leve no mesmo sentido vira projétil | 3 |
+| Vingança | Revenge | Quem derruba você fica marcado; devolver vale o dobro | 3 |
+| Corrida | todos | **Corrida**, com rota livre pela cidade | 4 |
+| Road Rage | 3 em diante | **Fúria na Pista** | 4 |
+| Crash Mode | 2, 3, Revenge | **Cruzamento**: provocar o maior engavetamento possível | 4 |
+| Marked Man | Paradise | **Alvo Marcado** | 6 |
+| Stunt Run | Paradise | **Show de Manobras** | 6 |
+| Burning Route | Paradise | **Rota em Chamas** | 6 |
+| Eliminator | 3 | **Eliminação** | 6 |
+| Traffic Attack | Revenge | **Ataque ao Tráfego** | 6 |
+| Burning Lap | 3, Revenge | **Volta Perfeita** | 6 |
+| Maniac Mode | Dominator | Variante "Perigo Máximo" do Show de Manobras | 6 |
+| Showtime | Paradise | **Show de Batidas**: o carro quica pela rua somando prejuízo | 6 |
+| Road Rules | Paradise | **Dono da Rua**: recorde de tempo e de prejuízo em cada rua | 6 |
+| Cidade aberta | Paradise | Rio e Niterói ligados pela ponte, sem tela de carregamento | 5 |
+| Outdoors, portões e super saltos | Paradise | 40 placas, 100 portões, 20 super saltos | 5 |
+| Oficina, posto e pintura em movimento | Paradise | Atravessar conserta, enche o turbo ou pinta | 5 |
+| Ferro-velho e troca de carro | Paradise | 3 ferros-velhos no mapa | 7 |
+| Rival solto na cidade | Paradise | **Caçada**: derrubou, o carro é seu | 7 |
+| Perseguição | 2 | Caçada com tempo e vida do fugitivo | 7 |
+| Carros de velocidade, agressão e manobra | Paradise | 12 carros, 4 de cada tipo, com regras de turbo diferentes | 7 |
+| Licenças | Paradise | 5 licenças por estrelas | 7 |
+| Dia e noite | Paradise | Ciclo na cidade e hora fixa em algumas missões | 8 |
+| Festa no mesmo computador | Paradise | 2 a 8 pessoas revezando em desafios curtos | 8 |
+| Motos | Paradise | 2 motos com missões próprias | 9 |
+| Passeio online e desafios em grupo | Paradise | Até 8 jogadores na cidade | 9 |
+
+**Ficam fora, e por quê:** a tela dividida, porque desenhar a cidade duas vezes não cabe no vídeo integrado; e os pacotes extras do Paradise (ilha, carros de brinquedo e voadores).
+
+---
+
+## 4. Direção
+
+### Modelo do carro
+
+O modelo é próprio e feito para ser divertido, não uma simulação. A física genérica fica reservada para a batida.
+
+| Item | Valor inicial |
+|---|---|
+| Velocidade máxima sem turbo / com turbo | 210 / 320 km/h |
+| 0 a 200 km/h | 4 s |
+| Curva | Fica mais aberta com a velocidade, mas nunca trava |
+| Derrapagem | Toque no freio + virar; acelerar mantém; sair alinhado dá um empurrão |
+| No ar | Gira e inclina com ajuda para cair nas rodas |
+| Raspar no muro | Desliza com faísca e perde pouca velocidade |
+
+### Turbo
+
+| Ação | Quanto enche |
+|---|---|
+| Contramão | 6% por segundo |
+| Fina (passar a menos de 1,2 m de um carro) | 5% |
+| Derrapagem | 8% por segundo |
+| Tempo no ar | 10% por segundo |
+| Vácuo atrás de um rival | 4% por segundo |
+| Empurrão no tráfego | 5% |
+| Derrubada | 100% e a barra cresce (até 4 vezes) |
+
+Cada tipo de carro usa o turbo de um jeito:
+
+- **Velocidade:** só acende com a barra cheia, mas é o único que faz Combustão.
+- **Agressão:** acende a qualquer hora e enche mais com Derrubada e Empurrão.
+- **Manobra:** acende a qualquer hora e enche mais com derrapagem e salto.
+
+### Sensação de velocidade
+
+- Câmera baixa que se afasta e abre o campo de visão de 62° para 82° no turbo.
+- Postes, faixas e muretas perto da pista: são eles que fazem a velocidade aparecer.
+- Linhas de vento, borrão leve nas bordas e tremor que cresce com a velocidade.
+- Som de cada carro que passa perto.
+- Pausa de 60 a 90 milésimos de segundo em toda batida forte.
+- Opção para reduzir tremor, borrão e flashes.
+
+---
+
+## 5. Batida e destruição
+
+Este é o centro do jogo.
+
+### Quando o choque vira batida
+
+O que conta é a velocidade com que as superfícies se encontram, não a do velocímetro. Raspar num muro a 300 km/h não destrói o carro; entrar de frente nele destrói.
+
+| Força do choque | O que acontece |
+|---|---|
+| Até 4 m/s | Risco na pintura e faísca |
+| 4 a 13 m/s | A zona atingida amassa, o vidro trinca e você segue dirigindo |
+| Acima de 13 m/s | Batida completa: Tempo de Impacto e peças voando |
+| Carro leve, mesmo sentido, pego com a frente | Empurrão: ele voa, você segue com a frente amassada |
+
+### Doze zonas
+
+O carro é dividido em 3 colunas por 4 fileiras. O ponto de contato diz qual zona sofre.
+
+| | Esquerda | Centro | Direita |
+|---|---|---|---|
+| **Frente** | Farol e canto do para-choque | Para-choque e grade | Farol e canto do para-choque |
+| **Meio da frente** | Para-lama e roda | Capô e para-brisa | Para-lama e roda |
+| **Meio de trás** | Porta | Teto | Porta |
+| **Traseira** | Lanterna e roda | Porta-malas e para-choque | Lanterna e roda |
+
+Cada peça passa por quatro estados: **inteira → amassada → pendurada → arrancada**. Capô pendurado bate com o vento; para-choque pendurado arrasta e solta faísca; peça arrancada vira objeto com física na pista.
+
+### Como a lataria amassa
+
+1. A física informa ponto, direção e força do choque.
+2. O ponto é convertido para a posição dentro do carro.
+3. Os vértices próximos são empurrados na direção do choque. Quanto mais perto do ponto e mais forte, maior o afundamento, com uma irregularidade sorteada para parecer metal dobrado.
+4. Há um limite de afundamento (45 cm) e um miolo que não deforma, para o carro nunca virar do avesso.
+5. A zona perde resistência e, se for o caso, a peça muda de estado.
+
+O cálculo só roda no instante do choque, não a cada quadro. A lataria inteira tem brilho liso; onde ela cede, o desenho passa a facetas, com cara de metal dobrado.
+
+**Exigência para os modelos:** cada carro precisa ter capô, portas, para-choques, vidros e rodas separados. Por isso os carros são modelados por código no Sculta (`modelos/`), a partir de uma ficha de medidas, e o nome de cada parte diz a que peça ela pertence. Geradores de modelo por IA costumam entregar uma casca única, sem peças para arrancar.
+
+### Durante a batida
+
+- O tempo cai para 20% e você empurra os destroços com o direcional.
+- Atingir um rival assim é uma Derrubada e devolve você à pista com o turbo cheio.
+- **Explosão:** carregada pelo prejuízo causado; empurra tudo em volta.
+- Caminhão-tanque explode; ônibus gira e fecha a rua; caminhão de carga espalha o que leva (melancias, galinhas de borracha, colchões).
+- O prejuízo aparece na tela em reais e vai subindo.
+
+### Depois da batida
+
+- O carro volta inteiro, na pista, já em movimento, com 2 s sem poder bater.
+- Amassados leves ficam até você passar numa oficina.
+- O dano é só visual e não piora a direção. A exceção é a Fúria na Pista, em que as batidas se acumulam até o carro ser destruído.
+
+### Carros do tráfego
+
+Enquanto só circulam, são cópias leves. Ao serem atingidos, viram um carro completo, com as mesmas 12 zonas. Limite: 40 carros destruídos e 50 peças soltas ao mesmo tempo; as mais antigas e fora da tela somem primeiro.
+
+---
+
+## 6. Rever as batidas
+
+### O que o jogador pode fazer
+
+- **R** a qualquer momento mostra a última batida.
+- Linha do tempo com pausa, volta, avanço e velocidade de 0,1× a 2×.
+- Câmeras: automática (corta entre os melhores ângulos), órbita, livre, na roda, no capô, na beira da pista e no carro atingido.
+- Marcas na linha do tempo em cada impacto, peça arrancada e explosão.
+- **Álbum:** as últimas 10 batidas são guardadas sozinhas, mais 20 favoritas.
+- Placar de cada batida: prejuízo, velocidade do choque, carros envolvidos, peças perdidas e altura do voo.
+- Baixar o vídeo ou uma foto.
+- Ao fim de cada missão, a melhor batida é oferecida para rever.
+
+### Como funciona
+
+O jogo grava **o que aconteceu** e não tenta simular outra vez. Refazer a simulação só daria o mesmo resultado se tudo fosse idêntico até a última casa decimal, e qualquer ajuste futuro no jogo estragaria os replays salvos.
+
+São gravadas duas coisas:
+
+1. **Posição e rotação** de cada objeto em movimento, 60 vezes por segundo.
+2. **Lista de acontecimentos** com o instante exato: choque (ponto, direção, força, sorteio), peça que mudou de estado, explosão, som, partícula.
+
+O amassado não é gravado vértice por vértice. Como o mesmo choque sempre gera o mesmo amassado, basta reaplicar os choques até o instante desejado. É isso que permite voltar no tempo e ver o carro se recompor.
+
+**Espaço ocupado, no pior caso** (96 objetos, 18 bytes cada, 60 vezes por segundo):
+
+| Trecho | Tamanho |
+|---|---|
+| 1 segundo | 0,10 MB |
+| Batida de 12 s | 1,24 MB |
+| Memória contínua dos últimos 45 s | 4,7 MB |
+| Álbum cheio com 30 batidas de 12 s | 37 MB |
+
+Objetos parados não são gravados, então o normal deve ficar bem abaixo disso. O álbum fica no próprio navegador; limpar os dados do site apaga, e o jogo avisa.
+
+---
+
+## 7. A cidade: Rio, a ponte e Niterói
+
+O mapa é a Baía de Guanabara encolhida: o Rio de um lado, Niterói do outro e a **ponte no centro**, ligando os dois. É o Rio de brinquedo: os lugares são reconhecíveis, mas ruas e distâncias são redesenhadas para correr. A ponte de verdade tem cerca de 13 km; aqui tem 1,6 km.
+
+Tamanho: cerca de 4 × 3 km e 35 km de ruas. De ponta a ponta com turbo, perto de 45 segundos.
+
+```
+                                N
+      RIO                     BAÍA                     NITERÓI
+ ┌──────────────┐                                ┌────────────────┐
+ │ Caju         │        ilha de Mocanguê        │ Estaleiros     │
+ │ Praça Mauá ══╪═════════════ PONTE ════════════╪══ Barcas       │
+ │ Candelária   │         vão central            │   Centro       │
+ │ Lapa         │                                │   Icaraí       │
+ ├──────────────┤      ~ ~ navios, barcas ~ ~    ├────────────────┤
+ │ Aterro       │                                │ Parque da      │
+ │ Botafogo   ┄┄┼┄┄┄┄┄┄ túnel da baía ┄┄┄┄┄┄┄┄┄┄┼┄┄ Cidade       │
+ │ Copacabana   │                                │ Itacoatiara    │
+ └──────────────┘        ~ ~ ~ mar ~ ~ ~         └────────────────┘
+```
+
+| Região | Personalidade | Atração |
+|---|---|---|
+| **Centro do Rio** | Cruzamentos, ônibus, Arcos da Lapa, galpões do Caju | Atravessar o edifício-garagem e sair pelo telhado |
+| **Zona Sul** | Aterro em alta velocidade, orla, túnel entre os morros | Rampa do calçadão por cima dos quiosques |
+| **Ponte** | Oito faixas, vento, tráfego pesado, mar dos dois lados | Saltar do vão central para um navio em movimento |
+| **Niterói** | Barcas, estaleiros, guindastes, orla de Icaraí | Saltar por cima de um cargueiro na doca |
+| **Morros e praias** | Subida do Parque da Cidade, curvas, mirante, neblina | Jogar o rival do mirante |
+
+### A ponte
+
+É o cartão-postal e o lugar mais perigoso do jogo.
+
+- **Vão central:** a pista sobe e desce. Com turbo, o carro decola.
+- **Pista de serviço por baixo:** atalho estreito, com entrada nas duas pontas.
+- **Alça de Mocanguê:** saída no meio, com rampa de volta.
+- **Muretas que quebram:** o rival pode cair na baía, e você também. Cair na água é batida, com mergulho em câmera lenta e replay.
+- **Acontecimentos:** vento forte que empurra o carro, faixa fechada por obra, comboio de caminhões. A rádio avisa antes.
+
+**Para a ponte não virar gargalo**, há outros dois caminhos: um **túnel sob a baía**, inventado, que fecha um grande circuito com a ponte; e as **barcas**, que levam de um lado ao outro na hora, para quem só quer chegar à missão.
+
+**Pontos no mapa:** 40 missões, 40 placas, 100 portões, 20 super saltos, 4 oficinas, 4 postos, 3 pinturas, 3 ferros-velhos e 16 ruas com recorde.
+
+As ruas são descritas num único arquivo de traçados. Dele saem a malha, a colisão, as faixas do tráfego, o caminho dos rivais e o minimapa, então nada fica desencontrado quando uma rua muda.
+
+**Marcos protegidos:** a imagem do Cristo Redentor e prédios de arquitetos recentes podem ter direitos de uso. Os marcos entram como caricaturas próprias, e vale conferir isso antes de cobrar pelo jogo.
+
+---
+
+## 8. Missões
+
+### Como começam
+
+Cada missão tem um semáforo colorido num cruzamento, visível de longe por um facho de luz e no mapa. Parar nele mostra um cartão com objetivo, recorde e recompensa. Segurar acelerador e freio queima pneu e começa. Dirigir para longe dispensa o cartão.
+
+Cada uma dá de 1 a 3 estrelas: 120 no total. Dá para repetir e também recomeçar na hora pelo menu.
+
+### Tipos
+
+| Tipo | Objetivo | Como se perde |
+|---|---|---|
+| **Corrida** | Chegar na frente por qualquer caminho | Não chegar entre os 3 primeiros |
+| **Fúria na Pista** | Fazer N derrubadas no tempo; cada uma dá mais segundos | Tempo ou carro destruído |
+| **Alvo Marcado** | Chegar vivo com perseguidores no encalço | Carro destruído |
+| **Show de Manobras** | Somar pontos encadeando manobras | Tempo; bater quebra a sequência |
+| **Rota em Chamas** | Cumprir um trajeto no tempo com um carro específico | Tempo |
+| **Cruzamento** | Causar o maior prejuízo com uma batida | Não atingir o valor |
+| **Eliminação** | A cada 30 s o último sai | Ser o último |
+| **Ataque ao Tráfego** | Somar prejuízo empurrando carros | Tempo |
+| **Volta Perfeita** | Uma volta sozinho contra o relógio | Tempo |
+
+### Distribuição
+
+| Tipo | Centro do Rio | Zona Sul | Niterói | Morros e praias | Ponte | Total |
+|---|---|---|---|---|---|---|
+| Corrida | 1 | 2 | 1 | 2 | 2 | 8 |
+| Fúria na Pista | 1 | 1 | 1 | 1 | 2 | 6 |
+| Alvo Marcado | 1 | 1 | 0 | 1 | 1 | 4 |
+| Show de Manobras | 1 | 1 | 2 | 1 | 0 | 5 |
+| Rota em Chamas | 1 | 1 | 1 | 1 | 0 | 4 |
+| Cruzamento | 2 | 1 | 2 | 0 | 2 | 7 |
+| Eliminação | 0 | 0 | 1 | 1 | 0 | 2 |
+| Ataque ao Tráfego | 1 | 0 | 0 | 0 | 1 | 2 |
+| Volta Perfeita | 0 | 1 | 0 | 1 | 0 | 2 |
+| **Total** | **8** | **8** | **8** | **8** | **8** | **40** |
+
+### As 40 missões
+
+A meta é a da primeira estrela.
+
+**Centro do Rio**
+
+| Nº | Missão | Tipo | Onde começa | Meta | Dica |
+|---|---|---|---|---|---|
+| 1 | Sinal Verde | Corrida | Praça Mauá | 3º lugar, 3,0 km | Contramão e finas enchem o turbo |
+| 2 | Hora do Rush | Fúria na Pista | Avenida Presidente Vargas | 3 derrubadas em 90 s | Feche o rival contra o muro |
+| 3 | Boleto Vencido | Alvo Marcado | Central do Brasil | Chegar, 2,1 km | Eles vêm de van preta e não aceitam Pix |
+| 4 | Vaga Coberta | Show de Manobras | Edifício-garagem do Castelo | 20.000 pontos | Suba a rampa do edifício-garagem e saia pelo telhado |
+| 5 | Pizza Quente | Rota em Chamas | Lapa | 1:42 | Pizza fria não tem gorjeta |
+| 6 | Largo da Candelária | Cruzamento | Candelária | R$ 150.000 | Depois de bater, conduza o carro e aperte Explosão |
+| 7 | Ponto Final | Cruzamento | Praça Tiradentes | R$ 900.000 | Ônibus vale muito. Quatro linhas passam aqui |
+| 8 | Rodízio | Ataque ao Tráfego | Rio Branco | R$ 300.000 em 60 s | Pegue os carros por trás: eles voam, você segue |
+
+**Zona Sul**
+
+| Nº | Missão | Tipo | Onde começa | Meta | Dica |
+|---|---|---|---|---|---|
+| 9 | Voo no Aterro | Corrida | Aterro do Flamengo | 3º lugar, 2,8 km | Cole atrás do rival: o vácuo puxa |
+| 10 | Maré Cheia | Corrida | Copacabana | 3º lugar, 3,1 km | A areia molhada também é caminho |
+| 11 | Verão Sem Lei | Fúria na Pista | Avenida Atlântica | 4 derrubadas em 120 s | Cada derrubada dá mais tempo |
+| 12 | Paparazzi | Alvo Marcado | Botafogo | Chegar, 2,1 km | Rápidos e grudentos. Use o turbo nas retas |
+| 13 | Calçadão Voador | Show de Manobras | Leme | 12.000 pontos | Girar no ar vale mais do que só voar |
+| 14 | Mate Gelado | Rota em Chamas | Ipanema | 1:13 | O furgão é pesado: freie antes |
+| 15 | Boca do Túnel | Cruzamento | Túnel Novo | R$ 600.000 | Feche a boca do túnel e espere |
+| 16 | Volta da Enseada | Volta Perfeita | Enseada de Botafogo | 1:00 | Derrape na curva, saia com turbo |
+
+**Niterói**
+
+| Nº | Missão | Tipo | Onde começa | Meta | Dica |
+|---|---|---|---|---|---|
+| 17 | Doca 13 | Corrida | Estaleiros da Ponta da Areia | 3º lugar, 3,5 km | Atalho bom é o que o rival não viu |
+| 18 | Estiva | Fúria na Pista | Avenida do Contorno | 5 derrubadas em 120 s | Carros pesados: use o muro e o trânsito |
+| 19 | Salto do Cargueiro | Show de Manobras | Doca seca | 40.000 pontos | Siga para os estaleiros e suba no navio |
+| 20 | Dança dos Guindastes | Show de Manobras | Estaleiros | 50.000 pontos | Encadeie sem parar: o multiplicador só cresce |
+| 21 | Última Barca | Rota em Chamas | Estação das barcas | 1:13 | Ela sai com você ou sem você |
+| 22 | Carga Viva | Cruzamento | Praça Arariboia | R$ 900.000 | Os caminhões estão cheios de galinhas de borracha |
+| 23 | Pátio do Combustível | Cruzamento | Barreto | R$ 1,5 milhões | Um tanque estoura o outro |
+| 24 | Último da Orla | Eliminação | Icaraí | 3 primeiros de 6 | Não precisa ser o primeiro. Só não seja o último |
+
+**Morros e praias**
+
+| Nº | Missão | Tipo | Onde começa | Meta | Dica |
+|---|---|---|---|---|---|
+| 25 | Subida do Mirante | Corrida | São Francisco | 3º lugar, 2,6 km | Freio de mão nas curvas fechadas |
+| 26 | Descida Sem Freio | Corrida | Parque da Cidade | 3º lugar, 2,7 km | Quem freia por último ganha |
+| 27 | Beira do Abismo | Fúria na Pista | Estrada do mirante | 5 derrubadas em 120 s | Jogar no penhasco conta em dobro |
+| 28 | Neblina | Alvo Marcado | Serra da Tiririca | Chegar, 1,1 km | Se aparecer um farol atrás de você, acelere |
+| 29 | Pedreira | Show de Manobras | Pedreira de Pendotiba | 15.000 pontos | As rampas formam um círculo. Não pare |
+| 30 | Ambulância | Rota em Chamas | Charitas | 1:00 | A sirene avisa, mas nem todo mundo ouve |
+| 31 | Queda Livre | Eliminação | Parque da Cidade | 3 primeiros de 7 | Largue bem: a primeira eliminação vem cedo |
+| 32 | Volta da Tiririca | Volta Perfeita | Itacoatiara | 1:24 | A mais técnica. Paciência na subida |
+
+**Ponte**
+
+| Nº | Missão | Tipo | Onde começa | Meta | Dica |
+|---|---|---|---|---|---|
+| 33 | Volta da Baía | Corrida | Acesso do Caju | 3º lugar, 6,8 km | Vai pela ponte e volta pelo túnel |
+| 34 | Contramão | Corrida | Pista sentido Rio | 3º lugar, 4,6 km | O turbo nunca acaba na contramão |
+| 35 | Pedágio | Fúria na Pista | Praça do pedágio | 6 derrubadas em 120 s | As muretas da ponte cedem. O mar espera |
+| 36 | Comboio | Fúria na Pista | Ilha de Mocanguê | 7 derrubadas em 150 s | Rivais pesados entre caminhões |
+| 37 | Inimigo Público | Alvo Marcado | Alça de Mocanguê | Chegar, 2,7 km | A ponte inteira contra você |
+| 38 | Vão Central | Cruzamento | Vão central | R$ 1,5 milhões | Quem vem do outro lado não enxerga |
+| 39 | Feriadão | Cruzamento | Meio da ponte | R$ 2 milhões | Oito faixas a caminho da praia |
+| 40 | Limpa-Trilho | Ataque ao Tráfego | Descida para Niterói | R$ 600.000 em 90 s | Desviar é para os outros |
+
+### Progressão
+
+| Licença | Estrelas | Libera |
+|---|---|---|
+| Novato | 0 | Centro do Rio e a ponte como passagem, 2 carros |
+| Rua | 12 | Zona Sul e o primeiro rival solto |
+| Pista | 30 | Niterói |
+| Elite | 55 | Morros e praias e carros de topo |
+| Limite | 85 | As missões da ponte, carros dourados e desafio final |
+
+A cidade inteira é aberta desde o começo; o que se libera são as missões e os carros. Completar as 120 estrelas dá um carro especial.
+
+### Carros
+
+| Tipo | Carros |
+|---|---|
+| Velocidade | Fubica, Relâmpago, Garoa, Cometa |
+| Agressão | Marreta, Jamanta, Touro, Britadeira |
+| Manobra | Pipa, Moleque, Capoeira, Bodoque |
+
+Dois são dados no início, quatro vêm das licenças e seis precisam ser tomados dos rivais nas Caçadas.
+
+---
+
+## 9. Visual e som
+
+**Visual:** miniatura de brinquedo. Carros rechonchudos com rodas grandes, prédios de fachada pintada com lojas no térreo, calçadão de ondas na orla, sombra de sol nítida, céu em degradê, sol baixo e quente. O exagero fica nos efeitos: fumaça e poeira macias que se desfazem, explosões com fogo e fuligem, faíscas, vidro estilhaçado, letreiros enormes de "DERRUBADA!".
+
+**Leitura em alta velocidade:** tráfego em cores claras, rivais em cores fortes com contorno, perigo em amarelo e preto. Do carro até o horizonte, a pista é sempre a área mais limpa da tela.
+
+**Tela de jogo:** velocidade e turbo embaixo à direita, minimapa embaixo à esquerda, objetivo no topo. Nada no centro, a não ser avisos rápidos.
+
+### Som
+
+| Som | Como | Situação |
+|---|---|---|
+| Motores | Três famílias (velocidade, agressão, manobra), cada uma com rotação lenta, média e alta; o jogo mistura as três e muda o tom | Gerado |
+| Pista | Turbo, pneu, vento, lataria raspando, buzinas, carro passando perto | Gerado |
+| Batidas | Montadas na hora: metal leve, médio ou forte + vidro + peça caindo + grave, conforme a zona e a força | Gerado |
+| Tempo de Impacto | Tudo abafa e sobra o grave | Gerado |
+| Narrador | Grita o destaque quando você destrói um carro | Gerado |
+| Rádio | Locutor avisa onde estão os eventos | Gerado |
+| Música | Três faixas originais: passeio, corrida e briga | Gerado |
+
+**Narrador.** São 24 frases curtas, uma para cada feito: "Derrubada!", "Esmagou no muro!", "Jogou no trânsito!", "Foi pra baía!", "Vingança!". Vale sempre o feito mais raro, a mesma frase não se repete em seguida e duas nunca se atropelam.
+
+**Rádio Limite.** Uma estação que toca enquanto você passeia pela cidade:
+
+- Cada uma das 40 missões tem a sua chamada, com o nome do lugar. Quando ela toca, o ponto pisca no minimapa e uma tecla marca o caminho.
+- Escolhe primeiro missões liberadas, ainda não vencidas e perto de você. Uma chamada a cada 60 a 90 segundos, no máximo.
+- Comenta o que acontece: batida enorme, carro na baía, sequência de derrubadas, rival solto, vento ou obra na ponte.
+- Silencia durante missões e batidas. A música baixa quando o locutor fala.
+- Tem legenda, volume próprio e botão de desligar.
+
+Os textos ficam em [data/falas.json](data/falas.json) e os áudios em `public/audio/`, prontos por [scripts/prepara_sons.py](scripts/prepara_sons.py). Os testes automáticos rodam sempre mudos.
+
+---
+
+## 10. Técnica
+
+### Ferramentas
+
+| Parte | Escolha | Motivo |
+|---|---|---|
+| Desenho 3D | Three.js 0.188, com WebGL | É a base dos outros jogos do repositório. O modo WebGPU existe, mas não achei medição de ganho em vídeo integrado |
+| Física da batida | Rapier 0.21 | Já usado no Splinter; informa ponto e força do contato |
+| Física da direção | Própria | Controle total da sensação e testável sem navegador |
+| Linguagem e montagem | TypeScript 7 + Vite 8 | Mesmo padrão dos outros jogos |
+| Testes | Vitest 5 + Playwright 1.66 | Regras sem navegador; tela no navegador de verdade |
+| Interface | HTML e CSS sobre o jogo | Texto nítido e simples de mudar |
+| Salvamento | IndexedDB | Cabe o álbum de batidas |
+
+As versões são as publicadas em 28/12/2026.
+
+### Arquitetura
+
+Segue o [ARQUITETURA-REFERENCIA.md](../ARQUITETURA-REFERENCIA.md) do repositório:
+
+- Simulação em passo fixo de 60 por segundo; a tela interpola.
+- Regras do jogo não conhecem o Three.js: recebem o estado do mundo e devolvem efeitos.
+- Missões, carros e ruas são dados validados na montagem; dado errado impede o build.
+
+```
+ate-o-limite/
+  src/
+    core/       laço, tempo, câmera lenta, sorteio, eventos
+    input/      teclado, controle, remapeamento
+    drive/      modelo do carro, turbo, derrapagem, ar
+    crash/      detecção, zonas, amassado, peças, explosão
+    replay/     gravação, reprodução, câmeras, álbum, vídeo
+    traffic/    faixas, cruzamentos, troca de cópia por carro real
+    rivals/     direção dos rivais, agressão, vingança
+    missions/   motor das missões, tipos, pontuação
+    city/       ruas, prédios, objetos, regiões
+    render/     cena, carros, partículas, câmera, qualidade
+    ui/         tela de jogo, mapa, menus, garagem
+    audio/      motor, batidas, música
+    save/       progresso e recordes
+  data/         carros, ruas, missões, ajustes
+  tests/        regras, robô que joga, telas
+  public/       sons e texturas
+```
+
+### Do motorista aos destroços
+
+1. **Dirigindo:** o modelo próprio move o carro; o Rapier só responde onde estão o chão e as paredes, com varredura do trajeto. A 320 km/h o carro anda 1,5 m por passo, e sem isso atravessaria muros.
+2. **Batida:** o carro vira um corpo físico com a mesma velocidade e giro.
+3. **Volta:** o corpo sai, o carro é refeito e recolocado na faixa livre mais próxima.
+
+### Meta de desempenho
+
+Referência: seu PC, com Intel UHD 770, em 1080p, no Chrome.
+
+| Item | Limite |
+|---|---|
+| Quadros por segundo | 60 dirigindo; nunca abaixo de 45 na maior batida |
+| Chamadas de desenho | 300 |
+| Triângulos na tela | 400 mil |
+| Física por passo | 4 ms |
+| Objetos físicos em movimento | 90 |
+| Baixar para começar a jogar | 15 MB |
+
+O limite de 90 objetos vem do Splinter, em que 695 corpos no Rapier custaram 37 ms por quadro. Se o jogo ficar pesado, a resolução cai sozinha antes de cortar efeitos.
+
+### Tráfego e rivais
+
+- **Tráfego:** até 60 carros por perto, em faixas, com semáforos. Eles freiam, buzinam e desviam pouco; previsível é melhor para quem está a 300 km/h.
+- **Rivais:** até 7. Seguem o traçado, usam turbo e atalhos, batem em você e entre si. O equilíbrio de distância é leve e nunca passa da velocidade máxima do carro deles.
+
+---
+
+## 11. Como saber que funciona
+
+| O que | Como se prova |
+|---|---|
+| A parte certa é destruída | Batidas de teste nas 12 zonas: a zona atingida muda, a oposta fica intacta |
+| O carro não vira do avesso | Mil batidas sorteadas; nenhum vértice passa do limite |
+| Não atravessa muro | Robô a 320 km/h contra paredes em vários ângulos |
+| O replay é fiel | Posição e dano iguais aos gravados em qualquer instante, também voltando |
+| As missões têm solução | Um robô joga as 40 e consegue pelo menos 1 estrela em cada, em até 9 tentativas com sorteios diferentes |
+| Nada fica inacessível | Teste percorre todas as ruas e pontos do mapa |
+| Desempenho | Medição no navegador com a placa real, em cenas fixas |
+| É divertido | Você joga ao fim de cada fase. Nenhum teste substitui isso |
+
+---
+
+## 12. Fases
+
+| Fase | Entrega | Situação |
+|---|---|---|
+| **0. Direção** | Carro, ponte, turbo, derrapagem, câmera | Feita |
+| **1. Batida** | 12 zonas, amassado, peças, Tempo de Impacto, Explosão | Feita |
+| **2. Replay** | Gravação, linha do tempo, 7 câmeras, álbum, vídeo e foto | Feita |
+| **3. Tráfego e rivais** | Tráfego, Empurrão, rivais, Derrubadas, Vingança | Feita |
+| **4. Primeira versão completa** | Tela de jogo, rádio, narrador, salvamento | Feita |
+| **5. Cidade** | 5 regiões, placas, portões, saltos, serviços, minimapa | Feita |
+| **6. Todas as missões** | 40 missões, Show de Batidas, Dono da Rua | Feita |
+| **7. Carreira** | 12 carros, licenças, garagem, ferro-velho, Caçadas | Feita |
+| **8. Acabamento** | Dia e noite, música, festa, opções | Feita, falta publicar |
+| **9. Extras** | Motos | Duas motos, sem missões próprias |
+| | Passeio online | Não começou: exige servidor na VPS |
+
+## 13. Riscos
+
+| Risco | Chance | Saída |
+|---|---|---|
+| Direção sem graça | Média | Fase 0 dedicada a isso, com painel para ajustar os valores enquanto dirige |
+| Batida grande derruba os quadros | Alta | Limites de carros e peças; a câmera lenta já reduz os passos de física por segundo |
+| Amassado feio | Média | Miolo rígido, limite de afundamento e malha mais densa nas quinas |
+| Cidade grande demais para produzir | Média | Ruas em dados e prédios em módulos; dá para lançar só com Centro do Rio, ponte e Niterói |
+| Vídeo do replay varia por navegador | Média | Formato escolhido conforme o navegador; se não der, foto e replay no álbum |
+| Online toma o projeto | Alta | Fica por último, depois do jogo completo |
+
+---
+
+## 14. Decisões que tomei
+
+Todas podem mudar; as duas primeiras são as mais caras de trocar depois.
+
+1. **Computador com teclado ou controle.** Celular ficou de fora: toque na tela e placa fraca pedem outro desenho.
+2. **Cidade aberta**, como no Paradise, e não pistas separadas, porque você pediu missões espalhadas no mapa. A ponte no centro ligando Rio e Niterói foi pedido seu; o túnel sob a baía e as barcas são ideia minha, para ela não ser o único caminho.
+3. **Um jogador primeiro**, online só na fase 9. O online exige servidor, e eu pergunto antes de mexer na sua VPS.
+4. **Carros feitos por código**, sem gastar créditos do Meshy.
+5. **Dano visual**, sem piorar a direção.
+6. **Humor brasileiro** na cidade, nos nomes e na locução.
+
+---
+
+## 15. O que ficou diferente do plano
+
+| Plano | Como ficou |
+|---|---|
+| Missões com os tempos e distâncias da primeira versão | Percursos refeitos depois que o robô jogou; a tabela da seção 8 é a real |
+| Fúria na Pista acaba quando o carro é destruído | São 8 batidas, com aviso de dano crítico na penúltima; no Alvo Marcado são 5 |
+| Três estrelas do Cruzamento por valores redondos | Valores medidos com o robô, que não pretende ser bom jogador: devem subir |
+| O carro some ao voltar para a pista | Os destroços ficam rolando na rua, e o replay segue por mais 3 segundos |
+| Vídeo do replay na resolução da tela | 720 linhas: em 1080p a UHD 770 não codifica a tempo |
+| Música em camadas por região | Três faixas inteiras, trocadas conforme o momento |
+| Dia e noite contínuos | A hora muda depois de uma missão ou dentro de um túnel longo |
+| Semáforo colorido nas missões | Só o facho de luz colorido no cruzamento |
+
+| Carros por formas simples no próprio código | Modelados no Sculta: 23 modelos, 4 a 9 mil triângulos cada; longe da câmera o trânsito usa a forma simples antiga |
+| Prédios e chão de cor lisa | 14 texturas do Muse em duas pilhas, com a cor do lugar por cima: custam 0,7 ms |
+| Só uma mancha escura sob os carros | Mapa de sombra do sol, técnica da lição 11 do [tinyrenderer](https://github.com/ssloy/tinyrenderer), feito com o recurso do Three.js |
+
+## 16. Medições
+
+Em 28/12/2026, Chrome sem janela, 1920 × 1080, Intel UHD 770, com o robô dirigindo. O tempo é do quadro inteiro, simulação mais desenho, esperando a placa terminar (`scripts/mede_missoes.mjs`):
+
+| Cena | Quadro típico | Pior 5% | Chamadas de desenho | Triângulos |
+|---|---|---|---|---|
+| Hora do Rush (Centro) | 13,3 ms | 15,7 ms | 94 | 398 mil |
+| Verão Sem Lei (Copacabana) | 13,0 ms | 15,8 ms | 127 | 396 mil |
+| Volta da Baía | 12,2 ms | 13,9 ms | 111 | 334 mil |
+| Feriadão (ponte) | 11,3 ms | 15,6 ms | 121 | 363 mil |
+
+A primeira versão marcava de 5,8 a 7,4 ms, mas por outro método, que não esperava a placa: os números não se comparam direto. As sombras custam cerca de 3 ms. Se o jogo ficar lento, a resolução cai sozinha e, no limite, a sombra sai; a qualidade "baixa" já começa sem ela.
+
+A meta de 60 quadros por segundo é 16,7 ms.
+
+---
+
+## Fontes da pesquisa
+
+- Eventos e tipos de carro do Burnout Paradise: [Gamepressure, eventos](https://www.gamepressure.com/burnoutparadisetheultimatebox/events/z019e1) e [carros](https://www.gamepressure.com/burnoutparadisetheultimatebox/cars/z119e2)
+- Burnout 3, Revenge e tipos de takedown: [Giant Bomb](https://www.giantbomb.com/games/3030-357/) e [Burnout Wiki](https://burnout.fandom.com/wiki/Takedown)
+- Repetição exata no Rapier e seus limites: [documentação oficial](https://rapier.rs/docs/user_guides/javascript/determinism)
+- WebGPU no Three.js: [manual oficial](https://threejs.org/manual/en/webgpurenderer.html)
+
+O que não apareceu na pesquisa (Tempo de Impacto, Showtime, Maniac Mode, Road Rules em detalhe e a origem de alguns modos) vem do meu conhecimento da série.

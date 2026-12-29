@@ -1,0 +1,5 @@
+originais/
+node_modules/
+dist/
+artifacts/
+!site/entrada/fundo.mp4

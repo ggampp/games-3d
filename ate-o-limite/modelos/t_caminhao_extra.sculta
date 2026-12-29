@@ -1,0 +1,7 @@
+_bau = reg(0 - M + 0.05, tras - 0.14, 0 - W, W, 1.02, 3.2)
+malas = _bau | bevel(all, 0.03) | tinta()
+malas_friso = union([reg(0 - M + 0.04, tras - 0.13, 0 - W - 0.014, W + 0.014, z, z + 0.05) for z in [1.02, 3.14]]) | cromo()
+malas_colunas = union([reg(s, s + 0.045, 0 - W - 0.014, W + 0.014, 1.04, 3.18) for s in [0 - M + 0.05, 0 - 2.2, 0 - 0.2, tras - 0.185]]) | cromo()
+malas_risco = reg(0 - M + 0.1, tras - 0.2, 0 - W - 0.007, W + 0.007, 1.5, 1.82) | faixa()
+malas_portas = reg(0 - M + 0.03, 0 - M + 0.06, 0 - 0.012, 0.012, 1.1, 3.1) | preto()
+malas_trancas = union([reg(0 - M + 0.01, 0 - M + 0.05, x - 0.02, x + 0.02, 1.12, 3.08) for x in [0 - 0.5, 0 - 0.2, 0.2, 0.5]]) | cromo()
