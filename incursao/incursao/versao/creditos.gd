@@ -14,13 +14,18 @@ Relevo da carta da região: adaptado de Mapzen Terrain Tiles (Registry of Open D
 of the U.S. Geological Survey. ETOPO1: NOAA National Centers for Environmental Information. Recorte, suavização, rios, cores
 e curvas feitos para o jogo. Não serve para navegação.
 Rios e nomes da carta da região: © OpenStreetMap contributors (openstreetmap.org/copyright), pelo OpenFreeMap.
+Letras: a dos títulos é nossa, a partir da Staatliches (© 2018 The Staatliches Authors); a dos textos é a Barlow Condensed
+(© 2017 The Barlow Project Authors). As duas pela SIL Open Font License 1.1, copiada abaixo.
 Motor: Godot Engine. As licenças dele estão abaixo.
 
 """
 
 
 func _initialize() -> void:
-	var out := OURS + "=== GODOT ENGINE ===\n\n" + Engine.get_license_text() + "\n\n=== COMPONENTES DO GODOT ===\n"
+	var letters := ""
+	for id: String in ["incursao", "texto"]:
+		letters += "=== LETRAS: %s.ttf ===\n\n%s\n\n" % [id, FileAccess.get_file_as_string("res://fontes/OFL_%s.txt" % id).strip_edges()]
+	var out := OURS + letters + "=== GODOT ENGINE ===\n\n" + Engine.get_license_text() + "\n\n=== COMPONENTES DO GODOT ===\n"
 	for c: Dictionary in Engine.get_copyright_info():
 		out += "\n%s\n" % c.name
 		for p: Dictionary in c.parts:

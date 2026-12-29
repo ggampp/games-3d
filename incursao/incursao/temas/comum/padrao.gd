@@ -6,6 +6,7 @@ extends RefCounted
 
 const PADRAO := {
 	"title": "Incursão", # nome na tela de título
+	"logo": "res://art/menu/logo.webp", # a marca na tela inicial; vazio escreve o nome
 	"cover": "res://art/equipe.webp", # imagem do título
 	"backdrop": "res://art/arsenal_fundo.webp", # fundo do arsenal
 	"flag": "res://art/texturas/bandeira.webp", # no mastro da base; vazio tira a bandeira

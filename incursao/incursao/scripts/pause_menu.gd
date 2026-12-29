@@ -2,12 +2,12 @@ class_name PauseMenu
 extends RefCounted
 ## O menu, na tela inicial e na pausa: a lista à esquerda e, à direita, o que a linha escolhida mostra. Cada subtela é uma página.
 ## Setas ou W S escolhem, Enter ou clique entra, A D muda o valor, Esc volta. main.gd entrega as teclas em
-## `input` e hud.gd desenha com `draw`.
+## `input` e hud.gd desenha com `draw`. As chapas, a prancheta e as letras são de menu_skin.gd.
 
 const LEFT := 100.0
-const WIDE := 400.0 ## largura da lista
+const WIDE := 440.0 ## largura da lista
 const TITLES := {"inicio": "Pausa", "base": "Trocar de base", "salvar": "Salvar jogo", "carregar": "Carregar jogo", "nova": "Nova campanha", "opcoes": "Opções", "comandos": "Comandos"}
-const SHORT := {"Entrar na base": "ENTER", "Arsenal": "B", "Campo de tiro": "T", "Comandos": "F1"} ## atalhos mostrados na tela inicial
+const SHORT := {"Arsenal": "B", "Campo de tiro": "T", "Comandos": "F1"} ## atalhos mostrados na tela inicial
 const PAGES := ["Em missão", "Preparação", "Controle de videogame"]
 const GUIDE := [
 	[
@@ -323,7 +323,10 @@ func _yes() -> void:
 # --- desenho -----------------------------------------------------------------------------------
 
 func _tall() -> float:
-	return 31.0 if page == "opcoes" else ((44.0 if Contato.active else 49.0) if page == "titulo" else (43.0 if Contato.active else 46.0))
+	match page:
+		"opcoes": return 34.0
+		"titulo": return 44.0 if Contato.active else 49.0
+	return 46.0 if Contato.active else 50.0
 
 
 ## Onde começa a lista da tela inicial.
@@ -334,16 +337,16 @@ static func title_top(high: float) -> float:
 ## Retângulos das linhas, com um respiro (ou o título do grupo) onde há `head`.
 func boxes(list: Array) -> Array:
 	var out := []
-	var y := 212.0
 	if page == "titulo":
-		return range(list.size()).map(func(i: int) -> Rect2: return Rect2(80, title_top(main.hud.size.y) + i * _tall(), 414, _tall() - 6.0))
+		return range(list.size()).map(func(i: int) -> Rect2: return Rect2(66, title_top(main.hud.size.y) + i * _tall(), 462, _tall() - 6.0))
+	var y := 104.0 if page == "opcoes" else 172.0
 	for i in list.size():
 		var head: String = list[i].get("head", "")
 		if head == " ":
-			y += 14.0
+			y += 13.0
 		elif head:
-			y += (38.0 if i else 24.0) if page == "opcoes" else (46.0 if i else 30.0)
-		out.append(Rect2(LEFT, y, WIDE if page != "opcoes" else 640.0, _tall() - 4.0))
+			y += 40.0 if i else 34.0
+		out.append(Rect2(LEFT + 14, y, 762, _tall() - 6.0) if page == "opcoes" else Rect2(LEFT - 6, y, WIDE, _tall() - 6.0))
 		y += _tall()
 	return out
 
@@ -357,20 +360,20 @@ func _over(list: Array, spot: Vector2) -> int:
 
 
 func _value_x(_hud: Hud) -> float:
-	return LEFT + 520.0
+	return LEFT + 562.0
 
 
 func back_box(h: Hud) -> Rect2:
-	return Rect2(LEFT, h.size.y - 92, 168, 46)
+	return Rect2(1100.0 if page == "opcoes" else LEFT - 6, h.size.y - 92, 168, 46)
 
 
 func next_box(h: Hud) -> Rect2:
-	return Rect2(h.size.x - LEFT - 300, h.size.y - 92, 300, 46)
+	return Rect2(h.size.x - LEFT - 340, h.size.y - 94, 340, 46)
 
 
 func ask_box(h: Hud, i: int) -> Rect2:
 	var c := h.size * 0.5
-	return Rect2(c.x - 250 + i * 256, c.y + 58, 244, 54)
+	return Rect2(c.x - 306 + i * 304, c.y + 52, 290, 48)
 
 
 func draw(h: Hud) -> void:
@@ -379,89 +382,151 @@ func draw(h: Hud) -> void:
 		if ask:
 			_question(h)
 		return
-	h.draw_rect(Rect2(Vector2.ZERO, h.size), Color(Hud.SHADE, 0.93 if page == "comandos" else (0.90 if root == "titulo" else 0.84)))
-	h._text(h.bold, Vector2(LEFT, 152), TITLES[page], 72, Hud.BONE)
-	h.draw_rect(Rect2(LEFT, 176, 64, 4), Hud.AMBER)
-	if page == "comandos":
-		_guide(h)
-		return
+	if root == "titulo":
+		h.draw_rect(Rect2(Vector2.ZERO, h.size), Color(Hud.SHADE, 0.80))
+	MenuSkin.leaves(h)
 	var list := rows()
 	at = clampi(at, 0, list.size() - 1)
-	var all := boxes(list)
-	for i in list.size():
-		_row(h, list[i], all[i], i == at)
-	var side := Rect2(LEFT + WIDE + 100, 212, h.size.x - LEFT * 2 - WIDE - 100, h.size.y - 212 - 130)
 	match page:
-		"inicio": _status(h, side)
-		"base": _base(h, side, Themes.now.bases[at])
-		"salvar": _slot(h, side, Campaign.summary(at + 1), "O jogo guarda sozinho cada missão cumprida. Uma vaga guarda a campanha inteira neste ponto, para voltar a ela depois.")
-		"carregar": _slot(h, side, Campaign.summary(0 if at == Campaign.SLOTS else at + 1), "Feita sozinha antes de carregar outra campanha ou começar uma nova." if at == Campaign.SLOTS else "")
-		"nova":
-			h._text(h.bold, side.position + Vector2(0, 30), Missions.LEVELS[at].name, 40, Hud.BONE)
-			h._text(h.font, side.position + Vector2(0, 68), Missions.LEVELS[at].note + ".", 24, Hud.BONE)
-			_wrap(h, side.position + Vector2(0, 116), "A campanha recomeça sem nenhuma fase cumprida. A dificuldade pode ser mudada depois, no mapa das missões.", side.size.x, Hud.DIM)
-		"opcoes":
-			if list[at].has("id"):
-				_wrap(h, Vector2(LEFT + 720, all[at].position.y + 27), Options.row(list[at].id)[5], h.size.x - LEFT - 720 - 80, Hud.BONE)
+		"comandos": _guide(h)
+		"opcoes": _options(h, list)
+		_:
+			h._text(MenuSkin.FACE, Vector2(LEFT + 4, 138), TITLES[page], MenuSkin.fit(MenuSkin.FACE, TITLES[page], 88, 465), Hud.BONE)
+			var all := boxes(list)
+			for i in list.size():
+				if i != at:
+					_row(h, list[i], all[i], false, i)
+			_row(h, list[at], all[at], true, at)
+			match page:
+				"base": _base(h, Themes.now.bases[at])
+				"nova": _level(h, Missions.LEVELS[at])
+				"salvar": _slot(h, Campaign.summary(at + 1), "O jogo guarda sozinho cada missão cumprida. Uma vaga guarda a campanha inteira neste ponto, para voltar a ela depois.")
+				"carregar": _slot(h, Campaign.summary(0 if at == Campaign.SLOTS else at + 1), "Feita sozinha antes de carregar outra campanha ou começar uma nova." if at == Campaign.SLOTS else "")
+				_: _status(h)
 	_foot(h)
 	if ask:
 		_question(h)
 
 
-func _row(h: Hud, line: Dictionary, box: Rect2, on: bool) -> void:
-	var head: String = line.get("head", "")
-	if head.strip_edges():
-		h._text(h.bold, Vector2(box.position.x, box.position.y - 9), head, 22, Hud.AMBER)
+## Uma linha em sua chapa; a escolhida é amarela e avança um pouco.
+func _row(h: Hud, line: Dictionary, box: Rect2, on: bool, i: int) -> void:
 	if on:
-		h.draw_rect(box, Hud.AMBER)
-	var ink := Color(0.08, 0.07, 0.03) if on else Hud.BONE
-	var slim := box.size.y < 32.0
-	var base := box.position.y + box.size.y * 0.5 + (8.0 if slim else 9.0)
-	h.draw_string(h.bold, Vector2(box.position.x + 14, base), line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22 if slim else 26, ink)
-	if not line.has("value"):
-		return
-	if not line.has("step"):
-		h.draw_string(h.font, Vector2(box.position.x, base), line.value, HORIZONTAL_ALIGNMENT_RIGHT, box.size.x - 14, 21, ink if on else Hud.DIM)
-		return
-	var mid := _value_x(h)
-	var id: String = line.id
-	if Options.row(id)[3]:
-		h.draw_string(h.font, Vector2(mid - 110, base), line.value, HORIZONTAL_ALIGNMENT_CENTER, 220, 20 if slim else 23, ink)
-	else: # dez traços, cheios até o valor
-		for k in 10:
-			h.draw_rect(Rect2(mid - 88 + k * 18, box.get_center().y - 7, 13, 14), Color(ink, 1.0 if k < int(Options.now[id]) else 0.22))
-	if on:
-		for s: float in [-1.0, 1.0]:
-			var p := Vector2(mid + s * 112.0, box.get_center().y)
-			h.draw_colored_polygon([p + Vector2(s * 5.0, 0), p + Vector2(-s * 4.0, -7), p + Vector2(-s * 4.0, 7)], ink)
+		box.position.x += 14.0
+	MenuSkin.plate(h, box, on, i, not line.has("value") and not line.has("key"))
+	var ink := MenuSkin.DARK if on else Hud.BONE
+	var base := box.get_center().y + 10.0
+	var more: String = line.get("key", line.get("value", ""))
+	var room := box.size.x - (122.0 if on else 54.0) ## as garras da chapa acesa ficam livres
+	if more:
+		h.draw_string(MenuSkin.TEXT, Vector2(box.position.x, base - 1), more, HORIZONTAL_ALIGNMENT_RIGHT, room, 22, ink if on else Hud.DIM)
+		room -= MenuSkin.TEXT.get_string_size(more, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 14.0
+	_ink(h, MenuSkin.FACE, Vector2(box.position.x + 66, base), line.text, MenuSkin.fit(MenuSkin.FACE, line.text, 28, room - 66.0), ink, on)
 
 
-func _wrap(h: Hud, at_: Vector2, text: String, wide: float, c: Color, px := 22) -> void:
-	h.draw_multiline_string(h.font, at_, text, HORIZONTAL_ALIGNMENT_LEFT, wide, px, -1, c)
+## Letra clara com sombra; a escura, da chapa acesa, sem.
+func _ink(h: Hud, f: Font, p: Vector2, text: String, px: int, c: Color, flat: bool) -> void:
+	if flat:
+		h.draw_string(f, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, c)
+	else:
+		h._text(f, p, text, px, c)
 
 
-## Como está a campanha e, na missão, o que falta fazer.
-func _status(h: Hud, side: Rect2) -> void:
-	var p := side.position + Vector2(0, 30)
+func _wrap(h: Hud, at_: Vector2, text: String, wide: float, c: Color, px := 24) -> void:
+	h.draw_multiline_string(MenuSkin.TEXT, at_, text, HORIZONTAL_ALIGNMENT_LEFT, wide, px, -1, c)
+
+
+## As opções, na chapa grande; o nome da página e a explicação ficam à direita.
+func _options(h: Hud, list: Array) -> void:
+	MenuSkin.panel(h, Rect2(38, 60, 994, 778))
+	var all := boxes(list)
+	MenuSkin.plate(h, (all[at] as Rect2).grow_individual(0, 1, 0, 1), true)
+	for i in list.size():
+		var line: Dictionary = list[i]
+		var box: Rect2 = all[i]
+		var on := i == at
+		var ink := MenuSkin.DARK if on else Hud.BONE
+		var base := box.get_center().y + 9.0
+		if String(line.get("head", "")).strip_edges():
+			h._text(MenuSkin.FACE, Vector2(box.position.x + 22, box.position.y - 9), line.head, 27, Hud.AMBER)
+		_ink(h, MenuSkin.TEXT, Vector2(box.position.x + (56 if on else 38), base), line.text, 25, ink, on)
+		if not line.has("step"):
+			continue
+		var mid := Vector2(_value_x(h), box.get_center().y)
+		if Options.row(line.id)[3]:
+			h.draw_string(MenuSkin.TEXT, Vector2(mid.x - 110, base), line.value, HORIZONTAL_ALIGNMENT_CENTER, 220, 25, ink)
+		else:
+			MenuSkin.rounds(h, mid, int(Options.now[line.id]), on)
+		if on:
+			for s: float in [-1.0, 1.0]:
+				var p := mid + Vector2(s * 116.0, 0)
+				h.draw_colored_polygon([p + Vector2(s * 6.0, 0), p + Vector2(-s * 5.0, -8), p + Vector2(-s * 5.0, 8)], ink)
+	h._text(MenuSkin.FACE, Vector2(1102, 372), TITLES[page], 96, Hud.BONE)
+	if list[at].has("id"):
+		h._text(MenuSkin.FACE, Vector2(1106, 448), list[at].text, MenuSkin.fit(MenuSkin.FACE, list[at].text, 38, h.size.x - 1106 - 60), Hud.AMBER)
+		_wrap(h, Vector2(1106, 490), Options.row(list[at].id)[5], minf(430.0, h.size.x - 1106 - 60), Hud.BONE, 26)
+
+
+## Três colunas de números no papel, com o nome de cada um em cima.
+func _facts(h: Hud, p: Vector2, facts: Array) -> void:
+	for i in facts.size():
+		var q := p + Vector2(i * 192, 0)
+		h.draw_string(MenuSkin.TEXT, q, facts[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 23, MenuSkin.SOFT)
+		h.draw_string(MenuSkin.FACE, q + Vector2(0, 41), facts[i][1], HORIZONTAL_ALIGNMENT_LEFT, -1, MenuSkin.fit(MenuSkin.FACE, facts[i][1], 40, 180), MenuSkin.INK)
+
+
+func _head(h: Hud, p: Vector2, text: String, note: String) -> void:
+	h.draw_string(MenuSkin.FACE, p + Vector2(0, 236), text, HORIZONTAL_ALIGNMENT_LEFT, -1, MenuSkin.fit(MenuSkin.FACE, text, 52, 600), MenuSkin.INK)
+	h.draw_string(MenuSkin.TEXT, p + Vector2(0, 272), note, HORIZONTAL_ALIGNMENT_LEFT, -1, MenuSkin.fit(MenuSkin.TEXT, note, 24, 620), MenuSkin.SOFT)
+
+
+## A prancheta: na missão, o que falta fazer e como está a equipe; na base, como está a campanha.
+func _status(h: Hud) -> void:
+	var p := MenuSkin.paper(h)
+	var xp := Missions.experience()
+	var r := Missions.rank(xp)
+	var next: Array = [] if r == Missions.RANKS.size() - 1 else Missions.RANKS[r + 1]
+	var label := "Objetivo"
+	var goal := Game.objective_text()
 	if _in_mission():
 		var m: Dictionary = World.mission
-		h._text(h.bold, p, m.name, 40, Hud.BONE)
-		h._text(h.font, p + Vector2(0, 34), "%s.  %s" % [m.place, m.when], 22, Hud.DIM)
-		h._text(h.bold, p + Vector2(0, 84), Game.objective_text(), 28, Hud.AMBER)
-		h._text(h.font, p + Vector2(0, 118), "Tempo %d:%02d      Inimigos neutralizados: %d      Dificuldade: %s" % [int(Game.elapsed) / 60, int(Game.elapsed) % 60, Game.kills, Missions.level().name], 21, Hud.BONE)
-		p.y += 186
+		_head(h, p, m.name, "%s.  %s" % [m.place, m.when])
+		_facts(h, p + Vector2(0, 398), [["Tempo", "%d:%02d" % [int(Game.elapsed) / 60, int(Game.elapsed) % 60]], ["Neutralizados", str(Game.kills)], ["Dificuldade", Missions.level().name]])
 	else:
-		h._text(h.bold, p, "Campo de tiro" if main.mode == "campo" else "%s, %s" % [Themes.home(), Themes.post.state], 40, Hud.BONE)
-		p.y += 60
-	h._experience(p)
-	h._text(h.font, p + Vector2(0, 84), "%d de %d missões cumpridas" % [Campaign.current().done, Missions.LIST.size()], 22, Hud.BONE)
+		_head(h, p, "Campo de tiro" if main.mode == "campo" else Themes.home(), "%s, %s" % [Themes.home(), Themes.post.state] if main.mode == "campo" else String(Themes.post.region).capitalize())
+		label = "Próxima missão"
+		goal = Missions.LIST[main.mission].name
+		_facts(h, p + Vector2(0, 398), [["Experiência", str(xp)], ["Próximo posto", str(next[1]) if next else "Nenhum"], ["Dificuldade", Missions.level().name]])
+	h.draw_string(MenuSkin.TEXT, p + Vector2(0, 320), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 23, MenuSkin.SOFT)
+	h.draw_string(MenuSkin.FACE, p + Vector2(0, 355), goal, HORIZONTAL_ALIGNMENT_LEFT, -1, MenuSkin.fit(MenuSkin.FACE, goal, 34, 660), MenuSkin.STAMP)
+	for i in mini(3, Game.squad.size()):
+		var o := Game.squad[i]
+		var q := p + Vector2(i * 192, 474)
+		var mine := o == Game.player
+		h.draw_texture_rect_region(h.faces, Rect2(q, Vector2(78, 78)), Hud.FACES[o.id], Color.WHITE if o.active() else Color(0.55, 0.3, 0.28))
+		h.draw_rect(Rect2(q, Vector2(78, 78)), MenuSkin.STAMP if mine else MenuSkin.SOFT, false, 3.0, true)
+		h.draw_string(MenuSkin.TEXT, q + Vector2(88, 26), o.info.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, MenuSkin.INK)
+		if o.active():
+			var k := clampf(o.hp / o.max_hp, 0.0, 1.0)
+			var from := q + Vector2(88, 42)
+			h.draw_line(from, from + Vector2(80, 0), Color(MenuSkin.INK, 0.25), 9.0, true) # linha, e não retângulo: torto, só ela sai lisa
+			h.draw_line(from, from + Vector2(80 * k, 0), MenuSkin.STAMP if k < 0.35 else MenuSkin.SOFT, 9.0, true)
+		else:
+			h.draw_string(MenuSkin.TEXT, q + Vector2(88, 52), "Perdido" if o.dead else "Caído", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, MenuSkin.STAMP)
+	h.draw_string(MenuSkin.FACE, p + Vector2(0, 598), Missions.RANKS[r][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, MenuSkin.INK)
+	h.draw_string(MenuSkin.TEXT, p + Vector2(0, 626), "%d de %d para %s" % [xp, next[1], String(next[0]).to_lower()] if next else "%d de experiência" % xp, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, MenuSkin.SOFT)
+	MenuSkin.stamp(h, p + Vector2(484, 600), "%d de %d missões" % [Campaign.current().done, Missions.LIST.size()])
+	MenuSkin.paper_end(h)
 
 
 ## O mapa da região com as bases, a escolhida acesa.
-func _base(h: Hud, side: Rect2, b: Dictionary) -> void:
-	var k := minf(side.size.x / Chart.SIZE.x, (side.size.y - 110) / Chart.SIZE.y)
+func _base(h: Hud, b: Dictionary) -> void:
+	var plate := Rect2(604, 84, h.size.x - 604 - 60, 706)
+	MenuSkin.panel(h, plate, true)
+	var side := plate.grow_individual(-52, -46, -52, -40)
+	var k := minf(side.size.x / Chart.SIZE.x, (side.size.y - 96) / Chart.SIZE.y)
+	side.position.x += (side.size.x - Chart.SIZE.x * k) * 0.5
 	h.draw_texture_rect(Chart.picture(h), Rect2(side.position, Chart.SIZE * k), false)
-	h.draw_rect(Rect2(side.position, Chart.SIZE * k), Color(Hud.BONE, 0.35), false, 2.0)
+	h.draw_rect(Rect2(side.position, Chart.SIZE * k), Color(Hud.AMBER, 0.55), false, 3.0)
 	for o: Dictionary in Themes.now.bases:
 		var p: Vector2 = side.position + Chart.to_px(o.at) * k
 		h.draw_circle(p, 11 if o == b else 7, Color(0.05, 0.06, 0.03, 0.92))
@@ -472,28 +537,35 @@ func _base(h: Hud, side: Rect2, b: Dictionary) -> void:
 	var here := Missions.of_base(b.id)
 	var done := here.filter(func(i: int) -> bool: return Missions.best.has(Missions.LIST[i].id)).size()
 	var open_ := here.filter(func(i: int) -> bool: return Missions.is_open(i) and not Missions.best.has(Missions.LIST[i].id)).size()
-	h._text(h.bold, Vector2(side.position.x, y + 44), "%s, %s" % [b.name, String(b.region).capitalize()], 32, Hud.BONE)
-	h._text(h.font, Vector2(side.position.x, y + 78), "%d de %d missões cumpridas.  %s" % [done, here.size(), "A equipe está aqui." if b == Themes.post else ("Nenhuma liberada agora." if open_ == 0 else ("1 liberada." if open_ == 1 else "%d liberadas." % open_))], 22, Hud.DIM)
+	h._text(MenuSkin.FACE, Vector2(side.position.x, y + 52), "%s, %s" % [b.name, String(b.region).capitalize()], 40, Hud.BONE)
+	h._text(MenuSkin.TEXT, Vector2(side.position.x, y + 86), "%d de %d missões cumpridas.  %s" % [done, here.size(), "A equipe está aqui." if b == Themes.post else ("Nenhuma liberada agora." if open_ == 0 else ("1 liberada." if open_ == 1 else "%d liberadas." % open_))], 24, Hud.DIM)
 
 
-func _slot(h: Hud, side: Rect2, s: Dictionary, note: String) -> void:
-	var p := side.position + Vector2(0, 30)
+func _level(h: Hud, l: Dictionary) -> void:
+	var p := MenuSkin.paper(h)
+	_head(h, p, l.name, l.note + ".")
+	_wrap(h, p + Vector2(0, 336), "A campanha recomeça sem nenhuma fase cumprida. A dificuldade pode ser mudada depois, no mapa das missões.", 600, MenuSkin.INK, 26)
+	MenuSkin.paper_end(h)
+
+
+func _slot(h: Hud, s: Dictionary, note: String) -> void:
+	var p := MenuSkin.paper(h)
 	if s.is_empty():
-		h._text(h.bold, p, "Vazia", 40, Hud.DIM)
+		_head(h, p, "Vazia", "Nenhuma campanha guardada aqui.")
 	else:
-		h._text(h.bold, p, Missions.RANKS[Missions.rank(s.xp)][0], 40, Hud.BONE)
-		h._text(h.font, p + Vector2(0, 38), s.when, 22, Hud.AMBER)
+		_head(h, p, Missions.RANKS[Missions.rank(s.xp)][0], s.when)
 		var facts := [["Missões cumpridas", "%d de %d" % [s.done, Missions.LIST.size()]], ["Experiência", str(s.xp)], ["Base", "%s, %s" % [s.base.name, s.base.state]], ["Dificuldade", Missions.LEVELS[s.level].name]]
 		for i in facts.size():
-			h._text(h.font, p + Vector2(0, 88 + i * 36), facts[i][0], 22, Hud.DIM)
-			h._text(h.font, p + Vector2(220, 88 + i * 36), facts[i][1], 22, Hud.BONE)
+			h.draw_string(MenuSkin.TEXT, p + Vector2(0, 326 + i * 38), facts[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, MenuSkin.SOFT)
+			h.draw_string(MenuSkin.FACE, p + Vector2(220, 327 + i * 38), facts[i][1], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, MenuSkin.INK)
 	if page == "salvar":
 		var c := Campaign.current()
-		h._text(h.bold, p + Vector2(0, 270), "Campanha atual", 24, Hud.AMBER)
-		h._text(h.font, p + Vector2(0, 304), "%s, %d de experiência, %d de %d missões" % [Missions.RANKS[Missions.rank(c.xp)][0], c.xp, c.done, Missions.LIST.size()], 22, Hud.BONE)
+		h.draw_string(MenuSkin.FACE, p + Vector2(0, 500), "Campanha atual", HORIZONTAL_ALIGNMENT_LEFT, -1, 28, MenuSkin.STAMP)
+		h.draw_string(MenuSkin.TEXT, p + Vector2(0, 530), "%s, %d de experiência, %d de %d missões" % [Missions.RANKS[Missions.rank(c.xp)][0], c.xp, c.done, Missions.LIST.size()], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, MenuSkin.INK)
 		if _in_mission():
 			note += " A missão em andamento não entra."
-	_wrap(h, p + Vector2(0, 354 if page == "salvar" else 270), note, side.size.x, Hud.DIM)
+	_wrap(h, p + Vector2(0, 572 if page == "salvar" else 500), note, 570, MenuSkin.SOFT, 23)
+	MenuSkin.paper_end(h)
 
 
 ## A lista sobre a capa, com o atalho de cada linha à direita.
@@ -502,67 +574,68 @@ func _cover(h: Hud) -> void:
 	at = clampi(at, 0, list.size() - 1)
 	var all := boxes(list)
 	for i in list.size():
-		var box: Rect2 = all[i]
-		var on := i == at
-		h.draw_rect(box, Hud.AMBER if on else Color(0.04, 0.09, 0.07, 0.86))
-		h.draw_rect(box, Color(Hud.BONE, 0.9 if on else 0.20), false, 1.5)
-		h.draw_string(h.bold, box.position + Vector2(20, 30), list[i].text, HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Hud.SHADE if on else Hud.BONE)
-		if SHORT.has(list[i].text) and not Controls.pad:
-			_chip(h, Rect2(box.end.x - 88, box.position.y + 7, 78, box.size.y - 14), SHORT[list[i].text], on)
+		var line: Dictionary = list[i]
+		if SHORT.has(line.text) and not Controls.pad and i != at:
+			line.key = SHORT[line.text]
+		if i != at:
+			_row(h, line, all[i], false, i)
+	_row(h, list[at], all[at], true, at)
 
 
-func _chip(h: Hud, box: Rect2, key: String, on := false) -> void:
-	h.draw_rect(box, Color(Hud.SHADE, 0.92) if on else Color(Hud.AMBER, 0.14))
-	h.draw_string(h.bold, Vector2(box.position.x, box.get_center().y + 7), key, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 20, Hud.AMBER)
-
-
-## O guia de comandos: duas folhas de três colunas.
+## O guia de comandos: folhas de três colunas.
 func _guide(h: Hud) -> void:
-	h._text(h.bold, Vector2(LEFT + 300, 152), PAGES[at], 34, Hud.AMBER)
+	h._text(MenuSkin.FACE, Vector2(LEFT + 4, 138), TITLES[page], 88, Hud.BONE)
+	h._text(MenuSkin.FACE, Vector2(LEFT + 30 + MenuSkin.FACE.get_string_size(TITLES[page], HORIZONTAL_ALIGNMENT_LEFT, -1, 88).x, 138), PAGES[at], 38, Hud.AMBER)
+	MenuSkin.panel(h, Rect2(12, 164, h.size.x - 24, 624), true)
 	var wide := (h.size.x - LEFT * 2.0 + 32.0) / 3.0
 	for i in 3:
 		var part: Array = GUIDE[at][i]
 		var x := LEFT + i * wide
-		h._text(h.bold, Vector2(x, 236), part[0], 30, Hud.BONE)
-		h.draw_rect(Rect2(x, 250, wide - 32.0, 2), Color(Hud.AMBER, 0.6))
+		h._text(MenuSkin.FACE, Vector2(x, 234), part[0], 34, Hud.AMBER)
+		h.draw_rect(Rect2(x, 247, wide - 32.0, 2), Color(Hud.AMBER, 0.5))
 		for j in range(1, part.size()):
-			var p := Vector2(x, 270 + (j - 1) * 53)
-			_chip(h, Rect2(p, Vector2(108, 38)), part[j][0])
-			h._text(h.font, p + Vector2(122, 27), part[j][1], 20, Hud.BONE)
-		var q := Vector2(x, 622)
+			var p := Vector2(x, 264 + (j - 1) * 53)
+			MenuSkin.cap(h, Rect2(p, Vector2(108, 38)), part[j][0], 21)
+			h._text(MenuSkin.TEXT, p + Vector2(122, 28), part[j][1], 24, Hud.BONE)
+		var q := Vector2(x, 606)
 		if at == 0:
 			var id: String = ["batedora", "lider", "pesado"][i]
 			h.draw_texture_rect_region(h.faces, Rect2(q, Vector2(90, 90)), Hud.FACES[id])
-			h._text(h.bold, q + Vector2(108, 36), "%d   %s" % [i + 1, Operative.DATA[id].name], 26, Hud.BONE)
-			h._text(h.font, q + Vector2(108, 70), "Q   " + Operative.DATA[id].ability, 22, Hud.AMBER)
+			h.draw_rect(Rect2(q, Vector2(90, 90)), Color(Hud.AMBER, 0.6), false, 3.0)
+			h._text(MenuSkin.FACE, q + Vector2(108, 38), "%d   %s" % [i + 1, Operative.DATA[id].name], 30, Hud.BONE)
+			h._text(MenuSkin.TEXT, q + Vector2(108, 72), "Q   " + Operative.DATA[id].ability, 25, Hud.AMBER)
 		else:
 			var note: Array = (NOTES if at == 1 else PAD_NOTES)[i]
-			h._text(h.bold, q + Vector2(0, 30), note[0], 26, Hud.AMBER)
-			_wrap(h, q + Vector2(0, 66), note[1], wide - 40.0, Hud.BONE, 21)
-	_foot(h)
+			h._text(MenuSkin.FACE, q + Vector2(0, 30), note[0], 28, Hud.AMBER)
+			_wrap(h, q + Vector2(0, 64), note[1], wide - 40.0, Hud.BONE)
 	var box := next_box(h)
-	h.draw_rect(box, Color(Hud.BONE, 0.10))
-	h._text(h.bold, box.position + Vector2(0, 31), Controls.hint("A D", "← →") + "   " + PAGES[(at + 1) % PAGES.size()], 20, Hud.BONE, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
+	MenuSkin.plate(h, box, false, 0, false)
+	var turn: String = Controls.hint("A D", "← →") + "   " + PAGES[(at + 1) % PAGES.size()]
+	h._text(MenuSkin.FACE, box.position + Vector2(0, 33), turn, MenuSkin.fit(MenuSkin.FACE, turn, 24, box.size.x - 100.0), Hud.BONE, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
 
 
 func _foot(h: Hud) -> void:
-	var box := back_box(h)
-	h.draw_rect(box, Color(Hud.BONE, 0.10))
-	h._text(h.bold, box.position + Vector2(0, 31), Controls.hint("Esc", "B") + ("  Continuar" if page == "inicio" else "  Voltar"), 22, Hud.BONE, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
-	var tip: String = {"opcoes": Controls.hint("A D: mudar", "← →: mudar"), "comandos": Controls.hint("F1 abre este guia durante o jogo", "")}.get(page, Controls.hint("Enter: escolher", "A: escolher"))
-	h._text(h.bold if said else h.font, box.position + Vector2(196, 31), said if said else tip, 22, Hud.AMBER if said else Hud.DIM)
+	var p := back_box(h).position + Vector2(6, 32)
+	p.x = MenuSkin.key(h, p, Controls.hint("Esc", "B"), "Continuar" if page == "inicio" else "Voltar")
+	if said:
+		h._text(MenuSkin.TEXT, p, said, 24, Hud.AMBER)
+	elif page == "comandos":
+		if not Controls.pad:
+			MenuSkin.key(h, p, "F1", "Abre este guia durante o jogo")
+	elif page == "opcoes":
+		MenuSkin.key(h, p, Controls.hint("A D", "← →"), "Mudar")
+	else:
+		MenuSkin.key(h, p, Controls.hint("Enter", "A"), "Escolher")
 
 
 func _question(h: Hud) -> void:
-	h.draw_rect(Rect2(Vector2.ZERO, h.size), Color(0, 0, 0, 0.55))
+	h.draw_rect(Rect2(Vector2.ZERO, h.size), Color(0, 0, 0, 0.62))
 	var c := h.size * 0.5
-	var box := Rect2(c.x - 300, c.y - 130, 600, 272)
-	h.draw_rect(box, Color(Hud.SHADE, 0.98))
-	h.draw_rect(box, Color(Hud.AMBER, 0.7), false, 2.0)
-	h._text(h.bold, box.position + Vector2(50, 62), ask.text, 32, Hud.BONE)
-	_wrap(h, box.position + Vector2(50, 102), ask.note, 500, Hud.BONE, 21)
+	MenuSkin.panel(h, Rect2(c.x - 370, c.y - 215, 740, 400))
+	h._text(MenuSkin.FACE, c + Vector2(-300, -132), ask.text, MenuSkin.fit(MenuSkin.FACE, ask.text, 44, 480), Hud.BONE)
+	_wrap(h, c + Vector2(-300, -88), ask.note, 480, Hud.BONE, 25)
 	for i in 2:
 		var b := ask_box(h, i)
 		var on: bool = ask.sure == (i == 1)
-		h.draw_rect(b, Hud.AMBER if on else Color(Hud.BONE, 0.12))
-		h.draw_string(h.bold, b.position + Vector2(0, 36), ask.yes if i else "Cancelar", HORIZONTAL_ALIGNMENT_CENTER, b.size.x, 26, Color(0.08, 0.07, 0.03) if on else Hud.BONE)
+		MenuSkin.plate(h, b, on, i, false)
+		_ink(h, MenuSkin.FACE, b.position + Vector2(58, 34), ask.yes if i else "Cancelar", 28, MenuSkin.DARK if on else Hud.BONE, on)
