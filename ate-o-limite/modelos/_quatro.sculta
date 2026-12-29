@@ -1,0 +1,6 @@
+# Portas de trás: risco no fim da porta e a segunda maçaneta.
+_risco = _g0 | intersect(reg(porT2 - 0.012, porT2, 0 - 3, 3, sol + 0.32, cinto - 0.005))
+lateralE_risco = lado(_risco, 0 - 9, 9) | preto()
+lateralD_risco = lateralE_risco | scale(0 - 1, 1, 1) | preto()
+lateralE_macaneta = macaneta(porT2 + 0.05) | preto()
+lateralD_macaneta = lateralE_macaneta | scale(0 - 1, 1, 1) | preto()

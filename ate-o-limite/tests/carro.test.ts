@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { Cidade } from '../src/city/cidade.ts';
 import { Rng } from '../src/core/util.ts';
 import { Dano, FUNDO_MAX, INTEIRA } from '../src/crash/dano.ts';
-import { molde, P } from '../src/crash/forma.ts';
+import { larguraRoda, molde, P } from '../src/crash/forma.ts';
 import { CARROS, ficha, TODOS } from '../src/drive/carros.ts';
 import { PARADO, Veiculo, quebradas, type Comando } from '../src/drive/veiculo.ts';
+import { pista } from './mapa.ts';
 
-const cid = new Cidade();
+const cid = pista();
 const DT = 1 / 60;
 const anda = (v: Veiculo, c: Partial<Comando>, seg: number, f?: (t: number) => void) => { for (let t = 0; t < seg; t += DT) { v.passo(DT, { ...PARADO, ...c }, cid); f?.(t); } };
 const naVia = (nome: string, a: string, s: number, id = 'fubica', vel = 0, lado = 0) => {
@@ -17,13 +17,13 @@ const naVia = (nome: string, a: string, s: number, id = 'fubica', vel = 0, lado 
 
 describe('direção', () => {
   it('chega às velocidades do plano', () => {
-    const v = naVia('Avenida Presidente Vargas', 'vargas0', 10);
+    const v = naVia('Reta', 'a', 10);
     let t200 = 0;
     anda(v, { acel: 1 }, 14, (t) => { if (!t200 && v.kmh >= 190) t200 = t; });
     console.log(`190 km/h em ${t200.toFixed(1)} s, máxima ${v.kmh.toFixed(0)}`);
     expect(t200).toBeGreaterThan(2);
     expect(t200).toBeLessThan(9);
-    const w = naVia('Avenida Presidente Vargas', 'vargas0', 10);
+    const w = naVia('Reta', 'a', 10);
     let max = 0;
     anda(w, { acel: 1, turbo: true }, 12, () => { max = Math.max(max, w.kmh); });
     expect(max).toBeGreaterThan(280);
@@ -31,14 +31,14 @@ describe('direção', () => {
 
   it('direita é direita: virar para a direita indo ao norte leva para o leste', () => {
     const v = new Veiculo(ficha('fubica'));
-    const p = cid.ponto(cid.via('Avenida Presidente Vargas', 'vargas2'), 60);
+    const p = cid.ponto(cid.via('Reta', 'a'), 60);
     v.coloca(p.x, p.y, p.z, Math.PI, 20);
     anda(v, { vira: 1, acel: 1 }, 0.4);
     expect(v.x).toBeGreaterThan(p.x);
   });
 
   it('derrapa, mantém e sai', () => {
-    const v = naVia('Avenida Presidente Vargas', 'vargas0', 100, 'pipa', 50);
+    const v = naVia('Reta', 'a', 100, 'pipa', 50);
     anda(v, { acel: 1, mao: true, vira: 1 }, 0.3);
     expect(v.derrapando).toBe(true);
     anda(v, { acel: 1, vira: 1 }, 0.4);
@@ -61,29 +61,29 @@ describe('direção', () => {
     }
   });
 
-  it('cruza a ponte inteira e decola no vão central com turbo', () => {
-    const v = naVia('Ponte Rio–Niterói', 'ponteO', 5, 'cometa', 60);
-    const via = cid.via('Ponte Rio–Niterói', 'ponteO');
+  it('cruza a ponte inteira e decola na crista com turbo', () => {
+    const v = naVia('Ponte', 'ponte', 5, 'cometa', 60);
+    const via = cid.via('Ponte', 'ponte');
     let ar = 0;
-    for (let i = 0; i < 60 * 16 && v.x < 230; i++) {
+    for (let i = 0; i < 60 * 45 && v.x < 2950; i++) {
       const q = cid.viaPerto(v.x, v.z, v.y)!, f = cid.ponto(via, Math.min(via.len, q.s + 30)), alvo = Math.atan2(f.x - v.x, f.z - v.z);
       const e = Math.atan2(Math.sin(alvo - v.rumo), Math.cos(alvo - v.rumo));
       v.passo(DT, { ...PARADO, acel: 1, turbo: true, vira: Math.max(-1, Math.min(1, -e * 4)) }, cid);
       if (!v.noChao) ar += DT;
       expect(v.y).toBeGreaterThan(3);
     }
-    console.log(`vão central: ${ar.toFixed(2)} s no ar`);
-    expect(v.x).toBeGreaterThan(225);
+    console.log(`crista: ${ar.toFixed(2)} s no ar`);
+    expect(v.x).toBeGreaterThan(2940);
     expect(ar).toBeGreaterThan(0.3);
   });
 
   it('mureta da ponte cede numa pancada de frente e segura uma raspada', () => {
     quebradas.clear();
-    const v = naVia('Ponte Rio–Niterói', 'ponteO', 300, 'marreta', 50);
+    const v = naVia('Ponte', 'ponte', 300, 'marreta', 50);
     v.rumo += 0.15;
     anda(v, { acel: 1 }, 1.2);
     expect(quebradas.size).toBe(0);
-    const w = naVia('Ponte Rio–Niterói', 'ponteO', 300, 'marreta', 50);
+    const w = naVia('Ponte', 'ponte', 300, 'marreta', 50);
     w.rumo += 1.3;
     anda(w, { acel: 1 }, 3);
     expect(quebradas.size).toBeGreaterThan(0);
@@ -99,9 +99,21 @@ describe('destruição', () => {
       const q = molde(f);
       expect(q.pos.every(Number.isFinite), f.id).toBe(true);
       expect(Math.max(...q.idx)).toBeLessThan(q.pos.length / 3);
-      expect(q.pos.length / 3, f.id).toBeLessThan(9000);
+      expect(q.pos.length / 3, f.id).toBeLessThan(10500);
     }
     console.log('triângulos', TODOS.map((f) => `${f.id} ${molde(f).idx.length / 3}`).join(', '));
+  });
+
+  it('as rodas ficam por dentro da lataria em todos os carros fechados', () => {
+    for (const f of TODOS) {
+      if (f.forma === 'moto' || f.forma === 'buggy') continue; // roda à mostra de propósito
+      const q = molde(f);
+      for (const [x, y, z] of q.rodas) {
+        let borda = 0; // até onde a lataria chega logo acima do pneu
+        for (let i = 0; i < q.pos.length; i += 3) if (q.pos[i] * x > 0 && Math.abs(q.pos[i + 2] - z) < f.roda * 0.6 && q.pos[i + 1] > y + f.roda && q.pos[i + 1] < y + f.roda * 1.45) borda = Math.max(borda, Math.abs(q.pos[i]));
+        expect(Math.abs(x) + larguraRoda(f) / 2, `${f.id} roda em ${z}`).toBeLessThan(borda - 0.01);
+      }
+    }
   });
 
   it('bater numa zona destrói aquela zona e deixa a oposta intacta', () => {

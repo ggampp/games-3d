@@ -11,9 +11,22 @@ def faixa(m) = m | mat("faixa", color=(0.96, 0.95, 0.91), metallic=0.1, roughnes
 def preto(m) = m | mat("preto", color=(0.05, 0.052, 0.06), roughness=0.62)
 def nucleo(m) = m | mat("nucleo", color=(0.075, 0.08, 0.09), roughness=0.8)
 def cromo(m) = m | mat("cromo", color=(0.78, 0.8, 0.83), metallic=0.95, roughness=0.18)
-def vidro(m) = m | mat("vidro", color=(0.045, 0.075, 0.1), metallic=0.0, roughness=0.06)
+def vidro(m) = m | mat("vidro", color=(0.2, 0.27, 0.33), metallic=0.8, roughness=0.1)
 def luz(m) = m | mat("farol", color=(1.0, 0.97, 0.86), roughness=0.12)
 def verm(m) = m | mat("lanterna", color=(0.85, 0.05, 0.04), roughness=0.2)
 def seta(m) = m | mat("seta", color=(1.0, 0.45, 0.05), roughness=0.25)
+# Fundo escuro do farol e plástico escuro da lanterna: em volta da parte acesa.
+def lente(m) = m | mat("lente", color=(0.03, 0.034, 0.042), roughness=0.1)
+def rubi(m) = m | mat("rubi", color=(0.2, 0.012, 0.014), roughness=0.16)
+def brilho(m) = m | mat("pretobrilho", color=(0.028, 0.03, 0.036), metallic=0.2, roughness=0.16)
+# Escolhas de cada carro; o arquivo dele pode trocar.
+fx0 = 0.07
+optica = 1
+leds = 1
+fr = 0.07
+finc = 0
+tirCor = 1
+capoL = 0.8
+placa_txt = "LIM1T3"
 # Contorno redondo, para farol e lanterna.
 def disco(x, z, r) = [(x + r * cos(i * pi / 6), z + r * sin(i * pi / 6)) for i in range(12)]

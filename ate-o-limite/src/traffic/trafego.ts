@@ -1,6 +1,6 @@
 import { clamp, damp, lerp, Rng, wrap } from '../core/util.ts';
 import type { Cidade, Via } from '../city/cidade.ts';
-import { TODOS, TRAFEGO, indice, type Ficha } from '../drive/carros.ts';
+import { FREQUENCIA, TODOS, TRAFEGO, indice, type Ficha } from '../drive/carros.ts';
 
 export interface Unidade {
   id: number; f: number; cor: number; via: number; s: number; ida: boolean; faixa: number; v: number; alvo: number;
@@ -12,7 +12,7 @@ export interface Unidade {
 }
 export interface Obstaculo { x: number; z: number; y: number }
 
-const PESOS = [0.34, 0.32, 0.12, 0.07, 0.1, 0.05];
+const PESOS = TRAFEGO.map((f) => FREQUENCIA[f.id] / 100), LEVES = TRAFEGO.filter((f) => f.comp < 6);
 
 /** Trânsito em volta do jogador. Só circula: ao ser atingido, o carro vira destroço e sai daqui. */
 export class Trafego {
@@ -36,7 +36,7 @@ export class Trafego {
     const v = this.cid.vias[u.via], p = this.cid.ponto(v, u.ida ? u.s : v.len - u.s, (u.ida ? 1 : -1) * this.lado(v, u.faixa)), d = u.ida ? 1 : -1;
     u.x = p.x; u.y = p.y; u.z = p.z; u.yaw = Math.atan2(p.dx * d, p.dz * d); u.pitch = -Math.atan(p.inclina * d);
   }
-  lado(v: Via, faixa: number) { return v.faixas === 1 ? v.meia * 0.46 : ((faixa + 0.5) * (v.meia - 0.8)) / v.faixas; }
+  lado(v: Via, faixa: number) { return v.mao ? (((faixa + 0.5) / v.faixas) * 2 - 1) * (v.meia - 0.8) : v.faixas === 1 ? v.meia * 0.46 : ((faixa + 0.5) * (v.meia - 0.8)) / v.faixas; }
 
   limpa() { this.unidades.length = 0; }
   tira(id: number) { const i = this.unidades.findIndex((u) => u.id === id); if (i >= 0) this.unidades.splice(i, 1); }
@@ -49,7 +49,8 @@ export class Trafego {
   }
 
   poe(via: Via, s: number, ida: boolean, faixa: number, f = this.sorteia()): Unidade | null {
-    if (via.tipo === 'rua' || via.tipo === 'serra' || via.tipo === 'servico') if (f.comp > 9 && !this.so) f = TRAFEGO[this.R.int(3)];
+    if (via.mao && !ida) { ida = true; s = via.len - s; }
+    if (via.tipo === 'rua' || via.tipo === 'serra' || via.tipo === 'servico' || via.tipo === 'alca') if (f.comp > 9 && !this.so) f = LEVES[this.R.int(LEVES.length)];
     const u: Unidade = { id: this.novoId(), f: indice(f.id), cor: this.R.pick(f.cores), via: via.i, s, ida, faixa, v: 0, alvo: 0, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, curva: null, prox: null, buzinou: 0, fina: false, parado: 0 };
     u.alvo = via.limite * this.R.range(0.72, 1) * (faixa === 0 ? 1 : 0.9);
     u.v = u.alvo;
@@ -94,7 +95,7 @@ export class Trafego {
       const u = l[i], v = this.cid.vias[u.via], fim = u.ida ? v.b : v.a, r = this.cid.raioNo[fim] + 2, comp = TODOS[u.f].comp;
       let livre = Infinity;
       if (i + 1 < l.length) livre = l[i + 1].s - u.s - (comp + TODOS[l[i + 1].f].comp) / 2 - 3;
-      const falta = v.len - r - u.s, semaforo = this.cid.ligacoes[fim].length > 2 && v.tipo !== 'ponte';
+      const falta = v.len - r - u.s, semaforo = this.cid.ligacoes[fim].length > 2 && v.tipo !== 'ponte' && this.cid.praca(fim);
       if (semaforo && falta < 70 && falta > -2 && !this.distraidos && !this.verde(fim, Math.sin(u.yaw), Math.cos(u.yaw))) livre = Math.min(livre, falta - comp / 2 - 1);
       if (!this.distraidos) for (const o of obst) {
         const dx = o.x - u.x, dz = o.z - u.z;
@@ -121,7 +122,7 @@ export class Trafego {
   }
 
   private entraCurva(u: Unidade, v: Via, no: string, r: number) {
-    const op = this.cid.ligacoes[no].filter((l) => l.via !== u.via && this.cid.vias[l.via].tipo !== 'servico');
+    const op = this.cid.ligacoes[no].filter((l) => l.via !== u.via && this.cid.vias[l.via].tipo !== 'servico' && !(this.cid.vias[l.via].mao && this.cid.vias[l.via].a !== no));
     if (!op.length) { u.parado = 99; return; }
     // Prefere seguir em frente.
     const s = Math.sin(u.yaw), c = Math.cos(u.yaw);

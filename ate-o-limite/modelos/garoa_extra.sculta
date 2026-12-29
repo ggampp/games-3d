@@ -1,2 +1,4 @@
 malas_rabo = extrude2d([(M - 0.24, altT - 0.02), (M - 0.01, altT + 0.05), (M + 0.0, altT + 0.015), (M - 0.03, altT - 0.05)], 0 - W * 0.76, W * 0.76, plane="yz") | tinta()
 capo_saida = reg(1.15, 1.42, W * 0.3, W * 0.5, altF, altF + 0.115) | bevel(all, 0.015) | mirror(x) | preto()
+# Teto preto brilhante, como se fosse todo de vidro.
+teto = teto | brilho()

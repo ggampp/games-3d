@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Simulador de Carros com Rodas — Até o Limite</title>
+    <style>
+      :root {
+        --bg: #0f131a;
+        --panel: rgba(15, 19, 26, 0.86);
+        --border: rgba(255, 255, 255, 0.12);
+        --text: #f3f5f8;
+        --muted: #9aa6b8;
+        --accent: #f5b72f;
+        --accent-2: #38bdf8;
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0; height: 100%; overflow: hidden;
+        background: var(--bg); color: var(--text);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        user-select: none;
+      }
+      #cena { display: block; width: 100vw; height: 100vh; }
+
+      .painel {
+        position: fixed; top: 14px; left: 14px; bottom: 14px; width: 320px;
+        background: var(--panel); border: 1px solid var(--border);
+        border-radius: 14px; backdrop-filter: blur(12px);
+        display: flex; flex-direction: column; overflow: hidden;
+        box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+      }
+      .topo {
+        padding: 14px 16px 10px; border-bottom: 1px solid var(--border);
+      }
+      .topo h1 {
+        margin: 0; font-size: 16px; font-weight: 700; letter-spacing: 0.02em;
+        display: flex; align-items: center; justify-content: space-between;
+      }
+      .badge {
+        font-size: 11px; padding: 2px 8px; border-radius: 999px;
+        background: rgba(245, 183, 47, 0.18); color: var(--accent);
+        border: 1px solid rgba(245, 183, 47, 0.35);
+      }
+      .sub { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+
+      .abas {
+        display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+        padding: 8px 12px; border-bottom: 1px solid var(--border);
+      }
+      .aba {
+        background: rgba(255, 255, 255, 0.05); color: var(--muted);
+        border: 1px solid transparent; border-radius: 8px;
+        padding: 6px 4px; font-size: 11px; font-weight: 600; cursor: pointer;
+        transition: all 0.15s;
+      }
+      .aba:hover { color: var(--text); background: rgba(255, 255, 255, 0.1); }
+      .aba.ativa {
+        background: rgba(245, 183, 47, 0.2); color: var(--accent);
+        border-color: rgba(245, 183, 47, 0.45);
+      }
+
+      .lista {
+        flex: 1; overflow-y: auto; padding: 8px 10px;
+        display: flex; flex-direction: column; gap: 4px;
+      }
+      .lista::-webkit-scrollbar { width: 6px; }
+      .lista::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 3px; }
+      .item {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 7px 10px; border-radius: 8px; cursor: pointer;
+        background: rgba(255, 255, 255, 0.03); border: 1px solid transparent;
+        font-size: 13px; color: var(--text); text-align: left;
+      }
+      .item:hover { background: rgba(255, 255, 255, 0.08); }
+      .item.ativo {
+        background: rgba(56, 189, 248, 0.18);
+        border-color: rgba(56, 189, 248, 0.55);
+      }
+      .item small { color: var(--muted); font-size: 11px; }
+      .bolinha {
+        width: 12px; height: 12px; border-radius: 50%;
+        border: 1px solid rgba(255, 255, 255, 0.35); margin-right: 8px; flex-shrink: 0;
+      }
+      .item-esq { display: flex; align-items: center; min-width: 0; }
+
+      .controles {
+        padding: 12px 14px; border-top: 1px solid var(--border);
+        display: flex; flex-direction: column; gap: 10px;
+        background: rgba(0, 0, 0, 0.22);
+      }
+      .linha { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+      .linha label { color: var(--muted); }
+      .linha input[type="range"] { flex: 1; accent-color: var(--accent); }
+      .cores { display: flex; gap: 6px; flex-wrap: wrap; }
+      .cor-btn {
+        width: 24px; height: 24px; border-radius: 50%; cursor: pointer;
+        border: 2px solid rgba(255, 255, 255, 0.25); transition: transform 0.12s;
+      }
+      .cor-btn:hover { transform: scale(1.12); }
+      .cor-btn.ativa { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
+
+      .botoes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+      .botoes-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+      .btn {
+        background: rgba(255, 255, 255, 0.08); color: var(--text);
+        border: 1px solid var(--border); border-radius: 8px;
+        padding: 7px 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+      }
+      .btn:hover { background: rgba(255, 255, 255, 0.15); }
+      .btn.destaque {
+        background: var(--accent); color: #111; border-color: transparent;
+      }
+      .btn.destaque:hover { filter: brightness(1.06); }
+      .btn.ativo {
+        background: rgba(56, 189, 248, 0.25); border-color: var(--accent-2); color: #e0f2fe;
+      }
+
+      .hud-topo {
+        position: fixed; top: 14px; right: 14px;
+        background: var(--panel); border: 1px solid var(--border);
+        border-radius: 12px; padding: 10px 14px; backdrop-filter: blur(12px);
+        font-size: 12px; line-height: 1.5; min-width: 230px;
+      }
+      .hud-topo strong { font-size: 15px; color: var(--accent); display: block; }
+      .hud-topo span { color: var(--muted); }
+
+      .dica-dirigir {
+        position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+        background: var(--panel); border: 1px solid var(--border);
+        border-radius: 999px; padding: 8px 18px; font-size: 12px; color: var(--text);
+        backdrop-filter: blur(12px); pointer-events: none;
+      }
+      .dica-dirigir kbd {
+        background: rgba(255, 255, 255, 0.14); padding: 2px 6px; border-radius: 4px;
+        font-family: inherit; font-weight: 700; margin: 0 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="cena"></canvas>
+
+    <aside class="painel">
+      <div class="topo">
+        <h1>Simulador 3D <span class="badge" id="qtd">44 veículos</span></h1>
+        <p class="sub">Inspecione carroceria, rodas, esterço e dano</p>
+      </div>
+
+      <div class="abas">
+        <button class="aba ativa" data-cat="rio">Rio 80-90</button>
+        <button class="aba" data-cat="jogador">Jogador</button>
+        <button class="aba" data-cat="pesados">Pesados</button>
+        <button class="aba" data-cat="todos">Todos</button>
+      </div>
+
+      <div class="lista" id="lista"></div>
+
+      <div class="controles">
+        <div class="linha">
+          <label>Pintura</label>
+          <div class="cores" id="cores"></div>
+        </div>
+
+        <div class="botoes">
+          <button class="btn destaque" id="btn-modo">Modo: Dirigir (WASD)</button>
+          <button class="btn" id="btn-freio">Luz de freio</button>
+        </div>
+
+        <div class="linha">
+          <label>Rodas</label>
+          <input type="range" id="vel-rodas" min="-40" max="120" value="0" />
+          <span id="vel-txt" style="width:48px;text-align:right">0 km/h</span>
+        </div>
+
+        <div class="linha">
+          <label>Esterço</label>
+          <input type="range" id="esterco" min="-1" max="1" step="0.05" value="0" />
+          <span id="est-txt" style="width:48px;text-align:right">0°</span>
+        </div>
+
+        <div class="linha">
+          <label>Clima</label>
+          <div class="botoes-4" style="flex:1">
+            <button class="btn ativo" data-clima="tarde">Tarde</button>
+            <button class="btn" data-clima="dia">Dia</button>
+            <button class="btn" data-clima="noite">Noite</button>
+            <button class="btn" data-clima="estudio">Estúdio</button>
+          </div>
+        </div>
+
+        <div class="linha">
+          <label>Dano</label>
+          <div class="botoes-4" style="flex:1">
+            <button class="btn" id="bate-f">Frente</button>
+            <button class="btn" id="bate-l">Lado</button>
+            <button class="btn" id="bate-t">Trás</button>
+            <button class="btn" id="conserta">Novo</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <div class="hud-topo" id="info"></div>
+    <div class="dica-dirigir" id="dica">
+      Arraste para girar a câmera · Scroll para zoom · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ou setas no modo Dirigir · <kbd>Espaço</kbd> freio
+    </div>
+
+    <script type="module" src="/src/simuladorCarros.ts"></script>
+  </body>
+</html>

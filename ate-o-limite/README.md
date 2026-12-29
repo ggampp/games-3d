@@ -1,6 +1,6 @@
 # Até o Limite
 
-Corrida e destruição em 3D no navegador, entre o Rio e Niterói, com a ponte no centro do mapa. No espírito de Burnout: arriscar enche o turbo, rival bom é rival no muro, e bater faz parte da diversão.
+Corrida e destruição em 3D no navegador, nas ruas de Niterói, na Ponte, no Centro do Rio e na Zona Sul até Copacabana. No espírito de Burnout: arriscar enche o turbo, rival bom é rival no muro, e bater faz parte da diversão.
 
 ```
 npm install
@@ -9,7 +9,7 @@ npm run dev        # http://127.0.0.1:5190
 
 | Comando | O que faz |
 |---|---|
-| `npm test` | Regras, física, replay e o robô jogando as 40 missões |
+| `npm test` | Regras, física, replay e o robô jogando todas as missões |
 | `npm run build` | Confere os tipos e gera `dist/` |
 | `npm run carros` | Refaz os carros a partir de `modelos/*.sculta` (só os que mudaram) |
 | `npm run texturas` | Refaz `public/texturas/` a partir de `originais/texturas/` (fora do Git) |
@@ -20,9 +20,21 @@ npm run dev        # http://127.0.0.1:5190
 
 ## Controles
 
-W/S/A/D ou setas dirigem, **Shift** turbo, **Espaço** freio de mão, **T** Show de Batidas, **F** Explosão, **R** revê a batida, **M** mapa, **G** marca o caminho da missão anunciada na rádio, **V** câmera, **C** olha para trás, **Q/E** giram no ar. Controle de videogame também funciona. As teclas mudam em Opções.
+W/S/A/D ou setas dirigem, **Shift** turbo, **Espaço** freio de mão, **T** Show de Batidas, **F** Explosão, **R** revê a batida, **M** mapa, **G** marca o caminho da missão anunciada na rádio ou apaga o caminho marcado, **V** câmera, **C** olha para trás, **Q/E** giram no ar. Controle de videogame também funciona. As teclas mudam em Opções.
 
 Para começar uma missão, pare no facho de luz do cruzamento e segure W + S.
+
+## O mapa
+
+376 km de ruas de verdade, de Piratininga a Copacabana: Niterói, a ponte inteira, o Porto, o Centro do Rio, o Aterro, Botafogo, a Urca e Copacabana, com 40 missões.
+
+**Para ir a algum lugar:** abra o mapa (**M**) e clique em qualquer rua. A roda do mouse aproxima e arrastar move. O caminho aparece no mapa, no minimapa e em setas na pista, com uma placa que avisa a próxima virada. Quem sai do caminho ganha outro; **G** apaga.
+
+- `python scripts/baixa_mapa.py` baixa os dados abertos para `originais/mapas/` (fora do Git). Só é preciso uma vez.
+- `python scripts/prepara_mapa.py` gera `src/city/niteroi.json` e uma planta em `artifacts/mapa.png`. Leva cerca de um minuto e precisa de numpy, scipy, numba e Pillow.
+- `node scripts/olha.mjs scripts/prova-guia.mjs` clica no mapa e dirige seguindo as setas até chegar. `fotos_lugares.mjs` e `fotos_marcos.mjs` fotografam os bairros e os marcos. `VSYNC=1 ... scripts/mede_travessia.mjs` cruza a cidade e conta os engasgos.
+
+Ruas, prédios e áreas verdes: © colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright). O arquivo `src/city/niteroi.json` é um banco de dados derivado deles e segue a licença ODbL. Relevo: Terrain Tiles (Mapzen, SRTM).
 
 ## No ar
 
@@ -40,15 +52,15 @@ https://ateolimite.meusaplicativos.com, com usuário e senha. O jogo só é entr
 
 | Pasta | Conteúdo |
 |---|---|
-| `src/city` | `ruas.ts` é o traçado: dele saem malha, colisão, trânsito, rotas e minimapa |
+| `src/city` | `niteroi.json` é o mapa: dele `cidade.ts` tira malha, colisão, trânsito e minimapa. `guia.ts` traça o caminho até o ponto clicado |
 | `src/drive` | Modelo do carro, turbo e as fichas em `carros.ts` |
 | `src/crash` | Forma dos carros em peças, dano por zona e física dos destroços |
 | `src/traffic`, `src/rivals` | Trânsito e rivais |
-| `src/missions` | As 40 missões em `dados.ts` e as regras em `motor.ts` |
+| `src/missions` | As missões em `dados.ts` e as regras em `motor.ts` |
 | `src/replay` | Gravação e sala de replay |
 | `src/sim` | O mundo que junta tudo, sem Three.js, e o robô |
 | `src/render`, `src/ui`, `src/audio`, `src/save` | Visual, telas, som e salvamento |
-| `modelos` | Os carros em Sculta: `_carro`, `_cabine` e `_detalhe` são o molde comum; cada carro traz medidas e enfeites próprios |
+| `modelos` | Os carros em Sculta: `_carro` e `_cabine` são o molde comum, com a forma vinda de `_curvo` (carros do jogador, com `_detalhe`) ou `_reto` (rua dos anos 80 e 90, com `_epoca`); `_arcos` ou `_abas` fazem a borda das rodas, `_tiras` a faixa lateral e `_numero` o número na porta; cada carro traz medidas, faróis, placa e enfeites próprios. A Fubica é um Fusca com molde só dela: `python scripts/casco_fusca.py` calcula o casco, e as peças estão em `fubica_extra.sculta` |
 | `site` | O site com login: `entrada` (tela), `servidor/porteiro.py` (sessão), `conf` (nginx) |
 | `data` | Falas da rádio e do narrador e origem de cada som |
 

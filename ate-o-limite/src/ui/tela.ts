@@ -1,4 +1,3 @@
-import { NOS, TIPOS } from '../city/ruas.ts';
 import type { Cidade } from '../city/cidade.ts';
 import type { TipoMissao } from '../missions/dados.ts';
 
@@ -13,28 +12,36 @@ export const botao = (txt: string, f: () => void, c = '') => { const b = el('but
 export const estrelas = (n: number, de = 3) => { const s = el('span', 'estrelas'); s.setAttribute('aria-label', `${n} de ${de} estrelas`); for (let i = 0; i < de; i++) s.append(el('i', i < n ? 'cheia' : '', '★')); return s; };
 export const COR_TIPO: Record<TipoMissao, string> = { corrida: '#ffc400', furia: '#ff4d3d', alvo: '#b14aed', manobras: '#12c2a9', chamas: '#ff8a1f', cruzamento: '#ff5fa2', eliminacao: '#4aa3ff', ataque: '#9be564', volta: '#f5f5f0' };
 
+/** Cor do caminho marcado, no mapa e na pista. */
+export const ROTA = '#ff5fa2';
+export const metros = (m: number) => (m > 950 ? `${(m / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(m / 10) * 10} m`);
+type Ponto = { x: number; z: number; cor: string; r?: number; forma?: 'seta' | 'losango' | 'bola' | 'alfinete'; pisca?: boolean; txt?: string };
+
 /** Mapa pequeno e grande, desenhado a partir das mesmas ruas da corrida. */
 export class Mapa {
   private base = document.createElement('canvas');
-  readonly esc = 0.34; private ox = 2320; private oz = 1130;
+  readonly esc: number; private ox: number; private oz: number;
   constructor(cid: Cidade) {
-    const b = this.base, e = this.esc; b.width = 4660 * e; b.height = 2720 * e;
+    const L = cid.tnx * 12, A = cid.tnz * 12, e = (this.esc = Math.min(0.34, 4096 / Math.max(L, A))), b = this.base; this.ox = 16 - cid.tx0; this.oz = 26 - cid.tz0; b.width = (L + 52) * e; b.height = (A + 20) * e;
     const g = b.getContext('2d')!;
     g.fillStyle = '#1d6f86'; g.fillRect(0, 0, b.width, b.height);
-    for (let x = -2304; x < 2304; x += 12) for (let z = -1104; z < 1560; z += 12) { const h = cid.terreno(x + 6, z + 6); if (h < 0.3) continue; g.fillStyle = h < 2.9 ? '#e4d3a2' : h < 9 ? '#3d6b57' : h < 40 ? '#4b7f5c' : '#5d9468'; g.fillRect((x + this.ox) * e, (z + this.oz) * e, 12 * e + 0.6, 12 * e + 0.6); }
+    // Um ponto por quadrado do terreno, ampliado de uma vez.
+    const q = document.createElement('canvas'); q.width = cid.tnx; q.height = cid.tnz; const gq = q.getContext('2d')!, im = gq.createImageData(cid.tnx, cid.tnz), cor = (h: number) => (h < 2.9 ? [228, 211, 162] : h < 9 ? [61, 107, 87] : h < 40 ? [75, 127, 92] : [93, 148, 104]);
+    for (let z = 0; z < cid.tnz; z++) for (let x = 0; x < cid.tnx; x++) { const h = cid.terreno(cid.tx0 + x * 12 + 6, cid.tz0 + z * 12 + 6); if (h < 0.3) continue; const [r, v, a] = cor(h), k = (z * cid.tnx + x) * 4; im.data[k] = r; im.data[k + 1] = v; im.data[k + 2] = a; im.data[k + 3] = 255; }
+    gq.putImageData(im, 0, 0); g.drawImage(q, (cid.tx0 + this.ox) * e, (cid.tz0 + this.oz) * e, L * e, cid.tnz * 12 * e);
     g.lineCap = g.lineJoin = 'round';
-    for (const p of [0, 1]) for (const v of cid.vias) {
-      const m = TIPOS[v.tipo].meia;
-      g.strokeStyle = p ? (v.tipo === 'tunel' ? '#8fa3b5' : v.tipo === 'ponte' ? '#ffe08a' : v.tipo === 'expressa' ? '#fff3d0' : '#eef2ee') : '#16323c';
+    for (const p of [0, 1]) for (const v of [...cid.vias].sort((a, c) => Number(!!a.alto) - Number(!!c.alto))) {
+      const m = v.meia;
+      g.strokeStyle = p ? (v.tipo === 'tunel' ? '#8fa3b5' : v.tipo === 'ponte' ? '#ffe08a' : v.tipo === 'expressa' || v.tipo === 'rodovia' ? '#fff3d0' : '#eef2ee') : '#16323c';
       g.lineWidth = (m * 1.5 + (p ? 0 : 9)) * e; if (v.tipo === 'tunel') g.setLineDash(p ? [5, 5] : []); else g.setLineDash([]);
       g.beginPath(); v.px.forEach((x, i) => (i ? g.lineTo((x + this.ox) * e, (v.pz[i] + this.oz) * e) : g.moveTo((x + this.ox) * e, (v.pz[i] + this.oz) * e))); g.stroke();
     }
   }
-  desenha(c: HTMLCanvasElement, x: number, z: number, yaw: number, zoom: number, gira: boolean, pontos: { x: number; z: number; cor: string; r?: number; forma?: 'seta' | 'losango' | 'bola'; pisca?: boolean; txt?: string }[], rota: number[][] | null, t: number) {
+  desenha(c: HTMLCanvasElement, x: number, z: number, yaw: number, zoom: number, gira: boolean, pontos: Ponto[], rota: number[][] | null, t: number) {
     const g = c.getContext('2d')!, w = c.width, h = c.height, k = zoom;
     g.save(); g.fillStyle = '#1d6f86'; g.fillRect(0, 0, w, h); g.translate(w / 2, h * (gira ? 0.66 : 0.5)); if (gira) g.rotate(yaw + Math.PI); g.scale(k, k);
     g.drawImage(this.base, (-this.ox - x), (-this.oz - z), this.base.width / this.esc, this.base.height / this.esc);
-    if (rota && rota.length > 1) { g.strokeStyle = '#ff5fa2'; g.lineWidth = 7 / k; g.lineJoin = 'round'; g.lineCap = 'round'; g.beginPath(); rota.forEach((p, i) => (i ? g.lineTo(p[0] - x, p[1] - z) : g.moveTo(p[0] - x, p[1] - z))); g.stroke(); }
+    if (rota && rota.length > 1) { g.lineJoin = g.lineCap = 'round'; g.beginPath(); rota.forEach((p, i) => (i ? g.lineTo(p[0] - x, p[1] - z) : g.moveTo(p[0] - x, p[1] - z))); g.strokeStyle = '#10232b'; g.lineWidth = 11 / k; g.stroke(); g.strokeStyle = ROTA; g.lineWidth = 7 / k; g.stroke(); }
     for (const p of pontos) {
       let px = p.x - x, pz = p.z - z;
       const r = (p.r ?? 6) / k;
@@ -43,13 +50,19 @@ export class Mapa {
       if (p.pisca) { const q = (t * 1.6) % 1; g.globalAlpha = 1 - q; g.beginPath(); g.arc(0, 0, r * (1 + q * 3), 0, 7); g.fill(); g.globalAlpha = 1; }
       if (p.forma === 'seta') { g.rotate(-yaw + Math.PI); g.scale(1, -1); g.beginPath(); g.moveTo(0, r * 1.7); g.lineTo(r * 1.1, -r); g.lineTo(0, -r * 0.4); g.lineTo(-r * 1.1, -r); g.closePath(); g.rotate(Math.PI); g.fill(); g.stroke(); }
       else if (p.forma === 'losango') { if (gira) g.rotate(-yaw - Math.PI); g.rotate(Math.PI / 4); g.beginPath(); g.rect(-r, -r, r * 2, r * 2); g.fill(); g.stroke(); if (p.txt) { g.rotate(-Math.PI / 4); g.fillStyle = '#10232b'; g.font = `800 ${r * 1.7}px "Barlow Condensed"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(p.txt, 0, r * 0.1); } }
+      else if (p.forma === 'alfinete') { if (gira) g.rotate(-yaw - Math.PI); g.beginPath(); g.moveTo(0, 0); g.lineTo(-r * 0.86, -r * 1.7); g.arc(0, -r * 2.2, r, Math.PI * 0.83, Math.PI * 0.17); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(0, -r * 2.2, r * 0.42, 0, 7); g.fill(); }
       else { g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.stroke(); }
       g.restore();
     }
     g.restore();
   }
 }
-export const posNo = (id: string) => NOS[id];
+
+/** Desenho de cada virada, em linha grossa. */
+const SETAS = {
+  reto: 'M12 21V4M5 11l7-7 7 7', direita: 'M6 21v-8q0-4 4-4h10M14 3l6 6-6 6', esquerda: 'M18 21v-8q0-4-4-4H4M10 3L4 9l6 6',
+  manterD: 'M8 21v-6L18 5M10 5h8v8', manterE: 'M16 21v-6L6 5M14 5H6v8', retorno: 'M18 21V10q0-6-6-6t-6 6v8M1 13l5 5 5-5',
+};
 
 /** Tudo que aparece por cima do jogo enquanto se dirige. */
 export class Hud {
@@ -58,6 +71,7 @@ export class Hud {
   private obj = el('div', 'objetivo'); private tipo = el('span', 'tipo'); private linha = el('div', 'linha'); private tempo = el('div', 'tempo'); private sub = el('div', 'sub');
   mini = el('canvas', 'minimapa'); private avisos = el('div', 'avisos'); private grande = el('div', 'grande'); private legenda = el('div', 'legenda'); private cartao = el('div', 'cartao');
   private estrago = el('div', 'estrago'); private valor = el('b'); private dica = el('span'); private carga = el('i'); private rua = el('div', 'rua'); private rival = el('div', 'rivalvida'); private dedos = el('div', 'dedos');
+  private placa = el('div', 'guia some'); private seta = el('span', 'seta'); private vira = el('b'); private nomeRua = el('span', 'nome'); private resto = el('small');
   private flash = el('div', 'flash'); private borda = el('div', 'borda');
   private ultimo: Record<string, string> = {};
 
@@ -66,7 +80,8 @@ export class Hud {
     this.barra.append(this.cheio, this.marcas);
     this.obj.append(this.tipo, this.linha, this.sub);
     this.estrago.append(el('small', '', 'Prejuízo'), this.valor, el('div', 'carga', this.carga), this.dica);
-    this.raiz.append(this.borda, this.flash, this.obj, this.tempo, el('div', 'painel', el('div', 'kmh', this.vel, el('small', '', 'km/h')), this.risco, this.barra), el('div', 'canto', this.rua, this.mini), this.avisos, this.grande, this.legenda, this.cartao, this.estrago, this.rival, this.dedos);
+    this.placa.append(this.seta, el('div', '', this.vira, this.nomeRua, this.resto));
+    this.raiz.append(this.placa, this.borda, this.flash, this.obj, this.tempo, el('div', 'painel', el('div', 'kmh', this.vel, el('small', '', 'km/h')), this.risco, this.barra), el('div', 'canto', this.rua, this.mini), this.avisos, this.grande, this.legenda, this.cartao, this.estrago, this.rival, this.dedos);
     pai.append(this.raiz);
   }
   private txt(k: string, e: HTMLElement, v: string) { if (this.ultimo[k] !== v) { this.ultimo[k] = v; e.textContent = v; } }
@@ -81,6 +96,12 @@ export class Hud {
   }
   objetivo(tipo: string, cor: string, linha: string, sub: string) { this.obj.classList.toggle('some', !tipo); this.txt('tipo', this.tipo, tipo); this.obj.style.setProperty('--cor', cor); this.txt('linha', this.linha, linha); this.txt('sub', this.sub, sub); }
   relogio(t: number | null, alerta: boolean) { this.tempo.classList.toggle('some', t === null); if (t !== null) { const s = Math.max(0, t); this.txt('tempo', this.tempo, `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}${s < 10 ? ',' + Math.floor((s * 10) % 10) : ''}`); this.tempo.classList.toggle('alerta', alerta); } }
+  /** Placa do caminho marcado: próxima virada, rua e quanto falta. */
+  guia(tipo: keyof typeof SETAS | null, vira = '', rua = '', resto = '', perto = false) {
+    this.placa.classList.toggle('some', !tipo); this.placa.classList.toggle('perto', perto); if (!tipo) return;
+    if (this.ultimo.seta !== tipo) { this.ultimo.seta = tipo; this.seta.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SETAS[tipo]}"/></svg>`; }
+    this.txt('vira', this.vira, vira); this.txt('nomeRua', this.nomeRua, rua); this.txt('resto', this.resto, resto);
+  }
   local(r: string) { this.txt('rua', this.rua, r); }
   aviso(txt: string, c = '') { const a = el('div', `aviso ${c}`, txt); this.avisos.prepend(a); while (this.avisos.childElementCount > 4) this.avisos.lastElementChild!.remove(); setTimeout(() => a.remove(), 1900); }
   destaque(txt: string, sub = '', c = '') { const a = el('div', `destaque ${c}`, el('b', '', txt), sub ? el('span', '', sub) : null); this.grande.replaceChildren(a); setTimeout(() => a.remove(), 1700); }

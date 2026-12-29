@@ -1,0 +1,9 @@
+# Barras longitudinais do rack no teto da Palio Weekend.
+_rx = W * topo * 0.72
+_rack = union([
+  reg(tetoT + 0.16, tetoF - 0.2, _rx - 0.025, _rx + 0.025, H + 0.035, H + 0.065),
+  reg(tetoT + 0.18, tetoT + 0.26, _rx - 0.022, _rx + 0.022, H - 0.02, H + 0.05),
+  reg(tetoF - 0.28, tetoF - 0.2, _rx - 0.022, _rx + 0.022, H - 0.02, H + 0.05),
+])
+teto_rackE = _rack | preto()
+teto_rackD = _rack | scale(0 - 1, 1, 1) | preto()

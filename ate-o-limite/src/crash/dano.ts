@@ -58,10 +58,11 @@ export class Dano {
     this.versao++;
     const { m, pos } = this, b = m.pos, R = clamp(0.5 + c.f * 0.026, 0.5, 1.5) * (m.l > 3.5 ? 1.5 : 1), fundo = clamp(c.f * 0.019, 0.02, FUNDO_MAX);
     const mx = m.w * 0.5, mz = m.l * 0.5, my = m.soleira + (m.cinto - m.soleira) * 0.75;
+    // O sorteio é por palmo de chapa (11 cm): peça miúda acompanha a lataria em vez de virar lasca.
     for (let i = 0; i < pos.length; i += 3) {
       const d = Math.hypot(pos[i] - c.x, (pos[i + 1] - c.y) * 0.8, pos[i + 2] - c.z);
       if (d >= R) continue;
-      const q = 1 - d / R, u = Math.round(b[i] * 500), w = Math.round(b[i + 1] * 500) * 8191 + Math.round(b[i + 2] * 500), k = fundo * q * q * (3 - 2 * q) * (0.55 + 0.9 * hash(u, w, c.sem));
+      const q = 1 - d / R, u = Math.round(b[i] * 9), w = Math.round(b[i + 1] * 9) * 8191 + Math.round(b[i + 2] * 9), k = fundo * q * q * (3 - 2 * q) * (0.55 + 0.9 * hash(u, w, c.sem));
       let nx = pos[i] + c.dx * k + (hash(u, w, c.sem + 1) - 0.5) * k * 0.35, ny = pos[i + 1] + c.dy * k + (hash(u, w, c.sem + 2) - 0.5) * k * 0.35, nz = pos[i + 2] + c.dz * k;
       // Limite de afundamento em relação à forma original.
       const ex = nx - b[i], ey = ny - b[i + 1], ez = nz - b[i + 2], e = Math.hypot(ex, ey, ez);

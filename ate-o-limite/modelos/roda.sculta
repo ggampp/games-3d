@@ -1,9 +1,11 @@
 # Roda de raio 1 e largura 1, eixo em X. O jogo escala para o tamanho de cada carro.
 # O giro de um perfil aberto vira tampa maciça; por isso o furo é cortado com cilindro.
+# "liga" recebe a cor do aro de cada carro (src/drive/carros.ts).
 def liga(m) = m | mat("liga", color=(0.66, 0.68, 0.72), metallic=0.85, roughness=0.28)
-pneu = cyl(1.0, 1.0, segs=22, axis=x) | bevel(sharp, 0.06, segs=1) | cut(cyl(0.68, 2, segs=22, axis=x)) | mat("borracha", color=(0.035, 0.036, 0.04), roughness=0.85)
-aro = liga(cyl(0.69, 0.94, segs=22, axis=x) | cut(cyl(0.6, 2, segs=22, axis=x)))
-fundo = cyl(0.61, 0.4, segs=16, axis=x) | mat("preto", color=(0.05, 0.052, 0.06), roughness=0.62)
+pneu = cyl(1.0, 1.0, segs=30, axis=x) | bevel(sharp, 0.06, segs=1) | cut(cyl(0.68, 2, segs=30, axis=x)) | mat("borracha", color=(0.035, 0.036, 0.04), roughness=0.85)
+aro = liga(cyl(0.69, 0.94, segs=30, axis=x) | cut(cyl(0.6, 2, segs=30, axis=x)))
+disco = cyl(0.47, 0.5, segs=22, axis=x) | cut(cyl(0.2, 2, segs=16, axis=x)) | mat("freio", color=(0.42, 0.42, 0.44), metallic=0.8, roughness=0.4)
+fundo = cyl(0.61, 0.4, segs=22, axis=x) | mat("preto", color=(0.05, 0.052, 0.06), roughness=0.62)
 _raio = extrude2d([(0 - 0.11, 0.05), (0.11, 0.05), (0.07, 0.63), (0 - 0.07, 0.63)], 0.18, 0.4, plane="yz")
 raiosE = liga(union([_raio | rot(i * 72, 0, 0) for i in range(5)]))
 raiosD = liga(union([_raio | scale(0 - 1, 1, 1) | rot(i * 72, 0, 0) for i in range(5)]))

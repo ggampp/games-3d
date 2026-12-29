@@ -1,0 +1,17 @@
+# Forma do corpo arredondada: meia largura, convés, ombro e seção ao longo do carro. Entra antes de _carro.
+canto = 0.24
+M = L / 2
+# Perfis ao longo do carro: meia largura, altura do convés e fundo.
+def larg(s) = W * (1 - bicoF * ss(M - 0.95, M, s) - bicoT * ss(M - 0.8, M, 0 - s) - cintura * ss(0.75, 0, abs(s + 0.1)))
+def conves(s) = le(cinto, altF, ss(sPara - 0.15, M, s)) if s > sPara - 0.15 else (le(cinto, altT, ss(0 - sTras - 0.1, M, 0 - s)) if s < sTras + 0.1 else cinto)
+# Ombro: o para-lama sobe em volta da roda, mais alto que o capô.
+def ombro(s) = conves(s) + mx(0, rr + ra + mx(musculo, 0.06) - conves(s)) * ss(ra + 0.5, ra * 0.55, abs(abs(s) - eixo))
+def fundo(s) = sol + 0.1 * ss(M - 0.5, M, s) + 0.12 * ss(M - 0.55, M, 0 - s)
+# Seção: soleira virada para dentro, barriga cheia, ombro marcado e capô abaulado.
+# g = 1 em cima das rodas: ali o ombro enche e a chapa avança 3 cm, e o para-lama nasce da própria lataria.
+def sec(w, b, t, h, s) = _sec(w, b, t, h, ss(ra + 0.42, ra * 0.75, abs(abs(s) - eixo)))
+def _meia(w, b, t, h, g) = [(w * 0.4, b), (w * 0.82, b), (w * 0.93, b + (h - b) * 0.13), (w * 0.985 + 0.024 * g, b + (h - b) * 0.36), (w + 0.032 * g, b + (h - b) * 0.58), (w * le(0.985, 1, g) + 0.03 * g, b + (h - b) * 0.75), (w * le(0.945, 0.995, g) + 0.018 * g, b + (h - b) * 0.88), (w * le(0.86, 0.94, g), b + (h - b) * 0.965), (w * le(0.74, 0.82, g), h), (w * 0.52, t + 0.012), (w * 0.2, t + 0.03)]
+def _sec(w, b, t, h, g) = _meia(w, b, t, h, g) + [(0 - w * 0.2, t + 0.03), (0 - w * 0.52, t + 0.012), (0 - w * le(0.74, 0.82, g), h), (0 - w * le(0.86, 0.94, g), b + (h - b) * 0.965), (0 - w * le(0.945, 0.995, g) - 0.018 * g, b + (h - b) * 0.88), (0 - w * le(0.985, 1, g) - 0.03 * g, b + (h - b) * 0.75), (0 - w - 0.032 * g, b + (h - b) * 0.58), (0 - w * 0.985 - 0.024 * g, b + (h - b) * 0.36), (0 - w * 0.93, b + (h - b) * 0.13), (0 - w * 0.82, b), (0 - w * 0.4, b)]
+_est = [0 - M, 0 - M + 0.05, 0 - M + 0.16, 0 - M + 0.36, 0 - M + 0.62] + [le(0 - M + 0.8, M - 0.8, i / malha) for i in range(malha + 1)] + [M - 0.62, M - 0.36, M - 0.16, M - 0.05, M]
+# Pontas arredondadas: a seção encolhe nos últimos centímetros.
+def enc(s) = 1 - 0.085 * ss(M - 0.16, M, abs(s))

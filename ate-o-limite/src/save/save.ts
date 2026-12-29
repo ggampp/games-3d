@@ -1,26 +1,34 @@
 import type { Volumes } from '../audio/som.ts';
 import type { Fita } from '../replay/fita.ts';
-import { CACADAS, LICENCAS, MISSOES, POR_LICENCA, PREMIO_FINAL } from '../missions/dados.ts';
+import { CACADAS, LICENCAS, POR_LICENCA, PREMIO_FINAL } from '../missions/dados.ts';
 import type { Acao } from '../input/entrada.ts';
 
 export interface Opcoes { som: Volumes; tremor: number; clarao: boolean; qualidade: 'auto' | 'alta' | 'baixa'; radio: boolean; teclas: Partial<Record<Acao, string>> }
 export interface Progresso {
-  versao: 1; estrelas: Record<number, number>; recordes: Record<number, number>; carros: string[]; carro: string; cores: Record<string, number>;
+  versao: 1; /** Mapa dos recordes, placas, portões e saltos guardados. */ mapa: string; estrelas: Record<number, number>; recordes: Record<number, number>; carros: string[]; carro: string; cores: Record<string, number>;
   placas: number[]; portoes: number[]; saltos: number[]; ruas: Record<string, { tempo?: number; show?: number }>;
   derrubadas: number; maiorPrejuizo: number; opcoes: Opcoes; visto: string[];
 }
-const CHAVE = 'ate-o-limite';
+const CHAVE = 'ate-o-limite', MAPA = 'niteroi', SUFIXO = ' (Niterói real)';
 export const novo = (): Progresso => ({
-  versao: 1, estrelas: {}, recordes: {}, carros: ['fubica', 'marreta'], carro: 'fubica', cores: {}, placas: [], portoes: [], saltos: [], ruas: {}, derrubadas: 0, maiorPrejuizo: 0, visto: [],
+  versao: 1, mapa: MAPA, estrelas: {}, recordes: {}, carros: ['fubica', 'marreta'], carro: 'fubica', cores: {}, placas: [], portoes: [], saltos: [], ruas: {}, derrubadas: 0, maiorPrejuizo: 0, visto: [],
   opcoes: { som: { geral: 0.8, motor: 0.6, efeitos: 0.9, voz: 1, musica: 0.45 }, tremor: 1, clarao: true, qualidade: 'auto', radio: true, teclas: {} },
 });
+/** Quem jogou na antiga baía mantém estrelas, carros e cores; o que era daquele mapa recomeça. */
+export function converte(s: Partial<Progresso>): Partial<Progresso> {
+  if (s.mapa === MAPA) return s;
+  const recordes = Object.fromEntries(Object.entries(s.recordes ?? {}).filter(([n]) => Number(n) > 100)), ruas = Object.fromEntries(Object.entries(s.ruas ?? {}).filter(([r]) => r.endsWith(SUFIXO)).map(([r, q]) => [r.slice(0, -SUFIXO.length), q]));
+  return { ...s, mapa: MAPA, recordes, ruas, placas: [], portoes: [], saltos: [] };
+}
 export function carrega(): Progresso {
-  try { const b = novo(), s = JSON.parse(localStorage.getItem(CHAVE) ?? 'null'); if (s?.versao === 1) return { ...b, ...s, opcoes: { ...b.opcoes, ...s.opcoes, som: { ...b.opcoes.som, ...s.opcoes?.som } } }; } catch { /* salvamento ilegível: começa do zero */ }
+  try { const b = novo(), s = JSON.parse(localStorage.getItem(CHAVE) ?? 'null'); if (s?.versao === 1) return { ...b, ...converte(s), opcoes: { ...b.opcoes, ...s.opcoes, som: { ...b.opcoes.som, ...s.opcoes?.som } } }; } catch { /* salvamento ilegível: começa do zero */ }
   return novo();
 }
 export const guarda = (p: Progresso) => { try { localStorage.setItem(CHAVE, JSON.stringify(p)); } catch { /* sem espaço ou modo privado */ } };
 
-export const totalEstrelas = (p: Progresso) => Object.values(p.estrelas).reduce((a, b) => a + b, 0);
+/** Todas as estrelas valem licença, inclusive as ganhas nas missões da antiga baía (números 1 a 40). */
+export const ESTRELAS = 120;
+export const totalEstrelas = (p: Progresso) => Math.min(ESTRELAS, Object.values(p.estrelas).reduce((a, b) => a + b, 0));
 export const licenca = (e: number) => { let l = 0; LICENCAS.forEach((q, i) => { if (e >= q.estrelas) l = i; }); return l; };
 
 /** Registra o resultado e devolve o que foi liberado. Regra pura, testada sem navegador. */
@@ -30,7 +38,7 @@ export function registra(p: Progresso, n: number, estrelas: number, valor: numbe
   if (recorde) p.recordes[n] = valor;
   const depois = licenca(totalEstrelas(p)), carros: string[] = [];
   for (let l = 0; l <= depois; l++) for (const c of POR_LICENCA[l] ?? []) if (!p.carros.includes(c)) { p.carros.push(c); carros.push(c); }
-  if (totalEstrelas(p) >= MISSOES.length * 3 && !p.carros.includes(PREMIO_FINAL)) { p.carros.push(PREMIO_FINAL); carros.push(PREMIO_FINAL); }
+  if (totalEstrelas(p) >= ESTRELAS && !p.carros.includes(PREMIO_FINAL)) { p.carros.push(PREMIO_FINAL); carros.push(PREMIO_FINAL); }
   return { subiu: depois > antes ? depois : null, carros, recorde };
 }
 export const cacadaDisponivel = (p: Progresso) => { const l = licenca(totalEstrelas(p)); return CACADAS.find((c) => c.licenca <= l && !p.carros.includes(c.carro)) ?? null; };

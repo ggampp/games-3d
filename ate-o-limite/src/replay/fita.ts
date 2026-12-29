@@ -22,7 +22,7 @@ export interface Fita {
   versao: 1; quadros: ArrayBuffer[]; atores: Ator[]; marcas: Marca[];
   /** Quadro da batida e quem bateu. */
   batida: number; foco: number;
-  info: { quando: number; lugar: string; prejuizo: number; forca: number; atingidos: number; pecas: number; voo: number; carro: number; titulo: string };
+  info: { quando: number; lugar: string; prejuizo: number; forca: number; atingidos: number; pecas: number; voo: number; carro: number; titulo: string; /** Mapa real onde foi gravada; sem isso, a baía. */ mapa?: string };
   favorita?: boolean; chave?: number;
 }
 

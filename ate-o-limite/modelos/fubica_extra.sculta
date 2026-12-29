@@ -1,8 +1,116 @@
-def _anel(x) = torus(0.112, 0.016, segs=16, rings=6) | rot(90, 0, 0) | move(x, 0 - M + 0.02, 0.56)
-farolE_aro = _anel(0.47) | cromo()
-farolD_aro = _anel(0 - 0.47) | cromo()
-parachoqueF_barra = tube([(0 - 0.72, 0 - M + 0.2, 0.36), (0 - 0.6, 0 - M - 0.02, 0.36), (0, 0 - M - 0.07, 0.36), (0.6, 0 - M - 0.02, 0.36), (0.72, 0 - M + 0.2, 0.36)], r=0.036) | cromo()
-parachoqueT_barra = tube([(0 - 0.74, M - 0.2, 0.36), (0 - 0.62, M + 0.02, 0.36), (0, M + 0.07, 0.36), (0.62, M + 0.02, 0.36), (0.74, M - 0.2, 0.36)], r=0.036) | cromo()
-teto_grade = union([box(1.02, 0.03, 0.03, at=(0, y, H + 0.07)) for y in [0 - 0.2, 0.0, 0.2, 0.4]] + [box(0.03, 0.72, 0.03, at=(x, 0.1, H + 0.07)) for x in [0 - 0.5, 0.5]] + [box(0.03, 0.03, 0.16, at=(x, y, H - 0.0)) for x in [0 - 0.5, 0.5] for y in [0 - 0.2, 0.4]]) | cromo()
-teto_mala = box(0.62, 0.42, 0.19, at=(0.08, 0.1, H + 0.18)) | bevel(all, 0.03) | mat("couro", color=(0.34, 0.16, 0.07), roughness=0.7)
-teto_cinta = box(0.05, 0.435, 0.2, at=[(0 - 0.08, 0.1, H + 0.182), (0.24, 0.1, H + 0.182)]) | preto()
+# Fubica: um Fusca. Referência em fusca/ (prancha com as vistas); medidas ajustadas à ficha do jogo (4,10 x 1,74 x 1,52 m).
+# Tem molde próprio: casco contínuo do nariz à traseira e quatro para-lamas redondos por fora (fubica.sculta, de scripts/casco_fusca.py).
+M = 2.05
+eixo = 1.24
+rr = 0.35
+ra = 0.405
+belt = 0.95
+fg = 0.01
+def oval(a, b, c, n) = sphere(1, segs=n, rings=n // 2) | scale(a, b, c)
+def reg(s0, s1, x0, x1, z0, z1) = box(x1 - x0, s1 - s0, z1 - z0, at=((x0 + x1) / 2, 0 - (s0 + s1) / 2, (z0 + z1) / 2))
+_vao = cyl(ra, 0.62, segs=30, axis=x, at=[(0.71, 0 - eixo, rr), (0 - 0.71, 0 - eixo, rr), (0.71, eixo, rr), (0 - 0.71, eixo, rr)])
+_abaF = _abaF0 | cut(_vao)
+_abaT = _abaT0 | cut(_vao)
+
+# Vidros
+_janela = extrude2d(fillet2d([(0 - 0.635, 0.985), (0 - 0.355, 1.335), (0.335, 1.365), (0.335, 0.985)], r=0.045, segs=4), 0 - 3, 3, plane="yz")
+_janela2 = extrude2d(fillet2d([(0.425, 0.985), (0.425, 1.36), (0.66, 1.31), (0.91, 1.18), (1.08, 1.035), (1.06, 0.985)], r=0.045, segs=4), 0 - 3, 3, plane="yz")
+def tr(b, t, z0, z1, r) = fillet2d([(0 - b, z0), (b, z0), (t, z1), (0 - t, z1)], r=r, segs=5)
+_vfrente = extrude2d(tr(0.565, 0.475, 1.035, 1.36, 0.07), 0 - 3, 0 - 0.36, plane="xz")
+_vtras = extrude2d(tr(0.43, 0.37, 1.135, 1.36, 0.075), 0.7, 3, plane="xz")
+
+_corpo = _casco | cut(_vao)
+_cima = _corpo | intersect(reg(0 - 3, 0.805, 0 - 2, 2, belt, 3))
+_baixo = _corpo | cut(reg(0 - 3, 0.805, 0 - 2, 2, belt - fg, 3))
+teto = _cima | cut(_janela) | cut(_janela2) | cut(_vfrente) | cut(_vtras) | tinta()
+_dentro = _por_dentro | intersect(reg(0 - 3, 0.79, 0 - 2, 2, belt + 0.004, 3))
+parabrisa = _dentro | intersect(reg(0.37, 3, 0 - 0.6, 0.6, 0, 3)) | vidro()
+vidroT = _dentro | intersect(reg(0 - 3, 0 - 0.72, 0 - 0.44, 0.44, 0, 3)) | vidro()
+_lados = _dentro | cut(reg(0.37, 3, 0 - 0.6, 0.6, 0, 3)) | cut(reg(0 - 3, 0 - 0.72, 0 - 0.44, 0.44, 0, 3))
+vidroE = _lados | intersect(reg(0 - 9, 9, 0.2, 3, 0, 3)) | vidro()
+vidroD = _lados | intersect(reg(0 - 9, 9, 0 - 3, 0 - 0.2, 0, 3)) | vidro()
+
+# Capô: bico para baixo, entre os para-lamas. Tampa do motor: arredondada, sob o vigia.
+_rcapo = extrude2d([(0 - 0.52, 0 - 0.815), (0 - 0.50, 0 - 1.05), (0 - 0.43, 0 - 1.35), (0 - 0.33, 0 - 1.62), (0 - 0.2, 0 - 1.83), (0 - 0.1, 0 - 1.885), (0.1, 0 - 1.885), (0.2, 0 - 1.83), (0.33, 0 - 1.62), (0.43, 0 - 1.35), (0.50, 0 - 1.05), (0.52, 0 - 0.815)], 0.44, 2)
+_rmala = extrude2d(fillet2d([(0 - 0.27, 0.47), (0.27, 0.47), (0.385, 0.66), (0.4, belt - fg), (0 - 0.4, belt - fg), (0 - 0.385, 0.66)], r=0.07, segs=4), 1.2, 3, plane="xz")
+_rcapoG = _rcapo | scale(1.022, 1.004, 1) | move(0, 0, 0 - 0.01)
+_rmalaG = _rmala | scale(1.026, 1, 1.0) | move(0, 0, 0 - 0.008)
+capo = _baixo | intersect(_rcapo) | tinta()
+malas = _baixo | intersect(_rmala) | tinta()
+_resto = _baixo | cut(_rcapoG) | cut(_rmalaG)
+porF = 0.60
+porT = 0 - 0.43
+_meio = _resto | intersect(reg(porT, porF, 0 - 2, 2, 0.30, 3))
+portaE = _meio | intersect(reg(0 - 9, 9, 0.3, 3, 0, 3)) | tinta()
+portaD = _meio | intersect(reg(0 - 9, 9, 0 - 3, 0 - 0.3, 0, 3)) | tinta()
+_ff = _resto | intersect(reg(porF + fg, 3, 0 - 2, 2, 0, 3))
+_tt = _resto | intersect(reg(0 - 3, porT - fg, 0 - 2, 2, 0, 3))
+_saiaF = reg(1.62, 3, 0 - 0.2, 0.2, 0, 0.62)
+_saiaT = reg(0 - 3, 0 - 1.6, 0 - 0.27, 0.27, 0, 0.6)
+parachoqueF = _ff | intersect(_saiaF) | tinta()
+parachoqueT = _tt | intersect(_saiaT) | tinta()
+_ladoF = _ff | cut(_saiaF) | intersect(reg(0 - 9, 9, 0.02, 3, 0, 3))
+_ladoT = _tt | cut(_saiaT) | intersect(reg(0 - 9, 9, 0.02, 3, 0, 3))
+_copo = cyl(0.126, 0.34, segs=22, axis=y) | rot(5, 0, 0) | move(0.575, 0 - 1.722, 0.658)
+_copo2 = _copo | cut(_vao)
+paralamaE = union([_abaF, _ladoF, _copo2]) | tinta()
+paralamaD = paralamaE | scale(0 - 1, 1, 1) | tinta()
+lateralE = union([_abaT, _ladoT]) | tinta()
+lateralD = lateralE | scale(0 - 1, 1, 1) | tinta()
+
+# Faróis no para-lama, com aro cromado e lente abaulada; piscas em cima; lanternas em gota.
+farolE = oval(0.112, 0.052, 0.112, 18) | rot(5, 0, 0) | move(0.575, 0 - 1.905, 0.65) | luz()
+farolD = farolE | scale(0 - 1, 1, 1) | luz()
+paralamaE_aro = torus(0.119, 0.017, segs=18, rings=6) | rot(95, 0, 0) | move(0.575, 0 - 1.905, 0.65) | cromo()
+paralamaD_aro = paralamaE_aro | scale(0 - 1, 1, 1) | cromo()
+paralamaE_pisca = oval(0.034, 0.066, 0.03, 14) | move(0.63, 0 - 1.5, 0.862) | seta()
+paralamaD_pisca = paralamaE_pisca | scale(0 - 1, 1, 1) | seta()
+lanternaE = oval(0.062, 0.05, 0.1, 18) | rot(0 - 18, 0, 0) | move(0.61, 1.87, 0.655) | verm()
+lanternaD = lanternaE | scale(0 - 1, 1, 1) | verm()
+lateralE_base = oval(0.075, 0.045, 0.115, 18) | rot(0 - 18, 0, 0) | move(0.61, 1.852, 0.655) | cromo()
+lateralD_base = lateralE_base | scale(0 - 1, 1, 1) | cromo()
+
+# Para-choques de lâmina, curvados para os para-lamas, com garras.
+def lamina(e) = [(0.8 * (i / 8 - 1), 0 - (M - 0.005 - e - 0.19 * abs(i / 8 - 1) * abs(i / 8 - 1) * abs(i / 8 - 1))) for i in range(17)]
+_lamina = extrude2d(lamina(0) + [(p[0] * 0.985, p[1] + 0.036) for p in [lamina(0)[16 - i] for i in range(17)]], 0.365, 0.475)
+_garra = box(0.05, 0.075, 0.2, at=[(0.3, 0 - M + 0.03, 0.43), (0 - 0.3, 0 - M + 0.03, 0.43)]) | bevel(all, 0.014)
+parachoqueF_barra = _lamina | cromo()
+parachoqueT_barra = _lamina | scale(1, 0 - 1, 1) | cromo()
+parachoqueF_garra = _garra | cromo()
+parachoqueT_garra = _garra | scale(1, 0 - 1, 1) | cromo()
+parachoqueF_friso = extrude2d(lamina(0 - 0.004) + [(p[0], p[1] + 0.03) for p in [lamina(0)[16 - i] for i in range(17)]], 0.411, 0.427) | preto()
+parachoqueT_friso = parachoqueF_friso | scale(1, 0 - 1, 1) | preto()
+_suporte = box(0.05, 0.3, 0.045, at=[(0.3, 0 - 1.88, 0.42), (0 - 0.3, 0 - 1.88, 0.42)])
+parachoqueF_suporte = _suporte | preto()
+parachoqueT_suporte = _suporte | scale(1, 0 - 1, 1) | preto()
+def placa(m) = m | mat("placa", color=(0.86, 0.87, 0.89), roughness=0.4)
+parachoqueF_placa = box(0.36, 0.014, 0.125, at=(0, 0 - M - 0.012, 0.425)) | placa()
+
+# Traseira: placa, luz de placa, respiros da tampa do motor e canos.
+malas_placa = box(0.36, 0.014, 0.125) | rot(0 - 14, 0, 0) | move(0, 1.945, 0.595) | placa()
+malas_luz = box(0.17, 0.09, 0.045, at=(0, 1.905, 0.695)) | bevel(all, 0.016, segs=2) | cromo()
+_ripas = union([box(0.13, 1, 0.015, at=(x, 1.7, z)) for x in [0 - 0.24, 0 - 0.08, 0.08, 0.24] for z in [0.77, 0.805, 0.84, 0.875]])
+_ripas2 = union([box(0.016, 1, 0.05, at=(0.046 * (i - 7), 1.6, 1.05)) for i in range(15)])
+malas_ripas = _por_fora | intersect(_ripas) | intersect(reg(0 - 3, 0 - 1.4, 0 - 1, 1, 0, 3)) | cut(_por_dentro) | preto()
+teto_ripas = _por_fora | intersect(_ripas2) | intersect(reg(0 - 3, 0 - 1.2, 0 - 1, 1, 0, 3)) | cut(_por_dentro) | preto()
+parachoqueT_cano = pipe(0.032, 0.022, 0.2, segs=10) | rot(90, 0, 0) | move(0.2, 1.96, 0.335) | cromo()
+parachoqueT_cano2 = parachoqueT_cano | scale(0 - 1, 1, 1) | cromo()
+
+# Frisos cromados, estribos, maçanetas, retrovisores e limpadores.
+_friso = _por_fora | intersect(reg(0 - 1.2, 1.35, 0 - 2, 2, 0.905, 0.922))
+portaE_friso = _friso | intersect(reg(porT, porF, 0.3, 2, 0, 3)) | cromo()
+portaD_friso = portaE_friso | scale(0 - 1, 1, 1) | cromo()
+lateralE_friso = _friso | intersect(reg(0 - 3, porT - fg, 0.3, 2, 0, 3)) | cromo()
+lateralD_friso = lateralE_friso | scale(0 - 1, 1, 1) | cromo()
+capo_friso = _por_fora | intersect(reg(0.86, 1.8, 0 - 0.011, 0.011, 0.5, 3)) | cromo()
+capo_puxador = oval(0.05, 0.03, 0.02, 10) | move(0, 0 - 1.858, 0.55) | cromo()
+miolo_estribo = box(0.2, 1.32, 0.05, at=[(0.735, 0, 0.29), (0 - 0.735, 0, 0.29)]) | bevel(all, 0.014) | preto()
+miolo_filete = box(0.012, 1.24, 0.016, at=[(0.838, 0, 0.297), (0 - 0.838, 0, 0.297)]) | cromo()
+portaE_macaneta = box(0.03, 0.15, 0.028, at=(0.728, 0.3, 0.845)) | bevel(all, 0.009, segs=2) | cromo()
+portaD_macaneta = portaE_macaneta | scale(0 - 1, 1, 1) | cromo()
+portaE_retrovisor = union([oval(0.072, 0.034, 0.055, 14) | move(0.845, 0 - 0.6, 1.02), tube([(0.69, 0 - 0.56, 0.93), (0.77, 0 - 0.59, 0.99), (0.83, 0 - 0.59, 1.015)], r=0.011)]) | cromo()
+portaD_retrovisor = portaE_retrovisor | scale(0 - 1, 1, 1) | cromo()
+parabrisa_limpador = union([tube([(x, 0 - 0.795, 1.022), (x + 0.33, 0 - 0.735, 1.075)], r=0.007) for x in [0 - 0.36, 0.02]]) | preto()
+
+# Núcleo escuro: é o que se vê quando as peças caem.
+miolo = _nucleo | intersect(reg(0 - 1.8, 1.72, 0 - 2, 2, 0.26, 0.9)) | cut(cyl(ra + 0.03, 0.7, segs=16, axis=x, at=[(0.71, 0 - eixo, rr), (0 - 0.71, 0 - eixo, rr), (0.71, eixo, rr), (0 - 0.71, eixo, rr)])) | nucleo()

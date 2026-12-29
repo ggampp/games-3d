@@ -12,7 +12,7 @@ page.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' 
 page.on('pageerror', (e) => erros.push('ERRO ' + (e.stack ?? e.message).slice(0, 600)));
 try {
   await page.goto(url);
-  if (!process.env.SEM_JOGO) await page.waitForFunction(() => window.__JOGO__?.estado, null, { timeout: 40000 }).catch(() => erros.push('não abriu'));
+  if (!process.env.SEM_JOGO) await page.waitForFunction(() => window.__JOGO__?.estado && document.querySelector('.menu') && !document.querySelector('.carregando'), null, { timeout: 40000 }).catch(() => erros.push('não abriu'));
   const placa = await page.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2'), e = g?.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'sem webgl'; });
   console.log('placa:', placa);
   const { default: f } = await import(pathToFileURL(roteiro).href);

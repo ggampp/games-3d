@@ -1,4 +1,3 @@
-import { nos } from '../city/cidade.ts';
 import { CARROS, ficha } from '../drive/carros.ts';
 import type { Mundo } from '../sim/mundo.ts';
 import { RIVAIS, type Missao } from './dados.ts';
@@ -56,7 +55,7 @@ export class Partida {
   get alvo(): string | null { return this.motor.ponto < this.m.pontos.length ? this.m.pontos[this.motor.ponto] : null; }
 
   foto(): Foto {
-    const w = this.w, j = w.jogador, v = j.v, a = this.alvo, n = a ? nos[a] : null;
+    const w = this.w, j = w.jogador, v = j.v, a = this.alvo, n = a ? w.cid.nos[a] : null;
     const d = n ? Math.hypot(v.x - n.x, v.z - n.z) : 0, chegou = !!n && !j.batido && d < w.cid.raioNo[a!] + 17 && Math.abs(v.y - n.y) < 26;
     this.tFalta -= 1 / 60;
     if (this.tFalta <= 0 && a && this.m.rivais) { this.tFalta = 0.4; this.falta = w.distancia(v, a) + this.resto.slice(this.motor.ponto + 1).reduce((x, y) => x + y, 0); }
@@ -71,7 +70,9 @@ export class Partida {
     if (f.chegouPonto) { this.tFalta = 0; w.destino = this.alvo; }
     for (const e of ef) if (e.e === 'elimina') { const r = w.rivais.find((q) => q.id === e.id); if (r) { r.fora = true; w.dest.tira(r.id); w.destrocos.delete(r.id); w.ev.push({ t: 'explosao', p: [r.v.x, r.v.y, r.v.z], r: 4 }); } }
     // Quem está atrás anda um pouco mais; quem está na frente alivia.
-    if (this.m.tipo === 'corrida' || this.m.tipo === 'eliminacao') for (const r of w.rivais) r.folga = Math.max(-0.7, Math.min(0.6, (r.piloto!.falta() - f.falta) / 260));
+    // Nas travessias longas, com quilômetros de reta, ele alivia mais: senão uma batida decide a corrida.
+    const alivio = this.comp > 9000 && this.m.tipo === 'corrida' ? -0.95 : -0.6;
+    if (this.m.tipo === 'corrida' || this.m.tipo === 'eliminacao') for (const r of w.rivais) r.folga = Math.max(alivio, Math.min(0.6, (r.piloto!.falta() - f.falta) / 260));
     if (this.m.tipo === 'alvo') for (const r of w.rivais) r.folga = Math.max(r.folga, 0.1);
     return ef;
   }

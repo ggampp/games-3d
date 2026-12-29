@@ -1,0 +1,10 @@
+# Forma do corpo dos anos 80 e 90: chapas quase planas, vincos marcados, capô em cunha. Entra antes de _carro.
+canto = 0.11
+M = L / 2
+def larg(s) = W * (1 - bicoF * cl((s - M + 0.45) / 0.45) - bicoT * cl((0 - s - M + 0.45) / 0.45))
+def conves(s) = le(cinto, altF, cl((s - sPara) / (M - sPara))) if s > sPara else (le(cinto, altT, cl((sTras - s) / (sTras + M))) if s < sTras else cinto)
+def ombro(s) = conves(s)
+def fundo(s) = sol + 0.1 * cl((s - M + 0.4) / 0.4) + 0.12 * cl((0 - s - M + 0.4) / 0.4)
+def sec(w, b, t, h, s) = [(w * 0.86, b), (w * 0.965, b + (h - b) * 0.1), (w * 0.995, b + (h - b) * 0.42), (w * 1, b + (h - b) * 0.6), (w * 0.975, b + (h - b) * 0.86), (w * 0.945, b + (h - b) * 0.955), (w * 0.87, h), (w * 0.4, t + 0.018), (0 - w * 0.4, t + 0.018), (0 - w * 0.87, h), (0 - w * 0.945, b + (h - b) * 0.955), (0 - w * 0.975, b + (h - b) * 0.86), (0 - w * 1, b + (h - b) * 0.6), (0 - w * 0.995, b + (h - b) * 0.42), (0 - w * 0.965, b + (h - b) * 0.1), (0 - w * 0.86, b)]
+_est = [0 - M, 0 - M + 0.03, mn(0 - M + 0.4, sTras - 0.03), sTras, 0 - 0.4, 0.4, sPara, M - 0.4, M - 0.03, M]
+def enc(s) = 0.98 if abs(s) > M - 0.01 else 1

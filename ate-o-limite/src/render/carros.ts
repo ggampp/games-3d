@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Quat, V3 } from '../core/util.ts';
 import { ARRANCADA, Dano } from '../crash/dano.ts';
-import { malha, molde, moldeLonge, P } from '../crash/forma.ts';
+import { larguraRoda, malha, molde, moldeLonge, P, rodaDeAco } from '../crash/forma.ts';
 import { TODOS } from '../drive/carros.ts';
 import type { Unidade } from '../traffic/trafego.ts';
 import { Blocos } from './blocos.ts';
@@ -10,22 +10,24 @@ import { Blocos } from './blocos.ts';
 function material() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, side: THREE.DoubleSide, envMapIntensity: 1 });
   m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', 'attribute float pinta;\nattribute vec3 tinta;\nattribute float amasso;\nattribute vec2 rm;\nvarying float vAmasso;\nvarying vec2 vRm;\n#include <common>').replace('#include <color_vertex>', 'vColor = vec4(1.0);\nvAmasso = amasso; vRm = rm;\n#ifdef USE_INSTANCING\n vColor.rgb = color * mix(vec3(1.0), tinta, pinta);\n#else\n vColor.rgb = color;\n#endif');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', 'varying float vAmasso;\nvarying vec2 vRm;\n#include <common>')
+    s.vertexShader = s.vertexShader.replace('#include <common>', 'attribute float pinta;\nattribute vec3 tinta;\nattribute float amasso;\nattribute vec2 rm;\nvarying float vAmasso;\nvarying vec2 vRm;\nvarying float vBrilho;\n#include <common>').replace('#include <color_vertex>', 'vColor = vec4(1.0);\nvAmasso = amasso; vRm = rm; vBrilho = position.x * 0.8 + position.y * 1.5 + position.z * 0.55;\n#ifdef USE_INSTANCING\n vColor.rgb = color * mix(vec3(1.0), tinta, pinta);\n#else\n vColor.rgb = color;\n#endif');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', 'varying float vAmasso;\nvarying vec2 vRm;\nvarying float vBrilho;\n#include <common>')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(vRm.x, 0.55, vAmasso * 0.6);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRm.y;')
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n if (vAmasso > 0.01) normal = normalize(mix(normal, normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), vAmasso));')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += max(vColor.rgb - vec3(0.98), vec3(0.0)) * 1.6;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += max(vColor.rgb - vec3(0.98), vec3(0.0)) * 1.6;\n // Vidro: dois riscos de luz na diagonal, como num desenho.\n if (vRm.y > 0.7 && vRm.x < 0.13) { float f = fract(vBrilho * 0.62 + 0.1); totalEmissiveRadiance += vec3(0.5, 0.68, 0.8) * (0.05 + 0.16 * (smoothstep(0.3, 0.31, f) - smoothstep(0.47, 0.48, f)) + 0.1 * (smoothstep(0.52, 0.53, f) - smoothstep(0.57, 0.58, f))) * (1.0 - vAmasso * 0.7); }');
   };
   return m;
 }
 export const matCarro = material();
+/** Cor do aro de cada carro, clareada porque a liga do modelo é cinza. */
+const AROS = TODOS.map((f) => (f.aro === undefined ? new THREE.Color(1, 1, 1) : new THREE.Color(f.aro).multiplyScalar(1.45)));
 
 /** Roda de raio 1 e largura 1. A leve só tem detalhe do lado de fora (+x). */
-function geoRoda(id: 'roda' | 'roda_leve' = 'roda') {
+function geoRoda(id: 'roda' | 'roda_leve' | 'roda_fusca' = 'roda') {
   const m = malha(id)!, g = new THREE.BufferGeometry(), N = m.peca.length;
   g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(m.nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(m.cor, 3)); g.setIndex(new THREE.BufferAttribute(m.idx, 1));
   g.setAttribute('rm', new THREE.BufferAttribute(m.rm, 2)); g.setAttribute('amasso', new THREE.BufferAttribute(new Float32Array(N), 1));
-  g.setAttribute('pinta', new THREE.BufferAttribute(new Float32Array(N), 1));
+  g.setAttribute('pinta', new THREE.BufferAttribute(m.liga, 1));
   return g;
 }
 
@@ -72,7 +74,11 @@ export function geoPeca(fi: number, cor: number, peca: number): THREE.BufferGeom
   let g = geosPeca.get(k);
   if (g) return g;
   const m = molde(TODOS[fi]), c = new THREE.Color(cor), b = new Blocos();
-  if (peca >= 100) { g = geoRoda().clone().scale(0.24, TODOS[fi].roda, TODOS[fi].roda); }
+  if (peca >= 100) {
+    const f = TODOS[fi], ar = AROS[fi]; g = geoRoda(rodaDeAco(f) ? 'roda_fusca' : 'roda').scale(larguraRoda(f), f.roda, f.roda);
+    const k = g.attributes.color as THREE.BufferAttribute, l = g.attributes.pinta as THREE.BufferAttribute;
+    for (let i = 0; i < l.count; i++) if (l.getX(i)) k.setXYZ(i, k.getX(i) * ar.r, k.getY(i) * ar.g, k.getZ(i) * ar.b);
+  }
   else {
     const lo = [9, 9, 9], hi = [-9, -9, -9];
     for (let i = 0; i < m.peca.length; i++) if (m.peca[i] === peca) for (let q = 0; q < 3; q++) { lo[q] = Math.min(lo[q], m.pos[i * 3 + q]); hi[q] = Math.max(hi[q], m.pos[i * 3 + q]); }
@@ -94,8 +100,8 @@ export class Frota {
   raiz = new THREE.Group();
   private carros = new Map<number, { m: CarroMalha; visto: number; freio: boolean }>();
   private pecas = new Map<number, { m: THREE.Mesh; visto: number }>();
-  private trans: (THREE.InstancedMesh | null)[] = []; private vultos: THREE.InstancedMesh[] = [];
-  private rodas: THREE.InstancedMesh; private leves: THREE.InstancedMesh; private nl = 0;
+  private trans: (THREE.InstancedMesh | null)[] = []; private vultos = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), VULTO, 260); private nv = 0;
+  private rodas: THREE.InstancedMesh; private leves: THREE.InstancedMesh; private nl = 0; private calotas: THREE.InstancedMesh; private nc = 0;
   private sombra: THREE.InstancedMesh;
   private nr = 0; private ns = 0; private q = 0;
   private M = new THREE.Matrix4(); private A = new THREE.Matrix4(); private B = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(); private V = new THREE.Vector3(); private U = new THREE.Vector3(1, 1, 1);
@@ -103,24 +109,26 @@ export class Frota {
 
   constructor() {
     const lote = (g: THREE.BufferGeometry, n: number) => { g.setAttribute('tinta', new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3)); return new THREE.InstancedMesh(g, matCarro, n); };
-    this.rodas = lote(geoRoda(), MAXB); this.leves = lote(geoRoda('roda_leve'), MAXR);
+    this.rodas = lote(geoRoda(), MAXB); this.leves = lote(geoRoda('roda_leve'), MAXR); this.calotas = lote(geoRoda('roda_fusca'), MAXB);
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const g = c.getContext('2d')!, r = g.createRadialGradient(32, 32, 8, 32, 32, 32); r.addColorStop(0, 'rgba(10,12,30,.62)'); r.addColorStop(0.6, 'rgba(10,12,30,.4)'); r.addColorStop(1, 'rgba(10,12,30,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
     this.sombra = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), 170);
-    for (const m of [this.rodas, this.leves, this.sombra]) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.raiz.add(m); }
+    for (const m of [this.rodas, this.leves, this.calotas, this.sombra]) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.raiz.add(m); }
     this.sombra.renderOrder = 1;
+    this.vultos.frustumCulled = false; this.vultos.castShadow = true; this.vultos.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.raiz.add(this.vultos);
   }
-  inicio() { this.q++; this.nr = 0; this.nl = 0; this.ns = 0; this.cont = []; }
+  inicio() { this.q++; this.nr = 0; this.nl = 0; this.nc = 0; this.nv = 0; this.ns = 0; this.cont = []; }
 
   private roda(fi: number, i: number, giro: number, vira: number, leve = false) {
-    if (leve ? this.nl >= MAXR : this.nr >= MAXB) return;
-    const f = TODOS[fi], r = molde(f).rodas[i], moto = f.forma === 'moto';
+    const f = TODOS[fi], fusca = rodaDeAco(f);
+    if (leve ? this.nl >= MAXR : (fusca ? this.nc : this.nr) >= MAXB) return;
+    const r = molde(f).rodas[i], moto = f.forma === 'moto';
     // A leve do lado direito vai virada, para o detalhe ficar para fora; por isso gira ao contrário.
     const dir = leve && r[0] < 0;
-    this.A.makeRotationFromEuler(this.E.set(dir ? -giro : giro, (i < (moto ? 1 : 2) ? -vira * 0.45 : 0) + (dir ? Math.PI : 0), 0, 'YXZ')).scale(this.V.set(moto ? 0.16 : f.comp > 7 ? 0.42 : 0.25, f.roda, f.roda));
+    this.A.makeRotationFromEuler(this.E.set(dir ? -giro : giro, (i < (moto ? 1 : 2) ? -vira * 0.36 : 0) + (dir ? Math.PI : 0), 0, 'YXZ')).scale(this.V.set(larguraRoda(f), f.roda, f.roda));
     this.A.setPosition(r[0], r[1], r[2]);
     this.B.multiplyMatrices(this.M, this.A);
-    if (leve) this.leves.setMatrixAt(this.nl++, this.B); else this.rodas.setMatrixAt(this.nr++, this.B);
+    if (leve) this.leves.setMatrixAt(this.nl++, this.B); else if (fusca) this.calotas.setMatrixAt(this.nc++, this.B); else { const c = AROS[fi]; (this.rodas.geometry.attributes.tinta as THREE.InstancedBufferAttribute).setXYZ(this.nr, c.r, c.g, c.b); this.rodas.setMatrixAt(this.nr++, this.B); }
   }
   chao(x: number, y: number, z: number, yaw: number, fi: number, alto: number) {
     if (this.ns >= 170) return;
@@ -132,14 +140,17 @@ export class Frota {
   /** `cam` decide a forma: detalhada até 75 m, simples dali em diante. */
   transito(l: Unidade[], t: number, cam: THREE.Vector3) {
     for (const u of l) {
-      const longe = Math.hypot(u.x - cam.x, u.z - cam.z) > 75, k0 = u.f + (longe ? LONGE : 0), m = this.lote(u.f, longe), i = this.cont[k0] ?? 0;
+      const dist = Math.hypot(u.x - cam.x, u.z - cam.z), longe = dist > 75, k0 = u.f + (longe ? LONGE : 0), m = this.lote(u.f, longe), i = this.cont[k0] ?? 0;
       if (i >= 96) continue;
       this.cont[k0] = i + 1;
       this.M.compose(this.V.set(u.x, u.y, u.z), this.Q.setFromEuler(this.E.set(u.pitch, u.yaw, 0, 'YXZ')), this.U);
       m.setMatrixAt(i, this.M);
       const c = COR.set(u.cor), a = m.geometry.attributes.tinta as THREE.InstancedBufferAttribute;
       a.setXYZ(i, c.r, c.g, c.b);
-      for (let k = 0; k < molde(TODOS[u.f]).rodas.length; k++) this.roda(u.f, k, (t * u.v) / TODOS[u.f].roda, 0, true);
+      // A sombra sai de umas caixas invisíveis, as mesmas para todos os modelos: o carro inteiro no mapa de sombra custaria caro.
+      if (dist < 130) for (const q of caixasDe(u.f)) if (this.nv < 260) this.vultos.setMatrixAt(this.nv++, this.B.multiplyMatrices(this.M, q));
+      // Além disso a roda tem dois ou três pontos na tela.
+      if (dist < 150) for (let k = 0; k < molde(TODOS[u.f]).rodas.length; k++) this.roda(u.f, k, (t * u.v) / TODOS[u.f].roda, 0, true);
       this.chao(u.x, u.y, u.z, u.yaw, u.f, 0);
     }
   }
@@ -150,9 +161,7 @@ export class Frota {
     g.setAttribute('position', new THREE.BufferAttribute(q.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(q.cor, 3)); g.setAttribute('pinta', new THREE.BufferAttribute(q.pinta, 1)); g.setAttribute('normal', new THREE.BufferAttribute(q.nor, 3)); g.setAttribute('rm', new THREE.BufferAttribute(q.rm, 2)); g.setAttribute('amasso', new THREE.BufferAttribute(new Float32Array(q.peca.length), 1)); g.setIndex(new THREE.BufferAttribute(q.idx, 1));
     g.setAttribute('tinta', new THREE.InstancedBufferAttribute(new Float32Array(96 * 3), 3));
     m = new THREE.InstancedMesh(g, matCarro, 96); m.frustumCulled = false; m.receiveShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    // A sombra sai de uma forma simples, invisível, que anda junto: o carro inteiro no mapa de sombra custaria caro.
-    const s = new THREE.InstancedMesh(vulto(fi), VULTO, 96); s.instanceMatrix = m.instanceMatrix; s.frustumCulled = false; s.castShadow = true;
-    this.trans[k] = m; this.vultos[k] = s; this.raiz.add(m, s);
+    this.trans[k] = m; this.raiz.add(m);
     return m;
   }
 
@@ -179,20 +188,24 @@ export class Frota {
   fim() {
     for (const [id, c] of this.carros) if (c.visto !== this.q) { c.m.solta(); this.carros.delete(id); }
     for (const [id, c] of this.pecas) if (c.visto !== this.q) { c.m.removeFromParent(); this.pecas.delete(id); }
-    this.trans.forEach((m, i) => { if (!m) return; m.count = this.cont[i] ?? 0; m.visible = m.count > 0; const s = this.vultos[i]; s.count = m.count; s.visible = m.visible; m.instanceMatrix.needsUpdate = true; (m.geometry.attributes.tinta as THREE.BufferAttribute).needsUpdate = true; });
-    this.rodas.count = this.nr; this.rodas.instanceMatrix.needsUpdate = true;
+    this.trans.forEach((m, i) => { if (!m) return; m.count = this.cont[i] ?? 0; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; (m.geometry.attributes.tinta as THREE.BufferAttribute).needsUpdate = true; });
+    this.rodas.count = this.nr; this.rodas.instanceMatrix.needsUpdate = (this.rodas.geometry.attributes.tinta as THREE.BufferAttribute).needsUpdate = true;
+    this.calotas.count = this.nc; this.calotas.instanceMatrix.needsUpdate = true;
     this.leves.count = this.nl; this.leves.instanceMatrix.needsUpdate = true;
+    this.vultos.count = this.nv; this.vultos.instanceMatrix.needsUpdate = true;
     this.sombra.count = this.ns; this.sombra.instanceMatrix.needsUpdate = true;
   }
 }
 const COR = new THREE.Color(), VULTO = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-/** Caixas que resumem o carro: corpo, cabine e carga. */
-function vulto(fi: number) {
-  const f = TODOS[fi], m = molde(f), b = new Blocos(), cx = (ps: number[]) => { const a = [9, 9, 9], z = [-9, -9, -9]; for (let i = 0; i < m.peca.length; i++) if (ps.includes(m.peca[i])) for (let q = 0; q < 3; q++) { a[q] = Math.min(a[q], m.pos[i * 3 + q]); z[q] = Math.max(z[q], m.pos[i * 3 + q]); } return [a, z]; };
-  const poe = ([a, z]: number[][], w: number, afina = 1) => { if (z[0] > a[0]) b.caixa(0, a[1], (a[2] + z[2]) / 2, w, (z[1] - a[1]) * 0.96, (z[2] - a[2]) * 0.94, 0, 0, 0, 0, afina); };
-  b.caixa(0, m.soleira + 0.05, 0, f.larg * 0.9, m.cinto * 0.92 - m.soleira, f.comp * (f.comp > 7 ? 0.9 : 0.94), 0); poe(cx([P.vidroE, P.vidroD, P.parabrisa, P.vidroT]), f.larg * 0.86, f.comp > 7 ? 1 : 0.86);
-  if (f.forma === 'caminhao' || f.forma === 'tanque') poe(cx([P.malas]), f.larg * 0.92);
-  return b.geo();
+const CAIXAS: THREE.Matrix4[][] = [];
+/** Caixas que resumem o carro para a sombra: corpo, cabine e carga. Cada uma é um cubo de lado 1 esticado. */
+function caixasDe(fi: number) {
+  if (CAIXAS[fi]) return CAIXAS[fi];
+  const f = TODOS[fi], m = molde(f), l: THREE.Matrix4[] = [], cx = (ps: number[]) => { const a = [9, 9, 9], z = [-9, -9, -9]; for (let i = 0; i < m.peca.length; i++) if (ps.includes(m.peca[i])) for (let q = 0; q < 3; q++) { a[q] = Math.min(a[q], m.pos[i * 3 + q]); z[q] = Math.max(z[q], m.pos[i * 3 + q]); } return [a, z]; };
+  const poe = (y0: number, y1: number, z0: number, z1: number, w: number) => { if (y1 > y0 && z1 > z0) l.push(new THREE.Matrix4().makeScale(w, y1 - y0, z1 - z0).setPosition(0, (y0 + y1) / 2, (z0 + z1) / 2)); }, volta = ([a, z]: number[][], w: number) => { const k = (z[2] - a[2]) * 0.05; if (z[0] > a[0]) poe(a[1], a[1] + (z[1] - a[1]) * 0.96, a[2] + k, z[2] - k, w); };
+  const c = (f.comp / 2) * (f.comp > 7 ? 0.9 : 0.94); poe(m.soleira + 0.05, m.cinto * 0.92, -c, c, f.larg * 0.9); volta(cx([P.vidroE, P.vidroD, P.parabrisa, P.vidroT]), f.larg * (f.comp > 7 ? 0.86 : 0.78));
+  if (f.forma === 'caminhao' || f.forma === 'tanque') volta(cx([P.malas]), f.larg * 0.92);
+  return (CAIXAS[fi] = l);
 }
 const MAT_PECA = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.1, side: THREE.DoubleSide, flatShading: true });
 export { ARRANCADA };

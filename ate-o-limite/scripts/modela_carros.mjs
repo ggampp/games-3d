@@ -65,6 +65,8 @@ function divide(tris, max) {
 }
 
 const AMOSTRAS = [[0.34, 0.33], [0.12, 0.12], [0.76, 0.12], [0.12, 0.76]];
+/** Vidros, luzes e abas somem em parte na lataria: olham-se mais pontos, até rente às bordas, para não faltar um pedaço à vista. */
+const FINAS = [[0.34, 0.33], [0.03, 0.03], [0.94, 0.03], [0.03, 0.94], [0.48, 0.03], [0.03, 0.48], [0.48, 0.48], [0.2, 0.2], [0.6, 0.2], [0.2, 0.6]];
 const DIRS = Array.from({ length: 28 }, (_, i) => { const y = 1 - (i + 0.5) / 28, r = Math.sqrt(1 - y * y), a = i * 2.39996; return new Vector3(Math.cos(a) * r, y, Math.sin(a) * r); });
 /** Tira o que nunca se vê e mede a sombra de contato (0 a 1) em cada triângulo. */
 function luz(tris) {
@@ -73,9 +75,10 @@ function luz(tris) {
   const base = new Vector3(), lado = new Vector3();
   return tris.filter((t) => {
     const [A, B, C] = t.v; n.subVectors(B, A).cross(e.subVectors(C, A)); const area = n.length(); if (area < 1e-9) return false; n.divideScalar(area);
+    if (t.mat === 'letra' && Math.abs(n.z) < 0.8) return false; // letra da placa: só a face, sem a beirada
     lado.crossVectors(Math.abs(n.y) > 0.9 ? new Vector3(1, 0, 0) : up, n).normalize(); base.crossVectors(n, lado);
     let livre = 0, soma = 0;
-    const am = area < 0.003 ? AMOSTRAS.slice(0, 1) : AMOSTRAS;
+    const am = t.peca >= 12 || (area >= 0.003 && t.peca) ? FINAS : area < 0.003 ? AMOSTRAS.slice(0, 1) : AMOSTRAS;
     for (const [u, v] of am) {
       c.copy(A).multiplyScalar(1 - u - v).addScaledVector(B, u).addScaledVector(C, v).addScaledVector(n, 0.003);
       for (const h of DIRS) {
@@ -87,7 +90,7 @@ function luz(tris) {
       }
     }
     t.ao = soma / (am.length * DIRS.reduce((s, h) => s + h.y, 0)); t.n = n.clone(); t.area = area; void q;
-    return t.peca === 0 ? livre > 0 || n.y > -0.7 : livre > 1;
+    return t.peca === 0 ? livre > 0 || n.y > -0.7 : livre > (t.peca >= 12 ? 0 : area < 0.003 ? 1 : 12);
   });
 }
 
@@ -101,7 +104,7 @@ function monta(tris) {
   for (const t of tris) for (const v of t.v) {
     const k = `${t.peca}|${t.mat}|${chave(v)}`; n.set(0, 0, 0);
     for (const o of por.get(k)) if (o.n.dot(t.n) > VINCO) n.addScaledVector(o.n, o.area);
-    n.normalize(); const q = `${k}|${Math.round(n.x * 40)},${Math.round(n.y * 40)},${Math.round(n.z * 40)}`;
+    n.normalize(); const q = `${k}|${Math.round(n.x * 11)},${Math.round(n.y * 11)},${Math.round(n.z * 11)}`;
     let i = V.get(q);
     if (i === undefined) { i = pos.length / 3; V.set(q, i); pos.push(...[v.x, v.y, v.z].map((c) => Math.round(c * 2000))); nor.push(...[n.x, n.y, n.z].map((c) => Math.round(c * 127))); const a = ao.get(k); som.push(Math.round(Math.min(1, a[0] / a[1]) * 255)); cls.push(classe(t.m)); pec.push(t.peca); }
     idx.push(i);

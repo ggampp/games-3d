@@ -150,7 +150,10 @@ def main():
             if folga[0] < folga[1] * 1.25:
                 avisos.append(f'{nome}: corte incerto')
             for i, d in saida:
-                manifesto.setdefault(i if i.startswith('missao') else f'{nome.split("_")[1]}_{i}', []).append(d)
+                if i.startswith('missao'):  # chamadas das missões da antiga baía
+                    Path(PARA / d['arquivo']).unlink(missing_ok=True)
+                    continue
+                manifesto.setdefault(f'{nome.split("_")[1]}_{i}', []).append(d)
 
     faltam = [n for ns in GRUPOS.values() for n in ns if n not in manifesto]
     (PARA / 'manifesto.json').write_text(json.dumps(manifesto, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')

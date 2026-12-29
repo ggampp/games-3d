@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { Cidade } from '../city/cidade.ts';
-import { CEL, TNX, TX0, TZ0 } from '../city/cidade.ts';
+import { CEL } from '../city/cidade.ts';
 import { quebradas } from '../drive/veiculo.ts';
 import { quatYPR, type Quat, type V3 } from '../core/util.ts';
 
@@ -110,7 +110,7 @@ export class Destrocos {
     let algum = false;
     for (let b = 0; b <= n; b++) for (let a = 0; a <= n; a++) { const x = x0 + a * CEL, z = z0 + b * CEL, h = cid.terreno(x, z); pos.push(x, h, z); if (h > -3) algum = true; }
     for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) {
-      if (cid.buracos.has(Math.floor((z0 + (b + 0.5) * CEL - TZ0) / CEL) * TNX + Math.floor((x0 + (a + 0.5) * CEL - TX0) / CEL))) continue;
+      if (cid.buracos.has(Math.floor((z0 + (b + 0.5) * CEL - cid.tz0) / CEL) * cid.tnx + Math.floor((x0 + (a + 0.5) * CEL - cid.tx0) / CEL))) continue;
       const q = b * (n + 1) + a;
       idx.push(q, q + n + 1, q + 1, q + 1, q + n + 1, q + n + 2);
     }
