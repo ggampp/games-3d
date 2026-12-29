@@ -114,7 +114,7 @@ func reset() -> void:
 
 
 func say(text: String, secs := 3.5) -> void:
-	message.emit(text, secs)
+	message.emit(Controls.word(text), secs)
 
 
 func _physics_process(delta: float) -> void:
@@ -373,7 +373,7 @@ func way_hint() -> String:
 		return "%s A %d m." % [Missions.say("defesa", "hint"), roundi(flat_dist(player.global_position, World.CAMP))]
 	if World.ROADS and player and player.global_position.z > (World.ROADS[0][-1] as Vector2).y + 20.0:
 		return Themes.word("road")
-	return Themes.word("follow")
+	return Controls.word(Themes.word("follow"))
 
 
 func locate_camp() -> void:

@@ -91,7 +91,9 @@ func _screens() -> void:
 	await snap("comandos_2")
 	click(m.next_box(main().hud))
 	await wait(0.15)
-	check("clique volta à primeira folha", m.at == 0)
+	check("clique passa à folha do controle", m.at == 2)
+	await tap(KEY_D)
+	check("e D volta à primeira", m.at == 0)
 	await tap(KEY_ESCAPE)
 	check("Esc volta à lista, na mesma linha", m.page == "inicio" and m.rows()[m.at].text == "Comandos" and get_tree().paused)
 	# opções

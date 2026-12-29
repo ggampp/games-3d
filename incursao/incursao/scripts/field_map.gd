@@ -277,7 +277,7 @@ static func mini(hud: Hud) -> void:
 	var goal: Vector2 = to.call(Game.objective_pos() if found() else guess())
 	if found() or goal.distance_to(c) > MINI_R:
 		_diamond(hud, c + (goal - c).limit_length(MINI_R), 8.0)
-	hud._text(hud.bold, c + Vector2(-70, MINI_R + 30), "M", 19, Hud.AMBER, HORIZONTAL_ALIGNMENT_RIGHT, 62)
+	hud._text(hud.bold, c + Vector2(-70 if not Controls.pad else -80, MINI_R + 30), Controls.hint("M", "View"), 19, Hud.AMBER, HORIZONTAL_ALIGNMENT_RIGHT, 62)
 	hud._text(hud.font, c + Vector2(0, MINI_R + 30), "mapa", 18, Hud.DIM)
 
 
@@ -387,4 +387,4 @@ static func _side(hud: Hud, right: float) -> void:
 				hud.draw_line(p - Vector2(14, 0), p + Vector2(14, 0), Color(0.16, 0.12, 0.07), 9.0)
 				hud.draw_line(p - Vector2(14, 0), p + Vector2(14, 0), Color(0.70, 0.58, 0.38), 6.0)
 		hud._text(hud.font, p + Vector2(32, 7), rows[i], 21, Hud.BONE)
-	hud._text(hud.font, Vector2(x, hud.size.y - 56), "M ou Esc: fechar      N: esconder ou mostrar o minimapa", 21, Hud.AMBER)
+	hud._text(hud.font, Vector2(x, hud.size.y - 56), Controls.hint("M ou Esc: fechar      N: esconder ou mostrar o minimapa", "B: fechar"), 21, Hud.AMBER)

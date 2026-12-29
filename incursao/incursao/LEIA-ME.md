@@ -56,7 +56,8 @@ A tela inicial e a pausa usam o mesmo menu (`scripts/pause_menu.gd`): uma lista 
 - Árvores: `temas/comum/arvores.gd` define as espécies e as fotos de folha e casca; a porcentagem de cada uma está no `tema.gd`. Gramado: `scripts/grass.gd`
 - `art/armas/`: desenhos das armas na tela; rode `res://tests/icones.tscn` depois de mudar um modelo
 - Cenário que quebra: `scripts/breakables.gd`. A tabela `KINDS` diz quanto cada coisa aguenta (um tiro de fuzil tira uns 30). O que está em `PIECES` é montado em pedaços: o modelo é cortado em segundo plano na carga (cacos, `"tabua"` para caixas ou `"fibra"` para troncos), e cada pedaço sabe com quem está ligado. O tiro trinca e solta só os da área atingida, a bala seguinte passa pelo buraco, o que ficou sem apoio até o chão cai, e quando sobra pouco o resto desaba. `STUFF` diz como cada material se comporta: quanto segura, quanto passa ao vizinho, peso, quique e formato da lasca. São três camadas: pedaço grande com física (Jolt, até `MAX_ROLLING` ao mesmo tempo), lasca, e poeira. Para um modelo novo quebrar assim, basta uma linha em `PIECES`. Árvore tomba e deixa o toco; a ponte não quebra, para a missão nunca ficar sem caminho
-- `scripts/hud.gd`: interface; `scripts/controls.gd`: teclas
+- `scripts/hud.gd`: interface; `scripts/controls.gd`: teclas, mouse e controle de videogame
+- Controle de videogame: `PLAY`, `RANGE` e `MENU`, em `controls.gd`, dizem o que cada botão faz em jogo, no campo de tiro e nas telas. O botão vira a ação do teclado, e o resto do jogo não sabe a diferença. `Controls.pad` diz se o controle foi a última coisa usada, e `Controls.hint("E", "X")` escolhe a dica; texto novo que cite tecla precisa dela. Sobre um inimigo, a mira anda à metade
 
 ## Visual
 
@@ -206,6 +207,7 @@ Com o executável de console do Godot, nesta pasta. Acrescente `--audio-driver D
 - Companheiros: `--headless --fixed-fps 60 --path . res://tests/seguir.tscn -- 3` tira os três de vários pontos do acampamento, com ondas chegando; com `ordens`, confere avançar, segurar, a troca de personagem e quem fica preso. `--path . res://tests/caido.tscn` fotografa um deles caído (`shots/caido_*.jpg`)
 - Música e vozes: `--headless --fixed-fps 60 --path . res://tests/som.tscn` confere a faixa de cada momento, se toda fala existe e é pedida em algum lugar do jogo, e se ninguém fala por cima de ninguém
 - Mata alagada e climas novos: `--path . res://tests/alagada.tscn -- 15` confere rastro seco, caminhos e quem se molha, e fotografa a fase (com `dia`, sob o sol)
+- Controle de videogame: `--path . res://tests/controle.tscn` simula botões e analógicos nos menus, na base e em missão, e fotografa as telas (também com `--headless`)
 - Munição caída: `--path . res://tests/municao.tscn` fotografa os sinais na mata, na mira e no mapa (`shots/municao_*.jpg`); com `--headless` e `-- regras`, confere quanto cabe
 - Caçada: `--headless --fixed-fps 60 --path . res://tests/cacada.tscn -- 3` (com `estrada`, a perseguição de motor nas fases de estrada; com `calada`, a saída em silêncio) confere de onde eles surgem, quantos são e quando param
 - Posto amigo: `--headless --fixed-fps 60 --path . res://tests/posto.tscn -- 7` confere os soldados, o socorro e a queda do posto; com janela, salva `shots/posto.jpg`

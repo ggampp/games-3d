@@ -51,12 +51,19 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func kick(deg: float) -> void:
 	_kick += deg_to_rad(deg)
+	Controls.rumble(clampf(deg * 0.9, 0.15, 0.7), clampf(deg * 0.5, 0.0, 0.8), 0.07)
 	yaw += deg_to_rad(randf_range(-deg, deg) * 0.4)
 
 
 func _process(delta: float) -> void:
 	if Game.player == null:
 		return
+	var pad := Controls.look(delta) if Controls.playing() and not Game.flying else Vector2.ZERO
+	if pad != Vector2.ZERO:
+		_still = 0.0
+		pad *= cam.fov / 68.0 * (0.5 if aimed_enemy() else 1.0) # sobre um inimigo, a mira pesa: sem mouse, é o que deixa acertar
+		yaw -= pad.x
+		pitch = clampf(pitch - pad.y, -1.1, 0.9)
 	var car := Game.player.mount as Vehicle
 	var aim := Input.is_action_pressed("aim") and Game.player.active() and Game.player.mount == null and Game.phase not in [Game.Phase.ENDED, Game.Phase.BASE]
 	global_position = global_position.lerp(_pivot(), 1.0 - exp(-delta * (30.0 if car else 16.0)))

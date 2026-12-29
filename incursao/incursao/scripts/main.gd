@@ -29,6 +29,7 @@ var _to_split: Array = Rig.WEAPONS.keys()
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	Controls.main = self
 	if auto and mode == "base":
 		mode = "missao"
 	Game.reset()
@@ -130,6 +131,8 @@ func _show_stage() -> void:
 	if stage == null or (not on and stage.render_target_update_mode == SubViewport.UPDATE_DISABLED):
 		return
 	stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	if on:
+		stage.yaw += Controls.look(get_process_delta_time()).x
 	get_viewport().disable_3d = on
 	if on:
 		stage.size = get_window().size

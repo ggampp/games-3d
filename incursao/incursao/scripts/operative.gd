@@ -213,7 +213,7 @@ func _riding() -> void:
 	if Game.player == self:
 		var slow := absf(car.speed) < 3.5
 		if slow:
-			interact = {"label": "E   Descer", "time": 0.0, "blocked": true}
+			interact = {"label": Controls.hint("E", "X") + "   Descer", "time": 0.0, "blocked": true}
 		if Input.is_action_just_pressed("interact"):
 			if slow:
 				car.leave(self)
@@ -1026,6 +1026,8 @@ func hurt(amount: float, from: Vector3) -> void:
 	hp -= amount * (1.0 if Game.player == self else 0.5)
 	hurt_from = from
 	hurt_ago = 0.0
+	if Game.player == self:
+		Controls.rumble(0.3, 0.7, 0.18)
 	if hp <= 0.0:
 		hp = 0.0
 		downed = true
