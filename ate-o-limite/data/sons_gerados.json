@@ -1,0 +1,442 @@
+{
+ "motor_velocidade_lenta_1": {
+  "geracao": "9W8GVihJhgzqYW863CTE",
+  "pedido": "High-revving sports car engine idling steadily, constant low rpm, close, clean recording"
+ },
+ "motor_velocidade_media_1": {
+  "geracao": "LIPoCdFzl30CTmuEIAnf",
+  "pedido": "High-revving sports car engine held at constant medium rpm under load, steady pitch, no gear changes, onboard"
+ },
+ "motor_velocidade_alta_1": {
+  "geracao": "IvBtP2jaqfpniNzxsTzt",
+  "pedido": "High-revving sports car engine screaming at constant very high rpm, steady pitch, no gear changes, onboard"
+ },
+ "motor_agressao_lenta_1": {
+  "geracao": "1OPiXlKmW7zQD71aj37w",
+  "pedido": "Big V8 muscle car engine idling, deep lumpy rumble, constant low rpm, close, clean recording"
+ },
+ "motor_manobra_alta_1": {
+  "geracao": "sVPCLk51xfEcPfZxvKIk",
+  "pedido": "Small tuned four-cylinder turbo rally car at constant high rpm, loud raspy exhaust with turbo whine, steady pitch, no gear changes"
+ },
+ "turbo_laco_1": {
+  "geracao": "FlSKGGFUbw81ujCK5xct",
+  "pedido": "Jet afterburner roar, steady continuous powerful flame rush"
+ },
+ "motor_manobra_media_1": {
+  "geracao": "FyZVP5CnE8YALWGbzkOL",
+  "pedido": "Small tuned four-cylinder turbo rally car held at constant medium rpm under load, raspy exhaust, steady pitch, no gear changes"
+ },
+ "motor_agressao_media_1": {
+  "geracao": "RSsQYd5lR9j3dyEOsAc5",
+  "pedido": "Big V8 muscle car engine held at constant medium rpm under load, deep throaty growl, steady pitch, no gear changes"
+ },
+ "motor_agressao_alta_1": {
+  "geracao": "WheCLxF2KtGlB7F8qJvH",
+  "pedido": "Big V8 muscle car engine roaring at constant high rpm, full throttle, steady pitch, no gear changes"
+ },
+ "motor_caminhao_1": {
+  "geracao": "YqL7TjxE2Wwd2B2oy1UQ",
+  "pedido": "Heavy diesel truck engine driving at constant speed, deep steady rumble, close"
+ },
+ "batida_forte_1": {
+  "geracao": "BtNZIPN3cQRCQ5CdkC68",
+  "pedido": "Violent high-speed car crash, massive deep metal impact, crushing steel, debris scattering"
+ },
+ "batida_media_1": {
+  "geracao": "l3Xi6xEERhJoItqJu2B3",
+  "pedido": "Car collision, heavy metal crunch with crumpling body panel, sharp transient"
+ },
+ "motor_agressao_lenta_2": {
+  "geracao": "YK7NkTf3WsAtWIcyMMOo",
+  "pedido": "Big V8 muscle car engine idling, deep lumpy rumble, constant low rpm, close, clean recording"
+ },
+ "motor_manobra_alta_2": {
+  "geracao": "M82gSgr6Y9Jak85yFOnn",
+  "pedido": "Small tuned four-cylinder turbo rally car at constant high rpm, loud raspy exhaust with turbo whine, steady pitch, no gear changes"
+ },
+ "turbo_laco_2": {
+  "geracao": "gCv9OBe6SL9jNcpqpUIo",
+  "pedido": "Jet afterburner roar, steady continuous powerful flame rush"
+ },
+ "motor_velocidade_media_2": {
+  "geracao": "dLaogDOjDuZHS183GEXv",
+  "pedido": "High-revving sports car engine held at constant medium rpm under load, steady pitch, no gear changes, onboard"
+ },
+ "motor_velocidade_alta_2": {
+  "geracao": "zm1ooEoAkSQc2Lvqhbvj",
+  "pedido": "High-revving sports car engine screaming at constant very high rpm, steady pitch, no gear changes, onboard"
+ },
+ "motor_manobra_media_2": {
+  "geracao": "yZtNnBgMjcAdrL1Oz4ti",
+  "pedido": "Small tuned four-cylinder turbo rally car held at constant medium rpm under load, raspy exhaust, steady pitch, no gear changes"
+ },
+ "motor_agressao_alta_2": {
+  "geracao": "pa1GYdjw9AA9NIqOc141",
+  "pedido": "Big V8 muscle car engine roaring at constant high rpm, full throttle, steady pitch, no gear changes"
+ },
+ "motor_velocidade_lenta_2": {
+  "geracao": "RPAhJdjTkbmanV93oSj9",
+  "pedido": "High-revving sports car engine idling steadily, constant low rpm, close, clean recording"
+ },
+ "motor_agressao_media_2": {
+  "geracao": "sz4Ptr505aY3acRT9mFW",
+  "pedido": "Big V8 muscle car engine held at constant medium rpm under load, deep throaty growl, steady pitch, no gear changes"
+ },
+ "batida_media_2": {
+  "geracao": "pQBQUAboYgK2voi189QL",
+  "pedido": "Car collision, heavy metal crunch with crumpling body panel, sharp transient"
+ },
+ "motor_caminhao_2": {
+  "geracao": "vuGfhsZ2kAN1I6rIgpAT",
+  "pedido": "Heavy diesel truck engine driving at constant speed, deep steady rumble, close"
+ },
+ "batida_forte_2": {
+  "geracao": "janwqODmhmliRyKY83lx",
+  "pedido": "Violent high-speed car crash, massive deep metal impact, crushing steel, debris scattering"
+ },
+ "motor_agressao_lenta_3": {
+  "geracao": "Y8oeCgE1ALbU2HkowY0l",
+  "pedido": "Big V8 muscle car engine idling, deep lumpy rumble, constant low rpm, close, clean recording"
+ },
+ "motor_manobra_alta_3": {
+  "geracao": "0Lk8EV7tfqhsQJpxyw1C",
+  "pedido": "Small tuned four-cylinder turbo rally car at constant high rpm, loud raspy exhaust with turbo whine, steady pitch, no gear changes"
+ },
+ "turbo_laco_3": {
+  "geracao": "lN8qtyXothQtx0Z9uP3k",
+  "pedido": "Jet afterburner roar, steady continuous powerful flame rush"
+ },
+ "motor_manobra_media_3": {
+  "geracao": "5Q8ZSLlOoKP5yxUaFuA4",
+  "pedido": "Small tuned four-cylinder turbo rally car held at constant medium rpm under load, raspy exhaust, steady pitch, no gear changes"
+ },
+ "motor_velocidade_alta_3": {
+  "geracao": "GHOxQU9QRYKMHoFp3SXn",
+  "pedido": "High-revving sports car engine screaming at constant very high rpm, steady pitch, no gear changes, onboard"
+ },
+ "motor_velocidade_media_3": {
+  "geracao": "ZGlDhjX2YwmvtApJ3FFP",
+  "pedido": "High-revving sports car engine held at constant medium rpm under load, steady pitch, no gear changes, onboard"
+ },
+ "motor_agressao_alta_3": {
+  "geracao": "MPnJe4VNrj79l3urC3Ue",
+  "pedido": "Big V8 muscle car engine roaring at constant high rpm, full throttle, steady pitch, no gear changes"
+ },
+ "motor_velocidade_lenta_3": {
+  "geracao": "0ImCbmAn76FiTGpQxV3i",
+  "pedido": "High-revving sports car engine idling steadily, constant low rpm, close, clean recording"
+ },
+ "motor_agressao_media_3": {
+  "geracao": "gsid0nTbfMaCOBBRXKSQ",
+  "pedido": "Big V8 muscle car engine held at constant medium rpm under load, deep throaty growl, steady pitch, no gear changes"
+ },
+ "batida_forte_3": {
+  "geracao": "DpKR4RTa241xvtZg6XJj",
+  "pedido": "Violent high-speed car crash, massive deep metal impact, crushing steel, debris scattering"
+ },
+ "batida_media_3": {
+  "geracao": "ijqn0qJe6Q6N9WCc94W6",
+  "pedido": "Car collision, heavy metal crunch with crumpling body panel, sharp transient"
+ },
+ "motor_caminhao_3": {
+  "geracao": "JKajHQi0Ecxbn8xkseB7",
+  "pedido": "Heavy diesel truck engine driving at constant speed, deep steady rumble, close"
+ },
+ "motor_agressao_lenta_4": {
+  "geracao": "2sWbNyJQLZ9usYQ8X2A4",
+  "pedido": "Big V8 muscle car engine idling, deep lumpy rumble, constant low rpm, close, clean recording"
+ },
+ "motor_manobra_alta_4": {
+  "geracao": "eX1wdm7AZH7Ji8vELYQJ",
+  "pedido": "Small tuned four-cylinder turbo rally car at constant high rpm, loud raspy exhaust with turbo whine, steady pitch, no gear changes"
+ },
+ "turbo_laco_4": {
+  "geracao": "Opx0uGdjEobkOC3utLXl",
+  "pedido": "Jet afterburner roar, steady continuous powerful flame rush"
+ },
+ "motor_manobra_media_4": {
+  "geracao": "0fN06t0PIg74o1RbOvkV",
+  "pedido": "Small tuned four-cylinder turbo rally car held at constant medium rpm under load, raspy exhaust, steady pitch, no gear changes"
+ },
+ "motor_velocidade_alta_4": {
+  "geracao": "942HT1h3amZc33qqjvzE",
+  "pedido": "High-revving sports car engine screaming at constant very high rpm, steady pitch, no gear changes, onboard"
+ },
+ "motor_velocidade_lenta_4": {
+  "geracao": "WJYmHwrdedAkvY0XLRq9",
+  "pedido": "High-revving sports car engine idling steadily, constant low rpm, close, clean recording"
+ },
+ "motor_velocidade_media_4": {
+  "geracao": "xAIjZDhnu7z4AUKezrHL",
+  "pedido": "High-revving sports car engine held at constant medium rpm under load, steady pitch, no gear changes, onboard"
+ },
+ "motor_agressao_alta_4": {
+  "geracao": "fO9GFTh6u3aBDOyWha0u",
+  "pedido": "Big V8 muscle car engine roaring at constant high rpm, full throttle, steady pitch, no gear changes"
+ },
+ "motor_agressao_media_4": {
+  "geracao": "EvUBjdFInX1es6vZsxkH",
+  "pedido": "Big V8 muscle car engine held at constant medium rpm under load, deep throaty growl, steady pitch, no gear changes"
+ },
+ "batida_media_4": {
+  "geracao": "NLvgz9f09DUA03V2w6VG",
+  "pedido": "Car collision, heavy metal crunch with crumpling body panel, sharp transient"
+ },
+ "batida_forte_4": {
+  "geracao": "wTv7cf5UHLTxT4v8HhYU",
+  "pedido": "Violent high-speed car crash, massive deep metal impact, crushing steel, debris scattering"
+ },
+ "motor_caminhao_4": {
+  "geracao": "uMwXFLGqN5hj4i6M5klU",
+  "pedido": "Heavy diesel truck engine driving at constant speed, deep steady rumble, close"
+ },
+ "arrasta_parachoque_1": {
+  "geracao": "43gmAGUruLV8NGP9LYuP",
+  "pedido": "Loose metal bumper dragging on asphalt, rattling and scraping, continuous"
+ },
+ "grave_impacto_1": {
+  "geracao": "WSb5B4Mag9xca3KMMUck",
+  "pedido": "Deep sub bass impact boom, short and punchy"
+ },
+ "motor_manobra_lenta_1": {
+  "geracao": "SqsE76ZJifStumpqpLbt",
+  "pedido": "Small tuned four-cylinder turbo rally car idling, raspy uneven burble, constant low rpm, close"
+ },
+ "raspa_lataria_1": {
+  "geracao": "xxMDeUE8HcxA0A1SvJgf",
+  "pedido": "Car body panel scraping along a concrete wall, harsh continuous metal grinding"
+ },
+ "vento_1": {
+  "geracao": "3rMYQgKqvTmbVb5Dbcky",
+  "pedido": "Strong wind rush heard from a car at very high speed, steady continuous"
+ },
+ "batida_leve_1": {
+  "geracao": "9WrjCrzLSV0SzL6DiwWz",
+  "pedido": "Light car fender bump, short dull metal and plastic thud"
+ },
+ "pneu_derrapa_1": {
+  "geracao": "IbphsAfI584NGAVF7BXD",
+  "pedido": "Car tires screeching in a long continuous drift on asphalt, steady squeal"
+ },
+ "turbo_liga_1": {
+  "geracao": "gtDnyoINbCToDRNxz2AT",
+  "pedido": "Nitro boost igniting, sharp gas hiss into a powerful roaring blast"
+ },
+ "vidro_quebra_1": {
+  "geracao": "QhPc1KE8jbE5VmAOnXlA",
+  "pedido": "Car windshield shattering, bright glass burst, small cubes scattering on asphalt"
+ },
+ "mureta_quebra_1": {
+  "geracao": "iIg1EQyDepV8AuyTqk0E",
+  "pedido": "Concrete road barrier smashed by a car, crumbling chunks and dust, heavy impact"
+ },
+ "calota_rola_1": {
+  "geracao": "UNgWtcjXfyhVOkbjuhXq",
+  "pedido": "Metal hubcap rolling and spinning down to a stop on asphalt"
+ },
+ "cai_na_baia_1": {
+  "geracao": "a4ZHuBVbjK4RZ2GZMefa",
+  "pedido": "Car plunging into the sea from height, huge heavy water splash, bubbling sinking"
+ },
+ "explosao_1": {
+  "geracao": "jbvzriXglzXGfuiD988w",
+  "pedido": "Large fuel explosion, deep punchy blast with rumbling fire tail"
+ },
+ "buzina_carro_1": {
+  "geracao": "kMBdfJrMPCMr9hrm92Ko",
+  "pedido": "Angry car horn, two short honks and a long one"
+ },
+ "peca_cai_1": {
+  "geracao": "0xB1hKVL3ytrnZBlcLZk",
+  "pedido": "Car door torn off, clanging and bouncing on asphalt, hollow sheet metal"
+ },
+ "capota_1": {
+  "geracao": "73I6uyT4gQaK88y3WUQk",
+  "pedido": "Car rolling over several times on asphalt, repeated heavy metal crunches"
+ },
+ "passa_raspando_1": {
+  "geracao": "cMsohXXLvFI00XhaU4AL",
+  "pedido": "Car passing by extremely close at high speed, fast doppler whoosh"
+ },
+ "tempo_impacto_1": {
+  "geracao": "asDyi60v66y4H3UpAceM",
+  "pedido": "Time slowing down, deep descending whoosh into muffled low drone"
+ },
+ "radio_sintoniza_1": {
+  "geracao": "MXK4GlA0A5hP4z2lKfPI",
+  "pedido": "Analog radio tuning, brief static crackle and sweep between stations"
+ },
+ "buzina_caminhao_1": {
+  "geracao": "VJBZZGkB9F4lYOjOv3pQ",
+  "pedido": "Truck air horn, one long loud blast"
+ },
+ "radio_vinheta_1": {
+  "geracao": "pTT4fUXLFqoKFuF1apde",
+  "pedido": "Short energetic FM radio station jingle sting, brass hit and drum fill, no voice"
+ },
+ "falas_narrador_1_1": {
+  "geracao": "ZQMR2dDg3IKLo0IdQUeC",
+  "pedido": "[shouting] [excited] Derrubada!\n\n[long pause] Virou sucata!\n\n[long pause] Já era!\n\n[long pause] Derrubada dupla!\n\n[long pause] Tripla! Que estrago!\n\n[long pause] Esmagou no muro!\n\n[long pause] Jogou n"
+ },
+ "falas_narrador_2_1": {
+  "geracao": "gcBx0dPe0tjcJTwx8hot",
+  "pedido": "[shouting] [excited] Vingança!\n\n[long pause] Foi pra baía!\n\n[long pause] Levou junto!\n\n[long pause] Se assustou e bateu!\n\n[long pause] De lado, sem dó!\n\n[long pause] Ninguém segura!\n\n[long pause] Derr"
+ },
+ "falas_narrador_3_1": {
+  "geracao": "S3V6vIQAUSYfXhTxQ7Og",
+  "pedido": "[shouting] [excited] Explodiu tudo!\n\n[long pause] Passou raspando!\n\n[long pause] Combustão!\n\n[long pause] Que voo!\n\n[long pause] No último segundo!\n\n[long pause] Missão cumprida!\n\n[long pause] Novo re"
+ },
+ "falas_narrador_3_2": {
+  "geracao": "6HUK5or41ImzGG1ujuXw",
+  "pedido": "[shouting] [excited] Explodiu tudo!\n\n[long pause] Passou raspando!\n\n[long pause] Combustão!\n\n[long pause] Que voo!\n\n[long pause] No último segundo!\n\n[long pause] Missão cumprida!\n\n[long pause] Novo re"
+ },
+ "falas_radio_1_1": {
+  "geracao": "hLoEgpEBsRH0ewKuFAq0",
+  "pedido": "[excited] Alô, Praça Mauá! O sinal vai abrir e tem gente que não veio pra passear. Corrida valendo, agora!\n\n[long pause] Trânsito pesado na Presidente Vargas, e o pessoal resolveu brigar no meio dele."
+ },
+ "falas_radio_2_1": {
+  "geracao": "uZHsQdcnmVzCl4OjpaHk",
+  "pedido": "[excited] Pista livre no Aterro do Flamengo! Os apressadinhos já estão alinhados.\n\n[long pause] Maré cheia em Copacabana, e tem corrida passando pela areia. Tira a canga daí!\n\n[long pause] Confusão na"
+ },
+ "falas_radio_3_1": {
+  "geracao": "i1lyw3J1mAmbajHqBQ7c",
+  "pedido": "[excited] Mudaram os contêineres de lugar outra vez nos estaleiros de Niterói. Boa sorte para achar a saída!\n\n[long pause] Briga de gente grande na Avenida do Contorno. Grande mesmo: tem caminhão no m"
+ },
+ "falas_radio_5_1": {
+  "geracao": "zPLXjrrWZ6FkNOg4N6tL",
+  "pedido": "[excited] Volta completa na baía! Vai pela ponte, volta pelo túnel, e tenta não molhar o carro.\n\n[long pause] Atenção na ponte, sentido Rio: tem maluco na contramão. Pelo que me disseram, vários.\n\n[lo"
+ },
+ "falas_radio_4_1": {
+  "geracao": "u4dkBZTzF1tpPwbtXksv",
+  "pedido": "[excited] Curva atrás de curva em São Francisco, subindo para o mirante. Quem enjoa vai de ônibus.\n\n[long pause] Descida do Parque da Cidade liberada! Freio é opcional, coragem não.\n\n[long pause] [mis"
+ },
+ "falas_radio_6_1": {
+  "geracao": "odJyoz7oQeBCFJo4f2DJ",
+  "pedido": "[excited] Você está na Rádio Limite, a voz de quem não usa o freio! Do Rio a Niterói, a gente conta onde está a confusão.\n\n[long pause] Rádio Limite, no ar! [mischievously] O trânsito está um caos, e "
+ },
+ "falas_radio_1_2": {
+  "geracao": "mRGFQmweGNOIJ6r0Kuos",
+  "pedido": "[excited] Alô, Praça Mauá! O sinal vai abrir e tem gente que não veio pra passear. Corrida valendo, agora!\n\n[long pause] Trânsito pesado na Presidente Vargas, e o pessoal resolveu brigar no meio dele."
+ },
+ "falas_radio_2_2": {
+  "geracao": "vuHPGHm0XC7FciiXtfuJ",
+  "pedido": "[excited] Pista livre no Aterro do Flamengo! Os apressadinhos já estão alinhados.\n\n[long pause] Maré cheia em Copacabana, e tem corrida passando pela areia. Tira a canga daí!\n\n[long pause] Confusão na"
+ },
+ "falas_radio_3_2": {
+  "geracao": "ZwuO8sHvy7rnHogGQcmC",
+  "pedido": "[excited] Mudaram os contêineres de lugar outra vez nos estaleiros de Niterói. Boa sorte para achar a saída!\n\n[long pause] Briga de gente grande na Avenida do Contorno. Grande mesmo: tem caminhão no m"
+ },
+ "falas_radio_5_2": {
+  "geracao": "YtJ6OAQhxWblOk2tYija",
+  "pedido": "[excited] Volta completa na baía! Vai pela ponte, volta pelo túnel, e tenta não molhar o carro.\n\n[long pause] Atenção na ponte, sentido Rio: tem maluco na contramão. Pelo que me disseram, vários.\n\n[lo"
+ },
+ "falas_radio_4_2": {
+  "geracao": "Y0o9LJEFyxILvjzhJZ2Y",
+  "pedido": "[excited] Curva atrás de curva em São Francisco, subindo para o mirante. Quem enjoa vai de ônibus.\n\n[long pause] Descida do Parque da Cidade liberada! Freio é opcional, coragem não.\n\n[long pause] [mis"
+ },
+ "falas_radio_6_2": {
+  "geracao": "LbPT5UWvquoJxm88yz36",
+  "pedido": "[excited] Você está na Rádio Limite, a voz de quem não usa o freio! Do Rio a Niterói, a gente conta onde está a confusão.\n\n[long pause] Rádio Limite, no ar! [mischievously] O trânsito está um caos, e "
+ },
+ "batida_leve_2": {
+  "geracao": "giHBH4ruJGEVrF04eLFW",
+  "pedido": "Light car fender bump, short dull metal and plastic thud"
+ },
+ "vidro_quebra_2": {
+  "geracao": "Cs6l9HVb8xVAb8dbQrqa",
+  "pedido": "Car windshield shattering, bright glass burst, small cubes scattering on asphalt"
+ },
+ "peca_cai_2": {
+  "geracao": "FKG6kRmJHt7fKaisY2Ox",
+  "pedido": "Car door torn off, clanging and bouncing on asphalt, hollow sheet metal"
+ },
+ "passa_raspando_2": {
+  "geracao": "0bfk7LiyJXwLjA2QTksb",
+  "pedido": "Car passing by extremely close at high speed, fast doppler whoosh"
+ },
+ "mureta_quebra_2": {
+  "geracao": "XpEi9QyD9VVmTICiKtUR",
+  "pedido": "Concrete road barrier smashed by a car, crumbling chunks and dust, heavy impact"
+ },
+ "batida_leve_3": {
+  "geracao": "wxDociqq07xbAZgrtwwx",
+  "pedido": "Light car fender bump, short dull metal and plastic thud"
+ },
+ "vidro_quebra_3": {
+  "geracao": "EuDnRTJOLrmD2Ggh7G59",
+  "pedido": "Car windshield shattering, bright glass burst, small cubes scattering on asphalt"
+ },
+ "peca_cai_3": {
+  "geracao": "lKTjN033bs5El7JyWxHi",
+  "pedido": "Car door torn off, clanging and bouncing on asphalt, hollow sheet metal"
+ },
+ "mureta_quebra_3": {
+  "geracao": "xs733wmUhqRyphYMhlgB",
+  "pedido": "Concrete road barrier smashed by a car, crumbling chunks and dust, heavy impact"
+ },
+ "passa_raspando_3": {
+  "geracao": "U1Ha6zyYkMjCG49tE1Ws",
+  "pedido": "Car passing by extremely close at high speed, fast doppler whoosh"
+ },
+ "batida_leve_4": {
+  "geracao": "8cU6DSHc7j7yGPycuSzj",
+  "pedido": "Light car fender bump, short dull metal and plastic thud"
+ },
+ "vidro_quebra_4": {
+  "geracao": "5BF9fYECd3VwsbUoKhe9",
+  "pedido": "Car windshield shattering, bright glass burst, small cubes scattering on asphalt"
+ },
+ "peca_cai_4": {
+  "geracao": "Qg1aNQLQDO7wHjD9wAcq",
+  "pedido": "Car door torn off, clanging and bouncing on asphalt, hollow sheet metal"
+ },
+ "passa_raspando_4": {
+  "geracao": "A6tmAmKEWtajRXsjGckY",
+  "pedido": "Car passing by extremely close at high speed, fast doppler whoosh"
+ },
+ "mureta_quebra_4": {
+  "geracao": "26qGSCKDvRWyjYSshu9E",
+  "pedido": "Concrete road barrier smashed by a car, crumbling chunks and dust, heavy impact"
+ },
+ "pneu_derrapa_2": {
+  "geracao": "o3Q4GCsWo98Jn8ONGKFI",
+  "pedido": "Uninterrupted tire squeal of a car drifting in a circle, constant volume, no pauses, no engine"
+ },
+ "motor_manobra_alta_5": {
+  "geracao": "NTtJB2mFvxd3UyF6xYPD",
+  "pedido": "Rally car four-cylinder engine at redline, constant high-pitched raspy scream, unchanging pitch and volume"
+ },
+ "arrasta_parachoque_2": {
+  "geracao": "gVyPOrtiMBd6ZbSuL7W8",
+  "pedido": "Uninterrupted sheet metal dragging on asphalt at speed, constant gritty scrape, no pauses"
+ },
+ "motor_manobra_alta_6": {
+  "geracao": "Yc7dZ4fNLmvwDN4LBvoS",
+  "pedido": "Rally car four-cylinder engine at redline, constant high-pitched raspy scream, unchanging pitch and volume"
+ },
+ "pneu_derrapa_3": {
+  "geracao": "99iJsJ0kFATGAyr259AG",
+  "pedido": "Uninterrupted tire squeal of a car drifting in a circle, constant volume, no pauses, no engine"
+ },
+ "arrasta_parachoque_3": {
+  "geracao": "kR7KRaAtlQDMmkq01qje",
+  "pedido": "Uninterrupted sheet metal dragging on asphalt at speed, constant gritty scrape, no pauses"
+ },
+ "pneu_derrapa_4": {
+  "geracao": "VgG88Ha5QQY8ADHOuo72",
+  "pedido": "Uninterrupted tire squeal of a car drifting in a circle, constant volume, no pauses, no engine"
+ },
+ "motor_manobra_alta_7": {
+  "geracao": "f9gP6DIx3W3YqXx1cWgP",
+  "pedido": "Rally car four-cylinder engine at redline, constant high-pitched raspy scream, unchanging pitch and volume"
+ },
+ "arrasta_parachoque_4": {
+  "geracao": "DAw3KWDUcUJN7TUG1rT4",
+  "pedido": "Uninterrupted sheet metal dragging on asphalt at speed, constant gritty scrape, no pauses"
+ },
+ "pneu_derrapa_5": {
+  "geracao": "HlwRsAleH6ZEIUnH5nIj",
+  "pedido": "Uninterrupted tire squeal of a car drifting in a circle, constant volume, no pauses, no engine"
+ }
+}

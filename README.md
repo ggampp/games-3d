@@ -8,6 +8,7 @@ Cada pasta é um projeto independente. Instale e rode **dentro** dela.
 |---|---|---|
 | [`canyon-rails/`](./canyon-rails) | Assentar trilhos + trem | `npm install && npm run dev` |
 | [`acrobatic-train/`](./acrobatic-train) | Acrobatic Train — trem-bala acrobático, campanha de 9 fases com troféu (cancelas, pórticos, vagões) + corrida online 2 jogadores + loja + modo infinito | `npm install && npm start` |
+| [`ate-o-limite/`](./ate-o-limite) | Até o Limite — corrida e destruição no espírito de Burnout, entre o Rio e Niterói: 40 missões, dano por zona, replay das batidas | `npm install && npm run dev` |
 | [`flight-simulator/`](./flight-simulator) | Skywatch — voo 3D | `npm install && npm run dev` |
 | [`living-medieval-town/`](./living-medieval-town) | Stagsmere — cidade medieval | servir a pasta (`npx serve .`) |
 | [`shot-gun-3d/`](./shot-gun-3d) | Splinter — FPS voxel / destruição | `npm install && npm run dev` |

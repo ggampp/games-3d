@@ -1,0 +1,95 @@
+import { NOS, TIPOS } from '../city/ruas.ts';
+import type { Cidade } from '../city/cidade.ts';
+import type { TipoMissao } from '../missions/dados.ts';
+
+type Filho = Node | string | null | false | undefined;
+export function el<K extends keyof HTMLElementTagNameMap>(t: K, c = '', ...f: Filho[]): HTMLElementTagNameMap[K] {
+  const e = document.createElement(t);
+  if (c) e.className = c;
+  for (const q of f) if (q) e.append(q);
+  return e;
+}
+export const botao = (txt: string, f: () => void, c = '') => { const b = el('button', c, txt); b.type = 'button'; b.onclick = f; return b; };
+export const estrelas = (n: number, de = 3) => { const s = el('span', 'estrelas'); s.setAttribute('aria-label', `${n} de ${de} estrelas`); for (let i = 0; i < de; i++) s.append(el('i', i < n ? 'cheia' : '', '★')); return s; };
+export const COR_TIPO: Record<TipoMissao, string> = { corrida: '#ffc400', furia: '#ff4d3d', alvo: '#b14aed', manobras: '#12c2a9', chamas: '#ff8a1f', cruzamento: '#ff5fa2', eliminacao: '#4aa3ff', ataque: '#9be564', volta: '#f5f5f0' };
+
+/** Mapa pequeno e grande, desenhado a partir das mesmas ruas da corrida. */
+export class Mapa {
+  private base = document.createElement('canvas');
+  readonly esc = 0.34; private ox = 2320; private oz = 1130;
+  constructor(cid: Cidade) {
+    const b = this.base, e = this.esc; b.width = 4660 * e; b.height = 2720 * e;
+    const g = b.getContext('2d')!;
+    g.fillStyle = '#1d6f86'; g.fillRect(0, 0, b.width, b.height);
+    for (let x = -2304; x < 2304; x += 12) for (let z = -1104; z < 1560; z += 12) { const h = cid.terreno(x + 6, z + 6); if (h < 0.3) continue; g.fillStyle = h < 2.9 ? '#e4d3a2' : h < 9 ? '#3d6b57' : h < 40 ? '#4b7f5c' : '#5d9468'; g.fillRect((x + this.ox) * e, (z + this.oz) * e, 12 * e + 0.6, 12 * e + 0.6); }
+    g.lineCap = g.lineJoin = 'round';
+    for (const p of [0, 1]) for (const v of cid.vias) {
+      const m = TIPOS[v.tipo].meia;
+      g.strokeStyle = p ? (v.tipo === 'tunel' ? '#8fa3b5' : v.tipo === 'ponte' ? '#ffe08a' : v.tipo === 'expressa' ? '#fff3d0' : '#eef2ee') : '#16323c';
+      g.lineWidth = (m * 1.5 + (p ? 0 : 9)) * e; if (v.tipo === 'tunel') g.setLineDash(p ? [5, 5] : []); else g.setLineDash([]);
+      g.beginPath(); v.px.forEach((x, i) => (i ? g.lineTo((x + this.ox) * e, (v.pz[i] + this.oz) * e) : g.moveTo((x + this.ox) * e, (v.pz[i] + this.oz) * e))); g.stroke();
+    }
+  }
+  desenha(c: HTMLCanvasElement, x: number, z: number, yaw: number, zoom: number, gira: boolean, pontos: { x: number; z: number; cor: string; r?: number; forma?: 'seta' | 'losango' | 'bola'; pisca?: boolean; txt?: string }[], rota: number[][] | null, t: number) {
+    const g = c.getContext('2d')!, w = c.width, h = c.height, k = zoom;
+    g.save(); g.fillStyle = '#1d6f86'; g.fillRect(0, 0, w, h); g.translate(w / 2, h * (gira ? 0.66 : 0.5)); if (gira) g.rotate(yaw + Math.PI); g.scale(k, k);
+    g.drawImage(this.base, (-this.ox - x), (-this.oz - z), this.base.width / this.esc, this.base.height / this.esc);
+    if (rota && rota.length > 1) { g.strokeStyle = '#ff5fa2'; g.lineWidth = 7 / k; g.lineJoin = 'round'; g.lineCap = 'round'; g.beginPath(); rota.forEach((p, i) => (i ? g.lineTo(p[0] - x, p[1] - z) : g.moveTo(p[0] - x, p[1] - z))); g.stroke(); }
+    for (const p of pontos) {
+      let px = p.x - x, pz = p.z - z;
+      const r = (p.r ?? 6) / k;
+      if (gira && p.forma !== 'seta') { const lim = (w * 0.44) / k, d = Math.hypot(px, pz); if (d > lim) { if (!p.pisca && p.forma !== 'losango') continue; px *= lim / d; pz *= lim / d; } }
+      g.save(); g.translate(px, pz); g.fillStyle = p.cor; g.strokeStyle = '#10232b'; g.lineWidth = 2 / k;
+      if (p.pisca) { const q = (t * 1.6) % 1; g.globalAlpha = 1 - q; g.beginPath(); g.arc(0, 0, r * (1 + q * 3), 0, 7); g.fill(); g.globalAlpha = 1; }
+      if (p.forma === 'seta') { g.rotate(-yaw + Math.PI); g.scale(1, -1); g.beginPath(); g.moveTo(0, r * 1.7); g.lineTo(r * 1.1, -r); g.lineTo(0, -r * 0.4); g.lineTo(-r * 1.1, -r); g.closePath(); g.rotate(Math.PI); g.fill(); g.stroke(); }
+      else if (p.forma === 'losango') { if (gira) g.rotate(-yaw - Math.PI); g.rotate(Math.PI / 4); g.beginPath(); g.rect(-r, -r, r * 2, r * 2); g.fill(); g.stroke(); if (p.txt) { g.rotate(-Math.PI / 4); g.fillStyle = '#10232b'; g.font = `800 ${r * 1.7}px "Barlow Condensed"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(p.txt, 0, r * 0.1); } }
+      else { g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.stroke(); }
+      g.restore();
+    }
+    g.restore();
+  }
+}
+export const posNo = (id: string) => NOS[id];
+
+/** Tudo que aparece por cima do jogo enquanto se dirige. */
+export class Hud {
+  raiz = el('div', 'hud');
+  private vel = el('b', '', '0'); private barra = el('div', 'barra'); private cheio = el('i'); private risco = el('span', 'risco'); private marcas = el('div', 'marcas');
+  private obj = el('div', 'objetivo'); private tipo = el('span', 'tipo'); private linha = el('div', 'linha'); private tempo = el('div', 'tempo'); private sub = el('div', 'sub');
+  mini = el('canvas', 'minimapa'); private avisos = el('div', 'avisos'); private grande = el('div', 'grande'); private legenda = el('div', 'legenda'); private cartao = el('div', 'cartao');
+  private estrago = el('div', 'estrago'); private valor = el('b'); private dica = el('span'); private carga = el('i'); private rua = el('div', 'rua'); private rival = el('div', 'rivalvida'); private dedos = el('div', 'dedos');
+  private flash = el('div', 'flash'); private borda = el('div', 'borda');
+  private ultimo: Record<string, string> = {};
+
+  constructor(pai: HTMLElement) {
+    this.mini.width = this.mini.height = 260;
+    this.barra.append(this.cheio, this.marcas);
+    this.obj.append(this.tipo, this.linha, this.sub);
+    this.estrago.append(el('small', '', 'Prejuízo'), this.valor, el('div', 'carga', this.carga), this.dica);
+    this.raiz.append(this.borda, this.flash, this.obj, this.tempo, el('div', 'painel', el('div', 'kmh', this.vel, el('small', '', 'km/h')), this.risco, this.barra), el('div', 'canto', this.rua, this.mini), this.avisos, this.grande, this.legenda, this.cartao, this.estrago, this.rival, this.dedos);
+    pai.append(this.raiz);
+  }
+  private txt(k: string, e: HTMLElement, v: string) { if (this.ultimo[k] !== v) { this.ultimo[k] = v; e.textContent = v; } }
+  mostra(sim: boolean) { this.raiz.classList.toggle('some', !sim); }
+  velocimetro(kmh: number, barra: number, tam: number, ligado: boolean, pronto: boolean, risco: string, comb: number) {
+    this.txt('vel', this.vel, String(Math.round(kmh)));
+    this.cheio.style.transform = `scaleX(${barra / (tam * 100)})`;
+    if (this.ultimo.tam !== String(tam)) { this.ultimo.tam = String(tam); this.marcas.replaceChildren(...Array.from({ length: tam }, () => el('i'))); this.barra.style.width = `${200 + tam * 34}px`; }
+    this.barra.classList.toggle('ligado', ligado); this.barra.classList.toggle('pronto', pronto);
+    this.txt('risco', this.risco, comb > 0 ? `Combustão x${comb}` : risco);
+    this.borda.style.opacity = ligado ? '1' : '0';
+  }
+  objetivo(tipo: string, cor: string, linha: string, sub: string) { this.obj.classList.toggle('some', !tipo); this.txt('tipo', this.tipo, tipo); this.obj.style.setProperty('--cor', cor); this.txt('linha', this.linha, linha); this.txt('sub', this.sub, sub); }
+  relogio(t: number | null, alerta: boolean) { this.tempo.classList.toggle('some', t === null); if (t !== null) { const s = Math.max(0, t); this.txt('tempo', this.tempo, `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}${s < 10 ? ',' + Math.floor((s * 10) % 10) : ''}`); this.tempo.classList.toggle('alerta', alerta); } }
+  local(r: string) { this.txt('rua', this.rua, r); }
+  aviso(txt: string, c = '') { const a = el('div', `aviso ${c}`, txt); this.avisos.prepend(a); while (this.avisos.childElementCount > 4) this.avisos.lastElementChild!.remove(); setTimeout(() => a.remove(), 1900); }
+  destaque(txt: string, sub = '', c = '') { const a = el('div', `destaque ${c}`, el('b', '', txt), sub ? el('span', '', sub) : null); this.grande.replaceChildren(a); setTimeout(() => a.remove(), 1700); }
+  fala(txt: string, seg: number, quem: string) { this.legenda.replaceChildren(el('span', 'quem', quem), txt); this.legenda.classList.add('on'); clearTimeout(this.tl); this.tl = window.setTimeout(() => this.legenda.classList.remove('on'), seg * 1000 + 600); }
+  private tl = 0;
+  semFala() { this.legenda.classList.remove('on'); }
+  cartaoMissao(c: HTMLElement | null) { if (c) this.cartao.replaceChildren(c); this.cartao.classList.toggle('on', !!c); }
+  batida(v: string | null, carga: number, dica: string) { this.estrago.classList.toggle('on', v !== null); if (v !== null) { this.txt('valor', this.valor, v); this.carga.style.transform = `scaleX(${carga / 100})`; this.txt('dica', this.dica, dica); this.estrago.classList.toggle('cheia', carga >= 100); } }
+  vidaRival(nome: string | null, vida = 0, max = 1) { this.rival.classList.toggle('on', !!nome); const k = `${nome}${vida}/${max}`; if (nome && this.ultimo.rv !== k) { this.ultimo.rv = k; this.rival.replaceChildren(el('small', '', 'Rival solto'), el('b', '', nome), el('div', 'vidas', ...Array.from({ length: max }, (_, i) => el('i', i < vida ? 'on' : '')))); } }
+  clarao(forca: number) { this.flash.style.transition = 'none'; this.flash.style.opacity = String(forca); void this.flash.offsetWidth; this.flash.style.transition = 'opacity .35s'; this.flash.style.opacity = '0'; }
+  ajuda(l: [string, string][]) { const k = l.join(); if (this.ultimo.aj === k) return; this.ultimo.aj = k; this.dedos.replaceChildren(...l.map(([t, d]) => el('span', '', el('kbd', '', t), d))); }
+}

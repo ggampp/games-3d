@@ -1,0 +1,182 @@
+import * as THREE from 'three';
+import type { Quat, V3 } from '../core/util.ts';
+import { ARRANCADA, Dano } from '../crash/dano.ts';
+import { molde, P } from '../crash/forma.ts';
+import { TODOS } from '../drive/carros.ts';
+import type { Unidade } from '../traffic/trafego.ts';
+import { Blocos } from './blocos.ts';
+
+/** Tinta por instância: `pinta` diz quais vértices recebem a cor do carro (vidro e pneu ficam de fora). */
+function material() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.34, metalness: 0.12, side: THREE.DoubleSide, envMapIntensity: 0.75 });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', 'attribute float pinta;\nattribute vec3 tinta;\n#include <common>').replace('#include <color_vertex>', 'vColor = vec4(1.0);\n#ifdef USE_INSTANCING\n vColor.rgb = color * mix(vec3(1.0), tinta, pinta);\n#else\n vColor.rgb = color;\n#endif');
+    s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += max(vColor.rgb - vec3(0.98), vec3(0.0)) * 1.6;');
+  };
+  return m;
+}
+export const matCarro = material();
+
+function geoRoda() {
+  const b = new Blocos(), n = 12;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * 6.2832, c = ((i + 1) / n) * 6.2832, p = (t: number, r: number, x: number) => [x, Math.cos(t) * r, Math.sin(t) * r];
+    b.quad(p(a, 1, 0.5), p(a, 1, -0.5), p(c, 1, -0.5), p(c, 1, 0.5), 0x23252b);
+    for (const s of [-0.5, 0.5]) { const q = s > 0 ? [a, c] : [c, a]; b.quad(p(q[0], 1, s), p(q[1], 1, s), p(q[1], 0.62, s), p(q[0], 0.62, s), 0x1b1c20); b.quad(p(q[0], 0.62, s * 0.86), p(q[1], 0.62, s * 0.86), [s * 0.9, 0, 0], [s * 0.9, 0, 0], i % 3 ? 0xc9ced6 : 0x6b727c); }
+  }
+  const g = b.geo();
+  g.setAttribute('pinta', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count), 1));
+  return g;
+}
+
+/** Um carro com lataria própria, que amassa. */
+export class CarroMalha {
+  obj: THREE.Mesh;
+  private pos: THREE.BufferAttribute;
+  private versao = -1;
+  readonly fi: number; cor: number;
+  constructor(fi: number, cor: number) {
+    this.fi = fi; this.cor = cor;
+    const m = molde(TODOS[fi]), g = new THREE.BufferGeometry();
+    this.pos = new THREE.BufferAttribute(m.pos.slice(), 3); this.pos.setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('position', this.pos);
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(m.cor.length), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(m.pos.length), 3));
+    g.setIndex(new THREE.BufferAttribute(m.idx, 1));
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, m.alt / 2, 0), m.l + 1.2);
+    this.obj = new THREE.Mesh(g, matCarro);
+    this.obj.matrixAutoUpdate = false;
+    this.pinta(cor);
+  }
+  pinta(cor: number, freio = false) {
+    this.cor = cor;
+    const m = molde(TODOS[this.fi]), c = new THREE.Color(cor), a = this.obj.geometry.attributes.color as THREE.BufferAttribute, o = a.array as Float32Array;
+    for (let v = 0; v < m.pinta.length; v++) { const p = m.pinta[v], k = freio && (m.peca[v] === P.lanternaE || m.peca[v] === P.lanternaD) ? 2.4 : 1; o[v * 3] = m.cor[v * 3] * (p ? c.r : 1) * k; o[v * 3 + 1] = m.cor[v * 3 + 1] * (p ? c.g : 1) * k; o[v * 3 + 2] = m.cor[v * 3 + 2] * (p ? c.b : 1) * k; }
+    a.needsUpdate = true;
+  }
+  forma(d: Dano, t = 0, vel = 0) {
+    const solta = d.temPendurada;
+    if (d.versao === this.versao && !solta) return;
+    this.versao = d.versao;
+    d.escreve(this.pos.array as Float32Array, solta ? Math.sin(t * 23) * Math.min(0.28, Math.abs(vel) * 0.006) : 0);
+    this.pos.needsUpdate = true;
+  }
+  solta() { this.obj.geometry.dispose(); this.obj.removeFromParent(); }
+}
+
+const geosPeca = new Map<string, THREE.BufferGeometry>();
+/** Só os triângulos de uma peça, centrados nela, para virar um objeto solto na pista. */
+export function geoPeca(fi: number, cor: number, peca: number): THREE.BufferGeometry {
+  const k = `${fi}|${cor}|${peca}`;
+  let g = geosPeca.get(k);
+  if (g) return g;
+  const m = molde(TODOS[fi]), c = new THREE.Color(cor), b = new Blocos();
+  if (peca >= 100) { g = geoRoda().clone().scale(0.24, TODOS[fi].roda, TODOS[fi].roda); }
+  else {
+    const lo = [9, 9, 9], hi = [-9, -9, -9];
+    for (let i = 0; i < m.peca.length; i++) if (m.peca[i] === peca) for (let q = 0; q < 3; q++) { lo[q] = Math.min(lo[q], m.pos[i * 3 + q]); hi[q] = Math.max(hi[q], m.pos[i * 3 + q]); }
+    const o = lo.map((v, i) => (v + hi[i]) / 2), v = (i: number) => [m.pos[i * 3] - o[0], m.pos[i * 3 + 1] - o[1], m.pos[i * 3 + 2] - o[2]], kc = new THREE.Color();
+    for (let i = 0; i < m.idx.length; i += 3) { const a = m.idx[i]; if (m.peca[a] !== peca) continue; const p = m.pinta[a]; kc.setRGB(m.cor[a * 3] * (p ? c.r : 1), m.cor[a * 3 + 1] * (p ? c.g : 1), m.cor[a * 3 + 2] * (p ? c.b : 1)); b.tri(v(a), v(m.idx[i + 1]), v(m.idx[i + 2]), kc); }
+    g = b.geo();
+  }
+  if (geosPeca.size > 260) geosPeca.clear();
+  geosPeca.set(k, g);
+  return g;
+}
+
+export interface VistaCarro { id: number; fi: number; cor: number; p: V3; q: Quat; dano: Dano; vira: number; giro: number; v: number; freio: boolean }
+export interface VistaPeca { id: number; fi: number; cor: number; peca: number; p: V3; q: Quat }
+
+const MAXR = 520;
+/** Desenha todos os carros: os inteiros do trânsito em cópias leves, os outros com malha própria. */
+export class Frota {
+  raiz = new THREE.Group();
+  private carros = new Map<number, { m: CarroMalha; visto: number; freio: boolean }>();
+  private pecas = new Map<number, { m: THREE.Mesh; visto: number }>();
+  private trans: (THREE.InstancedMesh | null)[] = [];
+  private rodas: THREE.InstancedMesh;
+  private sombra: THREE.InstancedMesh;
+  private nr = 0; private ns = 0; private q = 0;
+  private M = new THREE.Matrix4(); private A = new THREE.Matrix4(); private B = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(); private V = new THREE.Vector3(); private U = new THREE.Vector3(1, 1, 1);
+  private cont: number[] = [];
+
+  constructor() {
+    this.rodas = new THREE.InstancedMesh(geoRoda(), matCarro, MAXR);
+    this.rodas.geometry.setAttribute('tinta', new THREE.InstancedBufferAttribute(new Float32Array(MAXR * 3).fill(1), 3));
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d')!, r = g.createRadialGradient(32, 32, 8, 32, 32, 32); r.addColorStop(0, 'rgba(10,12,30,.62)'); r.addColorStop(0.6, 'rgba(10,12,30,.4)'); r.addColorStop(1, 'rgba(10,12,30,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+    this.sombra = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), 170);
+    for (const m of [this.rodas, this.sombra]) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.raiz.add(m); }
+    this.sombra.renderOrder = 1;
+  }
+  inicio() { this.q++; this.nr = 0; this.ns = 0; this.cont = []; }
+
+  private roda(fi: number, i: number, giro: number, vira: number) {
+    if (this.nr >= MAXR) return;
+    const f = TODOS[fi], r = molde(f).rodas[i], moto = f.forma === 'moto';
+    this.A.makeRotationFromEuler(this.E.set(giro, i < (moto ? 1 : 2) ? -vira * 0.45 : 0, 0, 'YXZ')).scale(this.V.set(moto ? 0.16 : f.comp > 7 ? 0.42 : 0.25, f.roda, f.roda));
+    this.A.setPosition(r[0], r[1], r[2]);
+    this.rodas.setMatrixAt(this.nr++, this.B.multiplyMatrices(this.M, this.A));
+  }
+  chao(x: number, y: number, z: number, yaw: number, fi: number, alto: number) {
+    if (this.ns >= 170) return;
+    const f = TODOS[fi], k = Math.max(0, 1 - alto / 9);
+    this.A.compose(this.V.set(x, y + 0.15, z), this.Q.setFromEuler(this.E.set(0, yaw, 0)), new THREE.Vector3(f.larg * 1.5 * (0.5 + k * 0.5), 1, f.comp * 1.26 * (0.5 + k * 0.5)));
+    if (k > 0) this.sombra.setMatrixAt(this.ns++, this.A);
+  }
+
+  transito(l: Unidade[], t: number) {
+    for (const u of l) {
+      const m = this.lote(u.f), i = this.cont[u.f] ?? 0;
+      if (i >= 96) continue;
+      this.cont[u.f] = i + 1;
+      this.M.compose(this.V.set(u.x, u.y, u.z), this.Q.setFromEuler(this.E.set(u.pitch, u.yaw, 0, 'YXZ')), this.U);
+      m.setMatrixAt(i, this.M);
+      const c = COR.set(u.cor), a = m.geometry.attributes.tinta as THREE.InstancedBufferAttribute;
+      a.setXYZ(i, c.r, c.g, c.b);
+      for (let k = 0; k < molde(TODOS[u.f]).rodas.length; k++) this.roda(u.f, k, (t * u.v) / TODOS[u.f].roda, 0);
+      this.chao(u.x, u.y, u.z, u.yaw, u.f, 0);
+    }
+  }
+  private lote(fi: number) {
+    let m = this.trans[fi];
+    if (m) return m;
+    const q = molde(TODOS[fi]), g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(q.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(q.cor, 3)); g.setAttribute('pinta', new THREE.BufferAttribute(q.pinta, 1)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(q.pos.length), 3)); g.setIndex(new THREE.BufferAttribute(q.idx, 1));
+    g.setAttribute('tinta', new THREE.InstancedBufferAttribute(new Float32Array(96 * 3), 3));
+    m = new THREE.InstancedMesh(g, matCarro, 96); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.trans[fi] = m; this.raiz.add(m);
+    return m;
+  }
+
+  carro(v: VistaCarro, t: number) {
+    let c = this.carros.get(v.id);
+    if (c && (c.m.fi !== v.fi)) { c.m.solta(); c = undefined; }
+    if (!c) { c = { m: new CarroMalha(v.fi, v.cor), visto: 0, freio: false }; this.carros.set(v.id, c); this.raiz.add(c.m.obj); }
+    if (c.m.cor !== v.cor || c.freio !== v.freio) { c.m.pinta(v.cor, v.freio); c.freio = v.freio; }
+    c.visto = this.q;
+    c.m.forma(v.dano, t, v.v);
+    this.M.compose(this.V.set(...v.p), this.Q.set(...v.q), this.U);
+    c.m.obj.matrix.copy(this.M); c.m.obj.matrixWorldNeedsUpdate = true; c.m.obj.visible = true;
+    for (let i = 0; i < v.dano.rodas.length; i++) if (v.dano.rodas[i]) this.roda(v.fi, i, v.giro, v.vira);
+  }
+  peca(v: VistaPeca) {
+    let c = this.pecas.get(v.id);
+    if (!c) { const m = new THREE.Mesh(geoPeca(v.fi, v.cor, v.peca), MAT_PECA); m.matrixAutoUpdate = false; c = { m, visto: 0 }; this.pecas.set(v.id, c); this.raiz.add(m); }
+    c.visto = this.q;
+    this.M.compose(this.V.set(...v.p), this.Q.set(...v.q), this.U);
+    c.m.matrix.copy(this.M); c.m.matrixWorldNeedsUpdate = true;
+  }
+  /** Esconde o carro indicado (câmera do capô). */
+  some(id: number) { const c = this.carros.get(id); if (c) c.m.obj.visible = false; }
+  fim() {
+    for (const [id, c] of this.carros) if (c.visto !== this.q) { c.m.solta(); this.carros.delete(id); }
+    for (const [id, c] of this.pecas) if (c.visto !== this.q) { c.m.removeFromParent(); this.pecas.delete(id); }
+    this.trans.forEach((m, i) => { if (!m) return; m.count = this.cont[i] ?? 0; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; (m.geometry.attributes.tinta as THREE.BufferAttribute).needsUpdate = true; });
+    this.rodas.count = this.nr; this.rodas.instanceMatrix.needsUpdate = true;
+    this.sombra.count = this.ns; this.sombra.instanceMatrix.needsUpdate = true;
+  }
+}
+const COR = new THREE.Color();
+const MAT_PECA = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.1, side: THREE.DoubleSide, flatShading: true });
+export { ARRANCADA };

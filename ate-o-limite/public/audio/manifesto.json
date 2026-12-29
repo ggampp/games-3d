@@ -1,0 +1,1325 @@
+{
+ "musica_briga": [
+  {
+   "arquivo": "musica/musica_briga.ogg",
+   "laco": true,
+   "segundos": 0
+  }
+ ],
+ "musica_corrida": [
+  {
+   "arquivo": "musica/musica_corrida.ogg",
+   "laco": true,
+   "segundos": 0
+  }
+ ],
+ "musica_passeio": [
+  {
+   "arquivo": "musica/musica_passeio.ogg",
+   "laco": true,
+   "segundos": 0
+  }
+ ],
+ "motor_velocidade_lenta": [
+  {
+   "arquivo": "motores/motor_velocidade_lenta.ogg",
+   "laco": true,
+   "segundos": 5.5,
+   "oscila_db": 3.0
+  }
+ ],
+ "motor_velocidade_media": [
+  {
+   "arquivo": "motores/motor_velocidade_media.ogg",
+   "laco": true,
+   "segundos": 5.5,
+   "oscila_db": 1.5
+  }
+ ],
+ "motor_velocidade_alta": [
+  {
+   "arquivo": "motores/motor_velocidade_alta.ogg",
+   "laco": true,
+   "segundos": 5.5,
+   "oscila_db": 0.9
+  }
+ ],
+ "motor_agressao_lenta": [
+  {
+   "arquivo": "motores/motor_agressao_lenta.ogg",
+   "laco": true,
+   "segundos": 5.5,
+   "oscila_db": 3.1
+  }
+ ],
+ "motor_agressao_media": [
+  {
+   "arquivo": "motores/motor_agressao_media.ogg",
+   "laco": true,
+   "segundos": 5.5,
+   "oscila_db": 2.4
+  }
+ ],
+ "motor_agressao_alta": [
+  {
+   "arquivo": "motores/motor_agressao_alta.ogg",
+   "laco": true,
+   "segundos": 5.5,
+   "oscila_db": 1.2
+  }
+ ],
+ "motor_manobra_lenta": [
+  {
+   "arquivo": "motores/motor_manobra_lenta.ogg",
+   "laco": true,
+   "segundos": 5.5,
+   "oscila_db": 4.1
+  }
+ ],
+ "motor_manobra_media": [
+  {
+   "arquivo": "motores/motor_manobra_media.ogg",
+   "laco": true,
+   "segundos": 5.5,
+   "oscila_db": 2.0
+  }
+ ],
+ "motor_manobra_alta": [
+  {
+   "arquivo": "motores/motor_manobra_alta.ogg",
+   "laco": true,
+   "segundos": 3.41,
+   "oscila_db": 1.7
+  }
+ ],
+ "motor_caminhao": [
+  {
+   "arquivo": "motores/motor_caminhao.ogg",
+   "laco": true,
+   "segundos": 5.5,
+   "oscila_db": 1.1
+  }
+ ],
+ "turbo_liga": [
+  {
+   "arquivo": "motores/turbo_liga_1.ogg",
+   "laco": false,
+   "segundos": 1.01,
+   "oscila_db": 15.7
+  }
+ ],
+ "turbo_laco": [
+  {
+   "arquivo": "motores/turbo_laco.ogg",
+   "laco": true,
+   "segundos": 4.5,
+   "oscila_db": 1.2
+  }
+ ],
+ "pneu_derrapa": [
+  {
+   "arquivo": "pista/pneu_derrapa.ogg",
+   "laco": true,
+   "segundos": 1.6,
+   "oscila_db": 2.2
+  }
+ ],
+ "vento": [
+  {
+   "arquivo": "pista/vento.ogg",
+   "laco": true,
+   "segundos": 5.5,
+   "oscila_db": 1.7
+  }
+ ],
+ "raspa_lataria": [
+  {
+   "arquivo": "pista/raspa_lataria.ogg",
+   "laco": true,
+   "segundos": 3.5,
+   "oscila_db": 1.9
+  }
+ ],
+ "arrasta_parachoque": [
+  {
+   "arquivo": "pista/arrasta_parachoque.ogg",
+   "laco": true,
+   "segundos": 4.5,
+   "oscila_db": 2.2
+  }
+ ],
+ "buzina_carro": [
+  {
+   "arquivo": "pista/buzina_carro_1.ogg",
+   "laco": false,
+   "segundos": 1.33,
+   "oscila_db": 21.4
+  }
+ ],
+ "buzina_caminhao": [
+  {
+   "arquivo": "pista/buzina_caminhao_1.ogg",
+   "laco": false,
+   "segundos": 1.77,
+   "oscila_db": 16.1
+  }
+ ],
+ "passa_raspando": [
+  {
+   "arquivo": "pista/passa_raspando_1.ogg",
+   "laco": false,
+   "segundos": 1.0,
+   "oscila_db": 14.2
+  },
+  {
+   "arquivo": "pista/passa_raspando_2.ogg",
+   "laco": false,
+   "segundos": 0.84,
+   "oscila_db": 15.3
+  },
+  {
+   "arquivo": "pista/passa_raspando_3.ogg",
+   "laco": false,
+   "segundos": 0.79,
+   "oscila_db": 15.0
+  },
+  {
+   "arquivo": "pista/passa_raspando_4.ogg",
+   "laco": false,
+   "segundos": 1.0,
+   "oscila_db": 13.7
+  }
+ ],
+ "batida_leve": [
+  {
+   "arquivo": "batidas/batida_leve_1.ogg",
+   "laco": false,
+   "segundos": 0.45,
+   "oscila_db": 14.3
+  },
+  {
+   "arquivo": "batidas/batida_leve_2.ogg",
+   "laco": false,
+   "segundos": 0.41,
+   "oscila_db": 15.6
+  },
+  {
+   "arquivo": "batidas/batida_leve_3.ogg",
+   "laco": false,
+   "segundos": 0.72,
+   "oscila_db": 12.0
+  },
+  {
+   "arquivo": "batidas/batida_leve_4.ogg",
+   "laco": false,
+   "segundos": 0.5,
+   "oscila_db": 14.9
+  }
+ ],
+ "batida_media": [
+  {
+   "arquivo": "batidas/batida_media_1.ogg",
+   "laco": false,
+   "segundos": 0.82,
+   "oscila_db": 16.3
+  },
+  {
+   "arquivo": "batidas/batida_media_2.ogg",
+   "laco": false,
+   "segundos": 1.01,
+   "oscila_db": 17.7
+  },
+  {
+   "arquivo": "batidas/batida_media_3.ogg",
+   "laco": false,
+   "segundos": 0.77,
+   "oscila_db": 16.0
+  },
+  {
+   "arquivo": "batidas/batida_media_4.ogg",
+   "laco": false,
+   "segundos": 0.92,
+   "oscila_db": 17.2
+  }
+ ],
+ "batida_forte": [
+  {
+   "arquivo": "batidas/batida_forte_1.ogg",
+   "laco": false,
+   "segundos": 1.6,
+   "oscila_db": 13.9
+  },
+  {
+   "arquivo": "batidas/batida_forte_2.ogg",
+   "laco": false,
+   "segundos": 1.56,
+   "oscila_db": 14.2
+  },
+  {
+   "arquivo": "batidas/batida_forte_3.ogg",
+   "laco": false,
+   "segundos": 1.86,
+   "oscila_db": 15.5
+  },
+  {
+   "arquivo": "batidas/batida_forte_4.ogg",
+   "laco": false,
+   "segundos": 1.49,
+   "oscila_db": 15.5
+  }
+ ],
+ "grave_impacto": [
+  {
+   "arquivo": "batidas/grave_impacto_1.ogg",
+   "laco": false,
+   "segundos": 1.07,
+   "oscila_db": 13.9
+  }
+ ],
+ "vidro_quebra": [
+  {
+   "arquivo": "batidas/vidro_quebra_1.ogg",
+   "laco": false,
+   "segundos": 1.26,
+   "oscila_db": 14.6
+  },
+  {
+   "arquivo": "batidas/vidro_quebra_2.ogg",
+   "laco": false,
+   "segundos": 0.85,
+   "oscila_db": 13.5
+  },
+  {
+   "arquivo": "batidas/vidro_quebra_3.ogg",
+   "laco": false,
+   "segundos": 1.07,
+   "oscila_db": 15.0
+  },
+  {
+   "arquivo": "batidas/vidro_quebra_4.ogg",
+   "laco": false,
+   "segundos": 0.86,
+   "oscila_db": 11.6
+  }
+ ],
+ "peca_cai": [
+  {
+   "arquivo": "batidas/peca_cai_1.ogg",
+   "laco": false,
+   "segundos": 1.34,
+   "oscila_db": 15.4
+  },
+  {
+   "arquivo": "batidas/peca_cai_2.ogg",
+   "laco": false,
+   "segundos": 1.22,
+   "oscila_db": 13.1
+  },
+  {
+   "arquivo": "batidas/peca_cai_3.ogg",
+   "laco": false,
+   "segundos": 1.46,
+   "oscila_db": 14.2
+  },
+  {
+   "arquivo": "batidas/peca_cai_4.ogg",
+   "laco": false,
+   "segundos": 0.82,
+   "oscila_db": 15.6
+  }
+ ],
+ "calota_rola": [
+  {
+   "arquivo": "batidas/calota_rola_1.ogg",
+   "laco": false,
+   "segundos": 2.61,
+   "oscila_db": 11.7
+  }
+ ],
+ "capota": [
+  {
+   "arquivo": "batidas/capota_1.ogg",
+   "laco": false,
+   "segundos": 3.48,
+   "oscila_db": 8.4
+  }
+ ],
+ "mureta_quebra": [
+  {
+   "arquivo": "batidas/mureta_quebra_1.ogg",
+   "laco": false,
+   "segundos": 1.1,
+   "oscila_db": 17.0
+  },
+  {
+   "arquivo": "batidas/mureta_quebra_2.ogg",
+   "laco": false,
+   "segundos": 1.87,
+   "oscila_db": 17.7
+  },
+  {
+   "arquivo": "batidas/mureta_quebra_3.ogg",
+   "laco": false,
+   "segundos": 1.37,
+   "oscila_db": 13.5
+  },
+  {
+   "arquivo": "batidas/mureta_quebra_4.ogg",
+   "laco": false,
+   "segundos": 1.43,
+   "oscila_db": 15.7
+  }
+ ],
+ "explosao": [
+  {
+   "arquivo": "batidas/explosao_1.ogg",
+   "laco": false,
+   "segundos": 2.99,
+   "oscila_db": 14.5
+  }
+ ],
+ "cai_na_baia": [
+  {
+   "arquivo": "batidas/cai_na_baia_1.ogg",
+   "laco": false,
+   "segundos": 2.79,
+   "oscila_db": 12.7
+  }
+ ],
+ "tempo_impacto": [
+  {
+   "arquivo": "batidas/tempo_impacto_1.ogg",
+   "laco": false,
+   "segundos": 1.96,
+   "oscila_db": 12.9
+  }
+ ],
+ "radio_vinheta": [
+  {
+   "arquivo": "radio/radio_vinheta_1.ogg",
+   "laco": false,
+   "segundos": 2.79,
+   "oscila_db": 14.5
+  }
+ ],
+ "radio_sintoniza": [
+  {
+   "arquivo": "radio/radio_sintoniza_1.ogg",
+   "laco": false,
+   "segundos": 0.99,
+   "oscila_db": 13.2
+  }
+ ],
+ "missao_01": [
+  {
+   "arquivo": "radio/missao_01_1.ogg",
+   "laco": false,
+   "segundos": 6.92,
+   "texto": "Alô, Praça Mauá! O sinal vai abrir e tem gente que não veio pra passear. Corrida valendo, agora!"
+  },
+  {
+   "arquivo": "radio/missao_01_2.ogg",
+   "laco": false,
+   "segundos": 7.06,
+   "texto": "Alô, Praça Mauá! O sinal vai abrir e tem gente que não veio pra passear. Corrida valendo, agora!"
+  }
+ ],
+ "missao_02": [
+  {
+   "arquivo": "radio/missao_02_1.ogg",
+   "laco": false,
+   "segundos": 5.73,
+   "texto": "Trânsito pesado na Presidente Vargas, e o pessoal resolveu brigar no meio dele. Boa sorte!"
+  },
+  {
+   "arquivo": "radio/missao_02_2.ogg",
+   "laco": false,
+   "segundos": 5.95,
+   "texto": "Trânsito pesado na Presidente Vargas, e o pessoal resolveu brigar no meio dele. Boa sorte!"
+  }
+ ],
+ "missao_03": [
+  {
+   "arquivo": "radio/missao_03_1.ogg",
+   "laco": false,
+   "segundos": 5.79,
+   "texto": "Cobradores rondando a Central do Brasil. Se você está devendo, minha sugestão é acelerar."
+  },
+  {
+   "arquivo": "radio/missao_03_2.ogg",
+   "laco": false,
+   "segundos": 5.64,
+   "texto": "Cobradores rondando a Central do Brasil. Se você está devendo, minha sugestão é acelerar."
+  }
+ ],
+ "missao_04": [
+  {
+   "arquivo": "radio/missao_04_1.ogg",
+   "laco": false,
+   "segundos": 6.16,
+   "texto": "Barulho de pneu no edifício-garagem do Castelo. O segurança jura que viu um carro voando do telhado."
+  },
+  {
+   "arquivo": "radio/missao_04_2.ogg",
+   "laco": false,
+   "segundos": 6.2,
+   "texto": "Barulho de pneu no edifício-garagem do Castelo. O segurança jura que viu um carro voando do telhado."
+  }
+ ],
+ "missao_05": [
+  {
+   "arquivo": "radio/missao_05_1.ogg",
+   "laco": false,
+   "segundos": 3.98,
+   "texto": "Saiu uma pizza quentinha da Lapa! Quem entrega antes de esfriar?"
+  },
+  {
+   "arquivo": "radio/missao_05_2.ogg",
+   "laco": false,
+   "segundos": 3.91,
+   "texto": "Saiu uma pizza quentinha da Lapa! Quem entrega antes de esfriar?"
+  }
+ ],
+ "missao_06": [
+  {
+   "arquivo": "radio/missao_06_1.ogg",
+   "laco": false,
+   "segundos": 5.75,
+   "texto": "Atenção, Candelária! Evite o cruzamento. Ou melhor: vai lá e capricha."
+  },
+  {
+   "arquivo": "radio/missao_06_2.ogg",
+   "laco": false,
+   "segundos": 5.47,
+   "texto": "Atenção, Candelária! Evite o cruzamento. Ou melhor: vai lá e capricha."
+  }
+ ],
+ "missao_07": [
+  {
+   "arquivo": "radio/missao_07_1.ogg",
+   "laco": false,
+   "segundos": 4.66,
+   "texto": "Quatro linhas de ônibus se encontram na Praça Tiradentes. O que pode dar errado?"
+  },
+  {
+   "arquivo": "radio/missao_07_2.ogg",
+   "laco": false,
+   "segundos": 4.62,
+   "texto": "Quatro linhas de ônibus se encontram na Praça Tiradentes. O que pode dar errado?"
+  }
+ ],
+ "missao_08": [
+  {
+   "arquivo": "radio/missao_08_1.ogg",
+   "laco": false,
+   "segundos": 4.85,
+   "texto": "Hoje é dia de rodízio na Rio Branco. Só que quem roda são os carros dos outros."
+  },
+  {
+   "arquivo": "radio/missao_08_2.ogg",
+   "laco": false,
+   "segundos": 4.83,
+   "texto": "Hoje é dia de rodízio na Rio Branco. Só que quem roda são os carros dos outros."
+  }
+ ],
+ "missao_09": [
+  {
+   "arquivo": "radio/missao_09_1.ogg",
+   "laco": false,
+   "segundos": 4.41,
+   "texto": "Pista livre no Aterro do Flamengo! Os apressadinhos já estão alinhados."
+  },
+  {
+   "arquivo": "radio/missao_09_2.ogg",
+   "laco": false,
+   "segundos": 4.49,
+   "texto": "Pista livre no Aterro do Flamengo! Os apressadinhos já estão alinhados."
+  }
+ ],
+ "missao_10": [
+  {
+   "arquivo": "radio/missao_10_1.ogg",
+   "laco": false,
+   "segundos": 4.71,
+   "texto": "Maré cheia em Copacabana, e tem corrida passando pela areia. Tira a canga daí!"
+  },
+  {
+   "arquivo": "radio/missao_10_2.ogg",
+   "laco": false,
+   "segundos": 4.82,
+   "texto": "Maré cheia em Copacabana, e tem corrida passando pela areia. Tira a canga daí!"
+  }
+ ],
+ "missao_11": [
+  {
+   "arquivo": "radio/missao_11_1.ogg",
+   "laco": false,
+   "segundos": 4.32,
+   "texto": "Confusão na Avenida Atlântica! Se você tem um quiosque, fecha a janela."
+  },
+  {
+   "arquivo": "radio/missao_11_2.ogg",
+   "laco": false,
+   "segundos": 4.4,
+   "texto": "Confusão na Avenida Atlântica! Se você tem um quiosque, fecha a janela."
+  }
+ ],
+ "missao_12": [
+  {
+   "arquivo": "radio/missao_12_1.ogg",
+   "laco": false,
+   "segundos": 6.19,
+   "texto": "Tem famoso fugindo de paparazzi em Botafogo. Ninguém viu, mas todo mundo está filmando."
+  },
+  {
+   "arquivo": "radio/missao_12_2.ogg",
+   "laco": false,
+   "segundos": 5.91,
+   "texto": "Tem famoso fugindo de paparazzi em Botafogo. Ninguém viu, mas todo mundo está filmando."
+  }
+ ],
+ "missao_13": [
+  {
+   "arquivo": "radio/missao_13_1.ogg",
+   "laco": false,
+   "segundos": 5.33,
+   "texto": "Informação do Leme: tem carro usando o calçadão de rampa. E pousando bonito!"
+  },
+  {
+   "arquivo": "radio/missao_13_2.ogg",
+   "laco": false,
+   "segundos": 5.26,
+   "texto": "Informação do Leme: tem carro usando o calçadão de rampa. E pousando bonito!"
+  }
+ ],
+ "missao_14": [
+  {
+   "arquivo": "radio/missao_14_1.ogg",
+   "laco": false,
+   "segundos": 4.57,
+   "texto": "Calor em Ipanema, e o mate está esquentando no furgão. Corre, motorista!"
+  },
+  {
+   "arquivo": "radio/missao_14_2.ogg",
+   "laco": false,
+   "segundos": 4.55,
+   "texto": "Calor em Ipanema, e o mate está esquentando no furgão. Corre, motorista!"
+  }
+ ],
+ "missao_15": [
+  {
+   "arquivo": "radio/missao_15_1.ogg",
+   "laco": false,
+   "segundos": 5.56,
+   "texto": "Túnel Novo com movimento intenso nos dois sentidos. Uma batidinha ali fecha tudo."
+  },
+  {
+   "arquivo": "radio/missao_15_2.ogg",
+   "laco": false,
+   "segundos": 5.48,
+   "texto": "Túnel Novo com movimento intenso nos dois sentidos. Uma batidinha ali fecha tudo."
+  }
+ ],
+ "missao_16": [
+  {
+   "arquivo": "radio/missao_16_1.ogg",
+   "laco": false,
+   "segundos": 6.41,
+   "texto": "Enseada de Botafogo vazia, só você e o relógio. E o relógio está ganhando."
+  },
+  {
+   "arquivo": "radio/missao_16_2.ogg",
+   "laco": false,
+   "segundos": 6.16,
+   "texto": "Enseada de Botafogo vazia, só você e o relógio. E o relógio está ganhando."
+  }
+ ],
+ "missao_17": [
+  {
+   "arquivo": "radio/missao_17_1.ogg",
+   "laco": false,
+   "segundos": 6.1,
+   "texto": "Mudaram os contêineres de lugar outra vez nos estaleiros de Niterói. Boa sorte para achar a saída!"
+  },
+  {
+   "arquivo": "radio/missao_17_2.ogg",
+   "laco": false,
+   "segundos": 5.94,
+   "texto": "Mudaram os contêineres de lugar outra vez nos estaleiros de Niterói. Boa sorte para achar a saída!"
+  }
+ ],
+ "missao_18": [
+  {
+   "arquivo": "radio/missao_18_1.ogg",
+   "laco": false,
+   "segundos": 5.38,
+   "texto": "Briga de gente grande na Avenida do Contorno. Grande mesmo: tem caminhão no meio."
+  },
+  {
+   "arquivo": "radio/missao_18_2.ogg",
+   "laco": false,
+   "segundos": 5.49,
+   "texto": "Briga de gente grande na Avenida do Contorno. Grande mesmo: tem caminhão no meio."
+  }
+ ],
+ "missao_19": [
+  {
+   "arquivo": "radio/missao_19_1.ogg",
+   "laco": false,
+   "segundos": 5.38,
+   "texto": "Tem um cargueiro parado na doca seca, e alguém olhou pra ele e pensou: dá pra pular."
+  },
+  {
+   "arquivo": "radio/missao_19_2.ogg",
+   "laco": false,
+   "segundos": 5.27,
+   "texto": "Tem um cargueiro parado na doca seca, e alguém olhou pra ele e pensou: dá pra pular."
+  }
+ ],
+ "missao_20": [
+  {
+   "arquivo": "radio/missao_20_1.ogg",
+   "laco": false,
+   "segundos": 5.64,
+   "texto": "Os guindastes do estaleiro estão balançando carga em cima da pista. Capacete não resolve."
+  },
+  {
+   "arquivo": "radio/missao_20_2.ogg",
+   "laco": false,
+   "segundos": 5.73,
+   "texto": "Os guindastes do estaleiro estão balançando carga em cima da pista. Capacete não resolve."
+  }
+ ],
+ "missao_21": [
+  {
+   "arquivo": "radio/missao_21_1.ogg",
+   "laco": false,
+   "segundos": 4.64,
+   "texto": "Última chamada para a barca em Niterói! Ela sai com você ou sem você."
+  },
+  {
+   "arquivo": "radio/missao_21_2.ogg",
+   "laco": false,
+   "segundos": 4.72,
+   "texto": "Última chamada para a barca em Niterói! Ela sai com você ou sem você."
+  }
+ ],
+ "missao_22": [
+  {
+   "arquivo": "radio/missao_22_1.ogg",
+   "laco": false,
+   "segundos": 6.03,
+   "texto": "Caminhão de galinhas de borracha chegando na Praça Arariboia. Eu não inventei isso, está escrito aqui."
+  },
+  {
+   "arquivo": "radio/missao_22_2.ogg",
+   "laco": false,
+   "segundos": 5.97,
+   "texto": "Caminhão de galinhas de borracha chegando na Praça Arariboia. Eu não inventei isso, está escrito aqui."
+  }
+ ],
+ "missao_23": [
+  {
+   "arquivo": "radio/missao_23_1.ogg",
+   "laco": false,
+   "segundos": 5.04,
+   "texto": "Muito caminhão-tanque reunido no Barreto. Por favor, ninguém encoste em nada."
+  },
+  {
+   "arquivo": "radio/missao_23_2.ogg",
+   "laco": false,
+   "segundos": 4.95,
+   "texto": "Muito caminhão-tanque reunido no Barreto. Por favor, ninguém encoste em nada."
+  }
+ ],
+ "missao_24": [
+  {
+   "arquivo": "radio/missao_24_1.ogg",
+   "laco": false,
+   "segundos": 5.26,
+   "texto": "Circuito fechado em Icaraí! A cada volta, um vai embora pra casa. A pé."
+  },
+  {
+   "arquivo": "radio/missao_24_2.ogg",
+   "laco": false,
+   "segundos": 5.3,
+   "texto": "Circuito fechado em Icaraí! A cada volta, um vai embora pra casa. A pé."
+  }
+ ],
+ "missao_25": [
+  {
+   "arquivo": "radio/missao_25_1.ogg",
+   "laco": false,
+   "segundos": 5.58,
+   "texto": "Curva atrás de curva em São Francisco, subindo para o mirante. Quem enjoa vai de ônibus."
+  },
+  {
+   "arquivo": "radio/missao_25_2.ogg",
+   "laco": false,
+   "segundos": 5.59,
+   "texto": "Curva atrás de curva em São Francisco, subindo para o mirante. Quem enjoa vai de ônibus."
+  }
+ ],
+ "missao_26": [
+  {
+   "arquivo": "radio/missao_26_1.ogg",
+   "laco": false,
+   "segundos": 4.71,
+   "texto": "Descida do Parque da Cidade liberada! Freio é opcional, coragem não."
+  },
+  {
+   "arquivo": "radio/missao_26_2.ogg",
+   "laco": false,
+   "segundos": 4.74,
+   "texto": "Descida do Parque da Cidade liberada! Freio é opcional, coragem não."
+  }
+ ],
+ "missao_27": [
+  {
+   "arquivo": "radio/missao_27_1.ogg",
+   "laco": false,
+   "segundos": 5.51,
+   "texto": "Briga feia na estrada do mirante. A vista é linda, principalmente durante a queda."
+  },
+  {
+   "arquivo": "radio/missao_27_2.ogg",
+   "laco": false,
+   "segundos": 5.52,
+   "texto": "Briga feia na estrada do mirante. A vista é linda, principalmente durante a queda."
+  }
+ ],
+ "missao_28": [
+  {
+   "arquivo": "radio/missao_28_1.ogg",
+   "laco": false,
+   "segundos": 6.01,
+   "texto": "Neblina fechada na Serra da Tiririca. Se aparecer um farol atrás de você, não é carona."
+  },
+  {
+   "arquivo": "radio/missao_28_2.ogg",
+   "laco": false,
+   "segundos": 6.06,
+   "texto": "Neblina fechada na Serra da Tiririca. Se aparecer um farol atrás de você, não é carona."
+  }
+ ],
+ "missao_29": [
+  {
+   "arquivo": "radio/missao_29_1.ogg",
+   "laco": false,
+   "segundos": 4.44,
+   "texto": "A pedreira de Pendotiba abriu para visitação. De carro. Pelo alto."
+  },
+  {
+   "arquivo": "radio/missao_29_2.ogg",
+   "laco": false,
+   "segundos": 4.64,
+   "texto": "A pedreira de Pendotiba abriu para visitação. De carro. Pelo alto."
+  }
+ ],
+ "missao_30": [
+  {
+   "arquivo": "radio/missao_30_1.ogg",
+   "laco": false,
+   "segundos": 4.4,
+   "texto": "Ambulância passando por Charitas! Abre caminho, que essa não vai frear."
+  },
+  {
+   "arquivo": "radio/missao_30_2.ogg",
+   "laco": false,
+   "segundos": 4.49,
+   "texto": "Ambulância passando por Charitas! Abre caminho, que essa não vai frear."
+  }
+ ],
+ "missao_31": [
+  {
+   "arquivo": "radio/missao_31_1.ogg",
+   "laco": false,
+   "segundos": 4.58,
+   "texto": "Eliminação na descida do Parque da Cidade. O último não ganha nem água."
+  },
+  {
+   "arquivo": "radio/missao_31_2.ogg",
+   "laco": false,
+   "segundos": 4.92,
+   "texto": "Eliminação na descida do Parque da Cidade. O último não ganha nem água."
+  }
+ ],
+ "missao_32": [
+  {
+   "arquivo": "radio/missao_32_1.ogg",
+   "laco": false,
+   "segundos": 5.17,
+   "texto": "Itacoatiara está pedindo uma volta perfeita. Uma. Sem raspar em nada."
+  },
+  {
+   "arquivo": "radio/missao_32_2.ogg",
+   "laco": false,
+   "segundos": 5.45,
+   "texto": "Itacoatiara está pedindo uma volta perfeita. Uma. Sem raspar em nada."
+  }
+ ],
+ "missao_33": [
+  {
+   "arquivo": "radio/missao_33_1.ogg",
+   "laco": false,
+   "segundos": 6.23,
+   "texto": "Volta completa na baía! Vai pela ponte, volta pelo túnel, e tenta não molhar o carro."
+  },
+  {
+   "arquivo": "radio/missao_33_2.ogg",
+   "laco": false,
+   "segundos": 6.23,
+   "texto": "Volta completa na baía! Vai pela ponte, volta pelo túnel, e tenta não molhar o carro."
+  }
+ ],
+ "missao_34": [
+  {
+   "arquivo": "radio/missao_34_1.ogg",
+   "laco": false,
+   "segundos": 5.38,
+   "texto": "Atenção na ponte, sentido Rio: tem maluco na contramão. Pelo que me disseram, vários."
+  },
+  {
+   "arquivo": "radio/missao_34_2.ogg",
+   "laco": false,
+   "segundos": 5.6,
+   "texto": "Atenção na ponte, sentido Rio: tem maluco na contramão. Pelo que me disseram, vários."
+  }
+ ],
+ "missao_35": [
+  {
+   "arquivo": "radio/missao_35_1.ogg",
+   "laco": false,
+   "segundos": 4.36,
+   "texto": "Fila no pedágio da ponte, e tem gente furando com o carro dos outros."
+  },
+  {
+   "arquivo": "radio/missao_35_2.ogg",
+   "laco": false,
+   "segundos": 4.49,
+   "texto": "Fila no pedágio da ponte, e tem gente furando com o carro dos outros."
+  }
+ ],
+ "missao_36": [
+  {
+   "arquivo": "radio/missao_36_1.ogg",
+   "laco": false,
+   "segundos": 5.46,
+   "texto": "Comboio subindo o vão central! Quem quiser passar vai ter que pedir com jeitinho. Ou sem."
+  },
+  {
+   "arquivo": "radio/missao_36_2.ogg",
+   "laco": false,
+   "segundos": 5.43,
+   "texto": "Comboio subindo o vão central! Quem quiser passar vai ter que pedir com jeitinho. Ou sem."
+  }
+ ],
+ "missao_37": [
+  {
+   "arquivo": "radio/missao_37_1.ogg",
+   "laco": false,
+   "segundos": 5.28,
+   "texto": "Tem um inimigo público atravessando a ponte com meio mundo atrás. Se for você, acelera!"
+  },
+  {
+   "arquivo": "radio/missao_37_2.ogg",
+   "laco": false,
+   "segundos": 5.32,
+   "texto": "Tem um inimigo público atravessando a ponte com meio mundo atrás. Se for você, acelera!"
+  }
+ ],
+ "missao_38": [
+  {
+   "arquivo": "radio/missao_38_1.ogg",
+   "laco": false,
+   "segundos": 5.14,
+   "texto": "Ninguém enxerga nada depois da subida do vão central. Freia aí, pessoal! Pessoal?"
+  },
+  {
+   "arquivo": "radio/missao_38_2.ogg",
+   "laco": false,
+   "segundos": 5.48,
+   "texto": "Ninguém enxerga nada depois da subida do vão central. Freia aí, pessoal! Pessoal?"
+  }
+ ],
+ "missao_39": [
+  {
+   "arquivo": "radio/missao_39_1.ogg",
+   "laco": false,
+   "segundos": 7.05,
+   "texto": "Feriadão! A ponte parou, oito faixas, todo mundo indo pra praia. Seria uma pena se alguém batesse."
+  },
+  {
+   "arquivo": "radio/missao_39_2.ogg",
+   "laco": false,
+   "segundos": 7.29,
+   "texto": "Feriadão! A ponte parou, oito faixas, todo mundo indo pra praia. Seria uma pena se alguém batesse."
+  }
+ ],
+ "missao_40": [
+  {
+   "arquivo": "radio/missao_40_1.ogg",
+   "laco": false,
+   "segundos": 5.42,
+   "texto": "Caminhão descendo a ponte sentido Niterói, e ele não está desviando. Saiam da frente!"
+  },
+  {
+   "arquivo": "radio/missao_40_2.ogg",
+   "laco": false,
+   "segundos": 5.28,
+   "texto": "Caminhão descendo a ponte sentido Niterói, e ele não está desviando. Saiam da frente!"
+  }
+ ],
+ "radio_abertura_1": [
+  {
+   "arquivo": "radio/abertura_1_1.ogg",
+   "laco": false,
+   "segundos": 7.85,
+   "texto": "Você está na Rádio Limite, a voz de quem não usa o freio! Do Rio a Niterói, a gente conta onde está a confusão."
+  },
+  {
+   "arquivo": "radio/abertura_1_2.ogg",
+   "laco": false,
+   "segundos": 8.08,
+   "texto": "Você está na Rádio Limite, a voz de quem não usa o freio! Do Rio a Niterói, a gente conta onde está a confusão."
+  }
+ ],
+ "radio_abertura_2": [
+  {
+   "arquivo": "radio/abertura_2_1.ogg",
+   "laco": false,
+   "segundos": 6.37,
+   "texto": "Rádio Limite, no ar! O trânsito está um caos, e a culpa, meu amigo, é toda sua."
+  },
+  {
+   "arquivo": "radio/abertura_2_2.ogg",
+   "laco": false,
+   "segundos": 6.68,
+   "texto": "Rádio Limite, no ar! O trânsito está um caos, e a culpa, meu amigo, é toda sua."
+  }
+ ],
+ "radio_ponte_vento": [
+  {
+   "arquivo": "radio/ponte_vento_1.ogg",
+   "laco": false,
+   "segundos": 4.95,
+   "texto": "Ventania na ponte! Segura firme esse volante, que o carro quer ir ver o mar."
+  },
+  {
+   "arquivo": "radio/ponte_vento_2.ogg",
+   "laco": false,
+   "segundos": 5.21,
+   "texto": "Ventania na ponte! Segura firme esse volante, que o carro quer ir ver o mar."
+  }
+ ],
+ "radio_ponte_obra": [
+  {
+   "arquivo": "radio/ponte_obra_1.ogg",
+   "laco": false,
+   "segundos": 5.11,
+   "texto": "Faixa fechada para obra na ponte. Começou ontem, termina... um dia."
+  },
+  {
+   "arquivo": "radio/ponte_obra_2.ogg",
+   "laco": false,
+   "segundos": 5.2,
+   "texto": "Faixa fechada para obra na ponte. Começou ontem, termina... um dia."
+  }
+ ],
+ "radio_ponte_queda": [
+  {
+   "arquivo": "radio/ponte_queda_1.ogg",
+   "laco": false,
+   "segundos": 4.79,
+   "texto": "Mais um carro caiu na baía. Os peixes já estão pedindo semáforo."
+  },
+  {
+   "arquivo": "radio/ponte_queda_2.ogg",
+   "laco": false,
+   "segundos": 4.79,
+   "texto": "Mais um carro caiu na baía. Os peixes já estão pedindo semáforo."
+  }
+ ],
+ "radio_batida_grande": [
+  {
+   "arquivo": "radio/batida_grande_1.ogg",
+   "laco": false,
+   "segundos": 4.67,
+   "texto": "Que batida foi essa? Eu ouvi daqui do estúdio! Alguém anota o prejuízo."
+  },
+  {
+   "arquivo": "radio/batida_grande_2.ogg",
+   "laco": false,
+   "segundos": 4.74,
+   "texto": "Que batida foi essa? Eu ouvi daqui do estúdio! Alguém anota o prejuízo."
+  }
+ ],
+ "radio_rival_solto": [
+  {
+   "arquivo": "radio/rival_solto_1.ogg",
+   "laco": false,
+   "segundos": 4.59,
+   "texto": "Tem um carro bonito rodando sozinho por aí. Quem derrubar, leva."
+  },
+  {
+   "arquivo": "radio/rival_solto_2.ogg",
+   "laco": false,
+   "segundos": 4.61,
+   "texto": "Tem um carro bonito rodando sozinho por aí. Quem derrubar, leva."
+  }
+ ],
+ "radio_sequencia": [
+  {
+   "arquivo": "radio/sequencia_1.ogg",
+   "laco": false,
+   "segundos": 5.41,
+   "texto": "Tem um motorista derrubando todo mundo na cidade. Se é você, a audiência agradece!"
+  },
+  {
+   "arquivo": "radio/sequencia_2.ogg",
+   "laco": false,
+   "segundos": 5.41,
+   "texto": "Tem um motorista derrubando todo mundo na cidade. Se é você, a audiência agradece!"
+  }
+ ],
+ "narrador_derrubada_1": [
+  {
+   "arquivo": "narrador/derrubada_1_1.ogg",
+   "laco": false,
+   "segundos": 1.14,
+   "texto": "Derrubada!"
+  }
+ ],
+ "narrador_derrubada_2": [
+  {
+   "arquivo": "narrador/derrubada_2_1.ogg",
+   "laco": false,
+   "segundos": 1.41,
+   "texto": "Virou sucata!"
+  }
+ ],
+ "narrador_derrubada_3": [
+  {
+   "arquivo": "narrador/derrubada_3_1.ogg",
+   "laco": false,
+   "segundos": 0.98,
+   "texto": "Já era!"
+  }
+ ],
+ "narrador_dupla": [
+  {
+   "arquivo": "narrador/dupla_1.ogg",
+   "laco": false,
+   "segundos": 1.39,
+   "texto": "Derrubada dupla!"
+  }
+ ],
+ "narrador_tripla": [
+  {
+   "arquivo": "narrador/tripla_1.ogg",
+   "laco": false,
+   "segundos": 2.01,
+   "texto": "Tripla! Que estrago!"
+  }
+ ],
+ "narrador_parede": [
+  {
+   "arquivo": "narrador/parede_1.ogg",
+   "laco": false,
+   "segundos": 1.5,
+   "texto": "Esmagou no muro!"
+  }
+ ],
+ "narrador_trafego": [
+  {
+   "arquivo": "narrador/trafego_1.ogg",
+   "laco": false,
+   "segundos": 1.44,
+   "texto": "Jogou no trânsito!"
+  }
+ ],
+ "narrador_vertical": [
+  {
+   "arquivo": "narrador/vertical_1.ogg",
+   "laco": false,
+   "segundos": 1.29,
+   "texto": "Caiu em cima!"
+  }
+ ],
+ "narrador_vinganca": [
+  {
+   "arquivo": "narrador/vinganca_1.ogg",
+   "laco": false,
+   "segundos": 1.24,
+   "texto": "Vingança!"
+  }
+ ],
+ "narrador_baia": [
+  {
+   "arquivo": "narrador/baia_1.ogg",
+   "laco": false,
+   "segundos": 1.13,
+   "texto": "Foi pra baía!"
+  }
+ ],
+ "narrador_destrocos": [
+  {
+   "arquivo": "narrador/destrocos_1.ogg",
+   "laco": false,
+   "segundos": 1.34,
+   "texto": "Levou junto!"
+  }
+ ],
+ "narrador_susto": [
+  {
+   "arquivo": "narrador/susto_1.ogg",
+   "laco": false,
+   "segundos": 1.61,
+   "texto": "Se assustou e bateu!"
+  }
+ ],
+ "narrador_lateral": [
+  {
+   "arquivo": "narrador/lateral_1.ogg",
+   "laco": false,
+   "segundos": 1.66,
+   "texto": "De lado, sem dó!"
+  }
+ ],
+ "narrador_sequencia": [
+  {
+   "arquivo": "narrador/sequencia_1.ogg",
+   "laco": false,
+   "segundos": 1.41,
+   "texto": "Ninguém segura!"
+  }
+ ],
+ "narrador_famosa": [
+  {
+   "arquivo": "narrador/famosa_1.ogg",
+   "laco": false,
+   "segundos": 1.7,
+   "texto": "Derrubada famosa!"
+  }
+ ],
+ "narrador_carro_ganho": [
+  {
+   "arquivo": "narrador/carro_ganho_1.ogg",
+   "laco": false,
+   "segundos": 1.56,
+   "texto": "Esse carro é seu!"
+  }
+ ],
+ "narrador_explosao": [
+  {
+   "arquivo": "narrador/explosao_1.ogg",
+   "laco": false,
+   "segundos": 1.49,
+   "texto": "Explodiu tudo!"
+  },
+  {
+   "arquivo": "narrador/explosao_2.ogg",
+   "laco": false,
+   "segundos": 1.54,
+   "texto": "Explodiu tudo!"
+  }
+ ],
+ "narrador_fina": [
+  {
+   "arquivo": "narrador/fina_1.ogg",
+   "laco": false,
+   "segundos": 1.58,
+   "texto": "Passou raspando!"
+  },
+  {
+   "arquivo": "narrador/fina_2.ogg",
+   "laco": false,
+   "segundos": 1.59,
+   "texto": "Passou raspando!"
+  }
+ ],
+ "narrador_combustao": [
+  {
+   "arquivo": "narrador/combustao_1.ogg",
+   "laco": false,
+   "segundos": 1.01,
+   "texto": "Combustão!"
+  },
+  {
+   "arquivo": "narrador/combustao_2.ogg",
+   "laco": false,
+   "segundos": 1.1,
+   "texto": "Combustão!"
+  }
+ ],
+ "narrador_salto": [
+  {
+   "arquivo": "narrador/salto_1.ogg",
+   "laco": false,
+   "segundos": 1.13,
+   "texto": "Que voo!"
+  },
+  {
+   "arquivo": "narrador/salto_2.ogg",
+   "laco": false,
+   "segundos": 1.13,
+   "texto": "Que voo!"
+  }
+ ],
+ "narrador_ultimo_segundo": [
+  {
+   "arquivo": "narrador/ultimo_segundo_1.ogg",
+   "laco": false,
+   "segundos": 1.62,
+   "texto": "No último segundo!"
+  },
+  {
+   "arquivo": "narrador/ultimo_segundo_2.ogg",
+   "laco": false,
+   "segundos": 1.63,
+   "texto": "No último segundo!"
+  }
+ ],
+ "narrador_vitoria": [
+  {
+   "arquivo": "narrador/vitoria_1.ogg",
+   "laco": false,
+   "segundos": 1.31,
+   "texto": "Missão cumprida!"
+  },
+  {
+   "arquivo": "narrador/vitoria_2.ogg",
+   "laco": false,
+   "segundos": 1.35,
+   "texto": "Missão cumprida!"
+  }
+ ],
+ "narrador_recorde": [
+  {
+   "arquivo": "narrador/recorde_1.ogg",
+   "laco": false,
+   "segundos": 1.22,
+   "texto": "Novo recorde!"
+  },
+  {
+   "arquivo": "narrador/recorde_2.ogg",
+   "laco": false,
+   "segundos": 1.27,
+   "texto": "Novo recorde!"
+  }
+ ],
+ "narrador_derrota": [
+  {
+   "arquivo": "narrador/derrota_1.ogg",
+   "laco": false,
+   "segundos": 1.6,
+   "texto": "Não foi dessa vez!"
+  },
+  {
+   "arquivo": "narrador/derrota_2.ogg",
+   "laco": false,
+   "segundos": 1.58,
+   "texto": "Não foi dessa vez!"
+  }
+ ]
+}

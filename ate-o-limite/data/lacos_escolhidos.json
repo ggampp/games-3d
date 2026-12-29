@@ -1,0 +1,52 @@
+{
+ "motor_velocidade_lenta": {
+  "gravacao": "motor_velocidade_lenta_2"
+ },
+ "motor_velocidade_media": {
+  "gravacao": "motor_velocidade_media_1"
+ },
+ "motor_velocidade_alta": {
+  "gravacao": "motor_velocidade_alta_1"
+ },
+ "motor_agressao_lenta": {
+  "gravacao": "motor_agressao_lenta_4"
+ },
+ "motor_agressao_media": {
+  "gravacao": "motor_agressao_media_2"
+ },
+ "motor_agressao_alta": {
+  "gravacao": "motor_agressao_alta_1"
+ },
+ "motor_manobra_lenta": {
+  "gravacao": "motor_manobra_lenta_1"
+ },
+ "motor_manobra_media": {
+  "gravacao": "motor_manobra_media_1"
+ },
+ "motor_caminhao": {
+  "gravacao": "motor_caminhao_1"
+ },
+ "turbo_laco": {
+  "gravacao": "turbo_laco_4"
+ },
+ "vento": {
+  "gravacao": "vento_1"
+ },
+ "raspa_lataria": {
+  "gravacao": "raspa_lataria_1"
+ },
+ "arrasta_parachoque": {
+  "gravacao": "arrasta_parachoque_2"
+ },
+ "motor_manobra_alta": {
+  "gravacao": "motor_manobra_media_1",
+  "velocidade": 1.55
+ },
+ "pneu_derrapa": {
+  "gravacao": "pneu_derrapa_4",
+  "trecho": [
+   0.2,
+   2.2
+  ]
+ }
+}
