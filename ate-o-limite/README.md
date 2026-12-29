@@ -14,8 +14,10 @@ npm run dev        # http://127.0.0.1:5190
 | `npm run carros` | Refaz os carros a partir de `modelos/*.sculta` (só os que mudaram) |
 | `npm run predios` | Refaz os prédios especiais e os pontos famosos a partir de `modelos/predios/*.sculta` (só os que mudaram) |
 | `npm run texturas` | Refaz `public/texturas/` a partir de `originais/texturas/` (fora do Git) |
-| `npm run sons` | Refaz `public/audio/` a partir de `originais/sons/` (fora do Git) |
-| `node scripts/olha.mjs scripts/prova-navegador.mjs` | Com o `npm run dev` ligado, passa por cada recurso no Chrome, sem som e sem janela |
+| `npm run sons` | Refaz `public/audio/` a partir de `originais/sons/` (fora do Git); `SO=menu` refaz só um grupo |
+| `PYTHONUTF8=1 python scripts/faz_fonte.py` | Desenha a fonte própria (`src/ui/limite.woff2` e a cópia do login); `FOLHA=1` grava uma amostra em `artifacts/` |
+| `python scripts/prepara_menu.py` | Recorta a logo e pinta as pinceladas do menu (`public/ui`), a partir de `originais/menu/` (fora do Git) |
+| `node scripts/olha.mjs scripts/prova-navegador.mjs` | Com o `npm run dev` ligado, passa por cada recurso no Chrome, sem som e sem janela. Com `VSYNC=1`, no ritmo da tela, como quem joga; `SO=menu,cenas` roda só essas partes |
 | `node scripts/olha.mjs scripts/fotos_frota.mjs` | Folha com fotos dos carros; `BATE=1` mostra a frota amassada. `fotos_cidade.mjs` faz o mesmo com as ruas e `fotos_efeitos.mjs` com fumaça, batida e explosão |
 | `node scripts/olha.mjs scripts/fotos_cenas.mjs` | Folha com abertura, largada, derrubadas, batidas, chegada, placas, rampas e atalhos |
 | `node scripts/olha.mjs scripts/fotos_predios.mjs` | Folha com os pontos famosos no lugar; `SO=igreja,escola` mostra os especiais |
@@ -24,7 +26,7 @@ npm run dev        # http://127.0.0.1:5190
 
 ## Controles
 
-W/S/A/D ou setas dirigem, **Shift** turbo, **Espaço** freio de mão, **T** Show de Batidas, **F** Explosão, **R** revê a batida, **M** mapa, **G** marca o caminho da missão anunciada na rádio ou apaga o caminho marcado, **V** câmera, **C** olha para trás, **Q/E** giram no ar. Controle de videogame também funciona. As teclas mudam em Opções.
+W/S/A/D ou setas dirigem, **Shift** turbo, **Espaço** freio de mão, **T** Show de Batidas, **F** Explosão, **R** revê a batida, **M** mapa, **G** marca o caminho da missão anunciada na rádio ou apaga o caminho marcado, **V** câmera, **C** olha para trás, **Q/E** giram no ar. Controle de videogame também funciona. Nos menus, setas e Enter escolhem; no controle, direcional e A. As teclas mudam em Opções.
 
 Para começar uma missão, pare no facho de luz do cruzamento e segure W + S.
 

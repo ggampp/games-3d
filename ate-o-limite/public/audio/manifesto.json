@@ -761,5 +761,47 @@
    "segundos": 1.58,
    "texto": "Não foi dessa vez!"
   }
+ ],
+ "menu_passa": [
+  {
+   "arquivo": "menu/menu_passa_1.ogg",
+   "laco": false,
+   "segundos": 0.45,
+   "oscila_db": 10.1
+  },
+  {
+   "arquivo": "menu/menu_passa_2.ogg",
+   "laco": false,
+   "segundos": 0.48,
+   "oscila_db": 9.2
+  }
+ ],
+ "menu_escolhe": [
+  {
+   "arquivo": "menu/menu_escolhe_1.ogg",
+   "laco": false,
+   "segundos": 0.68,
+   "oscila_db": 11.9
+  },
+  {
+   "arquivo": "menu/menu_escolhe_2.ogg",
+   "laco": false,
+   "segundos": 0.68,
+   "oscila_db": 10.9
+  }
+ ],
+ "menu_partida": [
+  {
+   "arquivo": "menu/menu_partida_1.ogg",
+   "laco": false,
+   "segundos": 2.29,
+   "oscila_db": 9.5
+  },
+  {
+   "arquivo": "menu/menu_partida_2.ogg",
+   "laco": false,
+   "segundos": 2.29,
+   "oscila_db": 9.0
+  }
  ]
 }

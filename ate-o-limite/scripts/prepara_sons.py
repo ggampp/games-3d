@@ -1,6 +1,6 @@
 """Prepara para o jogo os sons gerados no ElevenLabs (projeto "Até o Limite: sons do jogo").
 
-Uso: python scripts/prepara_sons.py
+Uso: python scripts/prepara_sons.py   (SO=menu refaz só um grupo)
 Lê    originais/sons/*.mp3   gravações como vieram, fora do Git
 Grava public/audio/<grupo>/<nome>_<n>.ogg e public/audio/manifesto.json
 
@@ -9,6 +9,7 @@ Grava public/audio/<grupo>/<nome>_<n>.ogg e public/audio/manifesto.json
 - Falas: cada gravação traz oito frases separadas por pausas longas; aqui viram um arquivo por frase.
 """
 import json
+import os
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -29,6 +30,7 @@ GRUPOS = {
     'pista': ['pneu_derrapa', 'vento', 'raspa_lataria', 'arrasta_parachoque', 'buzina_carro', 'buzina_caminhao', 'passa_raspando'],
     'batidas': ['batida_leve', 'batida_media', 'batida_forte', 'grave_impacto', 'vidro_quebra', 'peca_cai', 'calota_rola',
                 'capota', 'mureta_quebra', 'explosao', 'cai_na_baia', 'tempo_impacto'],
+    'menu': ['menu_passa', 'menu_escolhe', 'menu_partida'],
     'radio': ['radio_vinheta', 'radio_sintoniza'],
 }
 LACOS = {n for n in GRUPOS['motores'] if n.startswith('motor_')} | {'turbo_laco', 'pneu_derrapa', 'vento', 'raspa_lataria', 'arrasta_parachoque'}
@@ -105,7 +107,11 @@ def frases(x, quantas):
 
 
 def main():
-    manifesto, avisos = {}, []
+    # SO=menu refaz só um grupo e deixa o resto do manifesto como está.
+    so = os.environ.get('SO')
+    manifesto, avisos = (json.loads((PARA / 'manifesto.json').read_text(encoding='utf-8')) if so else {}), []
+    for n in GRUPOS.get(so, []):
+        manifesto.pop(n, None)
 
     def som(grupo, nome, arq):
         x = le(arq)
@@ -132,12 +138,12 @@ def main():
         return arq.stem, {'arquivo': rel, 'laco': True, 'segundos': 0}
 
     with ThreadPoolExecutor(6) as ex:
-        for nome, d in ex.map(musica, sorted(DE.glob('musica_*.mp3'))):
+        for nome, d in ex.map(musica, [] if so else sorted(DE.glob('musica_*.mp3'))):
             manifesto[nome] = [d]
-        sons = [ex.submit(som, g, n, a) for g, ns in GRUPOS.items() for n in ns for a in
+        sons = [ex.submit(som, g, n, a) for g, ns in GRUPOS.items() if so in (None, g) for n in ns for a in
                 ([DE / (ESCOLHA[n]['gravacao'] + '.mp3')] if n in LACOS else sorted(DE.glob(f'{n}_[0-9].mp3')))]
         falas = []
-        for quem in ('radio', 'narrador'):
+        for quem in () if so else ('radio', 'narrador'):
             ids = list(FALAS[quem])
             for b in range(0, len(ids), 8):
                 falas += [ex.submit(fala, quem, ids[b:b + 8], a) for a in sorted(DE.glob(f'falas_{quem}_{b // 8 + 1}_[0-9].mp3'))]

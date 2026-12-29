@@ -1,8 +1,8 @@
 // Fotos das cenas: abertura, semáforo, derrubada, batida, chegada, resultado, placas, rampas e atalhos.
 // node scripts/olha.mjs scripts/fotos_cenas.mjs   (SO=missao,batida,sinais NOME=x)
 export default async ({ page }) => {
-  await page.waitForFunction(() => __JOGO__.robo, null, { timeout: 10000 }); const so = (process.env.SO ?? 'missao,batida,sinais').split(','), partes = [];
-  await page.evaluate(async () => { const j = __JOGO__; window.Robo = j.robo.constructor; window.M = (await import('/src/missions/dados.ts')).MISSOES; j.pal.define('alta'); j.quadro = () => {}; });
+  await page.waitForFunction(() => __JOGO__.estado, null, { timeout: 10000 }); const so = (process.env.SO ?? 'missao,batida,sinais').split(','), partes = [];
+  await page.evaluate(async () => { const j = __JOGO__; window.Robo = (await import('/src/sim/robo.ts')).Robo; window.M = (await import('/src/missions/dados.ts')).MISSOES; j.pal.define('alta'); j.quadro = () => {}; });
   const tira = async (n) => { await page.waitForTimeout(50); partes.push([n, (await page.screenshot({ type: 'jpeg', quality: 80 })).toString('base64')]); };
   /** Avança `s` segundos, ou até a condição (texto de função com o jogo em j). */
   const anda = (s, cond = '') => page.evaluate(async ([s, cond]) => { const j = __JOGO__, f = cond && new Function('j', 'return ' + cond); for (let i = 0; i < s * 60; i++) { j.passo(1 / 60); if (i % 15 === 0) await new Promise((o) => setTimeout(o)); if (f && f(j)) return true; } return false; }, [s, cond]);
