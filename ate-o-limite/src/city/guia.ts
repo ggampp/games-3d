@@ -44,12 +44,12 @@ export function destinoNo(cid: Cidade, no: string): Destino {
 const PESO = (v: Via, direto: boolean) => (v.tipo === 'rua' ? 1.15 : v.tipo === 'servico' ? 1.5 : 1) * (v.mao && !direto ? 40 : 1);
 /** Virar o carro no meio da rua custa tempo: só compensa quando a volta pela frente é maior que isto. */
 const MEIA_VOLTA = 200;
-const giro = (a: number, b: number) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
+export const giro = (a: number, b: number) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
 /** Direção de quem percorre a via, medida a `s` metros do começo. */
 const rumoEm = (cid: Cidade, v: Via, s: number, direto: boolean) => { const p = cid.ponto(v, s); return direto ? Math.atan2(p.dx, p.dz) : Math.atan2(-p.dx, -p.dz); };
 /** Direções logo depois de entrar e logo antes de sair de uma via. */
-const entrada = (cid: Cidade, v: Via, direto: boolean) => { const q = Math.min(18, v.len / 2); return rumoEm(cid, v, direto ? q : v.len - q, direto); };
-const saida = (cid: Cidade, v: Via, direto: boolean) => { const q = Math.min(18, v.len / 2); return rumoEm(cid, v, direto ? v.len - q : q, direto); };
+export const entrada = (cid: Cidade, v: Via, direto: boolean) => { const q = Math.min(18, v.len / 2); return rumoEm(cid, v, direto ? q : v.len - q, direto); };
+export const saida = (cid: Cidade, v: Via, direto: boolean) => { const q = Math.min(18, v.len / 2); return rumoEm(cid, v, direto ? v.len - q : q, direto); };
 
 /** Melhor caminho pelas ruas, na mão certa. A busca anda por (via, sentido), e não por cruzamento, para saber quanto custa cada virada. */
 export function caminho(cid: Cidade, de: Lugar, para: Destino): Caminho | null {

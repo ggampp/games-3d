@@ -70,6 +70,12 @@ export class Som {
     });
   }
 
+  /** Apito curto, feito na hora: a contagem da largada. */
+  bip(tom: number, seg = 0.14) {
+    if (!this.ctx) return; const c = this.ctx, o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
+    o.type = 'triangle'; o.frequency.value = tom; g.gain.setValueAtTime(0.32, t); g.gain.exponentialRampToValueAtTime(0.001, t + seg); o.connect(g).connect(this.barras.efeitos); o.start(); o.stop(t + seg);
+  }
+
   /** Fala do narrador ou da rádio. Uma por vez; devolve o texto para a legenda. */
   fala(nome: string, prioridade = false): { texto: string; seg: number } | null {
     const l = this.man[nome], agora = performance.now() / 1000;

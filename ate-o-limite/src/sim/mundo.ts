@@ -31,6 +31,7 @@ export type Evento =
   | { t: 'quique'; p: V3 }
   | { t: 'carga'; p: V3; v: V3; q: number };
 
+export type Risco = 'contramao' | 'vacuo' | 'derrapagem' | 'ar' | 'fina';
 export interface Carro {
   id: number; fi: number; f: Ficha; cor: number; v: Veiculo; dano: Dano;
   batido: boolean; tBatido: number; protegido: number; toque: { por: number; t: number };
@@ -67,6 +68,12 @@ export class Mundo {
   acumula = false;
   destino: string | null = null;
   contramao = 0; vacuo = false; noRisco = '';
+  /** Quanto já rendeu cada risco em curso (metros; nas finas, quantas) e quando rendeu por último. */
+  trilha: Record<Risco, { v: number; t: number }> = { contramao: { v: 0, t: -9 }, vacuo: { v: 0, t: -9 }, derrapagem: { v: 0, t: -9 }, ar: { v: 0, t: -9 }, fina: { v: 0, t: -9 } };
+  /** Uma falha curta não zera a conta: a contramão continua depois do cruzamento. */
+  private rende(r: Risco, q: number, folga = 0.9) { const a = this.trilha[r]; if (this.t - a.t > folga) a.v = 0; a.v += q; a.t = this.t; }
+  /** Segundos (reais) de cena em câmera lenta que ainda faltam, com o carro do jogador rodando. */
+  cena = 0;
   vento = 0;
   /** Velocidade real do encontro na última batida do jogador (m/s), para o placar do replay. */
   encontro = 0;
@@ -106,7 +113,7 @@ export class Mundo {
     this.destrocos.clear(); this.pecas.clear(); this.rivais.length = 0;
     quebradas.clear(); this.quebrados.clear();
     this.traf.limpa(); this.traf.so = null; this.traf.distraidos = false; this.traf.densidade = 1;
-    Object.assign(this, { prejuizo: 0, carga: 0, atingidos: 0, marcado: -1, modo: 'normal', acumula: false, escala: 1, parada: 0, tReal: 0, destino: null, vento: 0 });
+    Object.assign(this, { prejuizo: 0, carga: 0, atingidos: 0, marcado: -1, modo: 'normal', acumula: false, escala: 1, parada: 0, tReal: 0, destino: null, vento: 0, cena: 0 }); for (const r of Object.values(this.trilha)) { r.v = 0; r.t = -9; }
     Object.assign(this.jogador, { batido: false, protegido: 2 });
     this.jogador.dano.limpa();
   }
@@ -156,6 +163,7 @@ export class Mundo {
       this.tReal += real;
       alvo = this.modo === 'show' ? 0.8 : this.modo === 'cruzamento' ? (this.tReal < 1.6 ? 0.25 : 0.62) : this.tReal < 1.3 ? 0.2 : 0.7;
     }
+    if (this.cena > 0) { this.cena -= real; if (!j.batido) { alvo = 0.3; j.protegido = Math.max(j.protegido, 0.9); } }
     this.escala = damp(this.escala, alvo, alvo < this.escala ? 22 : 5, real);
     return real * this.escala;
   }
@@ -537,25 +545,25 @@ export class Mundo {
   // ------------------------------------------------------------ riscos, objetos e serviços
   private riscos(dt: number) {
     const v = this.jogador.v, T = this.turbo;
-    this.noRisco = '';
-    if (v.derrapando) { T.ganha(8 * dt, 'manobra'); this.noRisco = 'Derrapagem'; }
-    if (!v.noChao && v.tempoAr > 0.3) { T.ganha(10 * dt, 'manobra'); this.noRisco = 'No ar'; }
+    this.noRisco = ''; const m = Math.abs(v.v) * dt;
+    if (v.derrapando) { this.rende('derrapagem', m); T.ganha(8 * dt, 'manobra'); this.noRisco = 'Derrapagem'; }
+    if (!v.noChao && v.tempoAr > 0.3) { this.rende('ar', m); T.ganha(10 * dt, 'manobra'); this.noRisco = 'No ar'; }
     const via = v.chao.via >= 0 ? this.cid.vias[v.chao.via] : null;
     let contra = false;
     if (via && via.tipo !== 'servico' && v.v > 22) {
       const q = this.cid.viaPerto(v.x, v.z, v.y, 24);
       if (q && q.via === via) { const p = this.cid.ponto(via, q.s), al = p.dx * Math.sin(v.rumo) + p.dz * Math.cos(v.rumo); contra = via.mao ? al < -0.7 : Math.abs(al) > 0.7 && q.lado * Math.sign(al) < -1.2; }
     }
-    if (contra) { if (this.contramao === 0) this.ev.push({ t: 'contramao' }); this.contramao += dt; T.ganha(6 * dt, 'risco'); this.noRisco = 'Contramão'; } else this.contramao = 0;
+    if (contra) { if (this.contramao === 0) this.ev.push({ t: 'contramao' }); this.contramao += dt; this.rende('contramao', m); T.ganha(6 * dt, 'risco'); this.noRisco = 'Contramão'; } else this.contramao = 0;
     this.vacuo = false;
     for (const r of this.rivais) if (!r.batido && !r.fora) { const dx = r.v.x - v.x, dz = r.v.z - v.z, s = Math.sin(v.rumo), c = Math.cos(v.rumo), f = dx * s + dz * c; if (f > 4 && f < 26 && Math.abs(dx * c - dz * s) < 1.8 && v.v > 30) this.vacuo = true; }
-    if (this.vacuo) { T.ganha(4 * dt, 'risco'); this.noRisco = 'Vácuo'; if (v.v < v.f.vturbo) v.v += 3 * dt; }
+    if (this.vacuo) { this.rende('vacuo', m); T.ganha(4 * dt, 'risco'); this.noRisco = 'Vácuo'; if (v.v < v.f.vturbo) v.v += 3 * dt; }
     for (const u of this.traf.unidades) {
       const dx = u.x - v.x, dz = u.z - v.z;
       if (Math.abs(dx) + Math.abs(dz) > 14) { if (u.fina && Math.abs(dx) + Math.abs(dz) > 60) u.fina = false; continue; }
       if (u.fina || Math.abs(u.y - v.y) > 2) continue;
       const s = Math.sin(v.rumo), c = Math.cos(v.rumo), f = dx * s + dz * c, l = Math.abs(dx * c - dz * s), g = TODOS[u.f], rel = Math.abs(v.v - u.v * Math.cos(u.yaw - v.rumo));
-      if (Math.abs(f) < 2.5 + g.comp / 2 && l < (v.f.larg + g.larg) / 2 + 1.2 && rel > 12) { u.fina = true; T.ganha(5, 'risco'); this.ev.push({ t: 'fina' }); }
+      if (Math.abs(f) < 2.5 + g.comp / 2 && l < (v.f.larg + g.larg) / 2 + 1.2 && rel > 12) { u.fina = true; T.ganha(5, 'risco'); this.rende('fina', 1, 4); this.ev.push({ t: 'fina' }); }
     }
   }
 

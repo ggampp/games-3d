@@ -37,16 +37,41 @@ export class Paginas {
 
   pausa() {
     const j = this.j, f = el('div', 'folha resultado', el('h2', '', 'Pausa'), el('div', 'acoes',
-      botao('Continuar', () => j.despausa()), j.partida ? botao('Recomeçar', () => j.comeca(j.partida!.m)) : null, j.partida ? botao('Desistir', () => j.desiste(), 'liso') : null,
+      botao('Continuar', () => j.despausa()), j.partida ? botao('Recomeçar', () => j.comeca(j.partida!.m, true)) : null, j.partida ? botao('Desistir', () => j.desiste(), 'liso') : null,
       botao('Mapa', () => this.mapa(false), 'liso'), !j.partida ? botao('Garagem', () => j.garagem(), 'liso') : null, botao('Opções', () => this.opcoes(() => this.pausa()), 'liso'), botao('Menu', () => j.menu(), 'liso')));
     this.abre(el('div', 'pagina escura', f));
   }
 
-  resultado(m: Missao, est: number, motivo: string, metas: readonly number[], nov: string[], recorde: boolean, temFita: boolean) {
+  /** Tela antes da largada: o que fazer e por onde. O mapa desenha o caminho aos poucos. */
+  abertura(m: Missao, metas: readonly number[], rota: number[][], pula: () => void) {
+    const j = this.j, cv = el('canvas'), cor = COR_TIPO[m.tipo], cid = j.w.cid; cv.width = 1160; cv.height = 860;
+    const tela = el('div', 'pagina abertura', el('div', 'texto', el('span', 'tipo', NOME_TIPO[m.tipo]), el('h1', '', m.nome), el('p', '', m.lugar), el('p', '', OBJETIVO[m.tipo]),
+      el('div', 'metas', ...[0, 1, 2].map((i) => el('span', '', estrelas(i + 1), metaTxt(m, metas[i], metas)))), m.dica ? el('p', 'dica', m.dica) : null), cv, el('span', 'pula', el('kbd', '', 'Enter'), 'pula'));
+    tela.style.setProperty('--cor', cor); tela.onpointerdown = pula; j.ui.append(tela);
+    if (cv.clientWidth > 50) cv.height = Math.round((cv.width * cv.clientHeight) / cv.clientWidth);
+    const xs = rota.map((p) => p[0]), zs = rota.map((p) => p[1]), a = Math.min(...xs), b = Math.max(...xs), c = Math.min(...zs), d = Math.max(...zs), k = Math.min(0.42, cv.width / (b - a + 700), cv.height / (d - c + 700)), fim = rota[rota.length - 1], de = j.w.jogador.v;
+    const s = [0]; for (let i = 1; i < rota.length; i++) s.push(s[i - 1] + Math.hypot(rota[i][0] - rota[i - 1][0], rota[i][1] - rota[i - 1][1]));
+    const pinta = (u: number) => {
+      const ate = s[s.length - 1] * u, l = rota.filter((_, i) => s[i] <= ate), pts = m.pontos.map((p, i) => ({ x: cid.nos[p].x, z: cid.nos[p].z, cor: i === m.pontos.length - 1 ? '#ff5fa2' : '#fdfbf3', forma: (i === m.pontos.length - 1 ? 'alfinete' : 'bola') as 'alfinete' | 'bola', r: i === m.pontos.length - 1 ? 14 : 6 }));
+      j.mapa.desenha(cv, (a + b) / 2, (c + d) / 2, 0, k, false, [...pts, { x: de.x, z: de.z, cor, forma: 'losango', r: 11 }, ...(u < 1 && l.length > 1 && fim ? [{ x: l[l.length - 1][0], z: l[l.length - 1][1], cor: '#fff', r: 8 }] : [])], l, 0.3);
+    };
+    pinta(0); return { tela, pinta };
+  }
+
+  resultado(m: Missao, est: number, motivo: string, metas: readonly number[], nov: string[], recorde: boolean, temFita: boolean, subiu: boolean, antes: number) {
     const j = this.j, c = el('div', 'placa-verde resultado', el('h2', '', est ? 'Missão cumprida!' : 'Não foi dessa vez'), estrelas(est), el('div', 'num', motivo), recorde ? el('div', '', 'Novo recorde!') : null,
       el('p', '', metas.map((v) => metaTxt(m, v, metas)).join('  ·  ')), ...nov.map((n) => el('div', 'novidade', n)),
-      el('div', 'acoes', est ? botao('Seguir', () => j.livre(true)) : botao('Tentar de novo', () => j.comeca(m)), est ? botao('De novo', () => j.comeca(m), 'liso') : botao('Sair', () => j.livre(true), 'liso'), temFita ? botao('Rever a melhor batida', () => j.replay('melhor'), 'liso') : null));
-    this.abre(el('div', 'pagina', c));
+      el('div', 'acoes', est ? botao('Seguir', () => j.livre(true)) : botao('Tentar de novo', () => j.comeca(m, true)), est ? botao('De novo', () => j.comeca(m, true), 'liso') : botao('Sair', () => j.livre(true), 'liso'), temFita ? botao('Rever a melhor batida', () => j.replay('melhor'), 'liso') : null));
+    this.abre(el('div', 'pagina fim', c, this.carteira(est, subiu, antes)));
+  }
+  /** Carteira de motorista do jogo, carimbada quando a missão é cumprida. */
+  private carteira(est: number, subiu: boolean, antes: number) {
+    const p = this.j.p, e = totalEstrelas(p), l = licenca(e), prox = LICENCAS[l + 1], ini = LICENCAS[l].estrelas, fr = (n: number) => (prox ? Math.max(0, Math.min(1, (n - ini) / (prox.estrelas - ini))) : 1);
+    const foto = el('div'); foto.innerHTML = '<svg viewBox="0 0 60 70" aria-hidden="true"><path d="M4 70q2-20 26-20t26 20z" fill="#c8391c"/><path d="M12 30a18 20 0 0 1 36 0v12q0 10-18 10T12 42z" fill="#ffc400" stroke="#10232b" stroke-width="2.4"/><path d="M15 29h30v11H15z" fill="#10232b"/><path d="M18 31l9 0-5 7h-4z" fill="#7fb7cf"/><path d="M27 10h6v18h-6z" fill="#10232b"/></svg>';
+    const i = el('i'); i.style.transform = `scaleX(${fr(e)})`; i.style.setProperty('--de', String(fr(antes)));
+    return el('div', 'carteira', el('header', '', el('span', '', 'Carteira do Limite'), el('span', '', `Categoria ${LICENCAS[l].nome}`)),
+      el('div', 'corpo', foto, el('div', '', el('small', '', 'Motorista'), el('b', '', this.j.pessoa || 'Sem juízo'), el('small', '', 'Derrubadas e maior prejuízo'), el('b', '', `${p.derrubadas} · ${reais(p.maiorPrejuizo)}`), el('small', '', prox ? `${e} ★ · faltam ${prox.estrelas - e} para ${prox.nome}` : `${e} ★ · todas as categorias`), el('div', 'cresce', i))),
+      est ? el('div', `carimbo${subiu ? ' sobe' : ''}`, subiu ? 'Promovido' : 'Cumprida', estrelas(est)) : null);
   }
 
   /** Clicar numa rua marca o destino; clicar numa missão também a escolhe. */
@@ -125,7 +150,7 @@ export class Paginas {
     const q = el('select'); for (const [v, t] of [['auto', 'Automática'], ['alta', 'Alta'], ['baixa', 'Baixa']]) { const x = el('option', '', t); x.value = v; q.append(x); } q.value = o.qualidade; q.onchange = () => { o.qualidade = q.value as typeof o.qualidade; aplica(); };
     const teclas = (Object.keys(PADRAO) as Acao[]).map((a) => { const b = botao(nomeTecla(o.teclas[a] ?? PADRAO[a]), () => { b.textContent = 'Aperte uma tecla…'; j.ent.captura = (c) => { for (const k of Object.keys(PADRAO) as Acao[]) if ((o.teclas[k] ?? PADRAO[k]) === c && k !== a) o.teclas[k] = o.teclas[a] ?? PADRAO[a]; o.teclas[a] = c; aplica(); this.opcoes(volta); }; }, 'mini liso'); b.style.justifySelf = 'start'; return el('label', '', NOME_ACAO[a], b); });
     this.abre(el('div', 'pagina escura', el('div', 'folha', el('header', '', el('h1', '', 'Opções'), botao('Voltar', volta, 'liso')),
-      el('div', 'opcoes', faixa('Volume geral', o.som.geral, (n) => { o.som.geral = n; }), faixa('Motor', o.som.motor, (n) => { o.som.motor = n; }), faixa('Batidas e pista', o.som.efeitos, (n) => { o.som.efeitos = n; }), faixa('Narrador e rádio', o.som.voz, (n) => { o.som.voz = n; }), faixa('Música', o.som.musica, (n) => { o.som.musica = n; }), faixa('Tremor da câmera', o.tremor, (n) => { o.tremor = n; }), marca('Clarões na tela', o.clarao, (b) => { o.clarao = b; }), marca('Rádio Limite', o.radio, (b) => { o.radio = b; }), el('label', '', 'Qualidade', q)),
+      el('div', 'opcoes', faixa('Volume geral', o.som.geral, (n) => { o.som.geral = n; }), faixa('Motor', o.som.motor, (n) => { o.som.motor = n; }), faixa('Batidas e pista', o.som.efeitos, (n) => { o.som.efeitos = n; }), faixa('Narrador e rádio', o.som.voz, (n) => { o.som.voz = n; }), faixa('Música', o.som.musica, (n) => { o.som.musica = n; }), faixa('Tremor da câmera', o.tremor, (n) => { o.tremor = n; }), marca('Clarões na tela', o.clarao, (b) => { o.clarao = b; }), marca('Câmera das derrubadas', o.cortes, (b) => { o.cortes = b; }), marca('Rádio Limite', o.radio, (b) => { o.radio = b; }), el('label', '', 'Qualidade', q)),
       el('h3', '', 'Teclas'), el('div', 'opcoes', ...teclas), el('div', 'acoes', botao('Teclas de fábrica', () => { o.teclas = {}; aplica(); this.opcoes(volta); }, 'mini liso')),
       el('p', '', 'No controle: RT acelera, LT freia, A turbo, X freio de mão, B explosão, LB + RB Show de Batidas, direcional para cima revê a batida.'))));
   }

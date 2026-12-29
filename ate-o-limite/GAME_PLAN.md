@@ -659,6 +659,22 @@ Aplicação do `PLANO_VISUAL_TEXTURAS.md` em 2026-12-29, com o que a conferênci
 - **Trânsito:** os 26 carros do catálogo `rio-80-90/` estão na rua. O Fusca usa a malha da Fubica (`modelo`, em `carros.ts`). Os GLB de `rio-3d/`, com uns 40 mil triângulos e sem peças que se soltam, ficam só como referência.
 - **Neblina na Serra:** a missão ficava presa em "Abrindo as ruas" desde o mapa real, porque na neblina o jogo carregava menos ruas do que a tela de espera pedia. Corrigido, e agora a prova do navegador abre essa missão.
 
+## 15f. Referências do Burnout Paradise
+
+Feito em 2026-12-29 a partir de um vídeo que o usuário mandou (https://www.youtube.com/watch?v=FMN4CUuYnNE). Só ideias de câmera, ritmo e leitura; nada de arte, nome ou som do jogo.
+
+- **Câmera das derrubadas:** ao derrubar um rival, a tela corta para ele por 1,9 s em câmera lenta, enquanto o piloto automático segura o seu carro, protegido. Enter pula; há uma opção para desligar (`cortes`).
+- **Sua batida:** três planos (de lado, colado, baixo). Ao virar o volante para conduzir os destroços, a câmera volta para trás do carro. As posições saem de `src/render/cenas.ts`, que procura vista livre.
+- **Tela limpa:** nas cenas somem painel, mapa e placas; o letreiro vai para o canto (`cinema`, em `tela.ts`). O prejuízo desceu para o canto e não cobre mais os avisos.
+- **Placas de rua:** a rua atual e as transversais em que a mão deixa entrar (`src/city/placas.ts`). Pisca a do lado para onde vai o caminho.
+- **Riscos em metros:** contramão, vácuo, derrapagem, voo e finas somam numa lista ao lado do velocímetro (`trilha`, em `mundo.ts`). Uma falha de menos de 0,9 s não zera.
+- **Abertura e fim:** tela com objetivo, metas e o caminho se desenhando no mapa, semáforo de perto, contagem com apito. Quem tenta de novo pula a tela. No fim, passeio em volta do carro e carteira carimbada.
+- **Atalhos:** 23 cortes de verdade por terreno livre, de 39 a 126 m, com portões, setas acesas e traço amarelo no mapa. `scripts/acha_atalhos.mjs` os procura; refazer se o mapa mudar.
+- **Rampas:** losangos azuis na entrada e, onde cabe, 70 m antes; frisos acesos e marca azul no mapa.
+- **Calçadas:** o carro afundava 50 cm nelas, porque andava no terreno; por cima de um túnel, caía lá dentro. Agora a calçada desenhada e a pisada são a mesma lista (`calcadas`, em `cidade.ts`), sem vala nas esquinas.
+- **Boas-Vindas:** o percurso ia até as Barcas e exigia meia-volta contra os prédios. Sem esse ponto, o robô passou de 2 para 21 vitórias em 24. Outras seis missões ainda têm meia-volta: 103, 111, 123, 127, 134 e 140.
+- **Custo:** 0,1 a 0,3 ms por quadro, medido alternando as duas versões na mesma cena.
+
 ## 16. Medições
 
 Em 28/12/2026, Chrome sem janela, 1920 × 1080, Intel UHD 770, com o robô dirigindo. O tempo é do quadro inteiro, simulação mais desenho, esperando a placa terminar (`scripts/mede_missoes.mjs`):

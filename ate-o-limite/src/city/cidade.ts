@@ -10,14 +10,23 @@ export interface Via {
 }
 export interface Parede { ax: number; az: number; bx: number; bz: number; nx: number; nz: number; y0: number; y1: number; quebra: boolean; id: number }
 export interface Predio { x: number; z: number; w: number; d: number; h: number; yaw: number; y: number; estilo: number; cor: number; casa?: boolean }
-export type TipoObj = 'poste' | 'arvore' | 'palmeira' | 'quiosque' | 'cone' | 'placa' | 'portao' | 'lixeira' | 'conteiner' | 'cabine' | 'barril';
+export type TipoObj = 'poste' | 'arvore' | 'palmeira' | 'quiosque' | 'cone' | 'placa' | 'portao' | 'lixeira' | 'conteiner' | 'cabine' | 'barril' | 'seta' | 'salto';
 export interface Objeto { id: number; tipo: TipoObj; x: number; y: number; z: number; yaw: number; r: number; alt: number; n: number }
 export interface Rampa { x: number; z: number; yaw: number; comp: number; larg: number; y0: number; y1: number; tipo: 'salto' | 'plataforma' | 'acesso'; salto: number }
 export type TipoServico = 'oficina' | 'posto' | 'pintura' | 'ferrovelho';
 export interface Servico { id: number; tipo: TipoServico; x: number; y: number; z: number; yaw: number }
 export interface Chao { y: number; tipo: 'terra' | 'pista' | 'rampa' | 'agua'; via: number; salto: number }
 
-const PASSO = 8;
+/** `quina`: pedaço que entra por baixo da rua vizinha, só para não sobrar buraco na esquina. */
+export interface Calcada { s: number; e: number; lado: number; larg: number; quina?: boolean }
+
+const PASSO = 8, LARG_CALCADA = 4.4;
+/** Número dos portões que abrem um atalho. */
+export const ATALHO = -2;
+/** Largura da rampinha que desce da calçada até o terreno. */
+export const BEIRA = 2;
+/** Quanto a calçada fica acima da pista. */
+export const ALT_CALCADA = 0.1;
 export const CEL = 12;
 /** Bytes guardados em base64. */
 export function bytes(b64: string) { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < u.length; i++) u[i] = s.charCodeAt(i); return u; }
@@ -69,7 +78,7 @@ export class Cidade {
     this.montaParedes();
     this.montaEspeciais(); this.montaPrediosReais(mapa);
     this.montaPredios();
-    this.montaObjetos();
+    this.montaObjetos(); this.montaSinais();
   }
 
   // ------------------------------------------------------------ do mapa para o jogo
@@ -262,9 +271,35 @@ export class Cidade {
     return fx + fz <= 1 ? a + (b - a) * fx + (c - a) * fz : d + (c - d) * (1 - fx) + (b - d) * (1 - fz);
   }
 
+  private passeios = new Map<number, Calcada[]>();
+  /** Pedaços de calçada de uma rua. É a mesma lista para desenhar e para andar em cima. Ela afina, ou some, onde invadiria a pista vizinha. */
+  calcadas(v: Via): Calcada[] {
+    let r = this.passeios.get(v.i); if (r) return r;
+    this.passeios.set(v.i, (r = [])); if (v.alto || (v.tipo !== 'avenida' && v.tipo !== 'rua' && v.tipo !== 'expressa')) return r;
+    // Perto das esquinas os pedaços são curtos, para a calçada chegar rente à outra rua.
+    const ini = this.raioNo[v.a] + 18, fim = v.len - this.raioNo[v.b] - 18;
+    for (const lado of [-1, 1]) for (let s = 0; s < v.len - 0.2;) {
+      const e = Math.min(v.len, s + (s >= ini && s + 8 <= fim ? 8 : 2)), q = [s, (s + e) / 2, e];
+      for (const larg of [LARG_CALCADA, 3, 1.8, 0.9]) if (q.every((k) => { const p = this.ponto(v, k, lado * (v.meia + larg - Math.min(0.8, larg / 2))); return this.livre(p.x, p.z, 0.3, v.i, p.y); })) { r.push({ s, e, lado, larg }); break; }
+      const u = r[r.length - 1]; if ((u?.lado !== lado || u.s !== s) && (s < ini || e > fim)) {
+        // Só onde a rua vizinha não passa mais baixo: senão a calçada apareceria por cima dela.
+        const cobre = q.every((k) => [0.4, 2.2, LARG_CALCADA].every((o) => { const p = this.ponto(v, k, lado * (v.meia + o)); for (const g of this.gradeSeg.at(p.x, p.z)) { if (g.via === v.i) continue; const f = clamp((p.x - g.ax) * g.dx + (p.z - g.az) * g.dz, 0, g.len); if (Math.hypot(p.x - g.ax - g.dx * f, p.z - g.az - g.dz * f) < g.meia + 0.6 && lerp(g.ay, g.by, f / g.len) < p.y - 0.03) return false; } return true; }));
+        if (cobre) r.push({ s, e, lado, larg: LARG_CALCADA, quina: true });
+      }
+      s = e;
+    }
+    return r;
+  }
+  /** Largura da calçada num ponto da rua; negativa nas quinas, zero onde não há. Uma tabela por rua, de metro em metro. */
+  private largCalcada(via: number, s: number, l: number) {
+    let t = this.largs.get(via); if (!t) { const v = this.vias[via], n = Math.ceil(v.len) + 1; this.largs.set(via, (t = new Float32Array(n * 2))); for (const c of this.calcadas(v)) for (let k = Math.round(c.s); k < Math.max(c.e, Math.round(c.s) + 1) && k < n; k++) t[k * 2 + (c.lado > 0 ? 1 : 0)] = c.quina ? -c.larg : c.larg; }
+    return t[Math.floor(s) * 2 + (l > 0 ? 1 : 0)];
+  }
+  private largs = new Map<number, Float32Array>();
+
   /** O que há debaixo de um ponto na altura y. Reaproveita `out` para não criar lixo. */
   chao(x: number, z: number, y: number, out: Chao = { y: 0, tipo: 'terra', via: -1, salto: -1 }): Chao {
-    let melhor = -Infinity;
+    let melhor = -Infinity, beira = 0;
     out.via = -1; out.salto = -1; out.tipo = 'terra';
     for (const r of this.gradeRampa.at(x, z)) {
       const s = Math.sin(r.yaw), c = Math.cos(r.yaw), dx = x - r.x, dz = z - r.z, f = dx * s + dz * c, l = dx * c - dz * s;
@@ -277,10 +312,20 @@ export class Cidade {
       if (f < -1 || f > g.len + 1) continue;
       if (Math.abs((x - g.ax) * -g.dz + (z - g.az) * g.dx) > g.meia + 0.6) continue;
       const h = lerp(g.ay, g.by, clamp(f / g.len, 0, 1));
-      if (h <= y + 2.6 && h > melhor) { melhor = h; out.tipo = 'pista'; out.via = g.via; out.salto = -1; }
+      if (h <= y + 2.6 && h > melhor) { melhor = h; beira = g.meia - Math.abs((x - g.ax) * -g.dz + (z - g.az) * g.dx); out.tipo = 'pista'; out.via = g.via; out.salto = -1; }
+    }
+    // Calçada, na altura em que é desenhada. Vale também ao lado de uma pista paralela mais baixa.
+    for (const g of this.gradeSeg.at(x, z)) {
+      const l = (x - g.ax) * -g.dz + (z - g.az) * g.dx, a = Math.abs(l) - g.meia; if (a <= 0.6 || a > LARG_CALCADA + BEIRA) continue;
+      const f = (x - g.ax) * g.dx + (z - g.az) * g.dz; if (f < 0 || f > g.len) continue;
+      let h = lerp(g.ay, g.by, f / g.len) + ALT_CALCADA; if (h > y + 1.3 || h <= melhor) continue;
+      const w = this.largCalcada(g.via, g.s + f, l), k = (a - Math.abs(w)) / BEIRA; if (!w || (out.via >= 0 && (w < 0 || (beira > 0.7 && this.vias[out.via].tipo !== 'tunel'))) || k > (Math.abs(w) < 4 ? 0 : 1)) continue;
+      if (k > 0) h = lerp(h, Math.min(h, this.terreno(x, z)), k);
+      if (h > melhor + (out.via >= 0 ? 0.35 : 0)) { melhor = h; out.tipo = 'terra'; out.via = -1; out.salto = -1; }
     }
     if (melhor > -Infinity) {
-      const t = out.via >= 0 && this.vias[out.via].tipo !== 'tunel' ? this.terreno(x, z) : -99;
+      // Por cima de um túnel o chão é o do terreno, e não a pista lá embaixo.
+      const v = out.via >= 0 ? this.vias[out.via] : null, h = this.terreno(x, z), t = v?.tipo !== 'tunel' || (h > melhor + 7 && !this.buracos.has(Math.floor((z - this.tz0) / CEL) * this.tnx + Math.floor((x - this.tx0) / CEL))) ? h : -99;
       if (t > melhor + 0.4 && t <= y + 1.2) { melhor = t; out.tipo = 'terra'; out.via = -1; }
       out.y = melhor;
       return out;
@@ -466,6 +511,7 @@ export class Cidade {
       if (!this.livre(x, z, 1.2, via) || Math.abs(this.terreno(x, z) - y) > 3) return false;
       for (const r of this.rampas) if (Math.hypot(x - r.x, z - r.z) < 26) return false;
       for (const s of this.servicos) if (Math.hypot(x - s.x, z - s.z) < 15) return false;
+      if (this.noAtalho(x, z, 5.4)) return false;
       return true;
     };
     for (const v of this.vias) {
@@ -506,6 +552,31 @@ export class Cidade {
       let ok = this.livre(p.x, p.z, 2, v.i) && Math.abs(this.terreno(p.x, p.z) - p.y) < 2;
       this.gradeObj.near(p.x, p.z, 200, (o) => { if (o.tipo === 'placa' && Math.hypot(o.x - p.x, o.z - p.z) < 170) ok = false; });
       if (ok) this.placas++, this.objeto('placa', p.x, p.z, Math.atan2(p.dx, p.dz), 2.6, 3.6, p.y, -1);
+    }
+  }
+
+  /** Está no caminho de algum atalho? */
+  private noAtalho(x: number, z: number, folga: number) {
+    for (const [ax, az, bx, bz] of this.mapa.atalhos ?? []) { const ex = bx - ax, ez = bz - az, t = clamp(((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez), 0, 1); if (Math.hypot(x - ax - ex * t, z - az - ez * t) < folga) return true; }
+    return false;
+  }
+  /** Atalhos: portões para romper e setas amarelas. Rampas: losangos azuis na entrada e 70 m antes. */
+  private montaSinais() {
+    for (const [ax, az, bx, bz] of this.mapa.atalhos ?? []) {
+      const d = Math.hypot(bx - ax, bz - az), sx = (bx - ax) / d, sz = (bz - az) / d, yaw = Math.atan2(sx, sz);
+      for (const [x, z, k] of [[ax, az, 1], [bx, bz, -1]]) {
+        for (const l of [-1.95, 1.95]) { const px = x + sx * k * 7 + sz * l, pz = z + sz * k * 7 - sx * l; this.objeto('portao', px, pz, yaw, 1.9, 1.7, this.chao(px, pz, 200).y - 0.1, ATALHO); }
+        const q = this.viaPerto(x, z, this.chao(x, z, 200).y, 40); if (!q) continue;
+        const a = this.ponto(q.via, q.s), lado = Math.sign((x + sx * k * 9 - a.x) * -a.dz + (z + sz * k * 9 - a.z) * a.dx) || 1;
+        for (const f of [-6.4, 6.4]) { const p = this.ponto(q.via, q.s + f, lado * (q.via.meia + 1.3)); if (this.livre(p.x, p.z, 0.4, q.via.i, p.y)) this.objeto('seta', p.x, p.z, Math.atan2(p.dx, p.dz) + (lado > 0 ? Math.PI : 0), 0.5, 3.4, p.y); }
+      }
+    }
+    for (const r of this.rampas) {
+      const s = Math.sin(r.yaw), c = Math.cos(r.yaw), w = r.larg / 2 + 0.5;
+      for (const l of [-w, w]) this.objeto('salto', r.x + l * c + s * 0.4, r.z - l * s + c * 0.4, r.yaw, 0.3, 3.6, r.y0);
+      const q = this.viaPerto(r.x, r.z, r.y0, 30); if (!q) continue;
+      const a = this.ponto(q.via, q.s), f = a.dx * s + a.dz * c > 0 ? 1 : -1, p = this.ponto(q.via, q.s - f * 70, f * (q.via.meia + 1.3));
+      if (q.s - f * 70 > 10 && q.s - f * 70 < q.via.len - 10 && this.livre(p.x, p.z, 0.4, q.via.i, p.y)) this.objeto('salto', p.x, p.z, Math.atan2(p.dx, p.dz), 0.3, 3.6, p.y);
     }
   }
 

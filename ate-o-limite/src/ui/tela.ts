@@ -36,6 +36,9 @@ export class Mapa {
       g.lineWidth = (m * 1.5 + (p ? 0 : 9)) * e; if (v.tipo === 'tunel') g.setLineDash(p ? [5, 5] : []); else g.setLineDash([]);
       g.beginPath(); v.px.forEach((x, i) => (i ? g.lineTo((x + this.ox) * e, (v.pz[i] + this.oz) * e) : g.moveTo((x + this.ox) * e, (v.pz[i] + this.oz) * e))); g.stroke();
     }
+    // Atalhos em amarelo tracejado e rampas em azul.
+    g.setLineDash([9 * e * 2, 7 * e * 2]); g.strokeStyle = '#ffc400'; g.lineWidth = 11 * e; for (const [ax, az, bx, bz] of cid.mapa.atalhos ?? []) { g.beginPath(); g.moveTo((ax + this.ox) * e, (az + this.oz) * e); g.lineTo((bx + this.ox) * e, (bz + this.oz) * e); g.stroke(); }
+    g.setLineDash([]); g.fillStyle = '#1668ff'; g.strokeStyle = '#fff'; g.lineWidth = 3 * e; for (const r of cid.rampas) { g.save(); g.translate((r.x + this.ox) * e, (r.z + this.oz) * e); g.rotate(-r.yaw + Math.PI); g.scale(e, e); g.lineWidth = 3; g.beginPath(); g.moveTo(0, -20); g.lineTo(14, 8); g.lineTo(-14, 8); g.closePath(); g.fill(); g.stroke(); g.restore(); }
   }
   desenha(c: HTMLCanvasElement, x: number, z: number, yaw: number, zoom: number, gira: boolean, pontos: Ponto[], rota: number[][] | null, t: number) {
     const g = c.getContext('2d')!, w = c.width, h = c.height, k = zoom;
@@ -67,10 +70,11 @@ const SETAS = {
 /** Tudo que aparece por cima do jogo enquanto se dirige. */
 export class Hud {
   raiz = el('div', 'hud');
-  private vel = el('b', '', '0'); private barra = el('div', 'barra'); private cheio = el('i'); private risco = el('span', 'risco'); private marcas = el('div', 'marcas');
+  private vel = el('b', '', '0'); private barra = el('div', 'barra'); private cheio = el('i'); private risco = el('span', 'risco'); private riscosEl = el('div', 'riscos'); private marcas = el('div', 'marcas');
   private obj = el('div', 'objetivo'); private tipo = el('span', 'tipo'); private linha = el('div', 'linha'); private tempo = el('div', 'tempo'); private sub = el('div', 'sub');
   mini = el('canvas', 'minimapa'); private avisos = el('div', 'avisos'); private grande = el('div', 'grande'); private legenda = el('div', 'legenda'); private cartao = el('div', 'cartao');
-  private estrago = el('div', 'estrago'); private valor = el('b'); private dica = el('span'); private carga = el('i'); private rua = el('div', 'rua'); private rival = el('div', 'rivalvida'); private dedos = el('div', 'dedos');
+  private estrago = el('div', 'estrago'); private valor = el('b'); private dica = el('span'); private carga = el('i'); private rival = el('div', 'rivalvida'); private dedos = el('div', 'dedos');
+  private ruasEl = el('div', 'ruas some'); private rEsq = el('span', 'lado esq'); private rMeio = el('b'); private rDir = el('span', 'lado dir');
   private placa = el('div', 'guia some'); private seta = el('span', 'seta'); private vira = el('b'); private nomeRua = el('span', 'nome'); private resto = el('small');
   private flash = el('div', 'flash'); private borda = el('div', 'borda');
   private ultimo: Record<string, string> = {};
@@ -81,17 +85,18 @@ export class Hud {
     this.obj.append(this.tipo, this.linha, this.sub);
     this.estrago.append(el('small', '', 'Prejuízo'), this.valor, el('div', 'carga', this.carga), this.dica);
     this.placa.append(this.seta, el('div', '', this.vira, this.nomeRua, this.resto));
-    this.raiz.append(this.placa, this.borda, this.flash, this.obj, this.tempo, el('div', 'painel', el('div', 'kmh', this.vel, el('small', '', 'km/h')), this.risco, this.barra), el('div', 'canto', this.rua, this.mini), this.avisos, this.grande, this.legenda, this.cartao, this.estrago, this.rival, this.dedos);
+    this.ruasEl.append(this.rEsq, this.rMeio, this.rDir);
+    this.raiz.append(this.borda, this.flash, this.obj, el('div', 'topo', this.ruasEl, this.placa, this.tempo, this.avisos), el('div', 'painel', el('div', 'conta-giros', this.riscosEl, el('div', 'kmh', this.vel, el('small', '', 'km/h'))), this.risco, this.barra), el('div', 'canto', this.mini), this.grande, this.legenda, this.cartao, this.estrago, this.rival, this.dedos);
     pai.append(this.raiz);
   }
   private txt(k: string, e: HTMLElement, v: string) { if (this.ultimo[k] !== v) { this.ultimo[k] = v; e.textContent = v; } }
   mostra(sim: boolean) { this.raiz.classList.toggle('some', !sim); }
-  velocimetro(kmh: number, barra: number, tam: number, ligado: boolean, pronto: boolean, risco: string, comb: number) {
+  velocimetro(kmh: number, barra: number, tam: number, ligado: boolean, pronto: boolean, comb: number) {
     this.txt('vel', this.vel, String(Math.round(kmh)));
     this.cheio.style.transform = `scaleX(${barra / (tam * 100)})`;
     if (this.ultimo.tam !== String(tam)) { this.ultimo.tam = String(tam); this.marcas.replaceChildren(...Array.from({ length: tam }, () => el('i'))); this.barra.style.width = `${200 + tam * 34}px`; }
     this.barra.classList.toggle('ligado', ligado); this.barra.classList.toggle('pronto', pronto);
-    this.txt('risco', this.risco, comb > 0 ? `Combustão x${comb}` : risco);
+    this.txt('risco', this.risco, comb > 0 ? `Combustão x${comb}` : '');
     this.borda.style.opacity = ligado ? '1' : '0';
   }
   objetivo(tipo: string, cor: string, linha: string, sub: string) { this.obj.classList.toggle('some', !tipo); this.txt('tipo', this.tipo, tipo); this.obj.style.setProperty('--cor', cor); this.txt('linha', this.linha, linha); this.txt('sub', this.sub, sub); }
@@ -102,7 +107,20 @@ export class Hud {
     if (this.ultimo.seta !== tipo) { this.ultimo.seta = tipo; this.seta.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${SETAS[tipo]}"/></svg>`; }
     this.txt('vira', this.vira, vira); this.txt('nomeRua', this.nomeRua, rua); this.txt('resto', this.resto, resto);
   }
-  local(r: string) { this.txt('rua', this.rua, r); }
+  /** Placas do alto: a rua em que se está e as transversais que vêm. `siga`: o lado para onde vai o caminho. */
+  ruas(p: { rua: string; esq: string; dir: string; perto: boolean } | null, siga: '' | 'esq' | 'dir' = '') {
+    this.ruasEl.classList.toggle('some', !p); if (!p) return;
+    this.txt('rMeio', this.rMeio, p.rua); this.txt('rEsq', this.rEsq, p.esq); this.txt('rDir', this.rDir, p.dir);
+    for (const [e, l] of [[this.rEsq, 'esq'], [this.rDir, 'dir']] as const) { e.classList.toggle('vazio', !p[l]); e.classList.toggle('siga', siga === l); }
+    this.ruasEl.classList.toggle('perto', p.perto);
+  }
+  /** O que está rendendo turbo agora, com quanto já rendeu. */
+  riscos(l: { nome: string; valor: string; vivo: boolean }[]) {
+    const k = l.map((q) => q.nome).join(); if (this.ultimo.riscos !== k) { this.ultimo.riscos = k; this.riscosEl.replaceChildren(...l.map((q) => el('div', '', `${q.nome} `, el('b')))); }
+    l.forEach((q, i) => { const e = this.riscosEl.children[i]; e.classList.toggle('vivo', q.vivo); const b = e.lastElementChild!; if (b.textContent !== q.valor) b.textContent = q.valor; });
+  }
+  /** Modo cinema: some tudo que não é a cena, e os letreiros vão para o canto. */
+  cinema(sim: boolean) { this.raiz.classList.toggle('cena', sim); }
   aviso(txt: string, c = '') { const a = el('div', `aviso ${c}`, txt); this.avisos.prepend(a); while (this.avisos.childElementCount > 4) this.avisos.lastElementChild!.remove(); setTimeout(() => a.remove(), 1900); }
   destaque(txt: string, sub = '', c = '') { const a = el('div', `destaque ${c}`, el('b', '', txt), sub ? el('span', '', sub) : null); this.grande.replaceChildren(a); setTimeout(() => a.remove(), 1700); }
   fala(txt: string, seg: number, quem: string) { this.legenda.replaceChildren(el('span', 'quem', quem), txt); this.legenda.classList.add('on'); clearTimeout(this.tl); this.tl = window.setTimeout(() => this.legenda.classList.remove('on'), seg * 1000 + 600); }
