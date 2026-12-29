@@ -18,7 +18,7 @@ ui.append(tela);
 const conta = () => fetch('./quem', { cache: 'no-store' }).then(async (r) => (r.ok && r.headers.get('content-type')?.includes('json') ? ((await r.json()) as { nome: string }).nome : ''), () => '');
 
 async function abre() {
-  const [nome, mapa] = await Promise.all([conta(), import('./city/niteroi.json').then((m) => m.default as unknown as Planta), iniciaFisica(), document.fonts.load('800 20px "Barlow Condensed"')]);
+  const [nome, mapa] = await Promise.all([conta(), Promise.all([import('./city/niteroi.json'), import('./city/atalhos.json')]).then(([m, a]) => ({ ...(m.default as unknown as Planta), atalhos: a.default })), iniciaFisica(), document.fonts.load('800 20px "Barlow Condensed"')]);
   await new Promise((r) => setTimeout(r, 30));
   const jogo = new Jogo(canvas, ui, new Cidade(mapa), carrega());
   (window as unknown as { __JOGO__: Jogo }).__JOGO__ = jogo; (window as unknown as { __TEX__: unknown }).__TEX__ = prova;

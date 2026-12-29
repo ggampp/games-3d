@@ -24,7 +24,7 @@ export const LICENCAS = [
 
 /** Niterói, a ponte, o Centro do Rio e a Zona Sul. Os cruzamentos vêm de scripts/prepara_mapa.py (LUGARES). */
 const L: Omit<Missao, 'n' | 'licenca'>[] = [
-  { nome: 'Boas-Vindas', tipo: 'corrida', lugar: 'Centro', no: 'jansen', pontos: ['centro', 'barcas', 'inga', 'icarai', 'itapuca'], meta: [3, 2, 1], rivais: 4, hab: -0.25, dica: 'A orla do Ingá é estreita: passe os rivais antes dela.' },
+  { nome: 'Boas-Vindas', tipo: 'corrida', lugar: 'Centro', no: 'jansen', pontos: ['centro', 'inga', 'icarai', 'itapuca'], meta: [3, 2, 1], rivais: 4, hab: -0.25, dica: 'A orla do Ingá é estreita: passe os rivais antes dela.' },
   { nome: 'Hora do Almoço', tipo: 'furia', lugar: 'Avenida Amaral Peixoto', no: 'centro', pontos: [], meta: [3, 5, 8], tempo: 100, rivais: 4, hab: 0.2, dica: 'Feche o rival contra as lojas.' },
   { nome: 'Condomínio Atrasado', tipo: 'alvo', lugar: 'Santa Rosa', no: 'santarosa', pontos: ['marques', 'jansen', 'barcas'], meta: [1, 2, 3], rivais: 3, hab: 0.3, dica: 'O síndico mandou reforço.' },
   { nome: 'Orla Voadora', tipo: 'manobras', lugar: 'Praia de Icaraí', no: 'praiaicarai', pontos: [], meta: [12000, 40000, 90000], tempo: 110, dica: 'Encadeie finas, derrapagens e saltos sem bater.' },

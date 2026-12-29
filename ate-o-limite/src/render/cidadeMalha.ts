@@ -16,6 +16,8 @@ export class CidadeMalha {
   private mat = texturizaChao(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   private matPredio = texturizaPredio(new THREE.MeshLambertMaterial({ vertexColors: true }));
   private matLuz = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  /** Placas de atalho e de rampa: acesas e piscando, de dia e de noite. */
+  private matSinal = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   private inst = new Map<number, { m: THREE.InstancedMesh; i: number; base: THREE.Matrix4 }>();
   private muretas = new Map<number, { m: THREE.InstancedMesh; i: number; base: THREE.Matrix4 }>();
   /** O que está quebrado agora, para o quarteirão que voltar a ser montado já aparecer assim. */
@@ -99,15 +101,27 @@ export class CidadeMalha {
       b.camada = 0;
     });
     faz('portao', (b) => { for (const x of [-1.8, 1.8]) b.caixa(x, 0, 0, 0.2, 1.7, 0.2, 0xffc300); for (const y of [0.35, 0.85, 1.35]) b.caixa(0, y, 0, 3.6, 0.2, 0.1, y === 0.85 ? 0x222222 : 0xffc300); });
+    faz('seta', (b) => {
+      b.caixa(0, -0.3, 0, 0.14, 2.2, 0.14, 0x4a4f58); b.caixa(0, 1.8, 0, 2.5, 1.5, 0.12, 0xffc400, 0, 0, 0xffc400, 1, 0, 0, 1);
+      // As pontas apontam para +x nas duas faces.
+      for (const f of [1, -1]) for (const x of [-0.75, 0.15]) for (const y of [1, -1]) { const z = 0.08 * f, A = [x, 2.55 + y * 0.6, z], B = [x + 0.38, 2.55 + y * 0.6, z], D = [x + 0.88, 2.55, z], E = [x + 0.5, 2.55, z]; if (f * y > 0) b.quad(A, E, D, B, 0x15171a); else b.quad(B, D, E, A, 0x15171a); }
+    });
+    faz('salto', (b) => {
+      b.caixa(0, -0.3, 0, 0.12, 2, 0.12, 0xdfe6ee);
+      for (const f of [1, -1]) {
+        const L = (r: number, z: number, cor: number) => b.quad([-r * f, 3.1, z * f], [0, 3.1 - r, z * f], [r * f, 3.1, z * f], [0, 3.1 + r, z * f], cor); L(1.55, 0.02, 0xffffff); L(1.38, 0.05, 0x1668ff);
+        const P = (x: number, y: number) => [x * f, y, 0.08 * f]; b.quad(P(-0.18, 2.3), P(0.18, 2.3), P(0.18, 3.2), P(-0.18, 3.2), 0xffffff); b.tri(P(-0.58, 3.15), P(0.58, 3.15), P(0, 3.95), C(0xffffff));
+      }
+    });
     const b = new Blocos(); b.caixa(0, 0, 0, 0.45, 0.62, 1, 0xd9d5ca, 0, 0, 0xe9e6dc, 1); b.caixa(0, 0.62, 0, 0.26, 0.42, 1, 0xefece2); this.gRaile = b.geo();
   }
   private objetos(b: Bloco, todos: Objeto[]) {
     const por = new Map<TipoObj, Objeto[]>(), M = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), cor = new THREE.Color();
     for (const o of todos) { const l = por.get(o.tipo); if (l) l.push(o); else por.set(o.tipo, [o]); }
     for (const [t, l] of por) {
-      const m = new THREE.InstancedMesh(this.G[t], this.mat, l.length);
+      const sinal = t === 'seta' || t === 'salto', m = new THREE.InstancedMesh(this.G[t], sinal ? this.matSinal : this.mat, l.length);
       l.forEach((o, i) => { const e = t === 'arvore' || t === 'palmeira' ? 0.85 + hash(o.id, 3) * 0.4 : 1; M.compose(new THREE.Vector3(o.x, o.y - 0.05, o.z), q.setFromAxisAngle(Y, o.yaw), new THREE.Vector3(e, e, e)); m.setMatrixAt(i, this.sumidos.has(o.id) ? ZERO : M); if (t === 'conteiner') m.setColorAt(i, cor.set([0xe76f51, 0x2a9d8f, 0x457b9d, 0xe9c46a][o.id % 4])); this.inst.set(o.id, { m, i, base: M.clone() }); b.objetos.push(o.id); });
-      m.computeBoundingSphere(); m.receiveShadow = true; m.castShadow = t !== 'cone' && t !== 'lixeira';
+      m.computeBoundingSphere(); m.receiveShadow = true; m.castShadow = t !== 'cone' && t !== 'lixeira' && !sinal;
       b.g.add(m); if (t !== 'placa' && t !== 'conteiner' && t !== 'cabine') b.perto.push(m);
     }
   }
@@ -170,7 +184,7 @@ export class CidadeMalha {
 
   /** `tudo`: a tela está coberta e vale montar vários por quadro. */
   atualiza(cam: THREE.Vector3, t: number, tudo = false) {
-    this.matAgua.uniforms.t.value = t;
+    this.matAgua.uniforms.t.value = t; this.matSinal.color.setScalar(t % 0.9 < 0.55 ? 1 : 0.55);
     this.carrega(cam, tudo);
     for (const b of this.blocos.values()) {
       const d = Math.hypot(b.x - cam.x, b.z - cam.z);

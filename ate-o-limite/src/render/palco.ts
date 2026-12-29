@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { Blocos } from './blocos.ts';
+import { BATIDA, Cena, CHEGADA, DERRUBADA } from './cenas.ts';
 import { clamp, damp, dampAngle, lerp, rotate, wrap, type Quat, type V3 } from '../core/util.ts';
 import type { Cidade } from '../city/cidade.ts';
 import { TODOS } from '../drive/carros.ts';
@@ -189,10 +191,43 @@ export class Palco {
   }
   sacode(q: number) { this.treme = Math.min(1.8, this.treme + q); }
 
+  // ------------------------------------------------------------ semáforo da largada
+  private semaf: { g: THREE.Group; luz: THREE.MeshBasicMaterial[]; p: V3; yaw: number } | null = null;
+  /** Pendura um semáforo na frente do carro, ou tira o que houver. */
+  semaforo(p: V3 | null, yaw = 0) {
+    if (this.semaf) { this.semaf.g.removeFromParent(); this.semaf.g.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); this.semaf = null; }
+    if (!p) return;
+    const b = new Blocos(), g = new THREE.Group(), luz = [0, 1, 2].map(() => new THREE.MeshBasicMaterial({ toneMapped: false }));
+    b.cilindro(-7.6, -1, 0, 0.2, 0.14, 7.9, 0x3f4650, 8); b.caixa(-3.7, 6.55, 0, 7.8, 0.18, 0.18, 0x3f4650); b.caixa(0, 6.3, 0, 0.12, 0.4, 0.12, 0x3f4650);
+    b.caixa(0, 3.75, 0, 1.15, 2.6, 0.5, 0x15191e, 0, 0, 0x20262d, 1, 0, 0, 1); b.caixa(0, 3.65, 0.02, 1.4, 2.8, 0.08, 0xffc400, 0, 0, 0xffc400, 1, 0, 0, 1);
+    luz.forEach((m, i) => { const y = 5.9 - i * 0.82; b.caixa(0, y + 0.3, -0.42, 0.78, 0.07, 0.4, 0x15191e); const l = new THREE.Mesh(new THREE.CircleGeometry(0.31, 20), m); l.position.set(0, y, -0.262); l.rotation.y = Math.PI; g.add(l); });
+    g.add(new THREE.Mesh(b.geo(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+    g.position.set(...p); g.rotation.y = yaw; this.cena.add(g); this.semaf = { g, luz, p, yaw }; this.acende(-1);
+  }
+  /** 0 vermelho, 1 amarelo, 2 verde. */
+  acende(n: number) { this.semaf?.luz.forEach((m, i) => m.color.set(i === n ? [0xff3322, 0xffc21f, 0x2bff7a][i] : [0x3a0f0c, 0x3a2c08, 0x0b3018][i])); }
+  /** Plano fechado no semáforo, chegando devagar. `t`: segundos desde que abriu. */
+  olhaSemaforo(t: number) { const s = this.semaf; if (!s) return; const a = Math.sin(s.yaw), c = Math.cos(s.yaw), d = 6.6 - t * 0.9, l = 1.9; this.fixa([s.p[0] - a * d + c * l, s.p[1] + 3.1, s.p[2] - c * d - a * l], [s.p[0], s.p[1] + 5, s.p[2]], 40); this.cam.rotateZ(0.09); }
+
   // ------------------------------------------------------------ câmeras
   corta() { this.novo = true; }
+  /** Cena no lugar da câmera de trás: a derrubada do rival, a sua batida ou a chegada. */
+  private filme: { cena: Cena; id: number; tipo: string } | null = null; private batida = -1; conduz = false;
+  filma(cid: Cidade, tipo: 'derrubada' | 'chegada' | null, id = -1, rumo = 0) { this.filme = tipo ? { cena: new Cena(cid, tipo === 'derrubada' ? DERRUBADA : CHEGADA, rumo), id, tipo } : null; if (!tipo) this.novo = true; }
+  get filmando() { return !!this.filme; }
   camera(w: Mundo, k: number, dt: number, atras: boolean, cid: Cidade) {
     const j = w.jogador, C = this.cam, v = j.v;
+    // Na sua batida a câmera mostra vários ângulos, até você começar a conduzir os destroços.
+    if (j.batido && w.modo === 'normal' && !this.conduz) { if (this.batida !== j.id) { this.batida = j.id; this.filme = { cena: new Cena(cid, BATIDA, v.rumo), id: j.id, tipo: 'batida' }; } }
+    else if (this.batida >= 0) { this.batida = -1; if (this.filme?.tipo === 'batida') { this.filme = null; this.novo = true; } }
+    if (this.filme) {
+      const id = this.filme.id, c = [j, ...w.rivais].find((q) => q.id === id), s = this.poses.le(id, k), p: V3 = s ? [...s.p] : w.destrocos.get(id)?.p ?? (c ? [c.v.x, c.v.y, c.v.z] : [v.x, v.y, v.z]);
+      const f = this.filme.cena.passo(p, dt), a = f.corte ? 1 : 1 - Math.exp(-14 * dt);
+      this.cp.set(...f.pos); this.olho.set(lerp(this.olho.x, p[0], a), lerp(this.olho.y, p[1] + 0.6, a), lerp(this.olho.z, p[2], a)); this.fov = f.fov;
+      this.treme = damp(this.treme, 0, 5.5, dt); const r = () => (Math.random() - 0.5) * this.treme * 0.25 * this.tremor;
+      C.position.set(this.cp.x + r(), this.cp.y + r(), this.cp.z + r()); C.up.set(0, 1, 0); C.lookAt(this.olho); if (Math.abs(C.fov - this.fov) > 0.05) { C.fov = this.fov; C.updateProjectionMatrix(); }
+      this.novo = true; return;
+    }
     if (j.batido) {
       const d = w.destrocos.get(j.id), s = d && this.poses.le(j.id, k), p = s ? s.p : [v.x, v.y, v.z];
       this.orb += dt * 0.32;

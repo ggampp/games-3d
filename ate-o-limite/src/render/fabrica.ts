@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clamp, hash, smooth } from '../core/util.ts';
-import { CEL, type Cidade, type Predio, type Rampa, type Servico, type Via } from '../city/cidade.ts';
+import { ALT_CALCADA, BEIRA, CEL, type Cidade, type Predio, type Rampa, type Servico, type Via } from '../city/cidade.ts';
 import { Blocos, type Pronto } from './blocos.ts';
 import { ASFALTO as T_ASFALTO, CONCRETO, CONTEINER, LAJE, LOJA, ONDA, PEDRA, TELHA, TERRENO } from './camadas.ts';
 
@@ -8,7 +8,7 @@ import { ASFALTO as T_ASFALTO, CONCRETO, CONTEINER, LAJE, LOJA, ONDA, PEDRA, TEL
 export const BL = 384;
 export const chaveBloco = (x: number, z: number) => `${Math.floor(x / BL)},${Math.floor(z / BL)}`;
 const C = (h: number) => new THREE.Color(h);
-const ASFALTO = C(0x6a6a6b), ASFALTO_PONTE = C(0x747476), CALCADA = C(0xdccbb0), FAIXA = C(0xf3efe2), AMARELA = C(0xf0b93a);
+const ASFALTO = C(0x6a6a6b), ASFALTO_PONTE = C(0x747476), CALCADA = C(0xdccbb0), FAIXA = C(0xf3efe2), AMARELA = C(0xf0b93a), RAMPINHA = C(0xc9bfa9);
 const PALETA = [0xf6e2c0, 0xf2b8a0, 0xa9d5c8, 0x9cc3e0, 0xf4d58d, 0xe9a0a8, 0xd8e2dc, 0xc9b6e4, 0xf7cdb0, 0xb8d8a8, 0xe8e4da, 0xd99a7c];
 /** Avenidas de frente para o mar: calçadão de ondas. */
 const ORLA = /Jornalista Alberto|Almirante Tamandaré|Sylvio Picanço|Florestan Fernandes|Praia d[eo]|Avenida Atlântica|Quintino Bocaiúva|Avenida Rio Branco|Beira-Mar/;
@@ -45,7 +45,7 @@ export class Fabrica {
     this.celas = [cel(bi, c.tx0, c.tnx), cel(bi + 1, c.tx0, c.tnx), cel(bj, c.tz0, c.tnz), cel(bj + 1, c.tz0, c.tnz)];
     const solo = new Map<string, Blocos>(), pred = new Map<string, Blocos>(), luz = new Map<string, Blocos>(), nada = new Nada();
     const em = (m: Map<string, Blocos>, x: number, z: number) => { if (chaveBloco(x, z) !== k) return nada; let b = m.get(k); if (!b) m.set(k, (b = new Blocos())); return b; };
-    this.terreno(solo, em); this.ruas(solo, luz, em); this.predios(solo, pred, em); this.rampas(solo, em); this.marcos(solo, em);
+    this.terreno(solo, em); this.ruas(solo, luz, em); this.predios(solo, pred, em); this.rampas(solo, luz, em); this.marcos(solo, em);
     const d = (m: Map<string, Blocos>) => { const b = m.get(k); return b && !b.vazio ? b.dados() : null; };
     return { solo: d(solo), pred: d(pred), luz: d(luz) };
   }
@@ -99,10 +99,14 @@ export class Fabrica {
       this.fita(v, S, -m, m, dy, ponte ? ASFALTO_PONTE : ASFALTO, 0, v.len, 8, T_ASFALTO);
       const ra = cid.raioNo[v.a] + 1, rb = v.len - cid.raioNo[v.b] - 1;
       this.saias(v, S);
-      // Calçada só onde não invade a pista vizinha.
-      if (!v.alto && (v.tipo === 'avenida' || v.tipo === 'rua' || v.tipo === 'expressa')) for (const l of [-1, 1]) for (let s = ra - 4; s < rb + 4; s += 8) {
-        const e = Math.min(rb + 4, s + 8), livre = [s, e].every((q) => { const p = cid.ponto(v, q, l * (m + 3.6)); return cid.livre(p.x, p.z, 0.3, v.i, p.y); });
-        if (livre) this.fita(v, S, l > 0 ? m : -m - 4.4, l > 0 ? m + 4.4 : -m, 0.1, CALCADA, s, e, 8, ORLA.test(v.nome) ? ONDA : PEDRA);
+      for (const c of cid.calcadas(v)) {
+        this.fita(v, S, c.lado > 0 ? m : -m - c.larg, c.lado > 0 ? m + c.larg : -m, c.quina ? -0.02 : ALT_CALCADA, CALCADA, c.s, c.e, 8, ORLA.test(v.nome) ? ONDA : PEDRA);
+        // Borda de fora: desce até o terreno, sem deixar uma vala entre a calçada e o prédio.
+        if (c.quina) continue;
+        const l = c.lado * (m + c.larg), p = cid.ponto(v, c.s, l), q = cid.ponto(v, c.e, l), fora = c.larg < 4 ? 0.05 : BEIRA, P = cid.ponto(v, c.s, l + c.lado * fora), R = cid.ponto(v, c.e, l + c.lado * fora), a = cid.terreno(P.x, P.z), e = cid.terreno(R.x, R.z); if (Math.max(p.y - a, q.y - e) < 0.05) continue;
+        const Q = [[p.x, p.y + ALT_CALCADA, p.z], [q.x, q.y + ALT_CALCADA, q.z], [R.x, Math.min(q.y, e) - 0.1, R.z], [P.x, Math.min(p.y, a) - 0.1, P.z]], b = S(p.x, p.z), uv = [c.s, l, c.e, l, c.e, l + c.lado * fora, c.s, l + c.lado * fora]; b.camada = PEDRA;
+        if (c.lado > 0) b.quad(Q[0], Q[1], Q[2], Q[3], RAMPINHA, uv); else b.quad(Q[1], Q[0], Q[3], Q[2], RAMPINHA, [uv[2], uv[3], uv[0], uv[1], uv[6], uv[7], uv[4], uv[5]]);
+        b.camada = 0;
       }
       // Pintura no chão
       for (const l of [-1, 1]) this.fita(v, S, l * (m - 0.5) - 0.09, l * (m - 0.5) + 0.09, dy + 0.02, FAIXA, ra, rb, 16);
@@ -206,13 +210,15 @@ export class Fabrica {
     }
   }
 
-  private rampas(solo: Map<string, Blocos>, em: (m: Map<string, Blocos>, x: number, z: number) => Blocos) {
+  private rampas(solo: Map<string, Blocos>, luz: Map<string, Blocos>, em: (m: Map<string, Blocos>, x: number, z: number) => Blocos) {
     for (const r of this.aqui.rampas) {
       const b = em(solo, r.x, r.z), s = Math.sin(r.yaw), c = Math.cos(r.yaw), P = (l: number, f: number, y: number) => [r.x + l * c + f * s, y, r.z - l * s + f * c], w = r.larg / 2, n = r.tipo === 'salto' ? 5 : 1;
       const cor = r.tipo === 'salto' ? C(0xff7a1a) : r.tipo === 'plataforma' ? C(0xa8a7a0) : C(0x8f97a3), Y = (f: number) => r.y0 + (r.y1 - r.y0) * (f / r.comp) + 0.06;
       for (let i = 0; i < n; i++) { const a = (r.comp * i) / n, e = (r.comp * (i + 1)) / n, k = r.tipo === 'salto' && i % 2 ? C(0xfff3dc) : cor; b.quad(P(-w, a, Y(a)), P(-w, e, Y(e)), P(w, e, Y(e)), P(w, a, Y(a)), k); b.quad(P(w, a, Y(a) - 0.3), P(w, e, Y(e) - 0.3), P(-w, e, Y(e) - 0.3), P(-w, a, Y(a) - 0.3), C(0x6b6f78)); }
       for (const l of [-w, w]) b.quad(...(l < 0 ? [P(l, 0, Y(0) - 0.3), P(l, r.comp, Y(r.comp) - 0.3), P(l, r.comp, Y(r.comp)), P(l, 0, Y(0))] : [P(l, r.comp, Y(r.comp) - 0.3), P(l, 0, Y(0) - 0.3), P(l, 0, Y(0)), P(l, r.comp, Y(r.comp))]) as [number[], number[], number[], number[]], C(0x3a3d45));
       b.quad(P(-w, r.comp, Y(r.comp) - 0.3), P(w, r.comp, Y(r.comp) - 0.3), P(w, r.comp, Y(r.comp)), P(-w, r.comp, Y(r.comp)), C(0x3a3d45));
+      // Frisos azuis acesos nas bordas da rampa.
+      if (r.tipo === 'salto') { const u = em(luz, r.x, r.z); for (const l of [-w, w - 0.22]) u.quad(P(l, 0, Y(0) + 0.05), P(l, r.comp, Y(r.comp) + 0.05), P(l + 0.22, r.comp, Y(r.comp) + 0.05), P(l + 0.22, 0, Y(0) + 0.05), C(0x2f8dff)); }
       const passo = r.tipo === 'plataforma' ? 9 : 5;
       for (let f = passo; f <= r.comp; f += passo) for (const l of [-w + 0.3, w - 0.3]) { const p = P(l, f - 0.3, 0), g = this.cid.terreno(p[0], p[2]), q = this.cid.chao(p[0], p[2], r.y0 < 9 && r.tipo === 'salto' ? r.y0 + 0.5 : g + 1).y, y = Math.max(-6, Math.min(q, Y(f))); if (Y(f) - y > 0.6) b.caixa(p[0], y, p[2], 0.35, Y(f) - y - 0.2, 0.35, 0x5a5f69, r.yaw); }
     }

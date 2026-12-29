@@ -16,6 +16,7 @@ npm run dev        # http://127.0.0.1:5190
 | `npm run sons` | Refaz `public/audio/` a partir de `originais/sons/` (fora do Git) |
 | `node scripts/olha.mjs scripts/prova-navegador.mjs` | Com o `npm run dev` ligado, passa por cada recurso no Chrome, sem som e sem janela |
 | `node scripts/olha.mjs scripts/fotos_frota.mjs` | Folha com fotos dos carros; `BATE=1` mostra a frota amassada. `fotos_cidade.mjs` faz o mesmo com as ruas e `fotos_efeitos.mjs` com fumaça, batida e explosão |
+| `node scripts/olha.mjs scripts/fotos_cenas.mjs` | Folha com abertura, largada, derrubadas, batidas, chegada, placas, rampas e atalhos |
 | `node scripts/olha.mjs scripts/mede_missoes.mjs` | Tempo de cada quadro com o robô correndo |
 
 ## Controles
@@ -32,6 +33,7 @@ Para começar uma missão, pare no facho de luz do cruzamento e segure W + S.
 
 - `python scripts/baixa_mapa.py` baixa os dados abertos para `originais/mapas/` (fora do Git). Só é preciso uma vez.
 - `python scripts/prepara_mapa.py` gera `src/city/niteroi.json` e uma planta em `artifacts/mapa.png`. Leva cerca de um minuto e precisa de numpy, scipy, numba e Pillow.
+- `node --no-warnings scripts/acha_atalhos.mjs` procura os atalhos e grava `src/city/atalhos.json`. Rodar depois de refazer o mapa.
 - `node scripts/olha.mjs scripts/prova-guia.mjs` clica no mapa e dirige seguindo as setas até chegar. `fotos_lugares.mjs` e `fotos_marcos.mjs` fotografam os bairros e os marcos. `VSYNC=1 ... scripts/mede_travessia.mjs` cruza a cidade e conta os engasgos.
 
 Ruas, prédios e áreas verdes: © colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright). O arquivo `src/city/niteroi.json` é um banco de dados derivado deles e segue a licença ODbL. Relevo: Terrain Tiles (Mapzen, SRTM).

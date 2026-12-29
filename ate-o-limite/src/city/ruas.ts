@@ -33,6 +33,8 @@ export interface Planta {
   predios: number[][];
   /** Morros vistos de longe, até o Cristo e o Pão de Açúcar: lado do quadrado, contagem e alturas em metros. */
   longe: { cel: number; nx: number; nz: number; h: string };
+  /** Cortes por terreno livre, de uma rua a outra: x e z da entrada e da saída. Achados por scripts/acha_atalhos.mjs. */
+  atalhos?: number[][];
 }
 
 export interface No { x: number; z: number; y: number; r: Regiao }
