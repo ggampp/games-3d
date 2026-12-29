@@ -709,7 +709,7 @@ func _paint(body: Node3D) -> void:
 func _grime(in_pool: bool, delta: float) -> void:
 	var soft := clampf(wet() / 1.5, 0.0, 1.0)
 	if Relief.grid and absf(speed) > 0.5:
-		var river := absf(global_position.z - 10.0) < 6.0 and height(global_position) < Relief.WATER
+		var river := Relief.soaked(global_position.z, 6.0) and height(global_position) < Relief.WATER
 		if river:
 			_dirt = maxf(0.05, _dirt - 0.25 * delta)
 		else:

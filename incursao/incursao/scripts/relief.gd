@@ -7,7 +7,9 @@ static var X0 := -90 ## canto da grade; o tamanho vem do traçado da fase (Terra
 static var Z0 := -130
 static var NX := 181
 static var NZ := 261
-const WATER := -0.85 ## nível do rio
+const LOW := -0.85 ## nível do rio fora da cheia
+static var WATER := LOW ## nível da água: do rio e, na cheia, também do que entra na mata
+static var flood := 0.0 ## metros de água sobre o chão da mata alagada; 0 fora da cheia
 const STEEP := 0.62 ## subida máxima por metro: acima disso ninguém anda direito
 
 static var grid := PackedFloat32Array()
@@ -54,6 +56,11 @@ static func fill(rise: Callable) -> void:
 				if j - s >= 0 and j - s < NZ and absf(Z0 + j - s - 10) >= 7.5:
 					g[k] = minf(g[k], g[k - s * NX] + STEEP)
 	grid = g
+
+
+## Pode haver água neste ponto? No rio, sempre; na cheia, em qualquer lugar.
+static func soaked(z: float, half: float) -> bool:
+	return flood > 0.0 or absf(z - 10.0) < half
 
 
 static func at(x: float, z: float) -> float:

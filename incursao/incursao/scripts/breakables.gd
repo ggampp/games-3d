@@ -38,6 +38,7 @@ const KINDS := {
 	"vaso": {"hp": 48.0, "chip": Color(0.62, 0.33, 0.20), "core": Color(0.60, 0.33, 0.21), "snd": "barro", "end": "barro", "dust": Color(0.6, 0.42, 0.3, 0.5)},
 	"manequim": {"hp": 340.0, "chip": Color(0.78, 0.66, 0.38), "core": Color(0.72, 0.60, 0.34), "snd": "palha", "end": "queda", "dust": Color(0.7, 0.62, 0.42, 0.5)},
 	"barril": {"hp": 230.0, "chip": Color(1.0, 0.75, 0.35), "core": Color(0.22, 0.20, 0.18), "snd": "metal", "end": "metal", "dust": Color(0.45, 0.3, 0.25, 0.4)},
+	"conteiner": {"hp": 520.0, "chip": Color(0.80, 0.78, 0.70), "core": Color(0.45, 0.34, 0.18), "snd": "metal", "end": "metal", "dust": Color(0.45, 0.36, 0.22, 0.45)},
 	"botijao": {"hp": 150.0, "chip": Color(1.0, 0.75, 0.35), "core": Color(0.25, 0.25, 0.26), "snd": "metal", "end": "metal", "dust": Color(0.4, 0.42, 0.45, 0.4)},
 	"geladeira": {"hp": 430.0, "chip": Color(0.85, 0.84, 0.78), "core": Color(0.45, 0.45, 0.42), "snd": "metal", "end": "quebra", "dust": Color(0.65, 0.64, 0.6, 0.4)},
 	"pneus": {"hp": 1300.0, "chip": Color(0.09, 0.09, 0.09), "core": Color(0.08, 0.08, 0.08), "snd": "borracha", "end": "queda", "dust": Color(0.25, 0.24, 0.22, 0.4)},
@@ -51,7 +52,7 @@ const KINDS := {
 ## Em quantos pedaços cada modelo se parte, a espessura da casca (0 = maciço) e o jeito do corte: "tabua" separa
 ## cada face em tábuas, "fibra" faz lascas no sentido do comprimento; "estacas" parte cada tronco da paliçada em dois; sem nada, cacos irregulares.
 const PIECES := {"caixa": [16, 0.05, "tabua"], "sacos": [30, 0.0], "pedra": [26, 0.0], "tronco": [18, 0.12, "fibra"], "palicada": [15, 0.0, "estacas"], "fogueira": [14, 0.07], "mesa_radio": [10, 0.03], "caixa_municao": [10, 0.03, "tabua"],
-	"garrafa": [16, 0.006], "melancia": [14, 0.0], "vaso": [13, 0.025], "manequim": [14, 0.0], "barril": [9, 0.012], "botijao": [8, 0.02], "geladeira": [12, 0.035], "pneus": [12, 0.07], "tijolos": [28, 0.0],
+	"garrafa": [16, 0.006], "melancia": [14, 0.0], "vaso": [13, 0.025], "manequim": [14, 0.0], "barril": [9, 0.012], "conteiner": [14, 0.02], "botijao": [8, 0.02], "geladeira": [12, 0.035], "pneus": [12, 0.07], "tijolos": [28, 0.0],
 	"suprimentos": [20, 0.05], "estante": [16, 0.03], "bau_municao": [16, 0.04, "tabua"], "caixa_reforcada": [16, 0.04, "tabua"], "caixa_metal": [10, 0.02, "tabua"], "beliche": [14, 0.04], "beliche_velho": [14, 0.04],
 	"cama_ferro": [9, 0.03], "cama_rustica": [9, 0.04], "cama_velha": [9, 0.04]}
 ## Como cada material se comporta, pelo som dele em KINDS. `grip`: quanto os pedaços se seguram, sobre a

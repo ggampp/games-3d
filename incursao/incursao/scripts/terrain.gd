@@ -90,6 +90,8 @@ static func plan(m: Dictionary) -> void:
 	NORTH = area.position.y
 	SOUTH = area.end.y
 	Relief.frame(land())
+	Relief.flood = float(m.get("flood", 0.0))
+	Relief.WATER = -0.22 if Relief.flood > 0.0 else Relief.LOW # na cheia o rio chega à beira do rastro
 	START = to_map(plot.start)
 	CAMP = to_map(plot.camp)
 	DATA_POS = in_camp(site.data)
@@ -239,6 +241,7 @@ func _begin() -> void:
 	Sfx.rain(false)
 	sight = CLIMAS[clima].sight * float(mata.sight) * (float(Missions.level().sight) if mission else 1.0)
 	hearing = CLIMAS[clima].hearing
+	Sfx.calm = float(CLIMAS[clima].get("calm", 0.0))
 	wet = CLIMAS[clima].wet + float(mata.wet)
 	var falls: String = CLIMAS[clima].get("falls", "")
 	_variant = "CHUVA" if falls == "chuva" else ("NEVE" if float(CLIMAS[clima].get("snow", 0.0)) > 0.0 else "")
@@ -449,6 +452,7 @@ func _light() -> void:
 	match c.get("falls", ""):
 		"chuva": _rainfall()
 		"neve": _snowfall()
+		"cinza": _ashfall()
 
 
 ## Touceira sem tronco próprio, como o bambu e o açaí.
@@ -587,7 +591,17 @@ func _rise(p: Vector2) -> float:
 				h = 0.50 + 3.0 * float(Themes.now.hills) * maxf(0.0, _hill.get_noise_2d(p.x, p.y) + 0.10) + 0.30 * _hill.get_noise_2d(p.x * 5.0, p.y * 5.0)
 				h += 2.4 * smoothstep(HALF_X - 16.0, HALF_X + 14.0, absf(p.x)) + 2.4 * smoothstep(0.0, 30.0, maxf(p.y - SOUTH, NORTH - p.y) + 16.0) # fecha o horizonte
 				h *= k * lerpf(1.0, float(plot.get("rough", 1.0)), smoothstep(SWELL_FROM, SWELL_FROM + 110.0, p.y))
+				if Relief.flood > 0.0:
+					h = lerpf(h, Relief.WATER - Relief.flood * (0.75 + 0.6 * _hill.get_noise_2d(p.x * 3.0 + 200.0, p.y * 3.0)), k * _drowned(p))
 	return h + _swell(p) + _heave(p) - _bed(p.x, p.y - 10.0)
+
+
+## Na cheia, quanto deste ponto da mata fica debaixo d'água: 1 alagado, 0 restinga, a parte mais alta que vira ilha.
+## O contorno do mapa continua seco e alto, para fechar o horizonte.
+func _drowned(p: Vector2) -> float:
+	var isle := smoothstep(0.08, 0.26, _hill.get_noise_2d(p.x * 0.7 + 500.0, p.y * 0.7))
+	var rim := smoothstep(HALF_X - 9.0, HALF_X - 17.0, absf(p.x)) * smoothstep(-5.0, -13.0, maxf(p.y - SOUTH, NORTH - p.y))
+	return (1.0 - isle) * rim
 
 
 ## O leito da trilha dos veículos ondula: lombadas e baixadas a cada dez ou vinte metros, e um lado mais alto
@@ -611,7 +625,7 @@ func _bed(x: float, dz: float) -> float:
 		return 0.0
 	var free := smoothstep(2.4, 5.0, minf(absf(x - BRIDGE_X), absf(x - ROPE_X)))
 	var edge := lerpf(-0.3, clampf(3.2 * _hill.get_noise_2d(x * 2.6, 700.0 if side > 0.0 else 900.0) - 0.2, -1.5, 0.65), free)
-	return 1.95 * smoothstep(-0.3, 3.5, 5.0 - off + edge) # rampa que se sobe andando
+	return (Relief.WATER + 1.1 - 2.0 * Relief.WATER) * smoothstep(-0.3, 3.5, 5.0 - off + edge) # rampa que se sobe andando; no meio, 1,10 m de água
 
 
 func _ground() -> void:
@@ -763,6 +777,8 @@ func _river() -> void:
 	plane.size = Vector2(Relief.NX - 1, 11.6)
 	wm.set_shader_parameter("area", Vector4(Relief.X0, 3.0, Relief.NX - 1, 14.0))
 	_mesh(plane, wm, Vector3(0, Relief.WATER, 10)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if Relief.flood > 0.0:
+		_flood(wm)
 	# o rio se atravessa a pé (ver Soldier.wade); por baixo da ponte, não: falta altura
 	for sx: float in [-2.1, 2.1]:
 		var pile := BoxShape3D.new()
@@ -800,6 +816,54 @@ func _river() -> void:
 		"label": "Lançar ponte de corda", "denied": "Só o Pesado tem corda para a ponte. Pela água também dá para passar.",
 		"action": deploy_rope,
 	})
+
+
+## A água que entrou na mata: um pedaço de 20 m só onde o chão está mesmo debaixo dela, com a profundidade tirada do relevo.
+func _flood(river_skin: ShaderMaterial) -> void:
+	var img := Image.create_empty(Relief.NX, Relief.NZ, false, Image.FORMAT_RG8)
+	for j in Relief.NZ:
+		for i in Relief.NX:
+			var deep := Relief.WATER - Relief.grid[j * Relief.NX + i]
+			if deep > 0.0:
+				img.set_pixel(i, j, Color(minf(deep * 0.5, 1.0), 0, 0))
+	var skin: ShaderMaterial = river_skin.duplicate()
+	var water := _water() # sem sol nem correnteza, a mesma água fica escura
+	skin.set_shader_parameter("espelho", 1.0)
+	skin.set_shader_parameter("raso", (water.shallow as Vector3) * 0.40)
+	skin.set_shader_parameter("fundo", (water.deep as Vector3) * 0.45)
+	skin.set_shader_parameter("turva", minf(float(water.murk), 4.0))
+	skin.set_shader_parameter("leito", ImageTexture.create_from_image(img))
+	skin.set_shader_parameter("area", Vector4(Relief.X0 - 0.5, Relief.Z0 - 0.5, Relief.NX, Relief.NZ))
+	var rows: Array[float] = [] # o rio, de 4,2 a 15,8, tem malha própria
+	var z := float(Relief.Z0)
+	while z < 4.2:
+		rows.append(z)
+		z += 20.0
+	var south := 15.8
+	while south < Relief.Z0 + Relief.NZ - 1:
+		rows.append(south)
+		south += 20.0
+	for z0: float in rows:
+		var z1 := minf(z0 + 20.0, 4.2 if z0 < 4.2 else float(Relief.Z0 + Relief.NZ - 1))
+		for x0 in range(Relief.X0, Relief.X0 + Relief.NX - 1, 20):
+			var size := Vector2(minf(20.0, Relief.X0 + Relief.NX - 1 - x0), z1 - z0)
+			var part := img.get_region(Rect2i(x0 - Relief.X0, int(z0 - Relief.Z0), int(size.x) + 1, mini(int(size.y) + 1, Relief.NZ - int(z0 - Relief.Z0))))
+			if part.is_invisible() or part.get_used_rect().size == Vector2i.ZERO or not _any_water(part):
+				continue
+			var plane := PlaneMesh.new()
+			plane.size = size
+			var n := _mesh(plane, skin, Vector3(x0 + size.x * 0.5, Relief.WATER, z0 + size.y * 0.5))
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.visibility_range_end = 75.0
+			n.add_to_group("cheia")
+
+
+static func _any_water(part: Image) -> bool:
+	for j in range(0, part.get_height()):
+		for i in range(0, part.get_width()):
+			if part.get_pixel(i, j).r > 0.012:
+				return true
+	return false
 
 
 ## Pedras meio afundadas no rio, longe das pontes.
@@ -844,11 +908,64 @@ func _bed_map() -> ImageTexture:
 
 ## Põe um modelo de models/ no mundo.
 func _prop(id: String, pos: Vector3, yaw := 0.0) -> Node3D:
-	var n: Node3D = _palisade() if id == "palicada" else (load("res://models/%s.glb" % id) as PackedScene).instantiate()
+	var n: Node3D = _palisade() if id == "palicada" else _tote() if id == "conteiner" else (load("res://models/%s.glb" % id) as PackedScene).instantiate()
 	n.position = pos
 	n.rotation.y = yaw
 	add_child(n)
 	_last_prop = n
+	return n
+
+
+const TOTE := Vector3(1.2, 1.16, 1.0)
+static var _tote_mesh: ArrayMesh
+
+
+## Contêiner de mil litros: bombona branca, com o diesel aparecendo por dentro, em uma gaiola de tubo sobre um estrado.
+func _tote() -> MeshInstance3D:
+	if _tote_mesh == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var box := func(size: Vector3, at: Vector3, c: Color) -> void:
+			var m := BoxMesh.new()
+			m.size = size
+			var a := m.get_mesh_arrays()
+			for i: int in a[Mesh.ARRAY_INDEX]:
+				st.set_color(c)
+				st.set_normal(a[Mesh.ARRAY_NORMAL][i])
+				st.set_uv(a[Mesh.ARRAY_TEX_UV][i])
+				st.add_vertex(a[Mesh.ARRAY_VERTEX][i] + at)
+		var wood := Color(0.34, 0.25, 0.16)
+		var pipe := Color(0.40, 0.42, 0.42)
+		var half := Vector3(TOTE.x * 0.5, 0, TOTE.z * 0.5)
+		for i in 5: # estrado
+			box.call(Vector3(TOTE.x, 0.022, 0.13), Vector3(0, 0.129, -half.z + 0.065 + i * 0.2175), wood)
+		for x: float in [-0.53, 0.0, 0.53]:
+			box.call(Vector3(0.10, 0.118, TOTE.z), Vector3(x, 0.059, 0), wood * 0.85)
+		var fill := 0.58 # até onde vai o diesel: ali o plástico escurece
+		box.call(Vector3(1.10, fill, 0.90), Vector3(0, 0.14 + fill * 0.5, 0), Color(0.62, 0.47, 0.25))
+		box.call(Vector3(1.10, 0.95 - fill, 0.90), Vector3(0, 0.14 + fill + (0.95 - fill) * 0.5, 0), Color(0.78, 0.77, 0.69))
+		box.call(Vector3(0.20, 0.05, 0.20), Vector3(0, 1.115, 0), Color(0.12, 0.12, 0.12)) # tampa
+		box.call(Vector3(0.10, 0.10, 0.10), Vector3(0, 0.20, half.z - 0.01), Color(0.55, 0.10, 0.07)) # torneira
+		box.call(Vector3(0.34, 0.24, 0.012), Vector3(-0.22, 0.72, half.z - 0.004), Color(0.70, 0.71, 0.70)) # placa
+		for y: float in [0.18, 0.40, 0.62, 0.84, 1.08]: # gaiola
+			for s: float in [-1.0, 1.0]:
+				box.call(Vector3(TOTE.x, 0.022, 0.022), Vector3(0, y, s * (half.z - 0.011)), pipe)
+				box.call(Vector3(0.022, 0.022, TOTE.z), Vector3(s * (half.x - 0.011), y, 0), pipe)
+		for i in 8:
+			for s: float in [-1.0, 1.0]:
+				box.call(Vector3(0.020, 0.94, 0.020), Vector3(-half.x + 0.012 + i * (TOTE.x - 0.024) / 7.0, 0.62, s * (half.z - 0.013)), pipe)
+				if i < 7:
+					box.call(Vector3(0.020, 0.94, 0.020), Vector3(s * (half.x - 0.013), 0.62, -half.z + 0.012 + i * (TOTE.z - 0.024) / 6.0), pipe)
+		st.index()
+		st.generate_tangents()
+		_tote_mesh = st.commit()
+		var skin := StandardMaterial3D.new()
+		skin.vertex_color_use_as_albedo = true
+		skin.vertex_color_is_srgb = true
+		skin.roughness = 0.55
+		_tote_mesh.surface_set_material(0, skin)
+	var n := MeshInstance3D.new()
+	n.mesh = _tote_mesh
 	return n
 
 
@@ -1001,6 +1118,45 @@ func _rainfall() -> void:
 	_rain.add_to_group("ar")
 	add_child(_rain)
 	Sfx.rain(true)
+
+
+## Cinza de queimada: flocos que descem devagar e balançam. São poucos, e não custam quase nada.
+func _ashfall() -> void:
+	var m := ParticleProcessMaterial.new()
+	m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	m.emission_box_extents = Vector3(13, 4, 13)
+	m.direction = Vector3(0.35, -1, 0.15)
+	m.spread = 25.0
+	m.initial_velocity_min = 0.5
+	m.initial_velocity_max = 1.1
+	m.gravity = Vector3.ZERO
+	m.angle_min = 0.0
+	m.angle_max = 360.0
+	m.scale_min = 0.5
+	m.scale_max = 1.4
+	m.turbulence_enabled = true
+	m.turbulence_noise_strength = 0.6
+	m.turbulence_noise_scale = 3.0
+	var q := QuadMesh.new()
+	q.size = Vector2(0.030, 0.018)
+	var skin := StandardMaterial3D.new()
+	skin.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	skin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	skin.albedo_color = Color(0.20, 0.19, 0.18, 0.75)
+	skin.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	q.material = skin
+	_rain = GPUParticles3D.new() # acompanha a câmera, como a chuva
+	_rain.process_material = m
+	_rain.draw_pass_1 = q
+	_rain.amount = 170
+	_rain.lifetime = 11.0
+	_rain.preprocess = 11.0
+	_rain.local_coords = false
+	_rain.visibility_aabb = AABB(Vector3(-18, -18, -18), Vector3(36, 26, 36))
+	_rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rain.name = "cinza"
+	_rain.add_to_group("ar")
+	add_child(_rain)
 
 
 ## Pingos que estouram no chão em volta de quem joga. Precisa do relevo pronto.

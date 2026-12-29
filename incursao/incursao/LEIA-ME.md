@@ -205,6 +205,7 @@ Com o executável de console do Godot, nesta pasta. Acrescente `--audio-driver D
 - Carta da região: `--path . res://tests/regiao.tscn` confere as fases que a têm e fotografa a escolha da missão e o fim do voo (`shots/regiao_*.jpg`)
 - Companheiros: `--headless --fixed-fps 60 --path . res://tests/seguir.tscn -- 3` tira os três de vários pontos do acampamento, com ondas chegando; com `ordens`, confere avançar, segurar, a troca de personagem e quem fica preso. `--path . res://tests/caido.tscn` fotografa um deles caído (`shots/caido_*.jpg`)
 - Música e vozes: `--headless --fixed-fps 60 --path . res://tests/som.tscn` confere a faixa de cada momento, se toda fala existe e é pedida em algum lugar do jogo, e se ninguém fala por cima de ninguém
+- Mata alagada e climas novos: `--path . res://tests/alagada.tscn -- 15` confere rastro seco, caminhos e quem se molha, e fotografa a fase (com `dia`, sob o sol)
 - Munição caída: `--path . res://tests/municao.tscn` fotografa os sinais na mata, na mira e no mapa (`shots/municao_*.jpg`); com `--headless` e `-- regras`, confere quanto cabe
 - Caçada: `--headless --fixed-fps 60 --path . res://tests/cacada.tscn -- 3` (com `estrada`, a perseguição de motor nas fases de estrada; com `calada`, a saída em silêncio) confere de onde eles surgem, quantos são e quando param
 - Posto amigo: `--headless --fixed-fps 60 --path . res://tests/posto.tscn -- 7` confere os soldados, o socorro e a queda do posto; com janela, salva `shots/posto.jpg`
@@ -252,18 +253,18 @@ Cada fase é um arquivo em `temas/<tema>/fases/`: lugar, traçado, semente do te
 |  | 6 | Laboratório no Juruá | 2 | 1 | perto | tabocal | madrugada com neblina | Recuperar três lotes de amostras roubadas |
 |  | 10 | O Caderno de Maués | 3 | 3 | longe | garimpo | manhã, rio amarelo | Copiar o livro da cantina e tirar Elias de lá |
 |  | 11 | Arroto no Madeira | 2 | 6 | perto | varzea | tarde de chuva | Queimar o diesel que alimenta as dragas |
-|  | 15 | O Estrado | 2 | 6 | longe | varzea | inverno, mata alagada | Copiar o caderno do estrado |
+|  | 15 | O Estrado | 2 | 6 | longe | varzea alagada | inverno, mata alagada | Copiar o caderno do estrado |
 | Base Arara, PA | 2 | Garimpo em Chamas | 2 | 1 | perto | garimpo | meio-dia, sol forte | Destruir os três depósitos de combustível |
 |  | 7 | Cerco no Trombetas | 3 | 2 | perto | escudo | fim de tarde, chuva | Socorrer o posto e resistir a três ataques |
 |  | 9 | Pista Fantasma | 4 | 12 | longe | escudo | fim de tarde | Queimar o combustível dos aviões e copiar o plano de voo |
 |  | 12 | O Barranco | 3 | 2 | perto | garimpo | meio-dia, sol a pino | Neutralizar o dono do barranco |
-| Base Envira, AC | 13 | O Canal Seco | 2 | 16 | perto | tabocal | verão, água na canela | Marcar os fardos no igarapé seco |
+| Base Envira, AC | 13 | O Canal Seco | 2 | 16 | perto | tabocal | verão, dia de friagem | Marcar os fardos no igarapé seco |
 |  | 16 | O Tabocal | 1 | 22 | perto | tabocal | tempo de chuva | Copiar o caderno de quem tira a madeira |
 |  | 17 | A Praia do Purus | 3 | 13 | perto | praia | verão, noite de lua | Tirar Nilo do acampamento da praia |
-|  | 18 | O Ramal | 3 | 13 | longe | terra firme | fim de tarde | Neutralizar o chefe do ramal |
+|  | 18 | O Ramal | 3 | 13 | longe | terra firme | fim de tarde, com fumaça | Neutralizar o chefe do ramal |
 | Base Mutum, RO | 14 | Verão no Jamari | 2 | 19 | longe | praia | verão, rio no osso | Queimar o diesel deixado na areia |
-|  | 19 | O Machado no Osso | 1 | 25 | perto | escudo | verão, rio baixo | Recuperar três lotes de amostras roubadas |
-|  | 20 | O Furo | 3 | 14 | longe | varzea | inverno, noite de temporal | Copiar o caderno do estrado |
+|  | 19 | O Machado no Osso | 1 | 25 | perto | escudo | verão, fumaça de queimada | Recuperar três lotes de amostras roubadas |
+|  | 20 | O Furo | 3 | 14 | longe | varzea alagada | inverno, noite de temporal | Copiar o caderno do estrado |
 |  | 21 | O Ramal do Mutum | 4 | 20 | longe | galeria | tarde de chuva | Neutralizar o chefe da serraria clandestina |
 | Base Jacamim, RR | 5 | Rota do Contrabando | 2 | 22 | perto | galeria | manhã de sol | Marcar três cargas para apreensão |
 |  | 22 | Igapó do Anauá | 1 | 1 | perto | igapo | manhã de névoa | Copiar o caderno do igapó |
@@ -272,16 +273,16 @@ Cada fase é um arquivo em `temas/<tema>/fases/`: lugar, traçado, semente do te
 | Base Anhuma, MT | 8 | Operação Harpia | 4 | 4, 40 | longe | terra firme | noite de tempestade | Copiar os dados, queimar o combustível e neutralizar o chefe |
 |  | 25 | Praia do Teles Pires | 1 | 1 | perto | praia | verão, sol forte | Marcar três fardos na praia |
 |  | 26 | Cerco no Aripuanã | 3 | 27 | perto | escudo | tarde de chuva | Socorrer o posto e resistir a três ataques |
-|  | 27 | O Córrego | 2 | 25 | perto | terra firme | madrugada com neblina | Recuperar três lotes de amostras roubadas |
+|  | 27 | O Córrego | 2 | 25 | perto | terra firme | madrugada de friagem | Recuperar três lotes de amostras roubadas |
 | Base Ararajuba, AP | 28 | Igarapé do Jari | 1 | 1 | perto | escudo | manhã de névoa | Copiar o caderno da balsa |
 |  | 29 | Barranco do Araguari | 3 | 31 | longe | escudo | tempo de chuva | Queimar o diesel do barranco |
-|  | 30 | Cheia da Foz | 4 | 29 | longe | varzea | inverno, noite de temporal | Tirar Caetano do estrado |
+|  | 30 | Cheia da Foz | 4 | 29 | longe | varzea alagada | inverno, noite de temporal | Tirar Caetano do estrado |
 |  | 31 | A Moita | 2 | 28 | perto | escudo | fim de tarde | Recuperar três lotes de amostras roubadas |
 | Base Babaçu, MA | 32 | O Babaçu | 1 | 28 | perto | cocais | manhã de sol | Marcar três fardos no palmeiral |
 |  | 33 | O Pindaré | 2 | 32 | perto | cocais | primeira chuva, rio baixo | Queimar o diesel deixado na margem |
 |  | 34 | O Ramal dos Cocais | 3 | 35 | perto | cocais | fim de tarde | Neutralizar o chefe do ramal |
 |  | 35 | Noite nos Cocais | 2 | 33 | longe | cocais | noite de lua | Copiar o caderno das cargas |
-| Base Curió, TO | 36 | Igarapé do Bico | 2 | 38 | longe | varzea | inverno, noite de temporal | Copiar o caderno do estrado |
+| Base Curió, TO | 36 | Igarapé do Bico | 2 | 38 | longe | varzea alagada | inverno, noite de temporal | Copiar o caderno do estrado |
 |  | 37 | Praia do Tocantins | 3 | 36 | perto | praia | verão, sol forte | Marcar três fardos na praia |
 |  | 38 | A Galeria | 1 | 25 | perto | galeria | madrugada com neblina | Recuperar três lotes de amostras roubadas |
 |  | 39 | O Ramal do Bico | 4 | 37 | longe | galeria | noite de lua | Tirar Luzia do acampamento |
@@ -292,6 +293,12 @@ O número é o do arquivo, e o que os testes pedem. "Extração longe" é a que 
 **Posto amigo** (`goal` `defesa`, fases 7 e 26). Um posto pequeno pede socorro: cinco ou seis soldados (`scripts/ally.gd`, chave `friends`) guardam as barricadas, com a bandeira hasteada, e de longe só se ouvem os tiros. A luta de verdade começa quando a equipe chega perto (`Game.post_awake`). Eles atiram, mudam para a barricada mais ameaçada, caem feridos e podem ser levantados com E em até 80 s; o socorrista faz isso sozinho. Se todos morrem, o posto cai e a missão acaba. O inimigo ataca quem estiver mais perto, soldado ou equipe (`Enemy._quarry`, `Game.targets`). As barricadas e os lugares estão em `more_bags`, `posts` e `flag` do acampamento.
 
 **Experiência** (`Missions.RANKS`). A campanha começa com uma fase só aberta. Todas aparecem no mapa, mas para entrar é preciso ter cumprido a que vem antes (chave `after`) e juntado experiência: perigo 1 não pede nada, 2 pede 200, 3 pede 1.000 e 4 pede 3.000. Cada fase cumprida vale o perigo dela vezes 100, com 0,7 no Fácil, 1,3 no Difícil e 1,6 no Veterano; repetir só rende a diferença de uma dificuldade maior. Nada disso é guardado à parte: sai dos tempos de `user://progresso.cfg`, e o que já foi cumprido continua aberto. `Missions.free = true` abre tudo, para testes. O teste `temas` joga a campanha no papel nas quatro dificuldades e acusa se alguma fase ficar inalcançável.
+
+**Mata alagada** (chave `flood`, fases 15, 20, 30 e 36). `Relief.WATER` sobe até a beira do rastro e `Terrain._rise` afunda a mata em volta: rastro, acampamento e clareiras ficam secos, e as partes altas viram ilhas (`_drowned`). `Terrain._flood` põe água só nos blocos de 20 m que precisam. Quem entra anda mais devagar, espirra e molha a roupa; de propósito ela não passa do joelho, para ainda se poder agachar. A IA prefere o rastro.
+
+**Fumaça e friagem** (`temas/comum/climas.gd`). Na fumaça (18 e 19) a vista encurta para os dois lados e cai cinza; na friagem (13 e 27) venta, a luz esfria e os bichos quase se calam (`calm`).
+
+**Contêineres de diesel** (chave `tanks`, fases 11, 14, 29 e 33). No lugar dos tambores, dois de mil litros por depósito, feitos em código (`Terrain._tote`).
 
 **Carta da região** (`scripts/region_map.gd`). Entre o mapa do estado e o da missão, uns 16 km em volta com relevo real: abre com C na escolha da missão e recebe o helicóptero no fim do voo. Por enquanto, só na fase 1. Serve de ambientação: os rios e morros dela não são os da fase. Para outra fase:
 

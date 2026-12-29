@@ -472,6 +472,12 @@ func _scatter(mesh: Mesh, material: Material, xforms: Array[Transform3D], far: f
 	var chunks := {}
 	var refs := []
 	refs.resize(xforms.size())
+	if Relief.flood > 0.0: # na cheia, o que é mais baixo que a água some, sem mudar a contagem
+		var tall := mesh.get_aabb().end.y
+		for n in xforms.size():
+			var x := xforms[n]
+			if x.origin.y + tall * x.basis.y.length() < Relief.WATER + 0.25:
+				xforms[n] = Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), x.origin)
 	for n in xforms.size():
 		var x := xforms[n]
 		var key := Vector2i(floori(x.origin.x / 30.0), floori(x.origin.z / 30.0))

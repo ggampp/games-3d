@@ -11,7 +11,7 @@ temas/
   comum/             o que todos podem usar
     padrao.gd        o que um tema tem quando não diz outra coisa
     objetivos.gd     textos de cada objetivo
-    climas.gd        luz, neblina, chuva e neve
+    climas.gd        luz, neblina, chuva, fumaça, friagem e neve
     arvores.gd       espécies que o jogo sabe desenhar
     matas.gd         tipos de mata e de água: terra firme, várzea, igapó...
     tracados/        desenho do mapa: rastros, ponte, rondas, extração
@@ -38,6 +38,8 @@ Copie um arquivo de `fases/`, dê o próximo número e mude os valores. Ela apar
 | `name`, `place`, `when`, `task`, `brief` | textos da ficha |
 | `base` | de que base parte: o `id` de uma de `bases`, em `tema.gd`; sem isto, a primeira |
 | `mata` | tipo de mata, um de `comum/matas.gd`; sem isto, `terra_firme`. `water` troca só a água: `branca`, `preta`, `clara` ou `garimpo` |
+| `flood` | cheia: metros de água sobre o chão da mata, de 0,2 a 0,4. Rastro, acampamento e clareiras ficam secos, e as partes altas viram ilhas |
+| `tanks` | só com `combustivel`: `conteiner` troca os tambores por contêineres de mil litros |
 | `at` | longitude e latitude no mapa; `"tag": -1` põe o nome acima do alfinete |
 | `goal` | `dados`, `combustivel`, `refem`, `chefe`, `cargas`, `amostras`, `escavadeira` ou `defesa`; uma lista é cumprida em ordem |
 | `waves` | só na defesa: inimigos de cada ataque, no Normal |
