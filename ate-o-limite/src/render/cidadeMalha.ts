@@ -7,7 +7,7 @@ import { BL, chaveBloco, Fabrica, type Pecas } from './fabrica.ts';
 import { CARTAZ, CONTEINER, FOLHA, luzNoite, texturizaChao, texturizaPredio } from './texturas.ts';
 
 const C = (h: number) => new THREE.Color(h);
-interface Bloco { g: THREE.Group; placas: THREE.Mesh[]; perto: THREE.Object3D[]; x: number; z: number; objetos: number[]; railes: number[] }
+interface Bloco { g: THREE.Group; placas: THREE.Mesh[]; perto: THREE.Object3D[]; miudos: THREE.Object3D[]; x: number; z: number; objetos: number[]; railes: number[] }
 
 /** Mostra a cidade. Na baía tudo é montado no começo; num mapa grande, só os quarteirões em volta da câmera existem. */
 export class CidadeMalha {
@@ -54,7 +54,7 @@ export class CidadeMalha {
 
   private monta(k: string, p: Pecas) {
     if (this.blocos.has(k)) return;
-    const [i, j] = k.split(',').map(Number), b: Bloco = { g: new THREE.Group(), placas: [], perto: [], x: (i + 0.5) * BL, z: (j + 0.5) * BL, objetos: [], railes: [] };
+    const [i, j] = k.split(',').map(Number), b: Bloco = { g: new THREE.Group(), placas: [], perto: [], miudos: [], x: (i + 0.5) * BL, z: (j + 0.5) * BL, objetos: [], railes: [] };
     if (p.solo) { const m = new THREE.Mesh(geoDe(p.solo), this.mat); m.receiveShadow = true; b.g.add(m); }
     if (p.pred) { const m = new THREE.Mesh(geoDe(p.pred), this.matPredio); m.castShadow = m.receiveShadow = true; b.g.add(m); }
     if (p.luz) b.g.add(new THREE.Mesh(geoDe(p.luz), this.matLuz));
@@ -101,7 +101,27 @@ export class CidadeMalha {
     const G = this.G;
     const faz = (t: TipoObj, f: (b: Blocos) => void) => { const b = new Blocos(); f(b); G[t] = b.geo(); };
     faz('poste', (b) => { b.cilindro(0, 0, 0, 0.16, 0.1, 8.4, 0x5d6b78, 6); b.caixa(1.3, 8.1, 0, 2.8, 0.14, 0.16, 0x5d6b78); b.caixa(2.5, 7.95, 0, 0.9, 0.18, 0.4, 0xfff1c4); });
-    faz('arvore', (b) => { b.cilindro(0, 0, 0, 0.24, 0.16, 2.6, 0x8a5a3b, 6, false); b.camada = FOLHA; b.bola(0, 4, 0, 1.9, 0x5aa84f, 1.7, 7, 4); b.bola(0.9, 5, 0.5, 1.3, 0x74bf5a, 1.1, 6, 3); b.bola(-0.8, 4.9, -0.5, 1.2, 0x4c9a48, 1.05, 6, 3); b.camada = 0; });
+// Oiti e mangueira: copa fechada e redonda.
+    faz('arvore', (b) => { b.cilindro(0, 0, 0, 0.24, 0.16, 2.5, 0x7d5a40, 5, false); b.camada = FOLHA; b.bola(0, 4.1, 0, 2.1, 0x4f9448, 1.75, 7, 4); b.bola(0.7, 5.2, 0.5, 1.4, 0x64a94f, 1.1, 6, 3); b.camada = 0; });
+    // Amendoeira e sibipiruna: copa larga, em andares.
+    faz('sombreiro', (b) => { b.cilindro(0, 0, 0, 0.26, 0.15, 5.2, 0x7a5c46, 5, false); b.camada = FOLHA; b.bola(0, 4.2, 0, 3.1, 0x4c8f44, 1.15, 8, 4); b.bola(0.4, 5.5, -0.3, 2, 0x67a94c, 1, 7, 4); b.camada = 0; });
+    // Ipês e flamboyants floridos: a cor vem de cada árvore.
+    faz('ipe', (b) => { b.cilindro(0, 0, 0, 0.2, 0.12, 3, 0x7a6a60, 5, false); b.camada = FOLHA; b.bola(0, 4.2, 0, 2.1, 0xffffff, 1.4, 7, 4); b.bola(-0.9, 5.1, 0.6, 1.2, 0xffffff, 0.9, 6, 3); b.camada = 0; });
+    faz('orelhao', (b) => {
+      b.cilindro(0, 0, 0, 0.06, 0.05, 1.3, 0x9aa2a8, 5, false); b.caixa(-0.02, 1.15, 0, 0.16, 0.5, 0.26, 0x2c333a); const n = 8, m = 4, P = (i: number, j: number) => { const a = (i / n) * 4.6 - 2.3 - Math.PI / 2, h = (j / m) * Math.PI * 0.5; return [Math.sin(a) * 0.58 * Math.cos(h) - 0.02, 1.35 + Math.sin(h) * 0.72, Math.cos(a) * 0.58 * Math.cos(h)]; };
+      for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) b.quad(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1), 0xffffff);
+      for (let i = 0; i < n; i++) { const a = P(i, 0), c = P(i + 1, 0); b.quad([a[0], 0.95, a[2]], [c[0], 0.95, c[2]], c, a, 0xe8e8e8); }
+    });
+    // Banca de jornal: caixa de chapa com a frente aberta e as capas penduradas. A frente é +x, o lado da rua.
+    faz('banca', (b) => {
+      b.caixa(-0.35, 0, 0, 1.7, 2.5, 3.3, 0x6d8a7c); b.caixa(0, 2.5, 0, 2.7, 0.14, 3.6, 0x4d6a5e); b.caixa(0.54, 0.75, 0, 0.1, 1.45, 2.9, 0x2b3136); b.caixa(0.75, 0, 0, 0.5, 0.75, 2.9, 0x8aa396);
+      const K = [0xe63946, 0xf4c430, 0x2f6fb0, 0xf2efe6, 0x2a9d8f, 0xf08a24, 0xd9628f]; for (let j = 0; j < 3; j++) for (let i = 0; i < 7; i++) { const z = -1.23 + i * 0.41, y = 0.86 + j * 0.45; b.quad([0.61, y, z + 0.15], [0.61, y, z - 0.15], [0.61, y + 0.38, z - 0.15], [0.61, y + 0.38, z + 0.15], K[(i * 3 + j * 5) % 7]); }
+    });
+    faz('ponto', (b) => {
+      for (const z of [-1.9, 1.9]) b.caixa(-0.7, 0, z, 0.12, 2.5, 0.12, 0x7b858c); b.caixa(-0.1, 2.45, 0, 1.8, 0.22, 4.7, 0x46606e, 0, 0, 0x5d7683); b.caixa(-0.5, 0.42, 0, 0.42, 0.09, 3, 0xb98a5a); for (const z of [-1.1, 1.1]) b.caixa(-0.5, 0, z, 0.1, 0.42, 0.3, 0x7b858c);
+      b.caixa(-0.72, 0.55, -1.1, 0.05, 1.5, 1.4, 0xf08a24); b.caixa(0.75, 0, 2.6, 0.09, 2.7, 0.09, 0x4b5560); b.caixa(0.75, 2.15, 2.6, 0.06, 0.75, 0.6, 0x1f5fa8);
+    });
+    faz('barraca', (b) => { b.cilindro(0, 0, 0, 0.04, 0.03, 2.1, 0xe9e4d8, 4, false); for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.2832, c = ((i + 1) / 8) * 6.2832; b.tri([Math.sin(a) * 1.25, 1.75, Math.cos(a) * 1.25], [Math.sin(c) * 1.25, 1.75, Math.cos(c) * 1.25], [0, 2.3, 0], C(i % 2 ? 0xffffff : 0xb8b8b8)); } b.caixa(1.1, 0.02, 0.5, 0.7, 0.28, 1.5, 0xf6f1e4); });
     faz('palmeira', (b) => { b.cilindro(0, 0, 0, 0.24, 0.13, 8, 0xb08a5e, 6, false); for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.2832, s = Math.sin(a), c = Math.cos(a), P = (r: number, l: number, y: number) => [s * r + c * l, y, c * r - s * l]; for (const [r0, r1, y0, y1, w0, w1] of [[0, 1.6, 8, 8.5, 0.12, 0.42], [1.6, 3.2, 8.5, 7.3, 0.42, 0.05]]) { b.quad(P(r0, -w0, y0), P(r0, w0, y0), P(r1, w1, y1), P(r1, -w1, y1), 0x4fa65a); b.quad(P(r1, -w1, y1), P(r1, w1, y1), P(r0, w0, y0), P(r0, -w0, y0), 0x3f8f4d); } } b.bola(0, 7.9, 0, 0.34, 0x7a5230, 0.3, 5, 3); });
     faz('quiosque', (b) => { b.caixa(0, 0, 0, 2.6, 1.1, 2.6, 0xffffff); b.caixa(0, 1.1, 0, 2.8, 0.12, 2.8, 0xe9c46a); for (const x of [-1.1, 1.1]) for (const z of [-1.1, 1.1]) b.caixa(x, 1.2, z, 0.1, 1.2, 0.1, 0xffffff); for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.2832, c = ((i + 1) / 8) * 6.2832; b.tri([Math.sin(a) * 2.3, 2.3, Math.cos(a) * 2.3], [Math.sin(c) * 2.3, 2.3, Math.cos(c) * 2.3], [0, 3.3, 0], C(i % 2 ? 0xffffff : 0xe63946)); } });
     faz('cone', (b) => { b.caixa(0, 0, 0, 0.5, 0.06, 0.5, 0xff7a1a); b.cilindro(0, 0.06, 0, 0.18, 0.04, 0.7, 0xff7a1a, 8); });
@@ -135,9 +155,10 @@ export class CidadeMalha {
     for (const o of todos) { const l = por.get(o.tipo); if (l) l.push(o); else por.set(o.tipo, [o]); }
     for (const [t, l] of por) {
       const sinal = t === 'seta' || t === 'salto', m = new THREE.InstancedMesh(this.G[t], sinal ? this.matSinal : this.mat, l.length);
-      l.forEach((o, i) => { const e = t === 'arvore' || t === 'palmeira' ? 0.85 + hash(o.id, 3) * 0.4 : 1; M.compose(new THREE.Vector3(o.x, o.y - 0.05, o.z), q.setFromAxisAngle(Y, o.yaw), new THREE.Vector3(e, e, e)); m.setMatrixAt(i, this.sumidos.has(o.id) ? ZERO : M); if (t === 'conteiner') m.setColorAt(i, cor.set([0xe76f51, 0x2a9d8f, 0x457b9d, 0xe9c46a][o.id % 4])); this.inst.set(o.id, { m, i, base: M.clone() }); b.objetos.push(o.id); });
-      m.computeBoundingSphere(); m.receiveShadow = true; m.castShadow = t !== 'cone' && t !== 'lixeira' && !sinal;
-      b.g.add(m); if (t !== 'placa' && t !== 'conteiner' && t !== 'cabine') b.perto.push(m);
+      const K = CORES[t];
+      l.forEach((o, i) => { const e = o.esc ?? (t === 'arvore' || t === 'palmeira' || t === 'sombreiro' ? 0.85 + hash(o.id, 3) * 0.4 : 1); if (K) m.setColorAt(i, cor.set(K[(o.var ?? o.id) % K.length])); M.compose(new THREE.Vector3(o.x, o.y - 0.05, o.z), q.setFromAxisAngle(Y, o.yaw), new THREE.Vector3(e, e, e)); m.setMatrixAt(i, this.sumidos.has(o.id) ? ZERO : M); this.inst.set(o.id, { m, i, base: M.clone() }); b.objetos.push(o.id); });
+      m.computeBoundingSphere(); m.receiveShadow = true; m.castShadow = !MIUDOS.has(t) && !sinal;
+      b.g.add(m); if (MIUDOS.has(t)) b.miudos.push(m); else if (t !== 'placa' && t !== 'conteiner' && t !== 'cabine') b.perto.push(m);
     }
   }
   private railes(b: Bloco, l: Parede[]) {
@@ -205,9 +226,16 @@ export class CidadeMalha {
       const d = Math.hypot(b.x - cam.x, b.z - cam.z);
       b.g.visible = d < this.alcance + BL * 0.7;
       const p = d < 430 + BL * 0.5;
-      for (const o of b.perto) o.visible = p;
+      for (const o of b.perto) o.visible = p; for (const o of b.miudos) o.visible = d < 150 + BL * 0.5;
       for (const o of b.placas) o.visible = p && Math.hypot(o.position.x - cam.x, o.position.z - cam.z) < 190;
     }
   }
 }
+/** Some de vista a 150 m da borda do quarteirão e não faz sombra. */
+const MIUDOS = new Set<TipoObj>(['cone', 'lixeira', 'orelhao', 'barraca', 'banca', 'ponto']);
+/** Cor de cada exemplar, por cima da cor do modelo. */
+const CORES: Partial<Record<TipoObj, number[]>> = {
+  conteiner: [0xe76f51, 0x2a9d8f, 0x457b9d, 0xe9c46a], arvore: [0xffffff, 0xe6f2d6, 0xf4f4c8, 0xd4e8d6, 0xc8dcc0], sombreiro: [0xffffff, 0xf2eec0, 0xdcecd0, 0xf6d8b0, 0xcfe0c4],
+  ipe: [0xffd428, 0xf2a0cc, 0xf0602c], orelhao: [0xf08a24, 0x3a7cc4], barraca: [0xe63946, 0xffc400, 0x2a9d8f, 0x2f7fd0, 0xf27a1a],
+};
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);

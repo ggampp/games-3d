@@ -18,7 +18,7 @@ ui.append(tela);
 const conta = () => fetch('./quem', { cache: 'no-store' }).then(async (r) => (r.ok && r.headers.get('content-type')?.includes('json') ? ((await r.json()) as { nome: string }).nome : ''), () => '');
 
 async function abre() {
-  const [nome, mapa] = await Promise.all([conta(), Promise.all([import('./city/niteroi.json'), import('./city/atalhos.json'), import('./city/predios.json')]).then(([m, a, p]) => ({ ...(m.default as unknown as Planta), ...(p.default as unknown as Pick<Planta, 'predios'>), atalhos: a.default })), iniciaFisica(), document.fonts.load('800 20px "Barlow Condensed"')]);
+  const [nome, mapa] = await Promise.all([conta(), Promise.all([import('./city/niteroi.json'), import('./city/atalhos.json'), import('./city/predios.json'), import('./city/epoca.json')]).then(([m, a, p, e]) => ({ ...(m.default as unknown as Planta), ...(p.default as unknown as Pick<Planta, 'predios'>), atalhos: a.default, epoca: e.default, credito: `${(m.default as unknown as Planta).credito} ${e.default.credito}` })), iniciaFisica(), document.fonts.load('800 20px "Barlow Condensed"')]);
   await new Promise((r) => setTimeout(r, 30));
   const jogo = new Jogo(canvas, ui, new Cidade(mapa), carrega());
   (window as unknown as { __JOGO__: Jogo }).__JOGO__ = jogo; (window as unknown as { __TEX__: unknown }).__TEX__ = prova;

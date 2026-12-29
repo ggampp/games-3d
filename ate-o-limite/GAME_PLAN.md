@@ -686,6 +686,19 @@ Feito em 2026-12-29, depois de o usuário sugerir a Urban Export. Ela usa a mesm
 - **Pontos famosos:** 22 modelos próprios (`FAMOSOS`), a menos de 60 m do lugar real. Ao passar por um deles, o jogo diz o nome. A Candelária, a Central e o MAC antigos foram trocados.
 - **Custo:** de -0,8 a +1,0 ms por quadro contra a versão anterior, em quatro lugares, alternando as duas na mesma cena. Prédio longe da rua não tem loja nem marquise.
 
+## 15h. O Rio dos anos 90
+
+Feito em 2026-12-29, em três etapas pedidas pelo usuário: cores e árvores, carros da época, rua e favelas.
+
+- **Fachadas:** seis texturas novas do Muse (pastilha, repartição, art déco, tijolo de favela, janela com grade e vidro fumê). `fachada`, em `cidade.ts`, escolhe pelo bairro e pela altura; o vidro caiu para menos de 6% dos prédios altos. Cada tipo tem sua paleta em `fabrica.ts`; só os sobrados são coloridos.
+- **Miolos de Niterói:** o mapa aberto traz só parte dos prédios de lá, e os quarteirões ficavam vazios. `montaMiolos` completa com casas e prédios inventados. O chão entre os prédios mistura calçamento e grama.
+- **Árvores:** 15 mil, quase todas no lugar real (OpenStreetMap e cadastro de Niterói), em quatro formas: redonda, copa larga, palmeira e florida. Ipês e flamboyants mudam de cor pela espécie. A que caiu no asfalto, porque a rua do jogo é mais larga, foi para a calçada.
+- **Favelas:** 37 mil casas. As do Rio têm posição, tamanho e altura reais; em Niterói só o contorno da comunidade é real, e as casas são estimadas. Longe das ruas elas não têm colisão.
+- **Rua:** 260 pontos de ônibus e 68 bancas em lugares reais, mil orelhões, fiação de poste a poste nas ruas estreitas, barracas na areia e meio-fio. Tudo quebra. O braço dos postes apontava para a calçada; agora ilumina a rua.
+- **Carros:** 16 modelos novos, frente e traseira próprias nos que já existiam, três ônibus, ambulância, bombeiros, patrulha e lotação. O campo `pele` da ficha troca cores e liga peças do mesmo modelo.
+- **Custo:** 0,7 a 2,0 ms por quadro contra a versão anterior, em quatro ruas, com trânsito; o maior tempo típico foi 16,2 ms.
+- **Fica de fora:** a altura real dos prédios de Niterói, que não foi encontrada em dados abertos, e a Perimetral, demolida depois da época do jogo.
+
 ## 16. Medições
 
 Em 28/12/2026, Chrome sem janela, 1920 × 1080, Intel UHD 770, com o robô dirigindo. O tempo é do quadro inteiro, simulação mais desenho, esperando a placa terminar (`scripts/mede_missoes.mjs`):

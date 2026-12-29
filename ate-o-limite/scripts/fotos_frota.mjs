@@ -1,7 +1,7 @@
 // Fotografa a frota na garagem e junta tudo numa folha. L=960 A=540 node scripts/olha.mjs scripts/fotos_frota.mjs   (ANG=graus, SO=ids; PERTO=1 recorta só o carro, em duas colunas)
-const perto = !!process.env.PERTO, L = Number(process.env.L ?? 1920), A = Number(process.env.A ?? 1080), col = perto ? 2 : 3, lc = 1560 / col, ac = perto ? Math.round(lc * (A * 0.68) / (L * 0.52)) : 293;
+const perto = !!process.env.PERTO, L = Number(process.env.L ?? 1920), A = Number(process.env.A ?? 1080), col = Number(process.env.COL ?? (perto ? 2 : 3)), lc = 1560 / col, ac = perto ? Math.round(lc * (A * 0.68) / (L * 0.52)) : 293;
 export default async ({ page }) => {
-  const ids = (process.env.SO ?? 'fubica,relampago,garoa,cometa,marreta,jamanta,touro,britadeira,pipa,moleque,capoeira,bodoque,limite,cinquentinha,trovoada,t_gol,t_chevette,t_uno,t_opala,t_santana,t_taxi,t_kombi').split(','), partes = [];
+  const ids = (process.env.SO ?? 'fubica,relampago,garoa,cometa,marreta,jamanta,touro,britadeira,pipa,moleque,capoeira,bodoque,limite,cinquentinha,trovoada,t_gol,t_chevette,t_uno,t_opala,t_santana,t_taxi,t_kombi,t_fusca,t_147,t_passat,t_brasilia,t_corcel,t_belina,t_monza,t_escort,t_voyage,t_parati,t_delrey,t_kadett,t_mille,t_gol2,t_palio,t_corsa,t_vectra,t_fiesta,t_ka,t_weekend,t_caravan,t_quantum,t_verona,t_tempra,t_tipo,t_omega,t_maverick,t_landau,t_saveiro,t_pampa,t_chevy,t_fiorino,t_d20,t_f1000,t_patrulha,t_ambulancia,t_lotacao,t_1113,t_bombeiros,t_onibus,t_onibus2,t_onibus3,t_caminhao,t_tanque').split(','), partes = [];
   await page.locator('.menu button:has-text("Garagem")').waitFor({ timeout: 30000 });
   await page.evaluate(() => { __JOGO__.garagem(); document.querySelectorAll('.pagina,.garagem').forEach((e) => (e.style.display = 'none')); });
   await page.waitForTimeout(400); await page.waitForFunction(() => !document.querySelector('.carregando'), null, { timeout: 30000 });

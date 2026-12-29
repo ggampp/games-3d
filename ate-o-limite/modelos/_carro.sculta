@@ -26,7 +26,8 @@ _cimaT = _resto | intersect(reg(0 - M - 1, porT - fg, 0 - 2, 2, 0, 3)) | cut(reg
 _meio = _resto | intersect(reg(porT, porF, 0 - 2, 2, sol + 0.09, 3))
 
 # Rasgos: grade, faróis e lanternas
-_rgrade = reg(M - 0.1, M + 1, 0 - gradeL, gradeL, gradeB, gradeA) | bevel(all, 0.02)
+# Sem grade (gr = 0), o rasgo vai para longe do carro.
+_rgrade = reg(M - 0.1 + (9 if gr == 0 else 0), M + (1 if gr > 0 else 10), 0 - gradeL, gradeL, gradeB, gradeA) | bevel(all, 0.02)
 _rfarol = extrude2d(farol, 0 - 3, 0 - M + 0.3, plane="xz")
 _rlant = extrude2d(lant, M - 0.14, 3, plane="xz")
 _rfarolD = _rfarol | scale(0 - 1, 1, 1)

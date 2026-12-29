@@ -53,7 +53,7 @@ export async function carregaTexturas() {
       for (let k = 0; k < NC; k++) { let r = 0, g = 0, b = 0, s = 0; for (let i = k * q; i < (k + 1) * q; i += 37) { r += lin(d[i * 4]); g += lin(d[i * 4 + 1]); b += lin(d[i * 4 + 2]); s++; } uChao.media.value[k].set(r / s, g / s, b / s); }
       uChao.chao.value = t; uChao.pronto.value = 1;
     }),
-    pilha(base + 'fachadas.webp', 1024, 5).then(({ t }) => { uFach.fachadas.value = t; uFach.pronto.value = 1; }),
+    pilha(base + 'fachadas.webp', 1024, 11).then(({ t }) => { uFach.fachadas.value = t; uFach.pronto.value = 1; }),
   ]).catch((e) => console.warn('texturas:', e));
 }
 
@@ -91,7 +91,7 @@ vec3 tx(int k, vec2 u, vec2 dx, vec2 dy, float e) { return textureGrad(chao, vec
   vec3 d = vec3(0.0); float g = max(0.0, 1.0 - vPes.x - vPes.y - vPes.z - vPes.w);
   if (g > 0.01) d += g * tx(4, w, dx, dy, 7.0);
   if (vPes.x > 0.01) d += vPes.x * tx(3, w, dx, dy, 9.0);
-  if (vPes.y > 0.01) d += vPes.y * tx(5, w, dx, dy, 34.0);
+  if (vPes.y > 0.01) { vec3 m = mix(tx(5, w, dx, dy, 30.0), tx(5, w.yx, dx.yx, dy.yx, 143.0), 0.45); d += vPes.y * mix(vec3(dot(m, vec3(0.3, 0.5, 0.2))), m, 0.3); }
   if (vPes.z > 0.01) d += vPes.z * mix(vec3(1.0), tx(6, pu, pa, pb, 30.0), 0.7);
   if (vPes.w > 0.01) d += vPes.w * tx(2, w, dx, dy, 6.0);
   diffuseColor.rgb *= d; }
@@ -112,15 +112,15 @@ export function texturizaPredio(m: THREE.MeshLambertMaterial) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', 'flat varying float vCam; varying vec3 vTb;\n#define vTx vTb.xy\n#define BORDA vTb.z\nuniform sampler2DArray fachadas; uniform float pronto, noite;\n#include <common>')
       .replace('#include <color_fragment>', `#include <color_fragment>
  vec3 aceso = vec3(0.0); { vec2 a = dFdx(vTx), b = dFdy(vTx); int k = pronto > 0.5 ? int(vCam + 0.5) : 0;
- if (k > 5) aceso = k == 7 ? diffuseColor.rgb * mix(0.25, 0.9, noite) : noite * vec3(0.6, 0.3, 0.07);
+ if (k == 6 || k == 7) aceso = k == 7 ? diffuseColor.rgb * mix(0.25, 0.9, noite) : noite * vec3(0.6, 0.3, 0.07);
  else if (k > 0) {
-  vec3 t = textureGrad(fachadas, vec3(vTx.x, -vTx.y, float(k - 1)), vec2(a.x, -a.y), vec2(b.x, -b.y)).rgb;
+  vec3 t = textureGrad(fachadas, vec3(vTx.x, -vTx.y, float(k > 7 ? k - 3 : k - 1)), vec2(a.x, -a.y), vec2(b.x, -b.y)).rgb;
   // A cor do prédio pinta só a parede: vidro, grade e veneziana ficam com a cor deles.
-  float parede = k == 5 ? 0.0 : smoothstep(0.42, 0.72, min(t.r, t.b)); diffuseColor.rgb = t * mix(vec3(1.0), diffuseColor.rgb * 1.08, parede);
+  float parede = k == 5 ? 0.0 : k > 7 ? smoothstep(0.26, 0.46, min(t.r, t.b)) : smoothstep(0.42, 0.72, min(t.r, t.b)); diffuseColor.rgb = t * mix(vec3(1.0), diffuseColor.rgb * 1.08, parede);
   if (noite > 0.5) {
    if (k == 5) aceso = t * vec3(0.9, 0.7, 0.42) * smoothstep(0.27, 0.2, fract(vTx.y * 2.0) * 0.5 - 0.07);
    else { vec2 c = floor(vTx * 4.0), f = fract(vTx * 4.0); f.y = 1.0 - f.y; float h = fract(sin(dot(c, vec2(12.99, 78.23)) + float(k)) * 43758.5);
-    float vidro = k == 1 ? step(abs(f.x - 0.51), 0.24) * step(abs(f.y - 0.35), 0.2) * step(t.r, 0.3) : k == 2 ? step(t.r * 1.15, t.b) : k == 3 ? step(abs(f.x - 0.5), 0.12) * step(t.r * 1.2, t.b) : step(t.g + 0.08, t.b);
+    float vidro = k > 7 ? step(t.r * 1.45, t.b) : k == 1 ? step(abs(f.x - 0.51), 0.24) * step(abs(f.y - 0.35), 0.2) * step(t.r, 0.3) : k == 2 ? step(t.r * 1.15, t.b) : k == 3 ? step(abs(f.x - 0.5), 0.12) * step(t.r * 1.2, t.b) : step(t.g + 0.08, t.b);
     aceso = vidro * step(h, 0.42) * mix(vec3(1.0, 0.72, 0.36), vec3(1.0, 0.86, 0.6), fract(h * 9.0)) * 0.95; }
   } } }`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += aceso;');

@@ -1,0 +1,21 @@
+# Caçamba aberta das picapes: caB é a altura do piso, caE a grossura da lateral.
+_cac = reg(0 - M + 0.1, sTras - 0.1, 0 - W + caE, W - caE, caB, 3)
+lateralE = lateralE | cut(_cac) | tinta()
+lateralD = espelha(lateralE) | tinta()
+malas = malas | cut(_cac) | tinta()
+malas_faixa = malas_faixa | cut(_cac) | tinta()
+malas_popa = malas_popa | cut(_cac) | tinta()
+# O núcleo recua dois centímetros: na mesma altura da chapa, os dois piscariam.
+miolo = miolo | cut(reg(0 - M, sTras - 0.075, 0 - W, W, caB - 0.02, 3)) | nucleo()
+miolo_piso = union([reg(0 - M + 0.12, sTras - 0.12, x - 0.045, x + 0.045, caB - 0.05, caB + 0.014) for x in [(i - 3) * W * 0.24 for i in range(7)]]) | cinza()
+# Grade de proteção do vidro de trás
+teto_grade = add(union([reg(sTras - 0.04, sTras - 0.01, x - 0.012, x + 0.012, altT - 0.05, H - 0.1) for x in [(i - 2) * W * 0.3 for i in range(5)]]), reg(sTras - 0.04, sTras - 0.01, 0 - W * 0.64, W * 0.64, H - 0.12, H - 0.09)) | preto()
+# Caixas de roda dentro da caçamba: por elas não se vê o chão.
+miolo_caixas = cyl(ra + 0.03, 0.36, segs=22, axis=x, at=(W - 0.2, eixo, rr)) | cut(cyl(ra + 0.005, 0.36, segs=22, axis=x, at=(W - 0.17, eixo, rr))) | intersect(reg(0 - 9, 9, 0, W - 0.06, rr, 3)) | mirror(x) | preto()
+# As lanternas param na parede da caçamba.
+lanternaE = lanternaE | cut(_cac) | rubi()
+lanternaD = espelha(lanternaE) | rubi()
+lanternaE_luz = lanternaE_luz | cut(_cac) | verm()
+lanternaD_luz = espelha(lanternaE_luz) | verm()
+lanternaE_seta = lanternaE_seta | cut(_cac) | seta()
+lanternaD_seta = espelha(lanternaE_seta) | seta()

@@ -44,3 +44,12 @@ frisoB = 0.5
 porT2 = 0 - 0.98
 cromado = 0
 taxi = 0
+# Cara
+nf = 8
+gcor = 2
+gfino = 0.006
+emb = 3
+mil = 1
+lt = 4
+ng = 1
+gmold = 1

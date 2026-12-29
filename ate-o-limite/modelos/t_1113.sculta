@@ -1,0 +1,91 @@
+# Caminhão bicudo dos anos 70 a 90, no jeito do Mercedes 1113: capô redondo, faróis nos para-lamas, cabine estreita.
+# Peças op_: carga de lona ou corpo de bombeiros. Cada ficha em src/drive/carros.ts diz quais usa.
+L = 8.0
+W = 1.2
+M = L / 2
+eixo = 2.75
+rr = 0.5
+ra = 0.6
+g = 0.012
+frente = M - 0.12
+corta = 2.62
+tras = 1.2
+def reg(s0, s1, x0, x1, z0, z1) = box(x1 - x0, s1 - s0, z1 - z0, at=((x0 + x1) / 2, 0 - (s0 + s1) / 2, (z0 + z1) / 2))
+def espelha(m) = m | scale(0 - 1, 1, 1)
+_rod = cyl(ra, 0.7, segs=22, axis=x, at=[(W, 0 - eixo, rr), (0 - W, 0 - eixo, rr)])
+# Capô: seções redondas que crescem do bico até a cabine
+def arco(w, b, h) = [(w, b), (w, b + (h - b) * 0.62), (w * 0.95, b + (h - b) * 0.82), (w * 0.8, b + (h - b) * 0.94), (w * 0.45, h), (0 - w * 0.45, h), (0 - w * 0.8, b + (h - b) * 0.94), (0 - w * 0.95, b + (h - b) * 0.82), (0 - w, b + (h - b) * 0.62), (0 - w, b)]
+_nariz = loft([(corta, arco(0.84, 0.62, 1.74)), (3.2, arco(0.78, 0.62, 1.66)), (frente - 0.3, arco(0.68, 0.62, 1.54)), (frente - 0.06, arco(0.6, 0.64, 1.46)), (frente, arco(0.5, 0.7, 1.36))]) | rot(90, 0, 0)
+capo = _nariz | intersect(reg(corta + g, 9, 0 - 3, 3, 1.02, 3)) | tinta()
+_fr = _nariz | intersect(reg(corta + g, 9, 0 - 3, 3, 0, 1.02 - g))
+# Para-lamas bojudos sobre as rodas da frente
+_pl = add(cyl(ra + 0.13, 0.5, segs=22, axis=x, at=(W - 0.25, 0 - eixo, rr)), reg(eixo, frente - 0.16, W - 0.5, W, 0.58, 1.08) | bevel(sharp, 0.09, segs=2)) | intersect(reg(corta - 0.42, 9, 0, 3, 0.52, 3)) | cut(_rod)
+paralamaE = add(_pl, _fr | intersect(reg(0, 9, 0, 3, 0, 3)) | cut(_rod)) | tinta()
+paralamaD = espelha(paralamaE) | tinta()
+# Cabine
+_cab = extrude2d([(0 - tras, 0.72), (0 - tras, 2.42), (0 - tras - 0.12, 2.52), (0 - corta + 0.5, 2.54), (0 - corta + 0.34, 2.46), (0 - corta + 0.02, 1.74), (0 - corta, 0.72)], 0 - W * 0.9, W * 0.9, plane="yz") | bevel(sharp, 0.08, segs=2) | cut(_rod)
+_bx = _cab | intersect(reg(0, 9, 0 - 3, 3, 0, 1.62))
+portaE = _bx | intersect(reg(0, 9, W * 0.55, 3, 0, 3)) | tinta()
+portaD = espelha(portaE) | tinta()
+_al = _cab | intersect(reg(0, 9, 0 - 3, 3, 1.62 + g, 9))
+_vj = extrude2d(fillet2d([(0 - tras - 0.28, 1.7), (0 - tras - 0.28, 2.28), (0 - corta + 0.42, 2.28), (0 - corta + 0.2, 1.7)], r=0.06, segs=2), 0 - 3, 3, plane="yz")
+_vf = extrude2d(fillet2d([(0 - W * 0.76, 1.78), (W * 0.76, 1.78), (W * 0.7, 2.36), (0 - W * 0.7, 2.36)], r=0.08, segs=2), 0 - 9, 0 - corta + 0.6, plane="xz")
+_oco = extrude2d([(0 - tras - 0.1, 1.5), (0 - tras - 0.1, 2.4), (0 - corta + 0.6, 2.4), (0 - corta + 0.12, 1.6), (0 - corta + 0.12, 1.5)], 0 - W * 0.9 + 0.08, W * 0.9 - 0.08, plane="yz")
+teto = _al | cut(_vj) | cut(_vf) | cut(_oco) | tinta()
+_vid = extrude2d([(0 - tras - 0.2, 1.6), (0 - tras - 0.2, 2.4), (0 - corta + 0.4, 2.4), (0 - corta + 0.065, 1.6)], 0 - W * 0.9 + 0.035, W * 0.9 - 0.035, plane="yz")
+parabrisa = _vid | intersect(_vf | scale(1.02, 1, 1)) | cut(_vj) | vidro()
+vidroE = _vid | intersect(reg(0, 9, W * 0.9 - 0.1, 3, 0, 9)) | intersect(_vj) | vidro()
+vidroD = espelha(vidroE) | vidro()
+# Grade oval cromada, faróis redondos, para-choque
+_oval = cyl(1, 1, segs=22, axis=y)
+capo_moldura = _oval | scale(0.5, 0.09, 0.24) | move(0, 0 - frente + 0.012, 1.13) | cromo()
+capo_grade = _oval | scale(0.45, 0.09, 0.2) | move(0, 0 - frente - 0.002, 1.13) | preto()
+capo_frisos = union([box(2 * 0.43 * k, 0.02, 0.02, at=(0, 0 - frente - 0.05, 1.13 + z)) for (z, k) in [(0 - 0.12, 0.78), (0 - 0.04, 0.97), (0.04, 0.97), (0.12, 0.78)]]) | cromo()
+capo_disco = cyl(0.07, 0.03, segs=14, axis=y, at=(0, 0 - frente - 0.06, 1.13)) | cromo()
+farolE = cyl(0.115, 0.1, segs=16, axis=y, at=(W - 0.27, 0 - frente + 0.14, 0.86)) | luz()
+farolD = espelha(farolE) | luz()
+farolE_aro = cyl(0.14, 0.08, segs=16, axis=y, at=(W - 0.27, 0 - frente + 0.145, 0.86)) | cromo()
+farolD_aro = espelha(farolE_aro) | cromo()
+paralamaE_pisca = box(0.1, 0.16, 0.08, at=(W - 0.25, 0 - frente + 0.32, 1.1)) | seta()
+paralamaD_pisca = espelha(paralamaE_pisca) | seta()
+parachoqueF = reg(M - 0.12, M, 0 - W * 0.98, W * 0.98, 0.48, 0.7) | bevel(sharp, 0.03) | faixa()
+parachoqueF_apoio = reg(frente - 0.3, M - 0.06, 0 - 0.5, 0.5, 0.5, 0.66) | preto()
+parachoqueF_placa = reg(M - 0.01, M + 0.012, 0 - 0.2, 0.2, 0.52, 0.65) | mat("placa", color=(0.72, 0.73, 0.74), roughness=0.5)
+portaE_retrovisor = add(box(0.06, 0.05, 0.32, at=(W + 0.1, 0 - corta + 0.2, 1.98)), box(0.26, 0.025, 0.025, at=(W - 0.02, 0 - corta + 0.22, 1.8))) | preto()
+portaD_retrovisor = espelha(portaE_retrovisor) | preto()
+portaE_macaneta = reg(tras + 0.12, tras + 0.28, W * 0.9 - 0.01, W * 0.9 + 0.02, 1.4, 1.44) | cromo()
+portaD_macaneta = espelha(portaE_macaneta) | cromo()
+portaE_estribo = reg(tras + 0.05, corta - 0.42, W * 0.7, W * 0.95, 0.5, 0.56) | preto()
+portaD_estribo = espelha(portaE_estribo) | preto()
+# Chassi
+miolo = add(reg(0 - M + 0.1, frente - 0.4, 0 - 0.42, 0.42, 0.58, 0.9), reg(tras + 0.08, corta - 0.1, 0 - 0.7, 0.7, 0.75, 1.5)) | nucleo()
+miolo_eixo = cyl(0.11, 2.0, segs=10, axis=x, at=[(0, eixo, rr), (0, 0 - eixo, rr)]) | preto()
+_guarda = pipe(ra + 0.05, ra, 0.5, segs=20) | rot(0, 90, 0) | cut(box(1, 3, 2, at=(0, 0, 0 - 0.75)))
+lateralE_guarda = _guarda | move(W - 0.26, eixo, rr) | preto()
+lateralD_guarda = _guarda | move(0 - W + 0.26, eixo, rr) | preto()
+miolo_tanque = cyl(0.22, 0.8, segs=12, axis=y, at=(W - 0.36, 0 - 0.6, 0.72)) | cromo()
+parachoqueT = reg(0 - M, 0 - M + 0.1, 0 - W * 0.94, W * 0.94, 0.5, 0.66) | preto()
+parachoqueT_placa = reg(0 - M - 0.012, 0 - M + 0.02, 0 - 0.22, 0.22, 0.52, 0.65) | mat("placa", color=(0.72, 0.73, 0.74), roughness=0.5)
+lanternaE = reg(0 - M - 0.004, 0 - M + 0.08, 0.72, 1.06, 0.72, 0.86) | verm()
+lanternaD = espelha(lanternaE) | verm()
+# Carroceria de madeira com lona
+def mad(m) = m | mat("op_madeira", color=(0.2, 0.085, 0.03), roughness=0.7)
+def lona(m) = m | mat("op_lona", color=(0.09, 0.13, 0.085), roughness=0.85)
+_t0 = tras - 0.14
+malas = mad(reg(0 - M + 0.06, _t0, 0 - W, W, 0.96, 1.08))
+def tabuas(x) = [reg(0 - M + 0.06, _t0, x - 0.02, x + 0.02, z, z + 0.15) for z in [1.1, 1.27, 1.44]]
+lateralE = mad(union(tabuas(W - 0.02)))
+lateralD = espelha(lateralE) | mat("op_madeira", color=(0.2, 0.085, 0.03), roughness=0.7)
+malas_tampa = mad(union([reg(0 - M + 0.05, 0 - M + 0.09, 0 - W, W, z, z + 0.15) for z in [1.1, 1.27, 1.44]]))
+lateralE_ferros = union([reg(s, s + 0.05, W - 0.004, W + 0.02, 0.94, 1.62) for s in [le(0 - M + 0.1, _t0 - 0.08, i / 5) for i in range(6)]]) | mat("op_ferro", color=(0.04, 0.042, 0.05), roughness=0.6)
+lateralD_ferros = espelha(lateralE_ferros) | mat("op_ferro", color=(0.04, 0.042, 0.05), roughness=0.6)
+malas_lona = lona(loft([(0 - M + 0.12, arco(W - 0.06, 1.1, 2.5)), (0 - 2.2, arco(W - 0.03, 1.1, 2.72)), (0 - 0.8, arco(W - 0.05, 1.1, 2.6)), (_t0 - 0.05, arco(W - 0.06, 1.1, 2.55))]) | rot(90, 0, 0))
+# Corpo de bombeiros: tanque com portas de enrolar, escada e sinalizador
+def verb(m) = m | mat("op_corpo", color=(0.55, 0.01, 0.012), metallic=0.2, roughness=0.32)
+def prata(m) = m | mat("op_prata", color=(0.55, 0.57, 0.6), metallic=0.6, roughness=0.35)
+malas_corpo = verb(reg(0 - M + 0.08, _t0, 0 - W, W, 0.95, 2.2) | bevel(sharp, 0.05))
+malas_portas = prata(union([reg(a, a + 0.86, 0 - W - 0.012, W + 0.012, 1.12, 1.92) for a in [0 - 3.7, 0 - 2.72, 0 - 0.96, 0 - 0.0]]))
+malas_faixaop = reg(0 - M + 0.07, _t0 + 0.005, 0 - W - 0.014, W + 0.014, 1.98, 2.08) | mat("op_branco", color=(0.86, 0.86, 0.83), roughness=0.35)
+_long = [reg(0 - M + 0.2, _t0 + 1.0, x - 0.025, x + 0.025, 2.62, 2.7) for x in [0 - 0.26, 0.26]]
+malas_escada = prata(union(_long + [reg(s, s + 0.04, 0 - 0.26, 0.26, 2.64, 2.68) for s in [0 - 3.6 + i * 0.36 for i in range(15)]] + [reg(s, s + 0.06, 0 - 0.3, 0.3, 2.15, 2.64) for s in [0 - 3.4, 0.7]]))
+teto_giro = box(0.34, 0.2, 0.14, at=[(0 - 0.6, 0 - corta + 0.9, 2.6), (0.6, 0 - corta + 0.9, 2.6)]) | bevel(sharp, 0.03) | mat("op_giro", color=(0.9, 0.05, 0.04), roughness=0.2)

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Quat, V3 } from '../core/util.ts';
 import { ARRANCADA, Dano } from '../crash/dano.ts';
 import { larguraRoda, malha, molde, moldeLonge, P, rodaDeAco } from '../crash/forma.ts';
-import { TODOS } from '../drive/carros.ts';
+import { TODOS, type Ficha } from '../drive/carros.ts';
 import type { Unidade } from '../traffic/trafego.ts';
 import { Blocos } from './blocos.ts';
 
@@ -22,8 +22,12 @@ export const matCarro = material();
 /** Cor do aro de cada carro, clareada porque a liga do modelo é cinza. */
 const AROS = TODOS.map((f) => (f.aro === undefined ? new THREE.Color(1, 1, 1) : new THREE.Color(f.aro).multiplyScalar(1.45)));
 
+/** Rodas do trânsito: aço com calota pequena, calota de plástico e liga raiada. */
+const LEVES = ['roda_leve', 'roda_calota', 'roda_raiada'] as const, leveDe = (f: { aros?: string }) => (f.aros === 'calota' ? 1 : f.aros === 'raiada' ? 2 : 0);
+/** Todo carro da rua batido usa a roda de aço, ônibus e caminhão também. */
+const deAco = (f: Ficha) => rodaDeAco(f) || f.id.startsWith('t_');
 /** Roda de raio 1 e largura 1. A leve só tem detalhe do lado de fora (+x). */
-function geoRoda(id: 'roda' | 'roda_leve' | 'roda_fusca' = 'roda') {
+function geoRoda(id: 'roda' | 'roda_fusca' | (typeof LEVES)[number] = 'roda') {
   const m = malha(id)!, g = new THREE.BufferGeometry(), N = m.peca.length;
   g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(m.nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(m.cor, 3)); g.setIndex(new THREE.BufferAttribute(m.idx, 1));
   g.setAttribute('rm', new THREE.BufferAttribute(m.rm, 2)); g.setAttribute('amasso', new THREE.BufferAttribute(new Float32Array(N), 1));
@@ -75,7 +79,7 @@ export function geoPeca(fi: number, cor: number, peca: number): THREE.BufferGeom
   if (g) return g;
   const m = molde(TODOS[fi]), c = new THREE.Color(cor), b = new Blocos();
   if (peca >= 100) {
-    const f = TODOS[fi], ar = AROS[fi]; g = geoRoda(rodaDeAco(f) ? 'roda_fusca' : 'roda').scale(larguraRoda(f), f.roda, f.roda);
+    const f = TODOS[fi], ar = AROS[fi]; g = geoRoda(deAco(f) ? 'roda_fusca' : 'roda').scale(larguraRoda(f), f.roda, f.roda);
     const k = g.attributes.color as THREE.BufferAttribute, l = g.attributes.pinta as THREE.BufferAttribute;
     for (let i = 0; i < l.count; i++) if (l.getX(i)) k.setXYZ(i, k.getX(i) * ar.r, k.getY(i) * ar.g, k.getZ(i) * ar.b);
   }
@@ -101,7 +105,7 @@ export class Frota {
   private carros = new Map<number, { m: CarroMalha; visto: number; freio: boolean }>();
   private pecas = new Map<number, { m: THREE.Mesh; visto: number }>();
   private trans: (THREE.InstancedMesh | null)[] = []; private vultos = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), VULTO, 260); private nv = 0;
-  private rodas: THREE.InstancedMesh; private leves: THREE.InstancedMesh; private nl = 0; private calotas: THREE.InstancedMesh; private nc = 0;
+  private rodas: THREE.InstancedMesh; private leves: THREE.InstancedMesh[]; private nl = [0, 0, 0]; private calotas: THREE.InstancedMesh; private nc = 0;
   private sombra: THREE.InstancedMesh;
   private nr = 0; private ns = 0; private q = 0;
   private M = new THREE.Matrix4(); private A = new THREE.Matrix4(); private B = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private E = new THREE.Euler(); private V = new THREE.Vector3(); private U = new THREE.Vector3(1, 1, 1);
@@ -109,26 +113,26 @@ export class Frota {
 
   constructor() {
     const lote = (g: THREE.BufferGeometry, n: number) => { g.setAttribute('tinta', new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3)); return new THREE.InstancedMesh(g, matCarro, n); };
-    this.rodas = lote(geoRoda(), MAXB); this.leves = lote(geoRoda('roda_leve'), MAXR); this.calotas = lote(geoRoda('roda_fusca'), MAXB);
+    this.rodas = lote(geoRoda(), MAXB); this.leves = LEVES.map((r) => lote(geoRoda(r), MAXR)); this.calotas = lote(geoRoda('roda_fusca'), MAXB);
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const g = c.getContext('2d')!, r = g.createRadialGradient(32, 32, 8, 32, 32, 32); r.addColorStop(0, 'rgba(10,12,30,.62)'); r.addColorStop(0.6, 'rgba(10,12,30,.4)'); r.addColorStop(1, 'rgba(10,12,30,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
     this.sombra = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), 170);
-    for (const m of [this.rodas, this.leves, this.calotas, this.sombra]) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.raiz.add(m); }
+    for (const m of [this.rodas, ...this.leves, this.calotas, this.sombra]) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.raiz.add(m); }
     this.sombra.renderOrder = 1;
     this.vultos.frustumCulled = false; this.vultos.castShadow = true; this.vultos.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.raiz.add(this.vultos);
   }
-  inicio() { this.q++; this.nr = 0; this.nl = 0; this.nc = 0; this.nv = 0; this.ns = 0; this.cont = []; }
+  inicio() { this.q++; this.nr = 0; this.nl.fill(0); this.nc = 0; this.nv = 0; this.ns = 0; this.cont = []; }
 
   private roda(fi: number, i: number, giro: number, vira: number, leve = false) {
-    const f = TODOS[fi], fusca = rodaDeAco(f);
-    if (leve ? this.nl >= MAXR : (fusca ? this.nc : this.nr) >= MAXB) return;
+    const f = TODOS[fi], fusca = deAco(f), tipo = leveDe(f);
+    if (leve ? this.nl[tipo] >= MAXR : (fusca ? this.nc : this.nr) >= MAXB) return;
     const r = molde(f).rodas[i], moto = f.forma === 'moto';
     // A leve do lado direito vai virada, para o detalhe ficar para fora; por isso gira ao contrário.
     const dir = leve && r[0] < 0;
     this.A.makeRotationFromEuler(this.E.set(dir ? -giro : giro, (i < (moto ? 1 : 2) ? -vira * 0.36 : 0) + (dir ? Math.PI : 0), 0, 'YXZ')).scale(this.V.set(larguraRoda(f), f.roda, f.roda));
     this.A.setPosition(r[0], r[1], r[2]);
     this.B.multiplyMatrices(this.M, this.A);
-    if (leve) this.leves.setMatrixAt(this.nl++, this.B); else if (fusca) this.calotas.setMatrixAt(this.nc++, this.B); else { const c = AROS[fi]; (this.rodas.geometry.attributes.tinta as THREE.InstancedBufferAttribute).setXYZ(this.nr, c.r, c.g, c.b); this.rodas.setMatrixAt(this.nr++, this.B); }
+    if (leve) this.leves[tipo].setMatrixAt(this.nl[tipo]++, this.B); else if (fusca) this.calotas.setMatrixAt(this.nc++, this.B); else { const c = AROS[fi]; (this.rodas.geometry.attributes.tinta as THREE.InstancedBufferAttribute).setXYZ(this.nr, c.r, c.g, c.b); this.rodas.setMatrixAt(this.nr++, this.B); }
   }
   chao(x: number, y: number, z: number, yaw: number, fi: number, alto: number) {
     if (this.ns >= 170) return;
@@ -191,7 +195,7 @@ export class Frota {
     this.trans.forEach((m, i) => { if (!m) return; m.count = this.cont[i] ?? 0; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; (m.geometry.attributes.tinta as THREE.BufferAttribute).needsUpdate = true; });
     this.rodas.count = this.nr; this.rodas.instanceMatrix.needsUpdate = (this.rodas.geometry.attributes.tinta as THREE.BufferAttribute).needsUpdate = true;
     this.calotas.count = this.nc; this.calotas.instanceMatrix.needsUpdate = true;
-    this.leves.count = this.nl; this.leves.instanceMatrix.needsUpdate = true;
+    this.leves.forEach((m, i) => { m.count = this.nl[i]; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; });
     this.vultos.count = this.nv; this.vultos.instanceMatrix.needsUpdate = true;
     this.sombra.count = this.ns; this.sombra.instanceMatrix.needsUpdate = true;
   }

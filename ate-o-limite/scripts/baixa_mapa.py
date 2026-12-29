@@ -18,6 +18,8 @@ def pedidos(parte):
         'predios': f"[out:json][timeout:90];way[building]({CAIXA});out tags geom;",
         'lugares': f"[out:json][timeout:90];(nwr[amenity~'^(place_of_worship|school|kindergarten|college|university|hospital|clinic|fuel|bus_station|ferry_terminal|police|fire_station|theatre|cinema|arts_centre|library|marketplace|townhall|courthouse)$']({CAIXA});nwr[tourism~'^(museum|hotel|gallery|attraction)$']({CAIXA});nwr[railway~'^(station|halt)$']({CAIXA});nwr[shop~'^(mall|department_store|supermarket)$']({CAIXA}););out tags center;",
         'predios_rel': f"[out:json][timeout:90];relation[building]({CAIXA});out geom;",
+        'arvores': f"[out:json][timeout:90];(node[natural=tree]({CAIXA});way[natural=tree_row]({CAIXA}););out tags geom;",
+        'rua': f"[out:json][timeout:90];(node[highway=bus_stop]({CAIXA});node[shop~'^(newsagent|kiosk)$']({CAIXA}););out;",
         'verde': f"[out:json][timeout:90];(way[natural~'^(wood|scrub|grassland|heath)$']({CAIXA});way[landuse~'^(forest|grass|recreation_ground|cemetery)$']({CAIXA});way[leisure~'^(park|garden|pitch)$']({CAIXA}););out tags geom;",
     }
 def abre(u, dados=None): return urllib.request.urlopen(urllib.request.Request(u, dados, {'User-Agent': 'mapa-de-jogo/0.1'}), timeout=100).read()

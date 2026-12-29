@@ -1,4 +1,4 @@
-# Ônibus urbano do trânsito.
+# Ônibus urbano do trânsito. saia, faixa e alto são materiais à parte: cada pintura troca as cores em src/drive/carros.ts.
 L = 11
 W = 1.275
 H = 3.1
@@ -31,18 +31,40 @@ portaE_risco = risco(0 - 1.8, 1.8, 1)
 portaD_risco = risco(0 - 1.8, 1.8, 0 - 1)
 lateralE_risco = risco(0 - M + 0.5, 0 - 1.9, 1)
 lateralD_risco = risco(0 - M + 0.5, 0 - 1.9, 0 - 1)
+# Saia pintada, da altura do para-choque para baixo
+def saia(m) = m | mat("saia", color=(0.09, 0.1, 0.11), metallic=0.1, roughness=0.4)
+def alto(m) = m | mat("alto", color=(0.86, 0.86, 0.83), metallic=0.1, roughness=0.32)
+_sa = reg(0 - 9, 9, 0 - 3, 3, 0, 0.8)
+_so = reg(0 - 9, 9, 0 - 3, 3, 0.8, 9)
+paralamaE_saia = saia(paralamaE | intersect(_sa))
+paralamaD_saia = saia(paralamaD | intersect(_sa))
+portaE_saia = saia(portaE | intersect(_sa))
+portaD_saia = saia(portaD | intersect(_sa))
+lateralE_saia = saia(lateralE | intersect(_sa))
+lateralD_saia = saia(lateralD | intersect(_sa))
+paralamaE = paralamaE | intersect(_so) | tinta()
+paralamaD = paralamaD | intersect(_so) | tinta()
+portaE = portaE | intersect(_so) | tinta()
+portaD = portaD | intersect(_so) | tinta()
+lateralE = lateralE | intersect(_so) | tinta()
+lateralD = lateralD | intersect(_so) | tinta()
+parachoqueF = saia(parachoqueF)
+parachoqueT = saia(parachoqueT)
 # Janelas: vidro recuado e colunas pintadas junto com o teto.
 _vaos = union([reg(s, s + 1.06, 0 - 3, 3, 1.5, 2.42) for s in [0 - M + 0.36 + i * 1.18 for i in range(8)]]) | add(reg(M - 0.9, M - 0.3, 0 - 3, 3, 1.5, 2.42))
 _vf = reg(M - 0.25, 9, 0 - W * 0.88, W * 0.88, 1.42, 2.5)
 _vt = reg(0 - 9, 0 - M + 0.25, 0 - W * 0.7, W * 0.7, 1.62, 2.4)
 teto = _alto | cut(_vaos) | cut(_vf) | cut(_vt) | cut(reg(0 - M + 0.16, M - 0.16, 0 - W + 0.09, W - 0.09, 0, 2.6)) | tinta()
+teto_alto = alto(teto | intersect(reg(0 - 9, 9, 0 - 3, 3, 2.56, 9)))
+teto = teto | intersect(reg(0 - 9, 9, 0 - 3, 3, 0, 2.56)) | tinta()
 parabrisa = reg(M - 0.09, M - 0.03, 0 - W * 0.88, W * 0.88, 1.4, 2.52) | vidro()
 vidroT = reg(0 - M + 0.03, 0 - M + 0.09, 0 - W * 0.72, W * 0.72, 1.6, 2.42) | vidro()
 vidroE = reg(0 - M + 0.3, M - 0.28, W - 0.07, W - 0.03, 1.45, 2.46) | vidro()
 vidroD = reg(0 - M + 0.3, M - 0.28, 0 - W + 0.03, 0 - W + 0.07, 1.45, 2.46) | vidro()
 teto_letreiro = reg(M - 0.03, M + 0.012, 0 - 0.78, 0.78, 2.58, 2.84) | preto()
 teto_letras = union([reg(M + 0.01, M + 0.018, x, x + w, 2.65, 2.77) for (x, w) in [(0 - 0.66, 0.16), (0 - 0.44, 0.3), (0 - 0.06, 0.2), (0.2, 0.36)]]) | seta()
-teto_ar = reg(0 - 1.6, 0.6, 0 - 0.72, 0.72, H - 0.1, H + 0.14) | bevel(all, 0.06) | faixa()
+# Sem ar-condicionado naquele tempo: só as tampas de ventilação.
+teto_ar = union([reg(s, s + 0.7, 0 - 0.32, 0.32, H - 0.1, H + 0.05) for s in [0 - 4, 0 - 1.4]]) | bevel(sharp, 0.03) | alto()
 teto_alca = reg(1.6, 2.4, 0 - 0.4, 0.4, H - 0.1, H + 0.05) | bevel(all, 0.03) | preto()
 miolo = reg(0 - M + 0.14, M - 0.14, 0 - W * 0.86, W * 0.86, 0.4, 1.3) | cut(cyl(ra + 0.03, 0.8, segs=14, axis=x, at=[(W, 0 - eixo, rr), (0 - W, 0 - eixo, rr), (W, eixo, rr), (0 - W, eixo, rr)])) | nucleo()
 miolo_saia = reg(0 - eixo + ra + 0.02, eixo - ra - 0.02, 0 - W * 0.96, W * 0.96, 0.3, 0.42) | preto()

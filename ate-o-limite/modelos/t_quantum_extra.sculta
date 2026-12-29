@@ -1,0 +1,4 @@
+_rx = W * topo * 0.72
+_rack = union([reg(tetoT + 0.14, tetoF - 0.3, _rx - 0.022, _rx + 0.022, H + 0.03, H + 0.058), reg(tetoT + 0.16, tetoT + 0.24, _rx - 0.02, _rx + 0.02, H - 0.02, H + 0.045), reg(tetoF - 0.4, tetoF - 0.32, _rx - 0.02, _rx + 0.02, H - 0.02, H + 0.045)])
+teto_rackE = _rack | preto()
+teto_rackD = espelha(_rack) | preto()

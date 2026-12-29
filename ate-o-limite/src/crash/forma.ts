@@ -42,7 +42,7 @@ export function molde(f: Ficha): Molde {
   let m = cache.get(f.id);
   if (!m) {
     m = f.forma === 'moto' ? moto(f) : carro(f);
-    const g = malha(f.modelo ?? f.id);
+    const g = malha(f.modelo ?? f.id, f.pele);
     if (g) m = { ...m, ...g, ...(f.forma === 'moto' ? {} : { dobra: dobras(g, m), rodas: encaixa(g, m, f) }) };
     cache.set(f.id, m);
   }
@@ -94,20 +94,33 @@ export function moldeLonge(f: Ficha): Molde {
   return m;
 }
 
-interface Bruto { v: number; pos: string; nor: string; ao: string; cls: string; peca: string; idx: string }
+type Bytes = string | ArrayLike<number> & { buffer: ArrayBufferLike };
+interface Bruto { v: number; pos: Bytes; nor: Bytes; ao: Bytes; cls: Bytes; peca: Bytes; idx: Bytes }
 const M = arquivo as unknown as { classes: { nome: string; cor: number[]; r: number; m: number }[]; modelos: Record<string, Bruto | undefined> };
-const bytes = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
+const bytes = (s: Bytes): ArrayBuffer => (typeof s === 'string' ? Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer : s.buffer as ArrayBuffer);
 /** Luzes acesas passam de 1 para brilhar; o resto usa a cor do modelo. */
-const ACESA: Record<string, number> = { farol: 1.5, lanterna: 1.45, seta: 1.25 };
-/** Malha feita no Sculta (scripts/modela_carros.mjs), aberta para o formato do jogo. */
-export function malha(id: string): (Pick<Molde, 'pos' | 'cor' | 'pinta' | 'peca' | 'idx' | 'nor' | 'rm'> & { liga: Float32Array }) | null {
-  const b = M.modelos[id];
-  if (!b) return null;
+const ACESA: Record<string, number> = { farol: 1.5, lanterna: 1.45, seta: 1.25, op_giro: 1.4 };
+/** Cor de tela para luz linear, como a do Sculta. */
+const linear = (c: number) => [16, 8, 0].map((d) => { const v = ((c >> d) & 255) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+/** Tira as peças opcionais que a pintura não pediu. Os pontos vão junto: quem mede o carro olha todos. */
+function semOpcionais(b: Bruto, pele: Record<string, number>): Bruto {
+  const c = new Uint8Array(bytes(b.cls)), fora = M.classes.map((q) => q.nome.startsWith('op_') && !(q.nome in pele));
+  if (!c.some((k) => fora[k])) return b;
+  const novo = new Int32Array(b.v).fill(-1), fica: number[] = []; for (let i = 0; i < b.v; i++) if (!fora[c[i]]) novo[i] = fica.push(i) - 1;
+  const junta = (s: Bytes, A: typeof Int16Array | typeof Int8Array | typeof Uint8Array, n: number) => { const a = new A(bytes(s)), r = new A(fica.length * n); fica.forEach((i, k) => { for (let q = 0; q < n; q++) r[k * n + q] = a[i * n + q]; }); return r; };
+  const idx = new Uint16Array(bytes(b.idx)).filter((_, i, a) => novo[a[i - (i % 3)]] >= 0).map((i) => novo[i]);
+  return { v: fica.length, pos: junta(b.pos, Int16Array, 3), nor: junta(b.nor, Int8Array, 3), ao: junta(b.ao, Uint8Array, 1), cls: junta(b.cls, Uint8Array, 1), peca: junta(b.peca, Uint8Array, 1), idx };
+}
+/** Malha feita no Sculta (scripts/modela_carros.mjs), aberta para o formato do jogo. `pele`: cores e peças opcionais desta pintura. */
+export function malha(id: string, pele: Record<string, number> = {}): (Pick<Molde, 'pos' | 'cor' | 'pinta' | 'peca' | 'idx' | 'nor' | 'rm'> & { liga: Float32Array }) | null {
+  const cru = M.modelos[id];
+  if (!cru) return null;
+  const b = semOpcionais(cru, pele), cores = M.classes.map((q) => (q.nome in pele ? linear(pele[q.nome]) : q.cor));
   const p = new Int16Array(bytes(b.pos)), n = new Int8Array(bytes(b.nor)), ao = new Uint8Array(bytes(b.ao)), c = new Uint8Array(bytes(b.cls)), N = b.v;
   const pos = Float32Array.from(p, (v) => v / 2000), nor = Float32Array.from(n, (v) => v / 127), cor = new Float32Array(N * 3), pinta = new Float32Array(N), liga = new Float32Array(N), rm = new Float32Array(N * 2);
   for (let i = 0; i < N; i++) {
     const q = M.classes[c[i]], luz = ACESA[q.nome], s = luz ?? 0.3 + 0.7 * (ao[i] / 255);
-    for (let k = 0; k < 3; k++) cor[i * 3 + k] = q.cor[k] * s;
+    for (let k = 0; k < 3; k++) cor[i * 3 + k] = cores[c[i]][k] * s;
     pinta[i] = q.nome === 'tinta' ? 1 : 0; liga[i] = q.nome === 'liga' ? 1 : 0; rm[i * 2] = q.r; rm[i * 2 + 1] = q.m;
   }
   return { pos, cor, pinta, liga, peca: new Uint8Array(bytes(b.peca)), idx: new Uint16Array(bytes(b.idx)), nor, rm };

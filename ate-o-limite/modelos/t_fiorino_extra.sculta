@@ -1,0 +1,14 @@
+# Baú do furgão, mais alto que a cabine.
+_bt = tetoT + 0.02
+_bau = extrude2d([(0 - _bt - 0.1, altT - 0.12), (M - 0.03, altT - 0.12), (M - 0.03, 1.2), (M - 0.08, 1.84), (0 - _bt + 0.14, 1.84), (0 - _bt - 0.1, 1.5)], 0 - W * 0.965, W * 0.965, plane="yz") | bevel(sharp, 0.045, segs=2)
+_bf = reg(0 - M - 0.1, 0 - M + 0.2, 0 - 3, 3, 0, 3)
+malas_bau = _bau | intersect(_bf) | tinta()
+_bl = _bau | cut(_bf)
+lateralE_bau = _bl | intersect(reg(0 - 9, 9, 0.0, 3, 0, 3)) | tinta()
+lateralD_bau = _bl | intersect(reg(0 - 9, 9, 0 - 3, 0.0, 0, 3)) | tinta()
+malas_meio = reg(0 - M + 0.02, 0 - M + 0.08, 0 - 0.008, 0.008, 0.58, 1.72) | preto()
+malas_tranca = reg(0 - M + 0.0, 0 - M + 0.06, 0.05, 0.075, 0.7, 1.35) | preto()
+vidroT = reg(0 - M + 0.03, 0 - M + 0.12, 0.1, 0.56, 1.2, 1.55) | bevel(all, 0.02) | mirror(x) | vidro()
+_vinco = reg(0 - M + 0.4, _bt - 0.3, W * 0.96, W * 0.972, 1.12, 1.6)
+lateralE_vinco = _vinco | cinza()
+lateralD_vinco = espelha(_vinco) | cinza()

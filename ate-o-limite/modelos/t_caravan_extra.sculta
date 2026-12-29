@@ -1,0 +1,13 @@
+# Peças opcionais (op_): só aparecem na ambulância, que as pede em src/drive/carros.ts.
+def opv(m) = m | mat("op_faixa", color=(0.7, 0.03, 0.03), roughness=0.4)
+def opg(m) = m | mat("op_giro", color=(0.9, 0.05, 0.04), roughness=0.2)
+_fv = _corpo | scale(1.011, 1, 1) | intersect(reg(0 - M + 0.3, M - 0.3, 0 - 3, 3, 0.68, 0.8)) | cut(_arcos)
+paralamaE_op = opv(lado(_fv, porF + fg, 9))
+paralamaD_op = opv(espelha(lado(_fv, porF + fg, 9)))
+portaE_op = opv(lado(_fv, porT, porF))
+portaD_op = opv(espelha(lado(_fv, porT, porF)))
+lateralE_op = opv(lado(_fv, 0 - 9, porT - fg))
+lateralD_op = opv(espelha(lado(_fv, 0 - 9, porT - fg)))
+teto_giro = opg(box(0.34, 0.2, 0.13, at=[(0 - 0.33, 0.12, H + 0.08), (0.33, 0.12, H + 0.08)]) | bevel(sharp, 0.025))
+teto_base = box(1.04, 0.22, 0.05, at=(0, 0.12, H + 0.0)) | mat("op_base", color=(0.7, 0.71, 0.72), roughness=0.4)
+capo_letra = opv(text3d("AMBULANCIA", height=0.13, depth=0.02) | align(x, center, 0) | align(y, center, 0) | scale(0 - 1, 1, 1) | rot(4, 0, 0) | move(0, 0 - sPara - 0.76, le(cinto, altF, 0.5) + 0.03))
