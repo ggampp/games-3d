@@ -405,6 +405,8 @@ export class Jogo {
     if (E.apertou('gps')) { if (this.radioNo && this.t < this.radioAte) { this.marca(this.radioNo); this.hud.aviso('Caminho marcado', 'bom'); } else if (this.guia.destino) { this.marca(null); this.hud.aviso('Caminho apagado'); } }
     if (E.apertou('show') && !j.batido && !this.caca) { const s = Math.sin(v.yaw), c = Math.cos(v.yaw); this.showRua = this.lugar(); w.modo = 'show'; w.energia = 100; w.prejuizo = 0; j.protegido = 0; this.hud.destaque('Show de Batidas!', this.showRua); w.bate(j, 18, [v.x + s * 2, v.y + 0.5, v.z + c * 2], [-s * 0.2, 0.3, -c * 0.2], 'show'); this.trata(w.ev.splice(0)); }
     if (!j.batido && Math.abs(v.v) < 1.5) for (const s of w.cid.servicos) if (s.tipo === 'ferrovelho' && Math.hypot(s.x - v.x, s.z - v.z) < 6) { this.garagem(); v.coloca(s.x + Math.sin(s.yaw) * 14, s.y, s.z + Math.cos(s.yaw) * 14, s.yaw); return; }
+    // Diz o nome do ponto famoso ao passar por ele.
+    if ((this.famosoT -= real) <= 0) { this.famosoT = 0.4; for (const m of w.cid.modelos) if (m.famoso && Math.hypot(m.x - v.x, m.z - v.z) < Math.max(m.w, m.d) / 2 + 55 && this.t - (this.vistos.get(m.m) ?? -999) > 150) { this.vistos.set(m.m, this.t); this.hud.aviso(m.nome, 'bom'); break; } }
     this.missaoPerto(real, cmd); this.radioLimite(real); this.cacada(real); this.donoDaRua(real);
     this.climaT += real; if (this.climaT > 210 && v.chao.via >= 0 && w.cid.vias[v.chao.via].tipo === 'tunel') this.outroClima();
     // Rajada na ponte
@@ -499,7 +501,7 @@ export class Jogo {
     const novato = totalEstrelas(this.p) < 3;
     H.ajuda(j.batido || !novato || this.cartao ? [] : P ? [[this.tc('turbo'), 'turbo'], [this.tc('mao'), 'derrapar']] : [[this.tc('turbo'), 'turbo'], [this.tc('mao'), 'derrapar'], [this.tc('show'), 'Show de Batidas'], ...(this.ultimaFita ? [[this.tc('replay'), 'rever batida'] as [string, string]] : [])]);
   }
-  private placaT = 0; private semTurbo = -9; private semAtalho = -9;
+  private placaT = 0; private famosoT = 0; private vistos = new Map<string, number>(); private semTurbo = -9; private semAtalho = -9;
   /** Placa com a próxima virada e setas na pista. Só no passeio: nas missões vale qualquer caminho. */
   private mostraCaminho(sim: boolean) {
     const G = this.guia, R = G.rota;

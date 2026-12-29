@@ -1,0 +1,43 @@
+# Peças comuns dos prédios. Metros, Z para cima, frente (a que dá para a rua) em -Y, base em z = 0.
+def branco(m) = m | mat("branco", color=(0.95, 0.93, 0.87), roughness=0.8)
+def creme(m) = m | mat("creme", color=(0.93, 0.84, 0.66), roughness=0.8)
+def pedra(m) = m | mat("pedra", color=(0.74, 0.69, 0.6), roughness=0.85)
+def escura(m) = m | mat("escura", color=(0.36, 0.35, 0.34), roughness=0.85)
+def concreto(m) = m | mat("concreto", color=(0.72, 0.71, 0.68), roughness=0.9)
+def telha(m) = m | mat("telha", color=(0.72, 0.31, 0.18), roughness=0.85)
+def madeira(m) = m | mat("madeira", color=(0.4, 0.21, 0.11), roughness=0.7)
+def cobre(m) = m | mat("cobre", color=(0.42, 0.66, 0.56), roughness=0.6)
+def ouro(m) = m | mat("ouro", color=(0.93, 0.68, 0.16), roughness=0.4)
+def ferro(m) = m | mat("ferro", color=(0.13, 0.15, 0.18), roughness=0.6)
+def vidro(m) = m | mat("vidro", color=(0.2, 0.42, 0.52), roughness=0.2)
+def azul(m) = m | mat("azul", color=(0.1, 0.34, 0.66), roughness=0.6)
+def verm(m) = m | mat("verm", color=(0.82, 0.16, 0.13), roughness=0.6)
+def amar(m) = m | mat("amar", color=(1.0, 0.74, 0.08), roughness=0.6)
+def verde(m) = m | mat("verde", color=(0.1, 0.5, 0.34), roughness=0.6)
+def rosa(m) = m | mat("rosa", color=(0.91, 0.62, 0.55), roughness=0.8)
+def luz(m) = m | mat("luz", color=(1.0, 0.93, 0.72), roughness=0.4)
+# Caixa pela base: largura, fundo, altura, e onde fica o centro da base.
+def cx(w, d, h, x=0, y=0, z=0) = box(w, d, h, at=(x, y, z + h / 2))
+def cil(r, h, x=0, y=0, z=0, n=12) = cyl(r, h, segs=n, at=(x, y, z + h / 2))
+def cone_(r0, r1, h, x=0, y=0, z=0, n=12) = cone(r0, r1, h, segs=n, at=(x, y, z + h / 2))
+# Vão com arco, chapado, virado para a frente: largura, altura total, espessura.
+def arco(w, h, e, x, y, z) = extrude2d([(x - w / 2, z), (x + w / 2, z), (x + w / 2, z + h - w / 2)] + [(x + w / 2 * cos(k * pi / 8), z + h - w / 2 + w / 2 * sin(k * pi / 8)) for k in range(1, 8)] + [(x - w / 2, z + h - w / 2)], y - e / 2, y + e / 2, plane="xz")
+# Empena: triângulo em pé, de largura w e altura h, com fundo de y0 a y1.
+def empena(w, h, y0, y1, x, z) = extrude2d([(x - w / 2, z), (x + w / 2, z), (x, z + h)], y0, y1, plane="xz")
+# Cruz fina, de altura h.
+def cruz(h, x, y, z) = add([cx(h * 0.12, h * 0.12, h, x, y, z), cx(h * 0.6, h * 0.12, h * 0.12, x, y, z + h * 0.62)])
+# Telhado de duas águas, com o beiral para os lados; cumeeira ao longo de Y.
+def aguas(w, h, y0, y1, x, z, e=0.35) = extrude2d([(x - w / 2, z), (x, z + h), (x + w / 2, z), (x + w / 2, z + e), (x, z + h + e), (x - w / 2, z + e)], y0, y1, plane="xz")
+def anel(r, e, x, y, z, n=16) = cyl(r, e, segs=n, axis="y", at=(x, y, z))
+# Relógio de fachada virado para -Y.
+def ponteiros(r, x, y, z) = add([box(r * 0.1, 0.06, r * 0.8, at=(x, y, z + r * 0.36)), box(r * 0.6, 0.06, r * 0.1, at=(x + r * 0.27, y, z))])
+# n posições com o mesmo passo, centradas em zero.
+def xs(n, p) = [(i - (n - 1) / 2) * p for i in range(n)]
+# Vãos que atravessam o prédio: uma peça só faz a frente e os fundos (Y) ou os dois lados (X).
+def vaosY(l, w, h, z, D, y=0) = [cx(w, D + 0.3, h, x, y, z) for x in l]
+def vaosX(l, w, h, z, W, x=0) = [cx(W + 0.3, w, h, x, y, z) for y in l]
+def arcosY(l, w, h, z, D, y=0) = [arco(w, h, D + 0.3, x, y, z) for x in l]
+def cols(l, r, h, y, z, n=10) = [cil(r, h, x, y, z, n=n) for x in l]
+def cupula(r, h, x, y, z, n=16) = revolve([(r * cos(pi / 2 * k / 6), h * sin(pi / 2 * k / 6)) for k in range(6)] + [(0, h), (0, 0)], segs=n) | move(x, y, z)
+def janela_cor(m) = m | mat("vidro", color=(0.2, 0.42, 0.52), roughness=0.2)
+def ovo(a, b, c, x, y, z) = sphere(1, segs=10, rings=6) | scale(a, b, c) | move(x, y, z)

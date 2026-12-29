@@ -10,6 +10,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "carros": "node scripts/modela_carros.mjs",
+    "predios": "node scripts/modela_predios.mjs",
     "texturas": "python scripts/prepara_texturas.py",
     "sons": "python scripts/prepara_sons.py"
   },

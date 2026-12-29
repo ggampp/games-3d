@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Grid } from '../src/core/util.ts';
 import { Cidade } from '../src/city/cidade.ts';
-const cid = new Cidade(JSON.parse(readFileSync('src/city/niteroi.json', 'utf8'))), LARG = 4.2, QUER = 26, LONGE = 420;
+const cid = new Cidade({ ...JSON.parse(readFileSync('src/city/niteroi.json', 'utf8')), ...JSON.parse(readFileSync('src/city/predios.json', 'utf8')) }), LARG = 4.2, QUER = 26, LONGE = 420;
 const RUAS = new Set(['avenida', 'rua', 'expressa']), serve = (v) => RUAS.has(v.tipo) && !v.alto && v.len > 60;
 const parede = (x, z, y) => { for (const p of cid.gradePar.at(x, z)) { if (y + 1.5 < p.y0 || y > p.y1) continue; const ex = p.bx - p.ax, ez = p.bz - p.az, t = Math.max(0, Math.min(1, ((x - p.ax) * ex + (z - p.az) * ez) / (ex * ex + ez * ez))); if (Math.hypot(x - p.ax - ex * t, z - p.az - ez * t) < 2) return true; } return false; };
 const dentro = (x, z) => { for (const p of grade.at(x, z)) { const dx = x - p.x, dz = z - p.z, s = Math.sin(p.yaw), c = Math.cos(p.yaw); if (Math.abs(dx * c - dz * s) < p.w / 2 + 1.5 && Math.abs(dx * s + dz * c) < p.d / 2 + 1.5) return true; } return false; };

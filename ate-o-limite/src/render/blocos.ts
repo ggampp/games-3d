@@ -9,6 +9,14 @@ export function geoDe(d: Pronto) {
   return g;
 }
 
+/** Prédio do Sculta, aberto uma vez: metros, normais e cor já em luz linear. */
+export interface Malha { pos: Float32Array; nor: Float32Array; cor: Float32Array; vid: Uint8Array; idx: Uint16Array }
+export interface MalhaCrua { pos: string; nor: string; cor: string; vid: string; idx: string }
+export function abreMalha(m: MalhaCrua): Malha {
+  const b = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)), c = b(m.cor);
+  return { pos: Float32Array.from(new Int16Array(b(m.pos).buffer), (v) => v / 100), nor: Float32Array.from(new Int8Array(b(m.nor).buffer), (v) => v / 127), cor: Float32Array.from(c, (v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)), vid: b(m.vid), idx: new Uint16Array(b(m.idx).buffer) };
+}
+
 /** Junta formas simples numa malha só, com cor por vértice. É a base de quase tudo que se vê na cidade. */
 export class Blocos {
   pos: number[] = []; cor: number[] = []; uv: number[] = []; idx: number[] = []; nor: number[] = [];
@@ -69,6 +77,16 @@ export class Blocos {
       const base = this.grau(cor, 0.7 + 0.4 * (j / m), this.cb), cima = this.grau(cor, 0.7 + 0.4 * ((j + 1) / m), this.ct);
       for (let i = 0; i < n; i++) this.quad(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1), base, undefined, cima);
     }
+  }
+  /** Modelo pronto, girado e esticado. Vidro (6) e lâmpada (7) são camadas à parte: acendem à noite. */
+  malha(m: Malha, x: number, y: number, z: number, yaw: number, sx: number, sy: number, sz: number) {
+    const s = Math.sin(yaw), c = Math.cos(yaw), i0 = this.pos.length / 3, n = m.vid.length;
+    for (let i = 0; i < n; i++) {
+      const a = m.pos[i * 3] * sx, b = m.pos[i * 3 + 2] * sz, u = m.nor[i * 3] / sx, v = m.nor[i * 3 + 1] / sy, w = m.nor[i * 3 + 2] / sz, k = Math.hypot(u, v, w) || 1;
+      this.pos.push(x + a * c + b * s, y + m.pos[i * 3 + 1] * sy, z - a * s + b * c); this.nor.push((u * c + w * s) / k, v / k, (w * c - u * s) / k);
+      this.cor.push(m.cor[i * 3], m.cor[i * 3 + 1], m.cor[i * 3 + 2]); this.uv.push(0, 0); this.cam.push(m.vid[i] ? 5 + m.vid[i] : 0); this.pes.push(0, 0, 0, 0);
+    }
+    for (const q of m.idx) this.idx.push(i0 + q);
   }
   /** Telhado de quatro águas. A textura acompanha a casa, com as fileiras deitadas ao longo do beiral. */
   telhado(x: number, y: number, z: number, w: number, h: number, l: number, cor: number, yaw: number, afina: number) {

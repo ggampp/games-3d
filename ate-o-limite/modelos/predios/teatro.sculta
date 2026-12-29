@@ -1,0 +1,16 @@
+# Teatro: escadaria, colunas, frontão e a caixa do palco atrás. 20 x 24 m
+f = 0 - 12
+sala = cx(19, 15, 10, 0, 1.5, 0) | rosa()
+palco = cx(13, 7, 15, 0, 8.4, 0) | rosa()
+tampas = [cx(19.6, 15.6, 0.5, 0, 1.5, 9.9), cx(13.6, 7.6, 0.5, 0, 8.4, 14.9), cx(19.3, 15.3, 1.1, 0, 1.5, 0)] | branco()
+degraus = add([cx(17 - 0.8 * i, 5.4 - 0.7 * i, 0.3 * (i + 1), 0, f + 2.7 + 0.35 * i, 0) for i in range(4)]) | pedra()
+colunas = [cil(0.52, 7, x, f + 2.6, 1.2, n=12) for x in [0 - 6.6, 0 - 4, 0 - 1.35, 1.35, 4, 6.6]] | branco()
+capiteis = [cx(1.35, 1.35, 0.35, x, f + 2.6, z) for x in [0 - 6.6, 0 - 4, 0 - 1.35, 1.35, 4, 6.6] for z in [1.2, 7.9]] | branco()
+viga = cx(16, 4.6, 1.2, 0, f + 3.9, 8.2) | branco()
+frontao = empena(16.6, 3.4, f + 1.5, f + 6.2, 0, 9.4) | branco()
+timpano = empena(12.6, 2.3, f + 1.38, f + 1.6, 0, 9.8) | rosa()
+mascara = [ovo(0.62, 0.3, 0.8, k * 0.95, f + 1.35, 10.75) for k in [0 - 1, 1]] | ouro()
+portas = [arco(2, 4.6, 0.3, x, f + 5.9, 1.2) for x in [0 - 5.3, 0 - 2.65, 0, 2.65, 5.3]] | madeira()
+cartazes = [cx(1.8, 0.2, 2.8, k * 8.7, f + 5.9, 2.4) for k in [0 - 1, 1]] | verm()
+quadros = [cx(1.4, 0.3, 2.3, k * 8.7, f + 5.9, 2.65) for k in [0 - 1, 1]] | luz()
+lados = [box(19.3, 1.6, 3.6, at=(0, y, 5.6)) for y in [0 - 3.6, 0, 3.6]] | vidro()

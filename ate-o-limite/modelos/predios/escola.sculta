@@ -1,0 +1,16 @@
+# Frente de escola pública: concreto, dois andares de janelas de cantos redondos e entrada coberta. 30 x 5 m
+f = 0 - 2.5
+bloco = cx(30, 4.6, 8.6, 0, 0.2, 0) | concreto()
+def oval(w, h, e, x, y, z) = cx(w, e, h, x, y, z) | bevel(sharp, 0.01) 
+faixa1 = cx(30.4, 5, 0.7, 0, 0.2, 8.4) | azul()
+faixa2 = cx(30.2, 4.9, 0.5, 0, 0.2, 4.1) | azul()
+barra = cx(30.2, 4.9, 1, 0, 0.2, 0) | azul()
+molduras = [arco(2.9, 2.7, 0.3, x, f + 0.1, z) for z in [1.35, 5.2] for x in [0 - 13, 0 - 9.6, 0 - 6.2, 6.2, 9.6, 13]] | branco()
+janelas = [arco(2.3, 2.25, 0.5, x, f + 0.1, z) for z in [1.55, 5.4] for x in [0 - 13, 0 - 9.6, 0 - 6.2, 6.2, 9.6, 13]] | vidro()
+portico = add([cx(8, 4.4, 0.5, 0, f - 1.6, 4.3), cx(0.5, 0.5, 4.3, 0 - 3.4, f - 3.2, 0), cx(0.5, 0.5, 4.3, 3.4, f - 3.2, 0)]) | amar()
+porta = cx(5, 0.4, 3.2, 0, f, 0) | vidro()
+batentes = [cx(0.25, 0.5, 3.4, x, f, 0) for x in [0 - 2.6, 0, 2.6]] | verm()
+centro = [cx(1.7, 0.4, 1.9, x, f, 5.5) for x in [0 - 2.4, 0, 2.4]] | vidro()
+mastro = cil(0.07, 9.5, 9.4, f - 1.6, 0, n=6) | branco()
+bandeira = cx(1.9, 0.05, 1.25, 10.4, f - 1.6, 8) | verde()
+degrau = cx(8.4, 4.4, 0.16, 0, f - 1.6, 0) | pedra()

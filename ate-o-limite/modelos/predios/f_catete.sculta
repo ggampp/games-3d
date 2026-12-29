@@ -1,0 +1,16 @@
+# Palácio do Catete: três andares de pedra e as cinco águias no alto. 34 x 28 m
+f = 0 - 14
+corpo = cx(33, 27, 18, 0, 0.5, 0) | rosa()
+base = cx(33.6, 27.6, 5.6, 0, 0.5, 0) | pedra()
+frisos = [cx(34.2, 28.2, 0.6, 0, 0.5, z) for z in [5.6, 11.6, 17.8]] | branco()
+plat = cx(33.4, 27.4, 1.3, 0, 0.5, 18.4) | cut(cx(31.8, 25.8, 3, 0, 0.5, 18.2)) | branco()
+pil = [cx(0.8, 28, 11.4, x, 0.5, 6.2) for x in xs(8, 4.5)] | branco()
+j1 = arcosY(xs(7, 4.6), 2.2, 4, 0.8, 27.6, 0.5) | vidro()
+j2 = arcosY(xs(7, 4.6), 2, 4.4, 6.6, 27, 0.5) | vidro()
+j3 = vaosY(xs(7, 4.6), 1.9, 3.6, 13, 27, 0.5) | vidro()
+lat = [cx(33.7, 1.9, h, 0, y, z) for y in xs(5, 5) for (h, z) in [(3.4, 1.2), (3.8, 6.8), (3.4, 13)]] | vidro()
+portal = [arco(3.4, 5, 0.6, 0, f - 0.4, 0.05)] | madeira()
+varanda = [cx(18, 1.6, 0.4, 0, f - 0.4, 6), cx(18, 0.2, 1, 0, f - 1.1, 6.3)] | branco()
+aguias = [ovo(0.6, 0.6, 1.1, x, f + 0.6, 21) for x in xs(5, 7.6)] + [extrude2d([(x - 2, 22.4), (x, 20.6), (x + 2, 22.4), (x, 21.6)], f + 0.4, f + 0.8, plane="xz") for x in xs(5, 7.6)] | escura()
+ped = [cx(1.4, 1.4, 1.6, x, f + 0.6, 18.4) for x in xs(5, 7.6)] | branco()
+clara = loft([(18.2, [(0 - 7, 0 - 5), (7, 0 - 5), (7, 6), (0 - 7, 6)]), (21, [(0 - 4, 0 - 1.5), (4, 0 - 1.5), (4, 2.5), (0 - 4, 2.5)])]) | vidro()

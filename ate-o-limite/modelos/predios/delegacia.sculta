@@ -1,0 +1,16 @@
+# Delegacia ou quartel: dois andares, garagem de viatura e antena. 18 x 12 m
+f = 0 - 6
+corpo = cx(18, 12, 7.6, 0, 0, 0) | branco()
+faixa = cx(18.3, 12.3, 1.5, 0, 0, 3.6) | azul()
+beiral = cx(18.7, 12.7, 0.5, 0, 0, 7.5) | escura()
+barra = cx(18.2, 12.2, 0.8, 0, 0, 0) | escura()
+garagem = [cx(4, 0.3, 3, x, f, 0.05) for x in [2.4, 6.8]] | ferro()
+ripas = [cx(3.8, 0.4, 0.12, x, f, z) for x in [2.4, 6.8] for z in [0.7, 1.4, 2.1, 2.8]] | concreto()
+porta = cx(2.6, 0.34, 2.8, 0 - 5, f, 0.1) | vidro()
+toldo = cx(4.4, 2, 0.3, 0 - 5, f - 0.9, 3.2) | azul()
+janelas = [cx(1.7, 0.3, 1.3, x, f, 5.6) for x in [0 - 7, 0 - 3.5, 0, 3.5, 7]] | vidro()
+grades = [cx(0.1, 0.44, 1.4, x + d, f, 5.55) for x in [0 - 7, 0 - 3.5, 0, 3.5, 7] for d in [0 - 0.45, 0, 0.45]] | ferro()
+lados = [box(18.3, 1.6, 1.3, at=(0, y, z)) for y in [0 - 3, 0, 3] for z in [2.2, 6.2]] | vidro()
+antena = cil(0.09, 8, 6, 3, 7.8, n=6) | verm()
+tirantes = [cx(1.6, 0.08, 0.08, 6, 3, z) for z in [12, 13.4, 14.8]] | branco()
+sirene = [cx(0.8, 0.8, 0.5, k * 1.1 - 5, f + 1.6, 8) for k in [0 - 1, 1]] | verm()

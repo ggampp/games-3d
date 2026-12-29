@@ -1,0 +1,14 @@
+# Capelinha de uma porta só. 8 x 14 m
+f = 0 - 7
+nave = cx(7.4, 13.4, 5, 0, 0.3, 0) | branco()
+fachada = add([cx(8, 0.7, 5.6, 0, f + 0.35, 0), empena(8, 3.4, f, f + 0.7, 0, 5.6), cx(2.2, 0.7, 2.6, 0, f + 0.35, 8)]) | branco()
+fundo = empena(7.4, 2.7, 6.6, 7, 0, 5) | branco()
+telhado = aguas(8.2, 2.8, f + 0.7, 7.3, 0, 5) | telha()
+barra = add([cx(8.2, 0.9, 0.8, 0, f + 0.35, 0), cx(7.6, 13.6, 0.7, 0, 0.35, 0)]) | azul()
+cunhais = add([cx(0.5, 0.86, 5, k * 3.8, f + 0.34, 0.8) for k in [0 - 1, 1]] + [cx(8.3, 0.9, 0.3, 0, f + 0.34, 5.5), cx(2.6, 0.95, 0.25, 0, f + 0.34, 10.6)]) | azul()
+moldura = arco(2.5, 3.9, 0.3, 0, f - 0.02, 0.1) | pedra()
+porta = arco(1.9, 3.5, 0.44, 0, f - 0.04, 0.1) | madeira()
+oculo = anel(0.7, 0.4, 0, f, 6.6) | vidro()
+sino = arco(1.1, 1.7, 0.9, 0, f + 0.35, 8.5) | ferro()
+janelas = [box(7.6, 1, 1.9, at=(0, y, 3.1)) for y in [0 - 3, 0.5, 4]] | vidro()
+cruz_ = cruz(1.7, 0, f + 0.35, 10.8) | ouro()
