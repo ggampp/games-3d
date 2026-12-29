@@ -13,6 +13,7 @@ Bandeiras dos estados: Wikimedia Commons, domínio público.
 Relevo da carta da região: adaptado de Mapzen Terrain Tiles (Registry of Open Data on AWS). SRTM and GMTED2010 data courtesy
 of the U.S. Geological Survey. ETOPO1: NOAA National Centers for Environmental Information. Recorte, suavização, rios, cores
 e curvas feitos para o jogo. Não serve para navegação.
+Rios e nomes da carta da região: © OpenStreetMap contributors (openstreetmap.org/copyright), pelo OpenFreeMap.
 Motor: Godot Engine. As licenças dele estão abaixo.
 
 """

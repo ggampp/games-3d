@@ -8,6 +8,7 @@ const FASE := {
 	"lay": {"flip": -1.0, "start": 8.0, "river": 4.0, "camp": -2.0}, "mix": {"bambu": 1.6, "palmeira": 1.5, "antigo": 1.2, "embauba": 0.8},
 	"say": {"cargas": {"task": "Marque os fardos no canal: %s", "hint": "Os fardos estão no canal seco, entre os troncos.",
 		"done": "Fardos marcados! Sigam para a extração.", "won": "com os fardos do canal marcados."}},
+	"region": {"km": 16.0, "x": 0.4, "names": [["Rio Juruá", 0.377, 0.357, 7.8], ["Igarapé São João", 0.655, 0.549, 0.1]]},
 	"task": "Marcar os fardos no igarapé seco",
 	"brief": "Entrou uma friagem do sul: céu baixo, vento, e a mata calada. No verão o Caipora seca. O igarapé vira um corredor de lama, tronco caído e ostra na margem, e a carga passa a pé. Há três fardos no canal. Marquem cada um. A descida é de corda, no meio da mata. Não há estrada.",
 }

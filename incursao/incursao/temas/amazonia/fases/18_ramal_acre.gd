@@ -8,6 +8,7 @@ const FASE := {
 	"lay": {"flip": 1.0, "start": 8.0, "river": -6.0, "camp": 4.0}, "mix": {"embauba": 1.6},
 	"boss": {"look": "jaqueta", "gun": "sks"},
 	"say": {"chefe": {"hint": "O chefe está no acampamento: a Batedora pode marcá-lo com Q.", "done": "Chefe neutralizado! Sigam para a extração.", "won": "depois de neutralizar o chefe do ramal."}},
+	"region": {"km": 16.0, "x": 0.4, "names": []},
 	"task": "Neutralizar o chefe do ramal",
 	"brief": "O ramal sai da estrada e entra numa clareira de quem tira madeira, e o que sobra eles queimam: a fumaça encurta a vista. O caminhão entra vazio e sai carregado de noite. O chefe está no acampamento hoje. Neutralizem-no e saiam. A descida é a 1 km, onde o apoio deixou jipe e motos: parem o motor longe.",
 }

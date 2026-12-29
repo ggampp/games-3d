@@ -18,9 +18,10 @@ func _ready() -> void:
 	add_child(main)
 	await wait(1.0)
 	var with := Missions.LIST.filter(RegionMap.has)
-	check("alguma fase tem carta", with.size() > 0, with.size())
+	check("todas as fases têm carta", with.size() == Missions.LIST.size(), with.size())
 	for m: Dictionary in with:
-		check(m.name, ResourceLoader.exists("res://temas/%s/regioes/%s.webp" % [Themes.id, m.id]) and m.region.km > 0.0 and m.region.x > 0.0 and m.region.x < 1.0)
+		check(m.name, ResourceLoader.exists("res://temas/%s/regioes/%s.webp" % [Themes.id, m.id]) and m.region.km > 0.0 and m.region.x > 0.0 and m.region.x < 1.0
+			and m.region.names.all(func(n: Array) -> bool: return n.size() == 4 and n[1] > 0.0 and n[1] < 1.0 and n[2] > 0.0 and n[2] < 1.0), m.region.names.size())
 	main.open_map()
 	await key("crouch")
 	check("C abre a carta", main.hud.region)
@@ -32,9 +33,13 @@ func _ready() -> void:
 	await photo("fechada")
 	main.pick_mission(2)
 	await key("crouch")
-	check("fase sem carta não abre nada", not main.hud.region)
+	check("a carta acompanha a fase escolhida", main.hud.region and RegionMap.picture(Missions.LIST[2]).resource_path.ends_with("javari.webp"))
 	await wait(0.6)
-	await photo("sem_carta")
+	await photo("outra")
+	main.pick_mission(9)
+	await wait(0.4)
+	await photo("maues")
+	main.hud.region = false
 	main.pick_mission(0)
 	main.play()
 	for u: float in [0.45, 0.70, 0.76, 0.88, 1.0]:

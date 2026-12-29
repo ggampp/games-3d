@@ -7,6 +7,7 @@ const FASE := {
 	"goal": "cargas", "convoy": [], "clima": "sol", "when": "Manhã de sol", "level": 1, "foes": 13, "seed": 5273,
 	"lay": {"flip": 1.0, "start": -5.0, "river": -5.0, "camp": 2.0}, "mix": {},
 	"say": {"cargas": {"task": "Marque os fardos do palmeiral: %s", "hint": "Os fardos estão na sombra das palmeiras.", "done": "Tudo marcado! Sigam para a extração.", "won": "com os fardos do palmeiral marcados."}},
+	"region": {"km": 16.0, "x": 0.4, "names": [["Morros", 0.106, 0.798, 0.0]]},
 	"task": "Marcar três fardos no palmeiral",
 	"brief": "No palmeiral a sombra é baixa e o chão é de palha seca: cada passo estala. A carga está em três fardos, à espera do caminhão. Ponham um rastreador em cada um. A descida é de corda. Não há estrada.",
 }

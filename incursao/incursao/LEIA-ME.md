@@ -300,11 +300,13 @@ O número é o do arquivo, e o que os testes pedem. "Extração longe" é a que 
 
 **Contêineres de diesel** (chave `tanks`, fases 11, 14, 29 e 33). No lugar dos tambores, dois de mil litros por depósito, feitos em código (`Terrain._tote`).
 
-**Carta da região** (`scripts/region_map.gd`). Entre o mapa do estado e o da missão, uns 16 km em volta com relevo real: abre com C na escolha da missão e recebe o helicóptero no fim do voo. Por enquanto, só na fase 1. Serve de ambientação: os rios e morros dela não são os da fase. Para outra fase:
+**Carta da região** (`scripts/region_map.gd`). Entre o mapa do estado e o da missão, uns 16 km em volta com relevo e rios reais: abre com C na escolha da missão e recebe o helicóptero no fim do voo. Todas as fases têm a sua. Serve de ambientação: os rios e morros dela não são os da fase. Para uma fase nova:
 
-1. Baixe o quadrado de 1 grau em `https://s3.amazonaws.com/elevation-tiles-prod/skadi/<N00>/<N00W068>.hgt.gz` (o nome é o canto sudoeste)
-2. `python versao/regiao.py <arquivo> <lon> <lat> temas/amazonia/regioes/<id>.webp 16 0.4`. O rio largo sai de onde o radar mede liso; os igarapés, de por onde a água escorreria
-3. Na fase: `"region": {"km": 16.0, "x": 0.4, "names": [["Rio Negro", 0.872, 0.62, 86.0]]}`, com texto, lugar de 0 a 1 e ângulo
+1. Baixe para uma pasta o quadrado de 1 grau em `https://s3.amazonaws.com/elevation-tiles-prod/skadi/<N00>/<N00W068>.hgt.gz` (o nome é o canto sudoeste); perto da borda são dois ou quatro, e o programa diz qual falta
+2. `python versao/rios.py <pasta> <id>` busca os rios e os nomes no OpenStreetMap
+3. `python versao/regiao.py <pasta dos .hgt.gz> <lon> <lat> temas/amazonia/regioes/<id>.webp 16 0.4 <pasta>/<id>.json` desenha a carta e escreve a linha `region` para colar na fase: textos, lugar de 0 a 1 e ângulo
+
+Só entram nomes de rio e de cidade. Povoados, sítios e chácaras ficam de fora de propósito: são casas de gente de verdade, e as fases são inventadas. Onde ninguém mapeou nome, a carta fica sem nenhum. Carta de fase que não é da Base Harpia também vai para `exclude_filter` dos presets da demonstração.
 
 **Companheiros** (`Operative._companion`). A ordem de avançar (F) termina quando quem comanda se afasta 14 m dali ou quando se troca de personagem; G chama de volta quem está em uma posição. Quem fica 6 s parado, longe e fora da vista, reaparece atrás da equipe (`_catch_up`). O mapa de caminhos perde os pedaços sem saída, como o de dentro das barracas fechadas (`World._drop_islands`): quem encostava na lona ficava preso. Caído, o companheiro tem facho vermelho, sinal na tela a qualquer distância (`Hud._fallen`) e cruz nos mapas.
 

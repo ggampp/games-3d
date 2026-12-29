@@ -9,6 +9,7 @@ const FASE := {
 	"boss": {"look": "barbudo", "gun": "fal"},
 	"say": {"chefe": {"hint": "O dono do barranco está no acampamento: a Batedora pode marcá-lo com Q.",
 		"done": "Dono do barranco neutralizado! Sigam para a extração.", "won": "depois de neutralizar o dono do barranco."}},
+	"region": {"km": 16.0, "x": 0.4, "names": [["Morros", 0.065, 0.726, 0.0]]},
 	"task": "Neutralizar o dono do barranco",
 	"brief": "Aqui o garimpo é um corte de terra nua no meio da mata. Uma mangueira de alta pressão derruba o barranco, a lama passa da canela e o motor é tão alto que o acampamento conversa por gesto. De cada grama, oitenta ficam com o dono. Neutralizem-no e saiam. A descida é a 1 km, na estrada de terra que abastece as bombas: o apoio deixou jipe e motos. Parem o motor longe.",
 }

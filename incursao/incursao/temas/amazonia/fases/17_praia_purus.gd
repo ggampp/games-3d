@@ -8,6 +8,7 @@ const FASE := {
 	"lay": {"flip": 1.0, "start": -10.0, "river": 6.0, "camp": -3.0}, "mix": {"palmeira": 1.3},
 	"hostage": {"name": "Nilo", "look": "sobrevivente"},
 	"say": {"refem": {"task": "Solte {nome} na tenda de comando", "hint": "{nome} está sob guarda na tenda, no fim da praia.", "label": "Cortar as cordas", "done": "{nome} está com vocês. Levem até a clareira.", "won": "com {nome} a salvo.", "wait": "O helicóptero só vem com {nome} na clareira.", "lost": "{nome} morreu."}},
+	"region": {"km": 16.0, "x": 0.4, "names": [["Rio Purus", 0.446, 0.17, -0.7]]},
 	"task": "Tirar Nilo do acampamento da praia",
 	"brief": "No verão o Purus baixa e abre uma praia. A vista vai longe, ao contrário do tabocal. Nilo veio trabalhar por um mês, está há quatro sem receber e não o deixam sair. Tirem-no de lá. A descida é de corda, na restinga. Não há estrada.",
 }
