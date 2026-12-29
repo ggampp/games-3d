@@ -23,6 +23,12 @@ COMO COMEÇAR
 Enter entra na base. Vá até o mapa das missões, segure E, escolha a missão e parta.
 Depois, embarque no helicóptero segurando E. Enter pula o voo.
 
+NOVO NESTA VERSÃO
+- Missão cumprida, os inimigos vêm em ondas cada vez maiores, por lados diferentes, até a extração.
+- A munição que eles deixam e o companheiro caído aparecem com luz e sinal na tela.
+- Os companheiros não ficam mais para trás.
+- Na primeira missão, C na mesa do mapa abre a carta da região, com relevo real.
+
 TECLAS PRINCIPAIS
 W A S D            andar               Shift       correr
 C                  agachar             Espaço      pular, passar por cima, escalar

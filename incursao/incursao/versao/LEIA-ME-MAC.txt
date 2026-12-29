@@ -23,6 +23,12 @@ Com o código, o jogo envia a quem o fez: versão do sistema, processador, memó
 quando abriu e fechou, missões, resultados, quadros por segundo e se fechou sozinho; e as mensagens que você
 escrever. Não vão nome do computador, arquivos nem senhas. Sem o código, nada é enviado.
 
+NOVO NESTA VERSÃO
+- Missão cumprida, os inimigos vêm em ondas cada vez maiores, por lados diferentes, até a extração.
+- A munição que eles deixam e o companheiro caído aparecem com luz e sinal na tela.
+- Os companheiros não ficam mais para trás.
+- Na primeira missão, C na mesa do mapa abre a carta da região, com relevo real.
+
 TECLAS PRINCIPAIS
 W A S D            andar               Shift       correr
 C                  agachar             Espaço      pular, passar por cima, escalar
