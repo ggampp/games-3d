@@ -274,10 +274,19 @@ export class Jogo {
     this.pal.mede(real); this.pal.desenha(real * w.escala, this.t, vento);
   }
 
+  /** Na primeira vez, segura a tela de espera até a placa de vídeo estar preparada. Nunca mais que quatro segundos. */
+  private ensaio(p: number[]) {
+    if (this.ensaiado === 'nada') {
+      this.ensaiado = 'indo'; if (this.estado === 'menu') this.cena!.passo(0, this.pal); this.pal.cidade.atualiza(this.foco.set(p[0], p[1], p[2]), this.t);
+      const fim = () => { this.ensaiado = 'pronto'; }; setTimeout(fim, 4000); void this.pal.ensaia().then(fim, fim);
+    }
+    return this.ensaiado === 'pronto';
+  }
+  private ensaiado: 'nada' | 'indo' | 'pronto' = 'nada';
   /** Espera os quarteirões em volta existirem antes de mostrar. Dirigindo, isso já aconteceu bem antes. */
   private abrindoRuas() {
     const c = this.pal.cidade, v = this.w.jogador.v, q = this.pal.cam.position, p = this.estado === 'garagem' ? this.vitrine.pos : this.estado === 'menu' ? this.cena!.pos : this.estado === 'replay' ? [q.x, q.y, q.z] : [v.x, v.y, v.z];
-    if (c.pronto(p[0], p[2], this.cortina || this.abre ? 640 : 210)) { if (this.cortina) { this.cortina.remove(); this.cortina = null; this.pal.corta(); this.acc = 0; } return false; }
+    if (c.pronto(p[0], p[2], this.cortina || this.abre ? 640 : 210) && this.ensaio(p)) { if (this.cortina) { this.cortina.remove(); this.cortina = null; this.pal.corta(); this.acc = 0; } return false; }
     if (!this.cortina && !this.abre) { this.cortina = el('div', 'pagina carregando', el('div', '', 'Abrindo as ruas…', el('span', 'roda'))); this.ui.append(this.cortina); }
     c.atualiza(this.foco.set(p[0], p[1], p[2]), this.t, true);
     return true;
