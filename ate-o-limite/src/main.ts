@@ -4,22 +4,23 @@ import '@fontsource/barlow-condensed/800.css';
 import '@fontsource/barlow-condensed/800-italic.css';
 import './ui/estilo.css';
 import { Cidade } from './city/cidade.ts';
+import type { Planta } from './city/ruas.ts';
 import { iniciaFisica } from './crash/destrocos.ts';
 import { Jogo } from './jogo.ts';
 import { carrega } from './save/save.ts';
 import { el } from './ui/tela.ts';
 
 const ui = document.getElementById('ui')!, canvas = document.getElementById('jogo') as HTMLCanvasElement;
-const tela = el('div', 'pagina carregando', el('div', '', el('h1', 'titulo', 'Até o', el('span', '', 'Limite')), 'Abrindo a ponte…'));
+const tela = el('div', 'pagina carregando', el('div', '', el('h1', 'titulo', 'Até o', el('span', '', 'Limite')), 'Abrindo as ruas…'));
 ui.append(tela);
 
 /** No site com login, o servidor diz quem está jogando; em outros lugares não há conta. */
 const conta = () => fetch('./quem', { cache: 'no-store' }).then(async (r) => (r.ok && r.headers.get('content-type')?.includes('json') ? ((await r.json()) as { nome: string }).nome : ''), () => '');
 
 async function abre() {
-  const [nome] = await Promise.all([conta(), iniciaFisica(), document.fonts.load('800 20px "Barlow Condensed"')]);
+  const [nome, mapa] = await Promise.all([conta(), import('./city/niteroi.json').then((m) => m.default as unknown as Planta), iniciaFisica(), document.fonts.load('800 20px "Barlow Condensed"')]);
   await new Promise((r) => setTimeout(r, 30));
-  const jogo = new Jogo(canvas, ui, new Cidade(), carrega());
+  const jogo = new Jogo(canvas, ui, new Cidade(mapa), carrega());
   (window as unknown as { __JOGO__: Jogo }).__JOGO__ = jogo; (window as unknown as { __TEX__: unknown }).__TEX__ = prova;
   jogo.pessoa = nome;
   await jogo.inicia();

@@ -1,0 +1,8 @@
+# Faixa pintada na lateral, de roda a roda, da altura tirA até tirB. tirCor: 1 clara, 2 preta, 3 laranja.
+def _tc(m) = faixa(m) if tirCor == 1 else (preto(m) if tirCor == 2 else seta(m))
+paralamaE_tira = _tc(_tira(tirA, tirB, porF + fg, eixo))
+paralamaD_tira = _tc(paralamaE_tira | scale(0 - 1, 1, 1))
+portaE_tira = _tc(_tira(tirA, tirB, porT, porF))
+portaD_tira = _tc(portaE_tira | scale(0 - 1, 1, 1))
+lateralE_tira = _tc(_tira(tirA, tirB, 0 - eixo, porT - fg))
+lateralD_tira = _tc(lateralE_tira | scale(0 - 1, 1, 1))

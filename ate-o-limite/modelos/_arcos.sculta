@@ -1,0 +1,8 @@
+# Lábio da caixa de roda: um filete que acompanha a curva da própria lataria, sem vão.
+_gordo = _corpo | scale(1.013, 1, 1.009)
+_anel = cyl(ra + 0.026, 4, segs=30, axis=x, at=[(0, 0 - eixo, rr), (0, eixo, rr)]) | cut(cyl(ra - 0.003, 5, segs=30, axis=x, at=[(0, 0 - eixo, rr), (0, eixo, rr)]))
+_labio = _gordo | intersect(_anel) | intersect(reg(0 - 9, 9, W * 0.82, 3, 0, 3))
+paralamaE_borda = _labio | intersect(reg(0, 9, 0, 3, 0, 3)) | tinta()
+paralamaD_borda = paralamaE_borda | scale(0 - 1, 1, 1) | tinta()
+lateralE_borda = _labio | intersect(reg(0 - 9, 0, 0, 3, 0, 3)) | tinta()
+lateralD_borda = lateralE_borda | scale(0 - 1, 1, 1) | tinta()

@@ -1,16 +1,15 @@
-// Fotos de lugares fixos da cidade, com trânsito, e quanto custa cada quadro. node scripts/olha.mjs scripts/fotos_cidade.mjs   (CLIMA=noite SO=copa,centro NOME=x)
+// Fotos de lugares fixos da cidade, com trânsito, e quanto custa cada quadro. node scripts/olha.mjs scripts/fotos_cidade.mjs   (CLIMA=noite SO=icarai,centro NOME=x)
 const LUGARES = {
-  copa: ['Avenida Atlântica', 'leme', 0.4, 5], centro: ['Avenida Presidente Vargas', 'vargas1', 0.4, 5], ponte: ['Ponte Rio–Niterói', 'ponteO', 0.35, 5],
-  ipanema: ['Avenida Vieira Souto', 'arpoador', 0.4, 5], icarai: ['Praia de Icaraí', 'praia', 0.3, 5], laranjeiras: ['Rua das Laranjeiras', 'flamengo', 0.4, 5],
-  lagoa: ['Avenida Epitácio Pessoa', 'lagoaL', 0.3, 5], barata: ['Rua Barata Ribeiro', 'copa', 0.35, 3], itacoatiara: ['Praia de Itacoatiara', 'itacoatiara', 0.4, 5],
+  centro: ['Avenida Ernani do Amaral Peixoto', 0.4, 5], icarai: ['Avenida Jornalista Alberto Francisco Torres', 0.4, 5], alameda: ['Alameda São Boaventura', 0.35, 5], gragoata: ['Avenida Visconde do Rio Branco', 0.4, 5],
+  sfrancisco: ['Avenida Quintino Bocaiúva', 0.4, 5], charitas: ['Avenida Prefeito Sylvio Picanço', 0.4, 5], oceanica: ['Estrada Francisco da Cruz Nunes', 0.4, 5], piratininga: ['Avenida Almirante Tamandaré', 0.4, 3], ponte: ['Ponte Rio-Niterói', 0.35, 0],
 };
 export default async ({ page }) => {
   const so = (process.env.SO ?? Object.keys(LUGARES).join(',')).split(','), partes = [];
   await page.waitForTimeout(600);
   await page.evaluate((c) => { __JOGO__.livre(); __JOGO__.w.traf.maximo = 60; __JOGO__.pal.define('alta'); if (c) __JOGO__.pal.muda(c); }, process.env.CLIMA ?? '');
   for (const n of so) {
-    const r = await page.evaluate(async ([rua, de, k, lado]) => {
-      const j = __JOGO__, w = j.w, a = w.cid.via(rua, de), p = w.cid.ponto(a, a.len * k, lado); w.traf.limpa(); w.jogador.v.coloca(p.x, p.y, p.z, Math.atan2(p.dx, p.dz), 20); w.jogador.protegido = 9; j.pal.corta(); j.pal.frota.raiz.visible = true;
+    const r = await page.evaluate(async ([rua, k, lado]) => {
+      const j = __JOGO__, w = j.w, a = w.cid.vias.filter((q) => q.nome === rua).sort((x, y) => y.len - x.len)[0], p = w.cid.ponto(a, a.len * k, lado); w.traf.limpa(); w.jogador.v.coloca(p.x, p.y, p.z, Math.atan2(p.dx, p.dz), 20); w.jogador.protegido = 9; j.pal.corta(); j.pal.frota.raiz.visible = true;
       for (let i = 0; i < 60; i++) { w.passo(1 / 60, { acel: 0.4, freio: 0, vira: 0, mao: false, turbo: false, gira: 0, tomba: 0 }); w.ev.length = 0; }
       // Desenha e espera a placa terminar: é o custo do quadro, sem depender do ritmo da tela.
       await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); const P = j.pal, g = P.r.getContext(), px = new Uint8Array(4), ts = [];

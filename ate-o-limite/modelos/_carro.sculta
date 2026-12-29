@@ -1,25 +1,13 @@
-# Molde comum dos carros: corpo. Cada carro define as medidas antes deste arquivo (ver relampago.sculta).
+# Molde comum dos carros: corpo e painéis. Cada carro define as medidas, e _curvo ou _reto a forma, antes deste arquivo.
 # s = distância do centro para a frente.
-M = L / 2
-# Perfis ao longo do carro: meia largura, altura do convés e fundo.
-def larg(s) = W * (1 - bicoF * ss(M - 0.95, M, s) - bicoT * ss(M - 0.8, M, 0 - s) - cintura * ss(0.75, 0, abs(s + 0.1)))
-def conves(s) = le(cinto, altF, ss(sPara - 0.15, M, s)) if s > sPara - 0.15 else (le(cinto, altT, ss(0 - sTras - 0.1, M, 0 - s)) if s < sTras + 0.1 else cinto)
-# Ombro: o para-lama sobe em volta da roda, mais alto que o capô.
-def ombro(s) = conves(s) + mx(0, rr + ra + musculo - conves(s)) * ss(ra + 0.5, ra * 0.55, abs(abs(s) - eixo))
-def fundo(s) = sol + 0.1 * ss(M - 0.5, M, s) + 0.12 * ss(M - 0.55, M, 0 - s)
-# Seção: soleira virada para dentro, barriga cheia, ombro marcado e capô abaulado.
-def sec(w, b, t, h) = [(w * 0.4, b), (w * 0.82, b), (w * 0.93, b + (h - b) * 0.13), (w * 0.985, b + (h - b) * 0.36), (w * 1, b + (h - b) * 0.58), (w * 0.985, b + (h - b) * 0.75), (w * 0.945, b + (h - b) * 0.88), (w * 0.86, b + (h - b) * 0.965), (w * 0.74, b + (h - b) * 1), (w * 0.52, t + 0.012), (w * 0.2, t + 0.03), (0 - w * 0.2, t + 0.03), (0 - w * 0.52, t + 0.012), (0 - w * 0.74, b + (h - b) * 1), (0 - w * 0.86, b + (h - b) * 0.965), (0 - w * 0.945, b + (h - b) * 0.88), (0 - w * 0.985, b + (h - b) * 0.75), (0 - w * 1, b + (h - b) * 0.58), (0 - w * 0.985, b + (h - b) * 0.36), (0 - w * 0.93, b + (h - b) * 0.13), (0 - w * 0.82, b), (0 - w * 0.4, b)]
-_est = [0 - M, 0 - M + 0.05, 0 - M + 0.16, 0 - M + 0.36, 0 - M + 0.62] + [le(0 - M + 0.8, M - 0.8, i / malha) for i in range(malha + 1)] + [M - 0.62, M - 0.36, M - 0.16, M - 0.05, M]
-# Pontas arredondadas: a seção encolhe nos últimos centímetros.
-def enc(s) = 1 - 0.085 * ss(M - 0.16, M, abs(s))
-_corpo = loft([(s, sec(larg(s) * enc(s), fundo(s) + (1 - enc(s)) * 0.6, conves(s) - (1 - enc(s)) * 0.75, ombro(s) - (1 - enc(s)) * 0.75)) for s in _est]) | rot(90, 0, 0)
-_arcos = cyl(ra, 0.5, segs=26, axis=x, at=[(W, 0 - eixo, rr), (0 - W, 0 - eixo, rr), (W, eixo, rr), (0 - W, eixo, rr)])
+_corpo = loft([(s, sec(larg(s) * enc(s), fundo(s) + (1 - enc(s)) * 0.6, conves(s) - (1 - enc(s)) * 0.75, ombro(s) - (1 - enc(s)) * 0.75, s)) for s in _est]) | rot(90, 0, 0)
+_arcos = cyl(ra, 0.72, segs=26, axis=x, at=[(W, 0 - eixo, rr), (0 - W, 0 - eixo, rr), (W, eixo, rr), (0 - W, eixo, rr)])
 _lata = _corpo | cut(_arcos)
 
 # Regiões dos painéis. fg = folga entre peças, por onde se vê o núcleo escuro.
 fg = 0.011
 def reg(s0, s1, x0, x1, z0, z1) = box(x1 - x0, s1 - s0, z1 - z0, at=((x0 + x1) / 2, 0 - (s0 + s1) / 2, (z0 + z1) / 2))
-_rcapo = extrude2d([(0 - W * 0.8, 0 - sPara + 0.02), (0 - W * 0.72, 0 - M + 0.27), (0 - W * 0.4, 0 - M + 0.19), (W * 0.4, 0 - M + 0.19), (W * 0.72, 0 - M + 0.27), (W * 0.8, 0 - sPara + 0.02)], altF - 0.13, 2)
+_rcapo = extrude2d([(0 - W * capoL, 0 - sPara + 0.02), (0 - W * mn(capoL, 0.72), 0 - M + 0.27), (0 - W * 0.4, 0 - M + 0.19), (W * 0.4, 0 - M + 0.19), (W * mn(capoL, 0.72), 0 - M + 0.27), (W * capoL, 0 - sPara + 0.02)], altF - 0.13, 2)
 # Em hatch e van a cabine cobre a traseira toda: sobra só uma beirada de tampa.
 _smala = mx(sTras, 0 - M + 0.24)
 _rmala = extrude2d([(0 - W * 0.76, 0 - _smala - 0.02), (0 - W * 0.7, M - 0.09), (W * 0.7, M - 0.09), (W * 0.76, 0 - _smala - 0.02)], altT - 0.1, 2)
@@ -57,13 +45,13 @@ lateralE = _asaT | intersect(reg(0 - 9, 9, 0.02, 3, 0, 3)) | cut(_rlant) | tinta
 lateralD = _asaT | intersect(reg(0 - 9, 9, 0 - 3, 0 - 0.02, 0, 3)) | cut(_rlantD) | tinta()
 portaE = _meio | intersect(reg(0 - 9, 9, W * 0.45, 3, 0, 3)) | tinta()
 portaD = _meio | intersect(reg(0 - 9, 9, 0 - 3, 0 - W * 0.45, 0, 3)) | tinta()
-_rf = reg(0 - 9, 9, 0.07, 0.07 + fxL, 0, 3) | mirror(x)
+_rf = reg(0 - 9, 9, fx0, fx0 + fxL, 0, 3) | mirror(x)
 capo = _capoT | cut(_rf) | tinta()
 capo_faixa = _capoT | intersect(_rf) | faixa()
 malas = _malaT | cut(_rf) | tinta()
 malas_faixa = _malaT | intersect(_rf) | faixa()
 
 # Núcleo: o que sobra quando as peças caem.
-miolo = loft([(s, sec(larg(s) * 0.88, fundo(s) + 0.03, conves(s) - 0.06, conves(s) - 0.05)) for s in [0 - M + 0.12, 0 - M + 0.5, 0 - 0.6, 0.6, M - 0.5, M - 0.12]]) | rot(90, 0, 0) | cut(cyl(ra + 0.03, 0.62, segs=14, axis=x, at=[(W, 0 - eixo, rr), (0 - W, 0 - eixo, rr), (W, eixo, rr), (0 - W, eixo, rr)])) | nucleo()
+miolo = loft([(s, sec(larg(s) * 0.88, fundo(s) + 0.03, conves(s) - 0.06, conves(s) - 0.05, 9)) for s in [0 - M + 0.12, 0 - M + 0.5, 0 - 0.6, 0.6, M - 0.5, M - 0.12]]) | rot(90, 0, 0) | cut(cyl(ra + 0.03, 0.8, segs=14, axis=x, at=[(W, 0 - eixo, rr), (0 - W, 0 - eixo, rr), (W, eixo, rr), (0 - W, eixo, rr)])) | nucleo()
 miolo_soleira = reg(0 - eixo + ra + 0.02, eixo - ra - 0.02, 0 - W * 0.94, W * 0.94, sol - 0.015, sol + 0.08) | bevel(all, 0.02) | preto()
 

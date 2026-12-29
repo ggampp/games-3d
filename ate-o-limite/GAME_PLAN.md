@@ -600,9 +600,64 @@ Todas podem mudar; as duas primeiras são as mais caras de trocar depois.
 | Dia e noite contínuos | A hora muda depois de uma missão ou dentro de um túnel longo |
 | Semáforo colorido nas missões | Só o facho de luz colorido no cruzamento |
 
-| Carros por formas simples no próprio código | Modelados no Sculta: 23 modelos, 4 a 9 mil triângulos cada; longe da câmera o trânsito usa a forma simples antiga |
-| Prédios e chão de cor lisa | 14 texturas do Muse em duas pilhas, com a cor do lugar por cima: custam 0,7 ms |
+| Rodas no limite da largura do carro | O jogo mede a borda do para-lama na malha e põe a roda por dentro dela (`encaixa`, em `forma.ts`); só motos e buggy têm a roda à mostra |
+| Trânsito de hatch, sedã e van genéricos | Gol, Chevette, Uno, Opala, Santana, táxi e Kombi, do catálogo em `rio-80-90/`; ônibus e caminhões continuam. A frequência de cada um está em `FREQUENCIA` (`src/drive/carros.ts`) |
+| Sombra do trânsito por modelo | Umas caixas invisíveis, iguais para todos: um desenho só. Com dez modelos na rua são 113 chamadas, contra 126 com seis |
+| Carro inicial com o molde comum | Um Fusca com molde próprio, a partir da referência em `fusca/`: casco contínuo, para-lamas redondos separados, estribos e calotas |
+| Arcos de roda encaixados na lataria, faróis lisos, vidro preto e a mesma faixa em todos | O ombro do carro engorda em cima das rodas (`_sec`, em `_curvo`) e a borda acompanha a chapa; farol e lanterna têm fundo escuro e parte acesa; o vidro tem dois riscos de luz no shader; cada carro tem pintura, placa e cor de aro (`aro`, em `carros.ts`). Medido contra a versão anterior: 11,3 contra 11,2 ms no Centro, com o trânsito cheio |
+| Carros por formas simples no próprio código | Modelados no Sculta: 28 modelos, 4 a 10 mil triângulos cada; longe da câmera o trânsito usa a forma simples antiga |
+| Prédios e chão de cor lisa | 18 texturas em duas pilhas, com a cor do lugar por cima: custam 0,7 ms |
 | Só uma mancha escura sob os carros | Mapa de sombra do sol, técnica da lição 11 do [tinyrenderer](https://github.com/ssloy/tinyrenderer), feito com o recurso do Three.js |
+
+## 15b. Mapa real, etapa 1: Niterói até Piratininga
+
+Mapa feito dos dados do OpenStreetMap, no tamanho de verdade. Etapas seguintes: ponte inteira, Porto e Centro do Rio; depois Aterro, Botafogo e Copacabana. Desde 2026-12-29, a pedido, este é o único mapa do jogo: a baía desenhada das seções 7 e 8 saiu do código (está no histórico do Git, no commit b44ce23) e a ponte e o Rio entram neste.
+
+- **O que é real:** traçado, nomes, mão, faixas e níveis de 165 km de vias principais, três túneis, litoral, as lagoas de Piratininga e Itaipu, relevo e o contorno de parte dos prédios.
+- **O que é do jogo:** pistas mais largas, avenidas de pista dupla unidas onde cabe, altura e fachada dos prédios, prédios que completam as calçadas (torres no Centro e em Icaraí, casas na Região Oceânica) e retornos nas pontas.
+- **Carga por pedaços:** um segundo processo do navegador (`src/render/fabrica.worker.ts`) fabrica quarteirões de 384 m em volta do carro; a página só os põe em cena, um por quadro, e larga os que ficam para trás. São uns 90 vivos de 650.
+- **Missões:** 18, todas abertas. As estrelas valem licença, somadas às que a pessoa já tinha ganhado na baía; recordes, placas, portões e saltos da baía recomeçaram. Com 54 estrelas possíveis, quem começa do zero chega à licença Pista; Elite (55) e Limite (85) dependem das próximas missões. A Festa usa cinco provas de pontos daqui. A rádio anuncia por texto; as gravações esperam a aprovação dos percursos.
+- **Caminho marcado:** clicar numa rua do mapa traça o caminho (`src/city/guia.ts`). A busca anda por rua e sentido: respeita a mão única e só pede meia-volta quando ela poupa mais de 200 m. Em 300 pares sorteados, nenhum usou contramão no meio; 24 usaram poucos metros na ponta, com o destino ou a largada logo depois da esquina errada. O mais demorado levou 3 ms. Nas missões continua só a linha no minimapa, porque ali vale qualquer caminho.
+- **Limites conhecidos:** mergulhões viraram cruzamento em nível; a subida do Parque da Cidade não está nos dados com nome de rua e ficou de fora; na boca dos viadutos a alça cobre a beirada da avenida por alguns metros.
+- **Medição:** cruzando a cidade a até 284 km/h em 1080p na UHD 770, quadro típico de 16,6 ms no ritmo da tela, 1% piores 29 ms, 14 quadros acima de 34 ms em 3.991 e nenhuma tela de espera. Abrir um lugar distante leva de 0,07 a 0,6 s.
+
+## 15c. Mapa real, etapa 2: a ponte, o Porto e o Centro do Rio
+
+O mapa vai de Piratininga à Lapa: 292 km de ruas, 709 cruzamentos e 23 mil prédios, dos quais 18,5 mil com o contorno real. A etapa 3 está na seção seguinte.
+
+- **Ponte:** no tamanho de verdade, com quatro faixas por sentido e 60 m de altura no vão central. As duas pistas foram afastadas 7 m para caber. Quem passa da mureta cai na baía.
+- **Túneis sob a cidade:** o Marcello Alencar mergulha a 7 m abaixo do mar, porque ali não há morro por cima. As duas galerias viraram uma só, de mão dupla.
+- **Fora do mapa:** o Túnel Rio 450, que não cabe com as pistas largas, e os elevados da Praça da Bandeira, que saem da área e viravam tocos.
+- **Marcos:** Candelária, relógio da Central, Arcos da Lapa, Catedral, Apoteose, museu e roda-gigante do Porto, guindastes e navios. De longe aparecem os morros da baía com o Cristo (`src/render/horizonte.ts`): custam uma malha só.
+- **Missões:** 15 novas, quatro delas na ponte: 33 ao todo, 99 estrelas. A licença Limite (85) já é alcançável; o prêmio de 120, ainda não.
+- **Corridas de mais de 9 km:** quem lidera alivia mais; senão uma batida na reta decidia tudo.
+- **Montagem da cidade:** o mapa quase dobrou e o tempo caiu de 2,1 para 0,5 s, com a busca de espaço livre refeita.
+- **Medição em 1080p na UHD 770:** no Centro, quadro típico de 16,7 ms e 1% piores de 20 ms; na ponte, 16,6 e 18 ms. O menu abre em cerca de 1 s.
+
+## 15d. Mapa real, etapa 3: Aterro, Botafogo, Urca e Copacabana
+
+O mapa ficou completo, de Piratininga ao Forte de Copacabana: 376 km de ruas, 938 cruzamentos e 31 mil contornos de prédio. A grade cresceu 3 km para o sul.
+
+- **Ruas:** Aterro e Praia do Flamengo, enseada de Botafogo, Laranjeiras, Santa Teresa, Urca, Leme e Copacabana até o Posto Seis. Chega-se por três túneis: Santa Bárbara, Novo e Velho.
+- **Mão de verdade:** a Barata Ribeiro só vai, a Nossa Senhora só volta, a Atlântica tem os dois sentidos. As missões de Copacabana foram desenhadas em cima disso.
+- **Praia:** entre a Avenida Atlântica e o mar é tudo areia, só com quiosques e postos (`areia`, em `cidade.ts`); o Aterro é gramado, sem prédio inventado. A orla é um paredão de apartamentos de 8 a 12 andares.
+- **Marcos:** bondinho com cabos e estações, Copacabana Palace, Forte, Monumento dos Pracinhas, MAM, Outeiro da Glória e postos de salva-vidas. O Pão de Açúcar foi redesenhado por conta, porque o relevo público achata a pedra.
+- **Fora do mapa:** o Viaduto Pedro Álvares Cabral, que dava um nó com as pistas largas, a Praça Bernardo Saião e a Rua José Alencar, que passavam na boca de túneis. Lagoa, Ipanema e o Rebouças ficam além da borda.
+- **Missões:** 7 novas, 40 ao todo: o prêmio de 120 estrelas já dá para alcançar.
+- **Caminho marcado:** a régua da contramão agora é em metros. Em 300 pares sorteados, 1 ou 2 passam de 60 m.
+- **Medição em 1080p na UHD 770, sem travar no ritmo da tela, com 59 carros:** Copacabana 8,7 ms, Botafogo 12,3 ms, Centro 12,1 ms (11,3 antes desta etapa e dos carros novos de rua). Montar a cidade leva 0,2 s.
+
+## 15e. Visual de ilustração
+
+Aplicação do `PLANO_VISUAL_TEXTURAS.md` em 2026-12-29, com o que a conferência contra o código mudou.
+
+- **Pé escuro, topo claro:** caixas, cilindros e copas saem com a cor em degradê (`grau`, em `blocos.ts`), sem custo na placa.
+- **Texturas:** as 14 antigas refeitas com sombra pintada e quatro novas: telha, laje, contêiner e folha. São 13 camadas de chão e 5 de fachada. A telha acompanha a casa, com as fileiras deitadas no beiral (`telhado`), em vez de vir projetada do alto.
+- **Luz:** meio-tom mais marcado, sombra com um fio de azul e brilho de borda (`ESTILO`, em `texturas.ts`), por clima.
+- **O que saiu diferente do plano:** a rampa mede quanto sol chega, sem a cor do material, senão o asfalto clarearia e a noite estouraria; o brilho de borda não vale para o chão, senão acenderia a pista até o horizonte; nas encostas a textura corre pela parede, senão esticaria; as trincas do asfalto ficaram a 40%, para a pista seguir limpa.
+- **Custo:** o plano previa 0,2 ms; como estava escrito custou 2,2. O brilho de borda era quase tudo: calculado nos cantos das formas, o conjunto caiu para menos de 1 ms. `scripts/mede_estilo.mjs` mede par a par na mesma página, o que resiste a máquina ocupada.
+- **Trânsito:** os 26 carros do catálogo `rio-80-90/` estão na rua. O Fusca usa a malha da Fubica (`modelo`, em `carros.ts`). Os GLB de `rio-3d/`, com uns 40 mil triângulos e sem peças que se soltam, ficam só como referência.
+- **Neblina na Serra:** a missão ficava presa em "Abrindo as ruas" desde o mapa real, porque na neblina o jogo carregava menos ruas do que a tela de espera pedia. Corrigido, e agora a prova do navegador abre essa missão.
 
 ## 16. Medições
 

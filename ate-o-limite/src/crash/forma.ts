@@ -42,11 +42,32 @@ export function molde(f: Ficha): Molde {
   let m = cache.get(f.id);
   if (!m) {
     m = f.forma === 'moto' ? moto(f) : carro(f);
-    const g = malha(f.id);
-    if (g) m = { ...m, ...g, dobra: f.forma === 'moto' ? m.dobra : dobras(g, m) };
+    const g = malha(f.modelo ?? f.id);
+    if (g) m = { ...m, ...g, ...(f.forma === 'moto' ? {} : { dobra: dobras(g, m), rodas: encaixa(g, m, f) }) };
     cache.set(f.id, m);
   }
   return m;
+}
+
+/** Aço com calota: o Fusca e os carros de passeio do trânsito. Os outros têm roda de liga. */
+export const rodaDeAco = (f: Ficha) => f.forma === 'fusca' || (f.id.startsWith('t_') && f.comp < 7);
+/** Largura do pneu de cada carro, em metros. */
+export const larguraRoda = (f: Ficha) => (f.forma === 'moto' ? 0.16 : rodaDeAco(f) ? 0.21 : f.comp > 7 ? 0.42 : 0.25);
+/** Rodas por dentro da lataria: mede a borda de cada arco na malha e recua a roda até ela ficar coberta. */
+function encaixa(g: Pick<Molde, 'pos' | 'peca'>, m: Molde, f: Ficha): Molde['rodas'] {
+  const E = new Set<number>([P.paralamaE, P.lateralE, P.paralamaD, P.lateralD, P.portaE, P.portaD]);
+  return m.rodas.map(([x, y, z]) => {
+    // Em cada pedaço do alto do arco, até onde vai a lataria; vale o pedaço mais estreito.
+    const alto = new Array<number>(6).fill(0), s = Math.sign(x);
+    for (let i = 0; i < g.peca.length; i++) {
+      if (!E.has(g.peca[i])) continue;
+      const px = g.pos[i * 3] * s, dy = g.pos[i * 3 + 1] - y, dz = g.pos[i * 3 + 2] - z, d = Math.hypot(dy, dz), a = Math.atan2(dy, dz);
+      if (d < f.roda * 1.05 || d > f.roda * 1.3 || a < 0.5 || a > 2.64) continue;
+      const k = Math.min(5, Math.floor(((a - 0.5) / 2.14) * 6)); alto[k] = Math.max(alto[k], px);
+    }
+    const borda = Math.min(...alto.filter((v) => v > m.w * 0.6));
+    return [s * Math.min(Math.abs(x), Math.min(borda, m.w) - larguraRoda(f) / 2 - 0.05), y, z];
+  });
 }
 
 /** Dobradiças no lugar certo da malha: capô atrás, tampa na frente (ou no alto, em hatch e van), portas na frente. */
@@ -79,17 +100,17 @@ const bytes = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).bu
 /** Luzes acesas passam de 1 para brilhar; o resto usa a cor do modelo. */
 const ACESA: Record<string, number> = { farol: 1.5, lanterna: 1.45, seta: 1.25 };
 /** Malha feita no Sculta (scripts/modela_carros.mjs), aberta para o formato do jogo. */
-export function malha(id: string): Pick<Molde, 'pos' | 'cor' | 'pinta' | 'peca' | 'idx' | 'nor' | 'rm'> | null {
+export function malha(id: string): (Pick<Molde, 'pos' | 'cor' | 'pinta' | 'peca' | 'idx' | 'nor' | 'rm'> & { liga: Float32Array }) | null {
   const b = M.modelos[id];
   if (!b) return null;
   const p = new Int16Array(bytes(b.pos)), n = new Int8Array(bytes(b.nor)), ao = new Uint8Array(bytes(b.ao)), c = new Uint8Array(bytes(b.cls)), N = b.v;
-  const pos = Float32Array.from(p, (v) => v / 2000), nor = Float32Array.from(n, (v) => v / 127), cor = new Float32Array(N * 3), pinta = new Float32Array(N), rm = new Float32Array(N * 2);
+  const pos = Float32Array.from(p, (v) => v / 2000), nor = Float32Array.from(n, (v) => v / 127), cor = new Float32Array(N * 3), pinta = new Float32Array(N), liga = new Float32Array(N), rm = new Float32Array(N * 2);
   for (let i = 0; i < N; i++) {
     const q = M.classes[c[i]], luz = ACESA[q.nome], s = luz ?? 0.3 + 0.7 * (ao[i] / 255);
     for (let k = 0; k < 3; k++) cor[i * 3 + k] = q.cor[k] * s;
-    pinta[i] = q.nome === 'tinta' ? 1 : 0; rm[i * 2] = q.r; rm[i * 2 + 1] = q.m;
+    pinta[i] = q.nome === 'tinta' ? 1 : 0; liga[i] = q.nome === 'liga' ? 1 : 0; rm[i * 2] = q.r; rm[i * 2 + 1] = q.m;
   }
-  return { pos, cor, pinta, peca: new Uint8Array(bytes(b.peca)), idx: new Uint16Array(bytes(b.idx)), nor, rm };
+  return { pos, cor, pinta, liga, peca: new Uint8Array(bytes(b.peca)), idx: new Uint16Array(bytes(b.idx)), nor, rm };
 }
 
 class Obra {

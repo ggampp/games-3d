@@ -1,0 +1,13 @@
+# Número de corrida nas portas: bolacha clara e o número escuro, colados na chapa.
+def _fundo(m) = faixa(m) if numClaro == 1 else preto(m)
+def _letra(m) = preto(m) if numClaro == 1 else faixa(m)
+_bol = _corpo | scale(1.01, 1, 1) | intersect(cyl(numR, 9, segs=24, axis=x, at=(0, 0 - numS, numZ))) | intersect(reg(0 - 9, 9, W * 0.6, 3, 0, 3))
+portaE_bolacha = _fundo(_bol)
+portaD_bolacha = _fundo(_bol | scale(0 - 1, 1, 1))
+# Números desenhados à mão: 1 e 7, com 1 de altura. A letra fica virada para fora dos dois lados.
+_n1 = [(0 - 0.26, 0.22), (0 - 0.02, 0.5), (0.16, 0.5), (0.16, 0 - 0.5), (0 - 0.06, 0 - 0.5), (0 - 0.06, 0.18), (0 - 0.16, 0.08)]
+_n7 = [(0 - 0.32, 0.5), (0.34, 0.5), (0.34, 0.32), (0.04, 0 - 0.5), (0 - 0.2, 0 - 0.5), (0.1, 0.3), (0 - 0.32, 0.3)]
+_num = extrude2d([(x * numR * 1.25, z * numR * 1.25) for (x, z) in (_n7 if numero == 7 else _n1)], 0 - 3, 3, plane="xz") | rot(0, 0, 90)
+_chapa = _corpo | scale(1.015, 1, 1)
+portaE_numero = _letra(_chapa | intersect(_num | move(0, 0 - numS, numZ)) | intersect(reg(0 - 9, 9, W * 0.6, 3, 0, 3)))
+portaD_numero = _letra(_chapa | intersect(_num | rot(0, 0, 180) | move(0, 0 - numS, numZ)) | intersect(reg(0 - 9, 9, 0 - 3, 0 - W * 0.6, 0, 3)))

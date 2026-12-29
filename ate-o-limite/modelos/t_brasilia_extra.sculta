@@ -1,0 +1,6 @@
+# Par interno de faróis redondos característico da Brasília.
+_fint = disco(0.45, 0.66, 0.08)
+farolE_int = boca(_fint, M - 0.34, M - 0.008) | lente()
+farolD_int = farolE_int | scale(0 - 1, 1, 1) | lente()
+farolE_intluz = acesa(dentro(_fint, 0.88, 0.88), M - 0.34, M + 0.004) | luz()
+farolD_intluz = farolE_intluz | scale(0 - 1, 1, 1) | luz()

@@ -1,7 +1,7 @@
 # Cabine: planta arredondada que encolhe até o teto.
 def pl(f, t, w, r) = [(w, f - r), (w * 0.97, f - r * 0.45), (w * 0.86, f - r * 0.12), (w * 0.55, f), (0 - w * 0.55, f), (0 - w * 0.86, f - r * 0.12), (0 - w * 0.97, f - r * 0.45), (0 - w, f - r), (0 - w * 1.01, (f + t) / 2), (0 - w, t + r), (0 - w * 0.97, t + r * 0.45), (0 - w * 0.86, t + r * 0.12), (0 - w * 0.55, t), (w * 0.55, t), (w * 0.86, t + r * 0.12), (w * 0.97, t + r * 0.45), (w, t + r), (w * 1.01, (f + t) / 2)]
 def viga(u) = le(sPara, tetoF, u)
-def nivel(u, o) = pl(0 - le(sTras, tetoT, u) + o, 0 - le(sPara, tetoF, u) - o, le(W * 0.9, W * topo, u) + o, mn(0.24, (viga(u) - le(sTras, tetoT, u) + 2 * o) * 0.4))
+def nivel(u, o) = pl(0 - le(sTras, tetoT, u) + o, 0 - le(sPara, tetoF, u) - o, le(W * 0.9, W * topo, u) + o, mn(canto, (viga(u) - le(sTras, tetoT, u) + 2 * o) * 0.4))
 def cab(o) = loft([(cinto - 0.08, nivel(0 - 0.06, o)), (cinto + 0.02, nivel(0.02, o)), (le(cinto, H, 0.5), nivel(0.53, o + 0.008)), (H - 0.1, nivel(0.88, o + 0.004)), (H - 0.035, nivel(0.985, o - 0.03)), (H, nivel(1.0, o - 0.14))])
 _cab = cab(0)
 _casca = cab(0.013)
@@ -24,4 +24,9 @@ vidroT = _dentro | intersect(reg(0 - 9, tetoT + 0.02, 0 - _xg, _xg, 0, 3)) | vid
 _lados = _dentro | cut(reg(tetoF - 0.02, 9, 0 - _xg, _xg, 0, 3)) | cut(reg(0 - 9, tetoT + 0.02, 0 - _xg, _xg, 0, 3))
 vidroE = _lados | intersect(reg(0 - 9, 9, W * 0.3, 3, 0, 3)) | vidro()
 vidroD = _lados | intersect(reg(0 - 9, 9, 0 - 3, 0 - W * 0.3, 0, 3)) | vidro()
-
+# Farol e lanterna: a boca inteira e a parte acesa lá dentro.
+_g1 = _corpo | scale(1.004, 1.004, 1)
+def med(l) = sum(l) / len(l)
+def dentro(p, kx, kz) = [(med([a for (a, c) in p]) + (x - med([a for (a, c) in p])) * kx, med([c for (a, c) in p]) + (z - med([c for (a, c) in p])) * kz) for (x, z) in p]
+def boca(p, s0, s1) = _corpo | intersect(extrude2d(p, 0 - 3, 3, plane="xz") | scale(0.985, 1, 1)) | intersect(reg(s0, s1, 0, 3, 0, 3))
+def acesa(p, s0, s1) = _g1 | intersect(extrude2d(p, 0 - 3, 3, plane="xz")) | intersect(reg(s0, s1, 0, 3, 0, 3))

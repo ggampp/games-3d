@@ -1,6 +1,8 @@
-# Abas pretas em volta das rodas, para carro de terra e de briga.
-_aba = pipe(ra + 0.055, ra - 0.012, 0.13, segs=26) | rot(0, 90, 0) | cut(box(1, 3, 2, at=(0, 0, sol - rr - 0.99)))
-paralamaE_aba = _aba | move(W * 0.965, 0 - eixo, rr) | preto()
-paralamaD_aba = _aba | move(0 - W * 0.965, 0 - eixo, rr) | preto()
-lateralE_aba = _aba | move(W * 0.965, eixo, rr) | preto()
-lateralD_aba = _aba | move(0 - W * 0.965, eixo, rr) | preto()
+# Aba preta larga em volta das rodas, colada na curva da lataria, para carro de terra e de briga.
+_gordo = _corpo | scale(1.03, 1, 1.024)
+_anel = cyl(ra + 0.075, 4, segs=30, axis=x, at=[(0, 0 - eixo, rr), (0, eixo, rr)]) | cut(cyl(ra - 0.004, 5, segs=30, axis=x, at=[(0, 0 - eixo, rr), (0, eixo, rr)]))
+_labio = _gordo | cut(_corpo | scale(0.99, 1, 0.996)) | intersect(_anel) | intersect(reg(0 - 9, 9, W * 0.82, 3, 0, 3))
+paralamaE_aba = _labio | intersect(reg(0, 9, 0, 3, 0, 3)) | preto()
+paralamaD_aba = paralamaE_aba | scale(0 - 1, 1, 1) | preto()
+lateralE_aba = _labio | intersect(reg(0 - 9, 0, 0, 3, 0, 3)) | preto()
+lateralD_aba = lateralE_aba | scale(0 - 1, 1, 1) | preto()

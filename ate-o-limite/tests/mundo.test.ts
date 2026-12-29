@@ -1,24 +1,26 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { Cidade } from '../src/city/cidade.ts';
+import type { Cidade } from '../src/city/cidade.ts';
 import { iniciaFisica } from '../src/crash/destrocos.ts';
 import { ficha } from '../src/drive/carros.ts';
 import { PARADO } from '../src/drive/veiculo.ts';
-import { LICENCAS, MISSOES } from '../src/missions/dados.ts';
-import { novo, registra, totalEstrelas } from '../src/save/save.ts';
+import { FESTA, MISSOES } from '../src/missions/dados.ts';
+import { converte, novo, registra, totalEstrelas } from '../src/save/save.ts';
 import { Mundo } from '../src/sim/mundo.ts';
 import { Robo } from '../src/sim/robo.ts';
+import { niteroi, pista } from './mapa.ts';
 
 const DT = 1 / 60;
-let cid: Cidade;
-beforeAll(async () => { await iniciaFisica(); cid = new Cidade(); });
-const mundo = (id = 'marreta') => { const w = new Mundo(cid, ficha(id), 0xffffff); w.limpa(); return w; };
+let cid: Cidade, reta: Cidade;
+beforeAll(async () => { await iniciaFisica(); cid = niteroi(); reta = pista(); });
+const mundo = (id = 'marreta', onde = cid) => { const w = new Mundo(onde, ficha(id), 0xffffff); w.limpa(); return w; };
 
 describe('mundo', () => {
   it('Show de Batidas: o carro quica, atinge outros e uma hora acaba', () => {
     const r: number[] = [];
-    for (const [no, rua] of [['vargas1', 'Avenida Presidente Vargas'], ['leme', 'Avenida Atlântica'], ['ponteO', 'Ponte Rio–Niterói']]) {
+    for (const rua of ['Avenida Ernani do Amaral Peixoto', 'Avenida Jornalista Alberto Francisco Torres', 'Alameda São Boaventura']) {
       const w = mundo(), j = w.jogador;
-      w.largada(j, no, { via: cid.via(rua, no).i, direto: true }, 0, 40); w.abasteceTudo();
+      const via = cid.vias.filter((v) => v.nome === rua).sort((a, b) => b.len - a.len)[0];
+      w.largada(j, via.a, { via: via.i, direto: true }, 0, 40); w.abasteceTudo();
       w.modo = 'show'; w.energia = 100; j.protegido = 0;
       const s = Math.sin(j.v.yaw), c = Math.cos(j.v.yaw), robo = new Robo(w, null);
       w.bate(j, 18, [j.v.x + s * 2, j.v.y + 0.5, j.v.z + c * 2], [-s * 0.2, 0.3, -c * 0.2], 'show');
@@ -33,9 +35,9 @@ describe('mundo', () => {
   });
 
   it('derrubada devolve à pista com turbo cheio e marca vingança', () => {
-    const w = mundo(), j = w.jogador;
-    w.largada(j, 'vargas0', null, 0, 40);
-    const r = w.rival(ficha('pipa'), 1, 'Teste', 'vargas1', null, 0, 0.3, 3);
+    const w = mundo('marreta', reta), j = w.jogador;
+    w.largada(j, 'a', null, 0, 40);
+    const r = w.rival(ficha('pipa'), 1, 'Teste', 'esquina', null, 0, 0.3, 3);
     w.poePerto(r, 20); r.protegido = 0; j.protegido = 0; w.passo(DT, PARADO);
     w.marcado = r.id; w.turbo.barra = 5; w.ev.length = 0;
     r.toque = { por: j.id, t: w.t };
@@ -47,13 +49,13 @@ describe('mundo', () => {
 
   it('caminhão-tanque explode em cadeia e o número de destroços tem teto', () => {
     // Batida em cadeia é caótica: vale a média de cinco sorteios, não um só.
-    const contas: number[] = [], v = cid.via('Ponte Rio–Niterói', 'ponteO');
+    const contas: number[] = [], v = reta.via('Ponte', 'ponte');
     for (let n = 0; n < 5; n++) {
-      const w = mundo(); w.semeia(n);
-      w.largada(w.jogador, 'ponteO', { via: v.i, direto: true }, 0, 0);
+      const w = mundo('marreta', reta); w.semeia(n);
+      w.largada(w.jogador, 'ponte', { via: v.i, direto: true }, 0, 0);
       for (let s = 200; s < 420; s += 14) for (let f = 0; f < 4; f++) w.traf.poe(v, s, true, f, ficha('t_tanque'));
       w.jogador.protegido = 0; w.modo = 'cruzamento';
-      const p = cid.ponto(v, 190, w.traf.lado(v, 1)); w.jogador.v.coloca(p.x, p.y, p.z, Math.atan2(p.dx, p.dz), 80);
+      const p = reta.ponto(v, 190, w.traf.lado(v, 0)); w.jogador.v.coloca(p.x, p.y, p.z, Math.atan2(p.dx, p.dz), 80);
       let explosoes = 0;
       for (let i = 0; i < 60 * 12; i++) { w.ev.length = 0; w.passo(DT, { ...PARADO, acel: 1 }); explosoes += w.ev.filter((e) => e.t === 'explosao').length; expect(w.destrocos.size).toBeLessThanOrEqual(41); expect(w.pecas.size).toBeLessThanOrEqual(50); }
       contas.push(explosoes);
@@ -64,7 +66,7 @@ describe('mundo', () => {
   });
 
   it('o trânsito anda dez minutos sem carro saltar de lugar', () => {
-    const w = mundo(); w.largada(w.jogador, 'uruguaiana2', null, 0, 0); w.jogador.protegido = 1e9; w.abasteceTudo();
+    const w = mundo(); w.largada(w.jogador, 'icarai', null, 0, 0); w.jogador.protegido = 1e9; w.abasteceTudo();
     const antes = new Map<number, [number, number]>(); let pior = 0;
     for (let i = 0; i < 60 * 600; i++) { w.traf.passo(DT, []); if (i % 5 === 0) w.traf.abastece(w.jogador.v.x, w.jogador.v.z, 0, 0, false); for (const u of w.traf.unidades) { const a = antes.get(u.id); if (a) pior = Math.max(pior, Math.hypot(u.x - a[0], u.z - a[1])); antes.set(u.id, [u.x, u.z]); } }
     expect(pior).toBeLessThan(1.1);
@@ -73,17 +75,23 @@ describe('mundo', () => {
 });
 
 describe('progresso', () => {
-  it('cada missão tem o seu cruzamento e as licenças são alcançáveis', () => {
-    expect(new Set(MISSOES.map((m) => m.no)).size).toBe(40);
-    for (let l = 1; l < LICENCAS.length; l++) expect(MISSOES.filter((m) => m.licenca < l).length * 3, LICENCAS[l].nome).toBeGreaterThan(LICENCAS[l].estrelas);
+  it('cada missão tem o seu cruzamento, e a festa tem cinco provas de pontos', () => {
+    expect(new Set(MISSOES.map((m) => m.no)).size).toBe(MISSOES.length);
+    expect(FESTA.length).toBe(5); for (const m of FESTA) expect(['cruzamento', 'ataque', 'manobras']).toContain(m?.tipo);
   });
   it('estrelas só sobem, licença e carros chegam, 120 dá o prêmio', () => {
     const p = novo();
-    registra(p, 1, 3, 1, true); registra(p, 1, 1, 3, true);
-    expect(p.estrelas[1]).toBe(3); expect(p.recordes[1]).toBe(1);
-    for (let n = 2; n <= 3; n++) registra(p, n, 3, 5, false);
-    expect(registra(p, 4, 3, 5, false)).toMatchObject({ subiu: 1, carros: ['relampago', 'pipa'] });
-    for (let n = 5; n <= 40; n++) registra(p, n, 3, 5, false);
+    registra(p, 101, 3, 1, true); registra(p, 101, 1, 3, true);
+    expect(p.estrelas[101]).toBe(3); expect(p.recordes[101]).toBe(1);
+    for (let n = 102; n <= 103; n++) registra(p, n, 3, 5, false);
+    expect(registra(p, 104, 3, 5, false)).toMatchObject({ subiu: 1, carros: ['relampago', 'pipa'] });
+    for (let n = 105; n <= 140; n++) registra(p, n, 3, 5, false);
     expect(totalEstrelas(p)).toBe(120); expect(p.carros).toContain('limite');
+  });
+  it('quem jogou na baía mantém estrelas e carros; recordes de lá recomeçam', () => {
+    const { mapa: _, ...velho } = { ...novo(), estrelas: { 1: 3, 40: 2, 101: 1 }, recordes: { 1: 9, 101: 4 }, carros: ['fubica', 'cometa'], placas: [1, 2], saltos: [3], ruas: { 'Avenida Atlântica': { tempo: 9 }, 'Rua Gavião (Niterói real)': { show: 5 } } };
+    const p = converte(velho);
+    expect(p).toMatchObject({ mapa: 'niteroi', estrelas: { 1: 3, 40: 2, 101: 1 }, recordes: { 101: 4 }, carros: ['fubica', 'cometa'], placas: [], saltos: [], ruas: { 'Rua Gavião': { show: 5 } } });
+    expect(Object.keys(p.recordes!)).toEqual(['101']); expect(converte(p)).toBe(p);
   });
 });

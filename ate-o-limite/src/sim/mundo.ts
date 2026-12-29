@@ -1,5 +1,5 @@
 import { clamp, damp, quatYPR, rotate, Rng, unrotate, wrap, type Quat, type V3 } from '../core/util.ts';
-import { nos, type Cidade, type Objeto, type Servico } from '../city/cidade.ts';
+import { type Cidade, type Objeto, type Servico } from '../city/cidade.ts';
 import { Dano, ARRANCADA, type Choque } from '../crash/dano.ts';
 import { Destrocos } from '../crash/destrocos.ts';
 import { molde } from '../crash/forma.ts';
@@ -208,7 +208,7 @@ export class Mundo {
     const perto = perigos.filter((q) => Math.abs(q.x - r.v.x) + Math.abs(q.z - r.v.z) < 95);
     const alvo = j.batido ? null : { x: j.v.x, z: j.v.z, v: j.v };
     const c = p.comando(r.v, dt, perto, alvo, r.folga);
-    const f = r.v.f, k = 1 + clamp(r.folga, -0.6, 0.5) * (r.folga < 0 ? 0.32 : 0.16);
+    const f = r.v.f, k = 1 + clamp(r.folga, -0.95, 0.5) * (r.folga < 0 ? 0.32 : 0.16);
     r.v.f = { ...f, vmax: f.vmax * k, vturbo: Math.min(f.vturbo * k, f.vturbo * 1.04) };
     r.v.passo(dt, c, this.cid);
     r.v.f = f;
@@ -381,7 +381,7 @@ export class Mundo {
     if (q) {
       const a = this.cid.ponto(q.via, q.s), s = Math.sin(j.v.rumo), c = Math.cos(j.v.rumo), soma = (de: string) => this.cid.rota(de, this.destino!).reduce((k, t) => k + this.cid.vias[t.via].len, 0);
       // Com destino marcado, volta já apontado para ele.
-      const dir = this.destino ? (q.via.len - q.s + soma(q.via.b) <= q.s + soma(q.via.a) ? 1 : -1) : a.dx * s + a.dz * c >= 0 ? 1 : -1;
+      const dir = q.via.mao ? 1 : this.destino ? (q.via.len - q.s + soma(q.via.b) <= q.s + soma(q.via.a) ? 1 : -1) : a.dx * s + a.dz * c >= 0 ? 1 : -1;
       const ss = clamp(q.s + dir * 30, 12, q.via.len - 12), y = this.cid.ponto(q.via, ss, dir * this.traf.lado(q.via, 0));
       j.v.coloca(y.x, y.y, y.z, Math.atan2(y.dx * dir, y.dz * dir), premio ? 46 : 24);
       this.traf.unidades = this.traf.unidades.filter((u) => Math.hypot(u.x - y.x, u.z - y.z) > 26);
@@ -544,7 +544,7 @@ export class Mundo {
     let contra = false;
     if (via && via.tipo !== 'servico' && v.v > 22) {
       const q = this.cid.viaPerto(v.x, v.z, v.y, 24);
-      if (q && q.via === via) { const p = this.cid.ponto(via, q.s), al = p.dx * Math.sin(v.rumo) + p.dz * Math.cos(v.rumo); contra = Math.abs(al) > 0.7 && q.lado * Math.sign(al) < -1.2; }
+      if (q && q.via === via) { const p = this.cid.ponto(via, q.s), al = p.dx * Math.sin(v.rumo) + p.dz * Math.cos(v.rumo); contra = via.mao ? al < -0.7 : Math.abs(al) > 0.7 && q.lado * Math.sign(al) < -1.2; }
     }
     if (contra) { if (this.contramao === 0) this.ev.push({ t: 'contramao' }); this.contramao += dt; T.ganha(6 * dt, 'risco'); this.noRisco = 'Contramão'; } else this.contramao = 0;
     this.vacuo = false;
@@ -585,7 +585,7 @@ export class Mundo {
 
   /** Distância pelas ruas até um cruzamento. */
   distancia(v: Veiculo, no: string) {
-    const q = this.cid.viaPerto(v.x, v.z, v.y, 300), B = nos[no];
+    const q = this.cid.viaPerto(v.x, v.z, v.y, 300), B = this.cid.nos[no];
     if (!q) return Math.hypot(v.x - B.x, v.z - B.z);
     const soma = (de: string) => this.cid.rota(de, no).reduce((s, t) => s + this.cid.vias[t.via].len, 0);
     return Math.min(q.s + soma(q.via.a), q.via.len - q.s + soma(q.via.b));

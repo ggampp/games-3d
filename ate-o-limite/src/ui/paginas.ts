@@ -5,7 +5,8 @@ import { NOME_ACAO, PADRAO, nomeTecla, type Acao } from '../input/entrada.ts';
 import type { Fita } from '../replay/fita.ts';
 import { album, licenca, totalEstrelas, type Progresso } from '../save/save.ts';
 import type { Jogo } from '../jogo.ts';
-import { botao, COR_TIPO, el, estrelas, posNo } from './tela.ts';
+import { caminho, destinoClicado, destinoNo, type Destino } from '../city/guia.ts';
+import { botao, COR_TIPO, el, estrelas, metros, ROTA } from './tela.ts';
 
 export const metaTxt = (m: Missao, v: number, metas?: readonly number[]) => (m.tipo === 'cruzamento' || m.tipo === 'ataque' ? reais(v) : m.tipo === 'manobras' ? `${v.toLocaleString('pt-BR')} pontos` : m.tipo === 'furia' ? `${v} derrubadas` : m.tipo === 'corrida' || m.tipo === 'eliminacao' ? `${v}º lugar` : m.tipo === 'alvo' ? ['chegar', 'até 2 batidas', 'nenhuma batida'][v - 1] : tempoTxt(metas ? v : v));
 export const recordeTxt = (m: Missao, v: number) => (m.tipo === 'alvo' ? `${v} batida${v === 1 ? '' : 's'}` : metaTxt(m, v));
@@ -27,8 +28,9 @@ export class Paginas {
   menu() {
     const p = this.j.p, e = totalEstrelas(p), l = licenca(e), prox = LICENCAS[l + 1];
     const lado = el('div', 'lado', el('h1', 'titulo', 'Até o', el('span', '', 'Limite')),
-      el('p', 'licenca', `Licença ${LICENCAS[l].nome} · ${e} de 120 ★`, el('br'), prox ? `Faltam ${prox.estrelas - e} para ${prox.nome}` : 'Todas as licenças'),
+      el('p', 'licenca', `Licença ${LICENCAS[l].nome} · ${e} ★`, el('br'), prox ? `Faltam ${prox.estrelas - e} para ${prox.nome}` : 'Todas as licenças'),
       botao(e || p.visto.length ? 'Continuar' : 'Jogar', () => this.j.livre()), botao('Mapa e missões', () => this.mapa(true), 'liso'), botao('Garagem', () => this.j.garagem(), 'liso'), botao('Álbum de batidas', () => void this.album(), 'liso'), botao('Festa: 2 a 8 pessoas', () => this.festa(), 'liso'), botao('Opções', () => this.opcoes(() => this.menu()), 'liso'));
+    lado.append(el('p', 'credito', this.j.w.cid.mapa.credito));
     if (this.j.pessoa) { const f = el('form', 'conta', el('span', '', this.j.pessoa), el('button', 'liso mini', 'Sair')); f.method = 'post'; f.action = './sair'; lado.append(f); }
     this.abre(el('div', 'pagina menu', lado));
   }
@@ -47,23 +49,52 @@ export class Paginas {
     this.abre(el('div', 'pagina', c));
   }
 
+  /** Clicar numa rua marca o destino; clicar numa missão também a escolhe. */
   mapa(doMenu: boolean) {
-    const j = this.j, p = j.p, lic = licenca(totalEstrelas(p)), cv = el('canvas'), lista = el('div', 'lista'), pg = el('div', 'pagina escura mapao', cv, lista);
-    let sel = 0;
-    cv.width = 1300; cv.height = 860;
-    const z = 0.285, cx = 0, cz = 230, pinta = () => {
-      const pts = MISSOES.map((m) => ({ x: posNo(m.no).x, z: posNo(m.no).z, cor: m.licenca <= lic ? COR_TIPO[m.tipo] : '#6d7f86', forma: 'losango' as const, r: m.n === sel ? 14 : 9, txt: String(m.n), pisca: m.n === sel }));
-      const s = j.w.cid.servicos.map((q) => ({ x: q.x, z: q.z, cor: { oficina: '#2a9d8f', posto: '#e63946', pintura: '#b77bff', ferrovelho: '#c49a6c' }[q.tipo], r: 5 }));
-      const v = j.w.jogador.v; j.mapa.desenha(cv, cx, cz, 0, z, false, [...s, ...pts, ...(doMenu ? [] : [{ x: v.x, z: v.z, cor: '#fff', forma: 'seta' as const, r: 9 }])], null, 0.3);
+    const j = this.j, p = j.p, cid = j.w.cid, NO = cid.nos, lic = licenca(totalEstrelas(p)), cv = el('canvas'), lista = el('div', 'lista'), barra = el('div', 'destino'), acao = el('div', 'acoes'), v = j.w.jogador.v;
+    const de = doMenu ? j.saida() : { x: v.x, y: v.y, z: v.z, rumo: v.rumo }, naMissao = !!j.partida;
+    let sel = 0, alvo: Destino | null = doMenu ? null : j.guia.destino, rota = alvo && caminho(cid, de, alvo);
+    cv.width = 1300; cv.height = 860; cv.setAttribute('aria-label', 'Mapa: clique numa rua para marcar o destino; a roda do mouse aproxima e arrastar move');
+    // Vista: centro em metros e pontos por metro. A roda aproxima em volta do cursor; arrastar move.
+    const nx = Object.values(NO).map((n) => n.x), nz = Object.values(NO).map((n) => n.z), lim = [Math.min(...nx) - 300, Math.max(...nx) + 300, Math.min(...nz) - 300, Math.max(...nz) + 300], cabe = (a: number, b: number, c: number, d: number) => ({ x: (a + b) / 2, z: (c + d) / 2, k: Math.min(cv.width / (b - a), cv.height / (d - c)) }); let tudo = cabe(lim[0], lim[1], lim[2], lim[3]);
+    let vista = tudo; const mira = (v: typeof tudo) => { const k = Math.max(tudo.k, Math.min(0.6, v.k)); vista = { k, x: Math.max(lim[0], Math.min(lim[1], v.x)), z: Math.max(lim[2], Math.min(lim[3], v.z)) }; if (k === tudo.k) vista = tudo; pinta(); };
+    const pinta = () => {
+      const pts = MISSOES.map((m) => ({ x: NO[m.no].x, z: NO[m.no].z, cor: m.licenca <= lic ? COR_TIPO[m.tipo] : '#6d7f86', forma: 'losango' as const, r: m.n === sel ? 14 : 9, txt: String(m.n % 100), pisca: m.n === sel }));
+      const s = cid.servicos.map((q) => ({ x: q.x, z: q.z, cor: { oficina: '#2a9d8f', posto: '#e63946', pintura: '#b77bff', ferrovelho: '#c49a6c' }[q.tipo], r: 5 }));
+      cv.dataset.vista = `${vista.x},${vista.z},${vista.k}`; j.mapa.desenha(cv, vista.x, vista.z, de.rumo, vista.k, false, [...s, ...pts, ...(alvo ? [{ x: alvo.x, z: alvo.z, cor: ROTA, forma: 'alfinete' as const, r: 11 }] : []), ...(doMenu && !alvo ? [] : [{ x: de.x, z: de.z, cor: '#fff', forma: 'seta' as const, r: 9 }])], rota ? [[de.x, de.z], ...rota.p.map((q) => [q[0], q[2]])] : null, 0.3);
     };
-    const acao = el('div', 'acoes');
-    const escolhe = (n: number) => { sel = n; const m = MISSOES[n - 1]; lista.querySelectorAll('.item').forEach((e) => e.classList.toggle('on', (e as HTMLElement).dataset.n === String(n))); acao.replaceChildren(m.licenca <= lic ? botao(`Jogar “${m.nome}”`, () => j.comeca(m)) : el('b', '', `Pede licença ${LICENCAS[m.licenca].nome}`), doMenu ? '' : botao('Marcar caminho', () => { j.marca(m.no); j.despausa(); }, 'liso')); pinta(); };
-    lista.append(el('div', 'acoes', botao('Voltar', () => (doMenu ? this.menu() : j.despausa()), 'liso mini')), acao, el('p', '', `Placas ${p.placas.length}/40 · Portões ${p.portoes.length}/100 · Super saltos ${p.saltos.length}/20`));
-    for (const m of MISSOES) { const n = el('span', 'n', el('span', '', String(m.n))); n.style.background = m.licenca <= lic ? COR_TIPO[m.tipo] : '#6d7f86'; const b = el('button', 'item', n, el('span', '', m.nome, el('small', '', `${NOME_TIPO[m.tipo]} · ${m.lugar}`)), estrelas(p.estrelas[m.n] ?? 0)); b.dataset.n = String(m.n); b.onclick = () => escolhe(m.n); lista.append(b); }
+    const diz = (aviso = '') => {
+      if (naMissao) { barra.replaceChildren(el('span', '', 'Durante a missão, o caminho é o do próximo ponto.')); return; }
+      if (!alvo || !rota) { barra.replaceChildren(el('span', '', aviso || 'Clique em qualquer rua do mapa para marcar aonde quer ir.')); return; }
+      const d = alvo; barra.replaceChildren(el('span', '', el('b', '', d.nome), `${metros(rota.comp)} pelo caminho marcado`), el('div', 'acoes', botao('Dirigir até lá', () => { if (doMenu) { j.livre(); j.marca(d); } else j.despausa(); }, 'mini'), botao('Apagar', () => marca(null), 'liso mini')));
+      (barra.querySelector('button') as HTMLButtonElement).focus({ preventScroll: true });
+    };
+    const marca = (d: Destino | null, aviso = '') => { alvo = d; rota = d && caminho(cid, de, d); if (!doMenu) j.marca(d); diz(aviso); pinta(); };
+    const escolhe = (n: number) => { sel = n; const m = MISSOES.find((q) => q.n === n)!; lista.querySelectorAll('.item').forEach((e) => e.classList.toggle('on', (e as HTMLElement).dataset.n === String(n))); acao.replaceChildren(m.licenca <= lic ? botao(`Jogar “${m.nome}”`, () => j.comeca(m)) : el('b', '', `Pede licença ${LICENCAS[m.licenca].nome}`), naMissao ? '' : botao('Marcar caminho', () => marca(destinoNo(cid, m.no)), 'liso')); pinta(); };
+    lista.append(el('div', 'acoes', botao('Voltar', () => (doMenu ? this.menu() : j.despausa()), 'liso mini')), acao);
+    for (const m of MISSOES) { const n = el('span', 'n', el('span', '', String(m.n % 100))); n.style.background = m.licenca <= lic ? COR_TIPO[m.tipo] : '#6d7f86'; const b = el('button', 'item', n, el('span', '', m.nome, el('small', '', `${NOME_TIPO[m.tipo]} · ${m.lugar}`)), estrelas(p.estrelas[m.n] ?? 0)); b.dataset.n = String(m.n); b.onclick = () => escolhe(m.n); lista.append(b); }
     const ruas = Object.entries(p.ruas); if (ruas.length) { lista.append(el('h3', '', 'Dono da Rua')); for (const [r, q] of ruas) lista.append(el('p', '', `${r}: ${q.tempo ? tempoTxt(q.tempo) : '—'} · ${q.show ? reais(q.show) : '—'}`)); }
-    cv.onclick = (e) => { const r = cv.getBoundingClientRect(), k = Math.min(r.width / cv.width, r.height / cv.height), x = ((e.clientX - r.left - r.width / 2) / k) / z + cx, y = ((e.clientY - r.top - r.height / 2) / k) / z + cz; let m = 0, d = 90; for (const q of MISSOES) { const n = posNo(q.no), l = Math.hypot(n.x - x, n.z - y); if (l < d) { d = l; m = q.n; } } if (m) escolhe(m); };
-    cv.style.objectFit = 'contain';
-    this.abre(pg); pinta();
+    lista.append(el('p', 'credito', cid.mapa.credito));
+    /** Onde, no mundo, está o cursor. */
+    const ponto = (e: MouseEvent) => { const r = cv.getBoundingClientRect(), k = Math.min(cv.clientWidth / cv.width, cv.clientHeight / cv.height) * vista.k; return [(e.clientX - r.left - r.width / 2) / k + vista.x, (e.clientY - r.top - r.height / 2) / k + vista.z]; };
+    let pega: { x: number; y: number; v: typeof tudo } | null = null, moveu = false;
+    cv.onpointerdown = (e) => { pega = { x: e.clientX, y: e.clientY, v: vista }; moveu = false; };
+    cv.onpointermove = (e) => { if (!pega || !e.buttons) return; const dx = e.clientX - pega.x, dy = e.clientY - pega.y; if (!moveu && Math.hypot(dx, dy) < 6) return; if (!moveu) { moveu = true; cv.setPointerCapture(e.pointerId); } const k = Math.min(cv.clientWidth / cv.width, cv.clientHeight / cv.height) * pega.v.k; mira({ ...pega.v, x: pega.v.x - dx / k, z: pega.v.z - dy / k }); };
+    cv.onpointerup = () => { pega = null; };
+    const aproxima = (q: number, em?: number[]) => { const k = Math.max(tudo.k, Math.min(0.6, vista.k * q)), [x, y] = em ?? [vista.x, vista.z], f = vista.k / k; mira({ k, x: x + (vista.x - x) * f, z: y + (vista.z - y) * f }); };
+    cv.onwheel = (e) => { e.preventDefault(); aproxima(Math.exp(-e.deltaY * 0.0016), ponto(e)); };
+    const perto = (a: number, b: number, c: number, d: number) => () => mira(cabe(a, b, c, d));
+    const vistas = el('div', 'vistas', botao('+', () => aproxima(1.6), 'liso mini'), botao('−', () => aproxima(1 / 1.6), 'liso mini'), botao('Centro', perto(lim[0], -5200, 0, 3700), 'liso mini'), botao('Zona Sul', perto(-8900, -4000, 3400, lim[3]), 'liso mini'), botao('Niterói', perto(-2600, lim[1], -1500, lim[3]), 'liso mini'), botao('Tudo', () => mira(tudo), 'liso mini'), doMenu ? null : botao('Meu carro', () => mira({ x: de.x, z: de.z, k: 0.22 }), 'liso mini'));
+    cv.onclick = (e) => {
+      if (moveu) return;
+      const [x, y] = ponto(e); let m: Missao | null = null, d = 14 / vista.k; for (const q of MISSOES) { const n = NO[q.no], l = Math.hypot(n.x - x, n.z - y); if (l < d) { d = l; m = q; } }
+      if (m) escolhe(m.n); if (naMissao) return;
+      if (m) marca(destinoNo(cid, m.no)); else marca(destinoClicado(cid, de, x, y, Math.max(120, 32 / vista.k)), 'Não há rua por perto. Clique mais perto de uma rua.');
+    };
+    this.abre(el('div', 'pagina escura mapao', el('div', 'quadro', cv, vistas, barra), lista));
+    // O desenho toma a proporção do quadro na tela, sem sobras em cima e embaixo.
+    if (cv.clientWidth > 50) { cv.height = Math.round((cv.width * cv.clientHeight) / cv.clientWidth); vista = tudo = cabe(lim[0], lim[1], lim[2], lim[3]); }
+    diz(); pinta();
   }
 
   garagem(sai: () => void) {
@@ -83,7 +114,7 @@ export class Paginas {
   async album() {
     const j = this.j, l = el('div', 'fitas'), f = el('div', 'folha', el('header', '', el('h1', '', 'Álbum de batidas'), botao('Voltar', () => this.menu(), 'liso')), el('p', '', 'As 10 últimas ficam guardadas sozinhas. Favorite para não perder. Limpar os dados do site apaga o álbum.'), l);
     this.abre(el('div', 'pagina escura', f));
-    let fitas: Fita[] = []; try { fitas = await album.lista(); } catch { /* sem banco no modo privado */ }
+    let fitas: Fita[] = []; try { fitas = (await album.lista()).filter((t) => t.info.mapa === j.w.cid.mapa.nome); } catch { /* sem banco no modo privado */ }
     if (!fitas.length) { l.append(el('p', '', 'Nenhuma batida ainda. Vá para a rua e capriche.')); return; }
     for (const t of fitas) { const c = el('div', 'fita', el('b', '', reais(t.info.prejuizo)), `${t.info.lugar} · ${ficha([...CARROS, ...EXTRAS][0].id) && t.info.titulo}`, el('br'), `${t.info.atingidos} carros, ${t.info.pecas} peças, ${new Date(t.info.quando).toLocaleDateString('pt-BR')}`, el('div', 'acoes', botao('Assistir', () => j.assiste(t), 'mini'), botao(t.favorita ? '★' : '☆', () => { t.favorita = !t.favorita; void album.muda(t).then(() => this.album()); }, 'mini liso'), botao('Apagar', () => { void album.tira(t.chave!).then(() => this.album()); }, 'mini liso'))); l.append(c); }
   }

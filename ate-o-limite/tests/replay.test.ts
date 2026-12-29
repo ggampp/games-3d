@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { Cidade } from '../src/city/cidade.ts';
+import type { Cidade } from '../src/city/cidade.ts';
 import { Rng, type Quat } from '../src/core/util.ts';
 import { Dano } from '../src/crash/dano.ts';
 import { iniciaFisica } from '../src/crash/destrocos.ts';
@@ -8,10 +8,11 @@ import { ficha, TODOS } from '../src/drive/carros.ts';
 import { PARADO } from '../src/drive/veiculo.ts';
 import { choquesAte, desempacota, empacota, Gravador, leQuadro, tamanho } from '../src/replay/fita.ts';
 import { Mundo } from '../src/sim/mundo.ts';
+import { pista } from './mapa.ts';
 
 const DT = 1 / 60;
 let cid: Cidade;
-beforeAll(async () => { await iniciaFisica(); cid = new Cidade(); });
+beforeAll(async () => { await iniciaFisica(); cid = pista(); });
 
 describe('replay', () => {
   it('a rotação compactada erra menos de meio grau', () => {
@@ -26,10 +27,10 @@ describe('replay', () => {
 
   it('repete posição e lataria iguais às da batida, indo e voltando', () => {
     const w = new Mundo(cid, ficha('marreta'), 0xffffff), g = new Gravador();
-    w.limpa(); w.largada(w.jogador, 'vargas0', null, 0, 40);
-    const via = cid.via('Avenida Presidente Vargas', 'vargas0'), p = cid.ponto(via, 30, -w.traf.lado(via, 0));
+    w.limpa(); w.largada(w.jogador, 'a', null, 0, 40);
+    const via = cid.via('Reta', 'a'), p = cid.ponto(via, 30, -w.traf.lado(via, 0));
     w.jogador.v.coloca(p.x, p.y, p.z, Math.atan2(p.dx, p.dz), 50);
-    const u = w.traf.poe(via, via.len - 150, false, 0, ficha('t_van'))!;
+    const u = w.traf.poe(via, 180, false, 0, ficha('t_kombi'))!;
     u.v = 12;
     const fotos: { q: number; pos: Map<number, Float32Array>; p: Map<number, number[]> }[] = [];
     w.jogador.protegido = 0;
@@ -60,7 +61,7 @@ describe('replay', () => {
 
   it('a memória não cresce para sempre e guarda o estrago anterior', () => {
     const w = new Mundo(cid, ficha('marreta'), 0xffffff), g = new Gravador();
-    w.limpa(); w.largada(w.jogador, 'vargas0', null, 0, 0);
+    w.limpa(); w.largada(w.jogador, 'a', null, 0, 0);
     w.jogador.dano.limpa();
     w.passo(DT, PARADO); w.ev.length = 0;
     w.amassa(w.jogador, [w.jogador.v.x + 1, w.jogador.v.y + 0.5, w.jogador.v.z], [-1, 0, 0], 10);

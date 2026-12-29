@@ -1,17 +1,18 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { appendFileSync } from 'node:fs';
-import { Cidade } from '../src/city/cidade.ts';
+import type { Cidade } from '../src/city/cidade.ts';
 import { iniciaFisica } from '../src/crash/destrocos.ts';
 import { ficha } from '../src/drive/carros.ts';
 import { MISSOES } from '../src/missions/dados.ts';
 import { Partida } from '../src/missions/partida.ts';
 import { Mundo } from '../src/sim/mundo.ts';
 import { Robo } from '../src/sim/robo.ts';
+import { niteroi } from './mapa.ts';
 
 const DT = 1 / 60;
 /** O robô joga a missão e devolve o resultado. Tenta de novo se perder, como qualquer pessoa. */
 export function joga(cid: Cidade, n: number, tentativa: number) {
-  const m = MISSOES[n - 1], carro = ['marreta', 'relampago', 'cometa'][tentativa % 3], w = new Mundo(cid, ficha(carro), 0xffffff);
+  const m = MISSOES.find((q) => q.n === n)!, carro = ['marreta', 'relampago', 'cometa'][tentativa % 3], w = new Mundo(cid, ficha(carro), 0xffffff);
   w.semeia(tentativa);
   const p = new Partida(w, m, m.carro ? undefined : { f: carro, cor: 0xffffff }), r = new Robo(w, p);
   let t = 0, max = 0;
@@ -32,8 +33,8 @@ export function joga(cid: Cidade, n: number, tentativa: number) {
 export function provaMissoes(k: number) {
   describe(`missões ${k}`, () => {
     let cid: Cidade;
-    beforeAll(async () => { await iniciaFisica(); cid = new Cidade(); });
-    for (const m of MISSOES.filter((q) => q.n % 4 === k)) it(`${m.n} ${m.nome}: o robô vence`, () => {
+    beforeAll(async () => { await iniciaFisica(); cid = niteroi(); });
+    for (const m of MISSOES.filter((q) => q.n % 8 === k)) it(`${m.n} ${m.nome}: o robô vence`, () => {
       let r = joga(cid, m.n, 0);
       for (let i = 1; i < 9 && r.estrelas < 1; i++) { if (process.env.RELATO) appendFileSync(process.env.RELATO, `   ${r.linha}\n`); r = joga(cid, m.n, i); }
       if (process.env.RELATO) appendFileSync(process.env.RELATO, `${r.linha}\n`);

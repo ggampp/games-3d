@@ -1,7 +1,12 @@
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   base: './',
+  worker: { format: 'es' },
   optimizeDeps: { exclude: ['@dimforge/rapier3d-compat'] },
+  // As missões do robô ocupam todos os núcleos: teste curto também pode esperar a vez.
+  test: { testTimeout: 40000 },
+  // Fotos, dados brutos e modelos não são código: vigiá-los gastava um núcleo inteiro.
+  server: { watch: { ignored: ['**/artifacts/**', '**/originais/**', '**/dist/**', '**/rio-80-90/**', '**/fusca/**', '**/modelos/**', '**/site/**', '**/scripts/**', '**/tests/**'] } },
   build: { chunkSizeWarningLimit: 4000 },
 });

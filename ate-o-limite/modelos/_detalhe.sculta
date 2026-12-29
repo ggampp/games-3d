@@ -2,13 +2,24 @@
 parachoqueF_grade = reg(M - 0.13, M - 0.055, 0 - gradeL, gradeL, gradeB, gradeA) | preto()
 parachoqueF_frisos = union([reg(M - 0.06, M - 0.028, 0 - gradeL + 0.01, gradeL - 0.01, z, z + 0.012) for z in [le(gradeB, gradeA, (i + 0.7) / 4.4) for i in range(4)]]) | cromo()
 parachoqueF_labio = reg(M - 0.42, M - 0.0, 0 - larg(M) * 0.86, larg(M) * 0.86, fundo(M) - 0.02, fundo(M) + 0.03) | bevel(vertical, 0.13, segs=3) | preto()
-farolE = _corpo | intersect(_rfarol | scale(0.985, 1, 1)) | intersect(reg(M - 0.34, M - 0.012, 0, 3, 0, 3)) | luz()
-farolD = _corpo | intersect(_rfarolD | scale(0.985, 1, 1)) | intersect(reg(M - 0.34, M - 0.012, 0 - 3, 0, 0, 3)) | luz()
-# Traseira
-lanternaE = _corpo | intersect(_rlant | scale(0.985, 1, 1)) | intersect(reg(0 - M + 0.01, 0 - M + 0.16, 0, 3, 0, 3)) | verm()
-lanternaD = _corpo | intersect(_rlantD | scale(0.985, 1, 1)) | intersect(reg(0 - M + 0.01, 0 - M + 0.16, 0 - 3, 0, 0, 3)) | verm()
+# Farol: fundo escuro em toda a boca e, dentro, a parte acesa. optica 1 = tira, 2 = dois redondos, 0 = um redondo só.
+_fx = med([x for (x, z) in farol])
+_fz = med([z for (x, z) in farol])
+farolE = boca(farol, M - 0.34, M - 0.012) | lente()
+farolD = farolE | scale(0 - 1, 1, 1) | lente()
+farolE_luz = (acesa(dentro(farol, 0.86, 0.62), M - 0.34, M - 0.002) if optica == 1 else (acesa(dentro(farol, 0.8, 0.8), M - 0.34, M - 0.002) if optica == 0 else add(acesa(disco(_fx - fr * 1.12, _fz - finc * fr, fr), M - 0.34, M - 0.002), acesa(disco(_fx + fr * 1.12, _fz + finc * fr, fr * 0.86), M - 0.34, M - 0.002)))) | luz()
+farolD_luz = farolE_luz | scale(0 - 1, 1, 1) | luz()
+# Lanterna: plástico escuro com gomos acesos, que brilham mais no freio.
+lanternaE = boca(lant, 0 - M + 0.01, 0 - M + 0.16) | rubi()
+lanternaD = lanternaE | scale(0 - 1, 1, 1) | rubi()
+_gomos = union([reg(0 - 9, 9, i * 0.1 - 0.008, i * 0.1 + 0.008, 0, 3) for i in range(1, 11)])
+_acesaT = acesa(dentro(lant, 0.93, 0.62), 0 - M - 0.002, 0 - M + 0.16)
+lanternaE_luz = (_acesaT | cut(_gomos) if leds == 1 else _acesaT) | verm()
+lanternaD_luz = lanternaE_luz | scale(0 - 1, 1, 1) | verm()
 malas_painel = reg(0 - M - 0.004, 0 - M + 0.1, 0 - painelL, painelL, painelB, painelA) | bevel(all, 0.008) | preto()
 parachoqueT_placa = reg(0 - M - 0.012, 0 - M + 0.06, 0 - 0.2, 0.2, _zt - 0.13, _zt - 0.03) | mat("placa", color=(0.86, 0.87, 0.89), roughness=0.4)
+parachoqueT_faixaplaca = reg(0 - M - 0.0135, 0 - M, 0 - 0.2, 0.2, _zt - 0.05, _zt - 0.03) | mat("azulplaca", color=(0.02, 0.08, 0.35), roughness=0.4)
+parachoqueT_letras = text3d(placa_txt, height=0.055, depth=0.006) | align(x, center, 0) | rot(90, 0, 0) | scale(0 - 1, 1, 1) | align(z, center, _zt - 0.09) | align(y, max, M + 0.0165) | mat("letra", color=(0.05, 0.052, 0.06), roughness=0.62)
 parachoqueT_difusor = reg(0 - M - 0.0, 0 - M + 0.3, 0 - W * 0.6, W * 0.6, fundo(0 - M) - 0.03, fundo(0 - M) + 0.07) | bevel(vertical, 0.05, segs=2) | preto()
 parachoqueT_escape = pipe(0.042, 0.03, 0.14) | rot(90, 0, 0) | move(W * 0.5, M + 0.01, fundo(0 - M) + 0.03) | mirror(x) | cromo()
 # Portas: retrovisor e maçaneta
@@ -17,3 +28,18 @@ portaE_retrovisor = _retro | tinta()
 portaD_retrovisor = _retro | scale(0 - 1, 1, 1) | tinta()
 portaE_macaneta = reg(porT + 0.1, porT + 0.24, W * 0.93, W * 1.012, cinto - 0.115, cinto - 0.09) | bevel(all, 0.008) | cromo()
 portaD_macaneta = portaE_macaneta | scale(0 - 1, 1, 1) | cromo()
+
+# Limpadores deitados na base do para-brisa.
+def _limpa(x0, x1) = tube([(x0, 0 - sPara + 0.0, cinto + 0.05), (x1, 0 - le(sPara, tetoF, 0.16) - 0.022, le(cinto, H, 0.16) + 0.022)], r=0.009)
+parabrisa_limpador = add(_limpa(0 - 0.5, 0 - 0.02), _limpa(0.06, 0.52)) | preto()
+# Faixa colada na lateral, da altura a até b, cortada nas rodas e nas portas.
+_g2 = _corpo | scale(1.006, 1, 1)
+def _tira(a, b, s0, s1) = _g2 | intersect(reg(s0, s1, W * 0.6, 3, a, b)) | cut(cyl(ra + 0.03, 5, segs=30, axis=x, at=[(0, 0 - eixo, rr), (0, eixo, rr)]))
+# Entrada de ar na lateral, colada na chapa.
+def _entrada(a, b, s0, s1) = _corpo | scale(1.012, 1, 1) | intersect(reg(s0, s1, W * 0.6, 3, a, b) | bevel(all, 0.02))
+# Forro escuro da caixa de roda.
+_forro = cyl(ra + 0.002, 4, segs=22, axis=x, at=[(0, 0 - eixo, rr), (0, eixo, rr)]) | cut(cyl(ra - 0.01, 5, segs=22, axis=x, at=[(0, 0 - eixo, rr), (0, eixo, rr)])) | intersect(_corpo | scale(0.993, 1, 1)) | intersect(reg(0 - 9, 9, W * 0.62, 3, 0, 3))
+paralamaE_forro = _forro | intersect(reg(0, 9, 0, 3, 0, 3)) | preto()
+paralamaD_forro = paralamaE_forro | scale(0 - 1, 1, 1) | preto()
+lateralE_forro = _forro | intersect(reg(0 - 9, 0, 0, 3, 0, 3)) | preto()
+lateralD_forro = lateralE_forro | scale(0 - 1, 1, 1) | preto()

@@ -6,7 +6,8 @@ import type { Evento, Mundo } from '../sim/mundo.ts';
 import { CidadeMalha } from './cidadeMalha.ts';
 import { Efeitos } from './efeitos.ts';
 import { Frota } from './carros.ts';
-import { ajustaSombra, carregaTexturas } from './texturas.ts';
+import { Horizonte } from './horizonte.ts';
+import { ajustaSombra, carregaTexturas, estilo } from './texturas.ts';
 
 export type Clima = 'tarde' | 'dia' | 'noite' | 'neblina';
 const CLIMAS: Record<Clima, { topo: number; meio: number; baixo: number; sol: number; forca: number; ceu: number; chao: number; amb: number; perto: number; longe: number; alt: number; expo: number }> = {
@@ -42,12 +43,14 @@ export class Poses {
   }
 }
 
+const N_SETAS = 14;
+
 export class Palco {
   r: THREE.WebGLRenderer; cena = new THREE.Scene(); cam = new THREE.PerspectiveCamera(62, 1, 0.25, 5200);
   cidade: CidadeMalha; frota = new Frota(); fx = new Efeitos(); poses = new Poses();
   private sol = new THREE.DirectionalLight(0xffffff, 2.5); private amb = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
   private ceu: THREE.Mesh; private matCeu: THREE.ShaderMaterial; private farol = new THREE.SpotLight(0xfff0cf, 0, 75, 0.52, 0.6, 1.1); private alvoFarol = new THREE.Object3D();
-  clima: Clima = 'tarde'; private dirSol = new THREE.Vector3(0, 1, 0);
+  private horizonte: Horizonte; clima: Clima = 'tarde'; private dirSol = new THREE.Vector3(0, 1, 0);
   private fachos: THREE.InstancedMesh | null = null;
   // câmera
   private cy = 0; private cd = 7; private treme = 0; tremor = 1; private fov = 62; modo = 0; private orb = 0; private alto = 0; private cp = new THREE.Vector3(); private olho = new THREE.Vector3(); private novo = true;
@@ -74,8 +77,8 @@ export class Palco {
           #include <colorspace_fragment>
         }` });
     this.ceu = new THREE.Mesh(new THREE.SphereGeometry(100, 24, 16), this.matCeu); this.ceu.frustumCulled = false; this.ceu.renderOrder = 50; // por último entre os opacos: só pinta onde a cidade não cobriu
-    this.farol.target = this.alvoFarol;
-    this.cena.add(this.ceu, this.sol, this.sol.target, this.amb, this.cidade.raiz, this.frota.raiz, this.fx.raiz, this.farol, this.alvoFarol, this.cam);
+    this.farol.target = this.alvoFarol; this.horizonte = new Horizonte(cid);
+    this.cena.add(this.ceu, this.horizonte.malha, this.sol, this.sol.target, this.amb, this.cidade.raiz, this.frota.raiz, this.fx.raiz, this.farol, this.alvoFarol, this.cam, this.setas);
     this.cena.fog = new THREE.Fog(0xffffff, 400, 2000);
     this.muda('tarde');
     const cab = () => { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(Math.min(devicePixelRatio, 1.5) * this.escalaRes); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); };
@@ -90,8 +93,9 @@ export class Palco {
     const q = CLIMAS[c], u = this.matCeu.uniforms, dir = new THREE.Vector3(0.62, q.alt, 0.46).normalize();
     u.topo.value.set(q.topo); u.meio.value.set(q.meio); u.baixo.value.set(q.baixo); u.cs.value.set(q.sol); u.sol.value.copy(dir); u.estrela.value = c === 'noite' ? 1 : 0; u.nuvem.value = c === 'neblina' ? 0 : c === 'noite' ? 0.18 : 1;
     this.sol.color.set(q.sol); this.sol.intensity = q.forca; this.dirSol.copy(dir); this.sol.castShadow = c !== 'neblina' && this.sombreia; this.sol.shadow.intensity = c === 'noite' ? 0.5 : 0.78;
-    this.amb.color.set(q.ceu); this.amb.groundColor.set(q.chao); this.amb.intensity = q.amb;
+    estilo(c, this.sol.color, q.forca); this.amb.color.set(q.ceu); this.amb.groundColor.set(q.chao); this.amb.intensity = q.amb;
     const f = this.cena.fog as THREE.Fog; f.color.set(q.baixo); f.near = q.perto; f.far = q.longe;
+    this.horizonte.ambiente(q.baixo, dir, c === 'noite' ? 0.22 : 1, c === 'neblina' ? 1 : 0);
     this.r.toneMappingExposure = q.expo; this.cidade.alcance = Math.min(1700, q.longe);
     this.cidade.ambiente(c === 'noite', new THREE.Color(q.baixo), q.perto, q.longe * 1.25, new THREE.Color(q.meio));
     this.farol.intensity = c === 'noite' ? 260 : c === 'neblina' ? 60 : 0; this.farol.visible = this.farol.intensity > 0; // apagado, ainda custaria conta em cada ponto da tela
@@ -120,6 +124,19 @@ export class Palco {
     l.forEach((p, i) => { m.setMatrixAt(i, M.makeTranslation(p.x, p.y, p.z)); m.setColorAt(i, c.set(p.cor)); }); m.frustumCulled = false; m.renderOrder = 3;
     this.fachos = m; this.cena.add(m);
   }
+
+  /** Setas pintadas na pista, mostrando o caminho marcado no mapa. São compridas, como as de verdade, porque a câmera as vê quase de lado. */
+  trilho(l: { x: number; y: number; z: number; yaw: number; sobe: number; tam: number }[]) {
+    const m = this.setas; m.visible = l.length > 0; if (!l.length) return;
+    m.count = Math.min(l.length, N_SETAS);
+    const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), t = new THREE.Vector3();
+    for (let i = 0; i < m.count; i++) { const a = l[i]; m.setMatrixAt(i, M.compose(p.set(a.x, a.y + 0.17, a.z), q.setFromEuler(e.set(-a.sobe, a.yaw, 0, 'YXZ')), t.setScalar(a.tam))); }
+    m.instanceMatrix.needsUpdate = true;
+  }
+  private setas = (() => {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 4.6, 2.1, 0, -0.4, 2.1, 0, -4.6, 0, 0, 0.4, -2.1, 0, -0.4, -2.1, 0, -4.6], 3)); g.setIndex([0, 1, 3, 1, 2, 3, 0, 3, 4, 4, 3, 5]);
+    const m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: 0xff5fa2, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), N_SETAS); m.frustumCulled = false; m.visible = false; m.renderOrder = 2; return m;
+  })();
 
   // ------------------------------------------------------------ mundo ao vivo
   carros(w: Mundo, k: number, freio: boolean) {

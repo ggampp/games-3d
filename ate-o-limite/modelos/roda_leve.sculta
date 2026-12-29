@@ -1,5 +1,6 @@
-# Roda do trânsito: a mesma cara, com detalhe só do lado de fora (+X).
-def liga(m) = m | mat("liga", color=(0.66, 0.68, 0.72), metallic=0.85, roughness=0.28)
-pneu = cyl(1.0, 1.0, segs=14, axis=x) | cut(cyl(0.66, 0.5, segs=14, axis=x, at=(0.45, 0, 0))) | mat("borracha", color=(0.035, 0.036, 0.04), roughness=0.85)
-fundo = liga(cyl(0.66, 0.02, segs=14, axis=x, at=(0.215, 0, 0)))
-vaos = union([extrude2d([(0 - 0.06, 0.2), (0.06, 0.2), (0.15, 0.56), (0 - 0.15, 0.56)], 0.22, 0.24, plane="yz") | rot(i * 72, 0, 0) for i in range(5)]) | mat("preto", color=(0.05, 0.052, 0.06), roughness=0.62)
+# Roda do trânsito: aço com fendas e calota, com detalhe só do lado de fora (+X).
+def aco(m) = m | mat("aco", color=(0.74, 0.75, 0.76), metallic=0.55, roughness=0.34)
+pneu = cyl(1.0, 1.0, segs=16, axis=x) | cut(cyl(0.68, 0.4, segs=16, axis=x, at=(0.5, 0, 0))) | mat("borracha", color=(0.035, 0.036, 0.04), roughness=0.85)
+fundo = aco(cyl(0.68, 0.02, segs=16, axis=x, at=(0.33, 0, 0)))
+vaos = union([box(0.04, 0.2, 0.09, at=(0.335, 0, 0.5)) | rot(i * 45, 0, 0) for i in range(8)]) | mat("preto", color=(0.05, 0.052, 0.06), roughness=0.62)
+calota = cone(0.36, 0.2, 0.12, segs=12) | rot(0, 90, 0) | move(0.4, 0, 0) | mat("cromo", color=(0.78, 0.8, 0.83), metallic=0.95, roughness=0.18)
