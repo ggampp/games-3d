@@ -75,6 +75,10 @@ static func offer(s: Soldier, c: Vector3, threat: Vector3) -> Dictionary:
 	if tall < LOWEST:
 		return {}
 	var at := face + n * HUG
+	for i in 25: # raiz larga: encosta nela, e não no tronco
+		if not Raizes.tight(at):
+			break
+		at += n * 0.1
 	at.y = Vehicle.height(at)
 	var eye := threat + Vector3.UP * 1.45
 	var chest := threat + Vector3.UP * 1.25
@@ -90,6 +94,8 @@ static func offer(s: Soldier, c: Vector3, threat: Vector3) -> Dictionary:
 		for side: float in [1.0, -1.0]:
 			var to := at + right * side * k
 			to.y = Vehicle.height(to)
+			if Raizes.tight(to):
+				continue
 			if _hit(s, to + Vector3.UP * 1.38, chest) or _hit(s, at + Vector3.UP * 0.9, to + right * side * 0.3 + Vector3.UP * 0.9):
 				continue
 			var home := at if k <= RIGHT else to - right * side * 0.65 # coisa larga: encosta perto da quina

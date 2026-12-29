@@ -133,7 +133,7 @@ func _physics_process(delta: float) -> void:
 			hp = minf(max_hp * 0.6, hp + 6.0 * delta)
 		if rest and (Game.player == self or Game.boarding):
 			get_up()
-		collision_mask = Game.L_WORLD | Game.L_BARRIER | (Game.L_VEHICLE if Game.player == self else 0)
+		collision_mask = Game.L_WORLD | Game.L_BARRIER | Game.L_ROOT | (Game.L_VEHICLE if Game.player == self else 0)
 		if _carried(delta):
 			_riding()
 		elif _approaching(delta):
@@ -332,12 +332,13 @@ func _tuck(dir: Vector3, running: bool, delta: float) -> Vector3:
 		return Vector3.ZERO
 	# alto: pelo lado mais perto que abre a linha de tiro
 	if aiming and dir.length() < 0.3:
-		if _lean == Vector3.INF and _blocked(global_position + Vector3.UP * 1.35, 1.8):
+		var reach := 1.8 + Raizes.apart(global_position)
+		if _lean == Vector3.INF and _blocked(global_position + Vector3.UP * 1.35, reach):
 			var right := Basis(Vector3.UP, Game.camera.yaw).x
 			for k: float in [0.4, 0.55, 0.7, 0.9, 1.1]:
 				for s: float in [1.0, -1.0]:
 					var to := global_position + right * s * k
-					if _lean == Vector3.INF and not _blocked(to + Vector3.UP * 1.35, 1.8) and Abrigo._hit(self, global_position + Vector3.UP * 0.9, to + right * s * 0.3 + Vector3.UP * 0.9).is_empty():
+					if _lean == Vector3.INF and not _blocked(to + Vector3.UP * 1.35, reach) and not Raizes.tight(to) and Abrigo._hit(self, global_position + Vector3.UP * 0.9, to + right * s * 0.3 + Vector3.UP * 0.9).is_empty():
 						_home = global_position
 						_lean = to + right * s * 0.05
 	elif _lean != Vector3.INF and not aiming:
@@ -378,7 +379,7 @@ func _hidden() -> int:
 func _wall(dir: Vector3) -> Dictionary:
 	var from := global_position + Vector3.UP * 0.55
 	var best := {}
-	var near := 1.05
+	var near := 1.05 + Raizes.apart(global_position) # atrás de raiz larga, o tronco fica mais longe
 	var looks: Array[Vector3] = []
 	for i in 8:
 		looks.append(Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 8.0))
@@ -406,7 +407,7 @@ func _blocked(from: Vector3, reach: float) -> bool:
 
 ## Saindo do abrigo, espera ter linha de tiro para não acertar o próprio escudo.
 func _clear_line() -> bool:
-	return wall.is_empty() or not tucked or not _blocked(chest(), 1.4) or (_lean == Vector3.INF and not crouching)
+	return wall.is_empty() or not tucked or not _blocked(chest(), 1.4 + Raizes.apart(global_position)) or (_lean == Vector3.INF and not crouching)
 
 
 func crossed(o: Dictionary) -> void:

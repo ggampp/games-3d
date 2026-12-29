@@ -479,6 +479,24 @@ func _head(h: Hud, p: Vector2, text: String, note: String) -> void:
 	h.draw_string(MenuSkin.TEXT, p + Vector2(0, 272), note, HORIZONTAL_ALIGNMENT_LEFT, -1, MenuSkin.fit(MenuSkin.TEXT, note, 24, 620), MenuSkin.SOFT)
 
 
+## Os três da equipe, com a vida de cada um.
+func _crew(h: Hud, p: Vector2) -> void:
+	for i in mini(3, Game.squad.size()):
+		var o := Game.squad[i]
+		var q := p + Vector2(i * 192, 0)
+		var mine := o == Game.player
+		h.draw_texture_rect_region(h.faces, Rect2(q, Vector2(78, 78)), Hud.FACES[o.id], Color.WHITE if o.active() else Color(0.55, 0.3, 0.28))
+		h.draw_rect(Rect2(q, Vector2(78, 78)), MenuSkin.STAMP if mine else MenuSkin.SOFT, false, 3.0, true)
+		h.draw_string(MenuSkin.TEXT, q + Vector2(88, 26), o.info.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, MenuSkin.INK)
+		if o.active():
+			var k := clampf(o.hp / o.max_hp, 0.0, 1.0)
+			var from := q + Vector2(88, 42)
+			h.draw_line(from, from + Vector2(80, 0), Color(MenuSkin.INK, 0.25), 9.0, true) # linha, e não retângulo: torto, só ela sai lisa
+			h.draw_line(from, from + Vector2(80 * k, 0), MenuSkin.STAMP if k < 0.35 else MenuSkin.SOFT, 9.0, true)
+		else:
+			h.draw_string(MenuSkin.TEXT, q + Vector2(88, 52), "Perdido" if o.dead else "Caído", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, MenuSkin.STAMP)
+
+
 ## A prancheta: na missão, o que falta fazer e como está a equipe; na base, como está a campanha.
 func _status(h: Hud) -> void:
 	var p := MenuSkin.paper(h)
@@ -498,20 +516,7 @@ func _status(h: Hud) -> void:
 		_facts(h, p + Vector2(0, 398), [["Experiência", str(xp)], ["Próximo posto", str(next[1]) if next else "Nenhum"], ["Dificuldade", Missions.level().name]])
 	h.draw_string(MenuSkin.TEXT, p + Vector2(0, 320), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 23, MenuSkin.SOFT)
 	h.draw_string(MenuSkin.FACE, p + Vector2(0, 355), goal, HORIZONTAL_ALIGNMENT_LEFT, -1, MenuSkin.fit(MenuSkin.FACE, goal, 34, 660), MenuSkin.STAMP)
-	for i in mini(3, Game.squad.size()):
-		var o := Game.squad[i]
-		var q := p + Vector2(i * 192, 474)
-		var mine := o == Game.player
-		h.draw_texture_rect_region(h.faces, Rect2(q, Vector2(78, 78)), Hud.FACES[o.id], Color.WHITE if o.active() else Color(0.55, 0.3, 0.28))
-		h.draw_rect(Rect2(q, Vector2(78, 78)), MenuSkin.STAMP if mine else MenuSkin.SOFT, false, 3.0, true)
-		h.draw_string(MenuSkin.TEXT, q + Vector2(88, 26), o.info.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, MenuSkin.INK)
-		if o.active():
-			var k := clampf(o.hp / o.max_hp, 0.0, 1.0)
-			var from := q + Vector2(88, 42)
-			h.draw_line(from, from + Vector2(80, 0), Color(MenuSkin.INK, 0.25), 9.0, true) # linha, e não retângulo: torto, só ela sai lisa
-			h.draw_line(from, from + Vector2(80 * k, 0), MenuSkin.STAMP if k < 0.35 else MenuSkin.SOFT, 9.0, true)
-		else:
-			h.draw_string(MenuSkin.TEXT, q + Vector2(88, 52), "Perdido" if o.dead else "Caído", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, MenuSkin.STAMP)
+	_crew(h, p + Vector2(0, 474))
 	h.draw_string(MenuSkin.FACE, p + Vector2(0, 598), Missions.RANKS[r][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, MenuSkin.INK)
 	h.draw_string(MenuSkin.TEXT, p + Vector2(0, 626), "%d de %d para %s" % [xp, next[1], String(next[0]).to_lower()] if next else "%d de experiência" % xp, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, MenuSkin.SOFT)
 	MenuSkin.stamp(h, p + Vector2(484, 600), "%d de %d missões" % [Campaign.current().done, Missions.LIST.size()])

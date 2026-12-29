@@ -88,7 +88,7 @@ func _empty(size: Vector3, xf: Transform3D, but: PhysicsBody3D) -> bool:
 	box.size = size
 	q.shape = box
 	q.transform = xf
-	q.collision_mask = Game.L_WORLD | Game.L_BARRIER
+	q.collision_mask = Game.L_WORLD | Game.L_BARRIER | Game.L_ROOT
 	q.exclude = [but.get_rid()] as Array[RID]
 	return who.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 

@@ -139,6 +139,7 @@ func _line() -> void:
 func _label(text: String, at: Vector3, px: int, size: float) -> Label3D:
 	var l := Label3D.new()
 	l.text = text
+	l.font = MenuSkin.FACE
 	l.font_size = px
 	l.pixel_size = size
 	l.modulate = Color(0.95, 0.90, 0.76)

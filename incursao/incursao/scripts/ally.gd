@@ -34,6 +34,7 @@ func _ready() -> void:
 	_setup(look, Game.L_SQUAD)
 	rotation.y = Game.world.posts[post][1]
 	_label = Label3D.new()
+	_label.font = MenuSkin.FACE
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.pixel_size = 0.0022
 	_label.font_size = 48

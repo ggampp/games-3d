@@ -71,6 +71,7 @@ var _girdle := Vector2.ZERO ## ombros: inclinação da linha além da coluna e s
 var _sink := 0.0 ## quanto o quadril baixou para a perna alcançar o chão mais baixo
 var _climb := 0.0 ## inclinação do chão no rumo do corpo, em rad; subindo é positivo
 var last_hold := 0.0 ## quanto a esquerda segurava a arma antes da troca
+const RUN_LEAN := 0.24 ## quanto o tronco vai à frente na corrida, em radianos
 var captured := false ## levanta do chão com captura
 var crossing: RefCounted ## passar.gd, enquanto passa por cima com as mãos
 var _crossed: RefCounted
@@ -667,7 +668,7 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 	elif Relief.grid: # cada pé na altura do chão debaixo dele
 		for f in feet:
 			var spot := global_transform * (f.ankle as Vector3)
-			f.ankle.y += clampf(Ragdoll.ground(spot, true) - global_position.y, -0.3, 0.3)
+			f.ankle.y += clampf(_soil(spot) - global_position.y, -0.3, 0.3)
 	if _step_t > 0.0:
 		_step_t = maxf(0.0, _step_t - delta / lerpf(0.27, 0.17, a)) # mirando, a base abre depressa
 		if _step_t == 0.0:
@@ -759,6 +760,12 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 		torso.rotation += Vector3(0.030,-0.050,0.0)*_kick*(0.5 if sidearm else 1.0)
 		torso.rotation.x -= 0.06*_load*a
 		torso.position.z += 0.010*_kick
+		# Quem corre se joga para a frente: a captura traz o tronco quase no prumo. A bacia leva 40% da
+		# inclinação e a coluna o resto, em arco; a cabeça continua olhando em frente. Arrancando ele se
+		# inclina mais, e ao frear endireita.
+		var press := run*(1.0-a)*(1.0-crouch_t)*(1.0-stoop)
+		torso.rotation.x -= RUN_LEAN*press*lerpf(0.8,1.0,layer) + clampf(-acc.z*0.010,-0.10,0.12)*(1.0-a)*(1.0-crouch_t)
+		torso.position.z += 0.030*press # e a bacia fica um pouco para trás, para o peso cair entre os pés
 		if _climb != 0.0: # 74_14 a 74_19: subindo, o tronco se inclina um grau por grau de rampa
 			torso.rotation.x -= (clampf(_climb, 0.0, 0.40) + 0.35 * clampf(_climb, -0.6, 0.0)) * (1.0 - 0.45*a) * (1.0 - 0.7*kneel)
 		if stoop > 0.0: # 136_02: o tronco dobra no quadril e a bacia recua
@@ -1512,7 +1519,12 @@ func _open_hand(side: String, flat: float, back := 0.0) -> void:
 
 
 static func _soil(p: Vector3) -> float:
-	return Ragdoll.ground(p, true)
+	return Ragdoll.ground(p, true) + Raizes.at(p)
+
+
+## A altura em que o corpo anda: a rampa por cima da raiz, e não a raiz.
+static func _tread(p: Vector3) -> float:
+	return Ragdoll.ground(p, true) + Raizes.walk(p)
 
 
 static func _soil_up(p: Vector3) -> Vector3:
@@ -1538,7 +1550,7 @@ func _uneven(feet: Array[Dictionary], tip: Array[Basis], delta: float) -> void:
 		tip[i] = Basis(Quaternion(Vector3.UP, _tips[i]))
 		f.ankle = sole - tip[i] * turn * sole_at
 		# Medido do chão debaixo do corpo, e não do corpo: no salto, o pé sobe com ele.
-		var step := clampf(_soil(spot) - _soil(global_position), -0.55, 0.55)
+		var step := clampf(_soil(spot) - _tread(global_position), -0.55, 0.55)
 		var high: float = f.ankle.y + step
 		if step > 0.0: # no ar, basta passar rente ao chão mais alto que ficou para trás
 			var held: float = f.get("support", 1.0)
@@ -1549,7 +1561,7 @@ func _uneven(feet: Array[Dictionary], tip: Array[Basis], delta: float) -> void:
 	if feet[0].get("fixed", false): # o tronco da captura já se inclina
 		_climb = lerpf(_climb, 0.0, 1.0 - exp(-delta * 7.0))
 		return
-	var slope := atan2(_soil(p + ahead * 0.45) - _soil(p - ahead * 0.45), 0.9)
+	var slope := atan2(_tread(p + ahead * 0.45) - _tread(p - ahead * 0.45), 0.9)
 	_climb = lerpf(_climb, slope, 1.0 - exp(-delta * 7.0))
 
 

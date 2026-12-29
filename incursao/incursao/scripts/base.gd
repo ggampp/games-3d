@@ -373,6 +373,7 @@ func _range_gate() -> void:
 func _sign(text: String, at: Vector3, yaw: float, px: int) -> void:
 	var l := Label3D.new()
 	l.text = text
+	l.font = MenuSkin.FACE
 	l.font_size = px
 	l.pixel_size = 0.0040
 	l.modulate = Color(0.90, 0.84, 0.66)

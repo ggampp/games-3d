@@ -64,7 +64,7 @@ static var _contact: PlaneMesh ## sombra sob os pés
 
 func _setup(kind: String, layer: int) -> void:
 	collision_layer = layer
-	collision_mask = Game.L_WORLD | Game.L_BARRIER
+	collision_mask = Game.L_WORLD | Game.L_BARRIER | Game.L_ROOT
 	floor_max_angle = deg_to_rad(52.0) # o barranco do rio
 	floor_snap_length = 0.3
 	_shape = CapsuleShape3D.new()
@@ -565,6 +565,8 @@ func _animate(delta: float) -> void:
 	var flat := Game.flat_dist(aim_point, global_position)
 	var pitch := clampf(atan2(aim_point.y - chest().y, maxf(flat, 0.5)), -1.0, 1.0)
 	var v := global_basis.inverse() * get_real_velocity()
+	# por cima da raiz baixa, quem sobe é o desenho; o corpo da física segue rente ao chão
+	rig.position.y = lerpf(rig.position.y, minf(Raizes.walk(global_position), Raizes.WALL * 0.8) if is_on_floor() and active() and mount == null else 0.0, 1.0 - exp(-delta * 14.0))
 	_capture(delta)
 	rig.update(delta, Vector3.ZERO if not active() else v, crouching, aiming and active(), pitch, not active())
 	if rig.footfall:

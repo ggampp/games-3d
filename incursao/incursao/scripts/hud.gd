@@ -16,8 +16,8 @@ var art: Texture2D
 var logo: Texture2D ## a do tema; sem ela, a tela inicial escreve o nome
 var faces: Texture2D
 var backdrop: Texture2D ## mata desfocada atrás do personagem, no arsenal
-var font: SystemFont
-var bold: SystemFont
+var font: Font = MenuSkin.TEXT ## as mesmas letras do menu
+var bold: Font = MenuSkin.FACE
 var messages: Array[Dictionary] = []
 var icons := {}
 var _haze := ColorRect.new() ## a mata desfocada atrás da pausa
@@ -48,12 +48,6 @@ func _ready() -> void:
 	logo = load(Themes.now.logo) if Themes.now.logo else null
 	faces = load("res://art/retratos.webp")
 	backdrop = load(Themes.now.backdrop)
-	font = SystemFont.new()
-	font.font_names = PackedStringArray(["Bahnschrift", "DIN Alternate", "Roboto Condensed", "Arial"])
-	bold = font.duplicate()
-	bold.font_names = PackedStringArray(["Bahnschrift", "DIN Condensed", "DIN Alternate", "Roboto Condensed", "Arial"]) # a segunda é a do Mac
-	bold.font_weight = 700
-	bold.font_stretch = 75
 	Game.message.connect(func(text: String, secs: float) -> void:
 		messages.append({"text": text, "left": secs})
 		if messages.size() > 3:
@@ -70,6 +64,8 @@ func _process(delta: float) -> void:
 
 
 func _text(f: Font, pos: Vector2, s: String, px: int, c: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
+	if width > 0.0:
+		px = MenuSkin.fit(f, s, px, width)
 	draw_string(f, pos + Vector2(1, 2), s, align, width, px, Color(0, 0, 0, 0.55 * c.a))
 	draw_string(f, pos, s, align, width, px, c)
 
@@ -124,7 +120,7 @@ func _theme_choice(at: Vector2) -> void:
 		var x := MenuSkin.key(self, at, Controls.hint("A D", "← →"), "Base:")
 		_text(MenuSkin.FACE, Vector2(x - 20, at.y + 1), "%s, %s" % [Themes.home().trim_prefix("Base "), Themes.post.state], 25, AMBER)
 		return
-	_text(font, at, "A D  tema:", 21, DIM)
+	_text(font, at, "A D  tema:", 24, DIM)
 	at.x += 108
 	for t: String in Themes.all():
 		var label: String = Themes.title_of(t)
@@ -132,24 +128,33 @@ func _theme_choice(at: Vector2) -> void:
 		at.x += bold.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x + 26
 
 
+## O resultado: o nome grande à esquerda e, na prancheta, os números, a equipe e a experiência ganha.
 func _end() -> void:
 	_cover_art()
-	draw_rect(Rect2(Vector2.ZERO, size), Color(SHADE, 0.84))
-	var y := size.y * 0.42
-	_text(MenuSkin.FACE, Vector2(120, y), "Missão cumprida" if Game.victory else "Missão fracassada", 110, BONE if Game.victory else RED)
-	_text(font, Vector2(126, y + 56), Game.end_text, 30, BONE)
-	_text(font, Vector2(126, y + 110), "Tempo %d:%02d      Inimigos neutralizados: %d      Dificuldade: %s" % [int(Game.elapsed) / 60, int(Game.elapsed) % 60, Game.kills, Missions.level().name], 24, DIM)
-	_text(bold, Vector2(126, y - 118), String(World.mission.get("name", "")), 34, AMBER)
-	_text(bold, Vector2(126, y + 190), "Voltando à base em %d" % ceili(maxf(0.0, main.end_left)), 34, AMBER)
-	if Game.victory and not main.auto:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(SHADE, 0.72))
+	MenuSkin.leaves(self)
+	var won := Game.victory
+	var y := size.y * 0.36
+	_text(bold, Vector2(104, y - 116), String(World.mission.get("name", "")), 40, AMBER, HORIZONTAL_ALIGNMENT_LEFT, 500)
+	_text(bold, Vector2(100, y), "Missão", 112, BONE)
+	_text(bold, Vector2(100, y + 104), "cumprida" if won else "fracassada", 112, BONE if won else RED, HORIZONTAL_ALIGNMENT_LEFT, 500)
+	draw_multiline_string(font, Vector2(104, y + 160), Game.end_text, HORIZONTAL_ALIGNMENT_LEFT, 480, 30, 3, BONE)
+	_text(bold, Vector2(104, size.y - 184), "Voltando à base em %d" % ceili(maxf(0.0, main.end_left)), 34, AMBER)
+	MenuSkin.rounds(self, Vector2(196, size.y - 150), ceili(clampf(main.end_left / main.END_SECS, 0.0, 1.0) * 10.0), false)
+	MenuSkin.keys(self, Vector2(100, size.y - 60), [[Controls.hint("Enter", "A"), "Ir agora"], [Controls.hint("R", "X"), "Repetir a missão"]])
+	var m: PauseMenu = main.menu
+	var p := MenuSkin.paper(self)
+	m._head(self, p, "Relatório", "%s.  %s" % [World.mission.get("place", ""), World.mission.get("when", "")])
+	m._facts(self, p + Vector2(0, 324), [["Tempo", "%d:%02d" % [int(Game.elapsed) / 60, int(Game.elapsed) % 60]], ["Neutralizados", str(Game.kills)], ["Dificuldade", Missions.level().name]])
+	m._crew(self, p + Vector2(0, 404))
+	if won and not main.auto:
 		var xp := Missions.experience()
-		_text(bold, Vector2(780, y + 190), "%s   %d de experiência" % [Missions.RANKS[Missions.rank(xp)][0], xp], 28, BONE)
-		_text(font, Vector2(780, y + 222), "+%d nesta missão" % Missions.gain if Missions.gain else "Repetir só rende mais em uma dificuldade maior", 22, AMBER if Missions.gain else DIM)
+		MenuSkin.ink(self, bold, p + Vector2(0, 536), Missions.RANKS[Missions.rank(xp)][0], 32)
+		MenuSkin.ink(self, font, p + Vector2(0, 566), "%d de experiência. " % xp + ("+%d nesta missão" % Missions.gain if Missions.gain else "Repetir só rende mais em uma dificuldade maior"), 24, MenuSkin.STAMP if Missions.gain else MenuSkin.SOFT)
 		if Missions.opened:
-			_text(font, Vector2(780, y + 254), "Novas fases no mapa: " + ", ".join(Missions.opened.slice(0, 3)) + (" e mais %d" % (Missions.opened.size() - 3) if Missions.opened.size() > 3 else ""), 22, BONE, HORIZONTAL_ALIGNMENT_LEFT, size.x - 840)
-	draw_rect(Rect2(126, y + 208, 420, 6), Color(BONE, 0.15))
-	draw_rect(Rect2(126, y + 208, 420 * clampf(main.end_left / main.END_SECS, 0.0, 1.0), 6), AMBER)
-	_text(font, Vector2(126, y + 250), Controls.hint("Enter: ir agora      R: repetir a missão", "A: ir agora      X: repetir a missão"), 22, DIM)
+			draw_multiline_string(font, p + Vector2(0, 602), "Novas fases no mapa: " + ", ".join(Missions.opened.slice(0, 3)) + (" e mais %d" % (Missions.opened.size() - 3) if Missions.opened.size() > 3 else ""), HORIZONTAL_ALIGNMENT_LEFT, 560, 24, 2, MenuSkin.INK)
+	MenuSkin.stamp(self, p + Vector2(566, 222), "Cumprida" if won else "Fracassada")
+	MenuSkin.paper_end(self)
 
 
 func _play() -> void:
@@ -186,7 +191,7 @@ func _play() -> void:
 	_interaction(p)
 	for i in messages.size():
 		var m := messages[i]
-		_center(font, size.y * 0.24 + i * 36, m.text, 27, Color(BONE, minf(1.0, m.left * 2.0)))
+		_center(font, size.y * 0.24 + i * 36, m.text, 31, Color(BONE, minf(1.0, m.left * 2.0)))
 
 
 ## Cena de voo: faixas de cinema e o nome do lugar.
@@ -197,11 +202,11 @@ func _flight() -> void:
 	var m: Dictionary = World.mission if World.mission else Missions.LIST[main.mission]
 	if Game.phase == Game.Phase.BASE and not Game.boarding and Game.heli and Game.heli.on_ground():
 		_text(bold, Vector2(64, size.y - h - 58), Themes.home(), 46, BONE)
-		_text(font, Vector2(66, size.y - h - 26), "Missão cumprida. De volta à base.", 22, DIM)
+		_text(font, Vector2(66, size.y - h - 26), "Missão cumprida. De volta à base.", 25, DIM)
 	elif Game.phase != Game.Phase.EXTRACT:
 		_text(bold, Vector2(64, size.y - h - 58), m.name, 46, BONE)
-		_text(font, Vector2(66, size.y - h - 26), "%s.  %s" % [m.place, m.when], 22, DIM)
-	_text(font, Vector2(size.x - 364, size.y - h * 0.38), Controls.hint("Enter: pular", "A: pular"), 20, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 300)
+		_text(font, Vector2(66, size.y - h - 26), "%s.  %s" % [m.place, m.when], 25, DIM)
+	MenuSkin.key_right(self, Vector2(size.x - 64, size.y - h * 0.38), Controls.hint("Enter", "A"), "Pular")
 
 
 ## Painel do veículo: velocidade e quem vai junto.
@@ -209,13 +214,13 @@ func _dash(v: Vehicle) -> void:
 	var right := size.x - 40
 	var y := size.y - 112
 	_text(bold, Vector2(right - 300, y + 48), str(roundi(absf(v.speed) * 3.6)), 72, BONE, HORIZONTAL_ALIGNMENT_RIGHT, 220)
-	_text(font, Vector2(right - 66, y + 48), "km/h", 24, DIM)
+	_text(font, Vector2(right - 66, y + 48), "km/h", 27, DIM)
 	var bar := Rect2(right - 270, y + 66, 270, 8)
 	draw_rect(bar, INK)
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(v._rpm, 0.0, 1.0), 8)), RED if v._rpm > 0.92 else AMBER)
 	var on_foot := Game.crew().filter(func(s: Soldier) -> bool: return s.mount == null and s.active() and (s is Operative or (s as Hostage).free_)).size()
 	if on_foot and Game.phase != Game.Phase.BASE:
-		_text(font, Vector2(right - 400, y - 14), "%d a pé" % on_foot if on_foot > 1 else "1 a pé", 20, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 400)
+		_text(font, Vector2(right - 400, y - 14), "%d a pé" % on_foot if on_foot > 1 else "1 a pé", 23, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 400)
 
 
 func _damage(p: Operative) -> void:
@@ -253,12 +258,12 @@ func _objective() -> void:
 		sub = "Helicóptero em %d s." % ceili(Game.extract_left)
 	elif Game.phase == Game.Phase.EXTRACT and Game.in_extraction(Game.player):
 		sub = "Helicóptero em %d s. Fique na clareira." % ceili(Game.extract_left)
-	_text(font, Vector2(40, 88), sub, 21, DIM)
+	_text(font, Vector2(40, 88), sub, 24, DIM)
 	if Game.alarm:
 		_text(bold, Vector2(40, 124), "Alarme acionado. Eles não param de chegar" if Game.hunts > 0 and Game.extract_left == Game.EXTRACT_TIME else "Alarme acionado", 24, RED)
 	if Game.allies: # quantos do posto ainda lutam
 		var up := Game.allies_up()
-		_text(font, Vector2(40, 156 if Game.alarm else 122), "Posto: %d de %d de pé" % [up, Game.allies.size()], 21, BONE if up * 2 > Game.allies.size() else RED)
+		_text(font, Vector2(40, 156 if Game.alarm else 122), "Posto: %d de %d de pé" % [up, Game.allies.size()], 24, BONE if up * 2 > Game.allies.size() else RED)
 	_compass()
 	if Game.phase == Game.Phase.LOCATE and Game.allies.is_empty() or Game.phase == Game.Phase.ENDED:
 		return
@@ -268,7 +273,7 @@ func _objective() -> void:
 		var s := cam.unproject_position(at)
 		s = s.clamp(Vector2(50, 150), size - Vector2(50, 200))
 		draw_colored_polygon([s + Vector2(0, -11), s + Vector2(9, 0), s + Vector2(0, 11), s + Vector2(-9, 0)], AMBER)
-		_text(font, s + Vector2(-110, 32), "%d m" % int(Game.flat_dist(Game.objective_pos(), Game.player.global_position)) if Game.boarding or not Game.in_extraction(Game.player) else "", 18, BONE, HORIZONTAL_ALIGNMENT_CENTER, 220)
+		_text(font, s + Vector2(-110, 32), "%d m" % int(Game.flat_dist(Game.objective_pos(), Game.player.global_position)) if Game.boarding or not Game.in_extraction(Game.player) else "", 21, BONE, HORIZONTAL_ALIGNMENT_CENTER, 220)
 
 
 ## Companheiro caído: o sinal fica sempre na tela, a qualquer distância, com o tempo que resta. Fora do quadro,
@@ -352,34 +357,34 @@ func _range(f: ShootingRange) -> void:
 	var w: Dictionary = Game.player.weapon
 	_text(bold, Vector2(40, 58), "Campo de tiro", 32, BONE)
 	var acc := "Atire para medir a precisão" if f.shots == 0 else "%s: %d de %d tiros no alvo (%d%%)" % [w.name, f.hits, f.shots, roundi(100.0 * f.hits / f.shots)]
-	_text(font, Vector2(40, 90), acc, 21, DIM)
+	_text(font, Vector2(40, 90), acc, 24, DIM)
 	var chosen: Dictionary = ShootingRange.OBJECTS[f.pick]
-	_text(font, Vector2(40, 118), "Mesa de testes: %s a %d m" % [chosen.title, ShootingRange.DISTANCES[f.far]], 21, AMBER)
+	_text(font, Vector2(40, 118), "Mesa de testes: %s a %d m" % [chosen.title, ShootingRange.DISTANCES[f.far]], 24, AMBER)
 	var x := size.x - 440.0
-	draw_rect(Rect2(x - 8, 24, 424, 212), INK)
+	MenuSkin.slab(self, Rect2(x - 12, 20, 424, 244))
 	for i in RANGE_HELP.size():
-		_text(bold, Vector2(x, 54 + i * 28), RANGE_HELP[i][0], 20, AMBER, HORIZONTAL_ALIGNMENT_RIGHT, 60)
-		_text(font, Vector2(x + 76, 54 + i * 28), RANGE_HELP[i][1], 20, BONE)
+		MenuSkin.cap(self, Rect2(x, 32 + i * 32, 74, 27), RANGE_HELP[i][0], 18, AMBER)
+		_text(font, Vector2(x + 86, 53 + i * 32), RANGE_HELP[i][1], 22, BONE)
 	if not f.last.is_empty():
 		_last_shot(f.last)
 	if not f.log_.is_empty():
 		var y := 392.0
-		draw_rect(Rect2(40, y - 34, 470, 46 + f.log_.size() * 30), INK)
+		MenuSkin.slab(self, Rect2(40, y - 34, 470, 46 + f.log_.size() * 30))
 		_text(bold, Vector2(56, y - 6), "Tiros para quebrar", 22, AMBER)
 		for i in f.log_.size():
 			var e: Dictionary = f.log_[i]
 			var at := Vector2(56, y + 24 + i * 30)
-			_text(font, at, e.gun, 19, BONE, HORIZONTAL_ALIGNMENT_LEFT, 164)
-			_text(font, at + Vector2(172, 0), e.title, 19, DIM, HORIZONTAL_ALIGNMENT_LEFT, 176)
+			_text(font, at, e.gun, 22, BONE, HORIZONTAL_ALIGNMENT_LEFT, 164)
+			_text(font, at + Vector2(172, 0), e.title, 22, DIM, HORIZONTAL_ALIGNMENT_LEFT, 176)
 			_text(bold, at + Vector2(350, 0), "%d em %s s" % [e.n, ("%.1f" % e.secs).replace(".", ",")], 19, BONE, HORIZONTAL_ALIGNMENT_RIGHT, 88)
 
 
 func _last_shot(s: Dictionary) -> void:
 	var box := Rect2(40, 146, 470, 194)
-	draw_rect(box, INK)
+	MenuSkin.slab(self, box)
 	var missed: bool = s.get("miss", false)
 	_text(bold, box.position + Vector2(16, 34), s.title, 26, DIM if missed else BONE)
-	_text(font, box.position + Vector2(16, 64), "Distância: %d m" % roundi(s.dist), 20, DIM)
+	_text(font, box.position + Vector2(16, 64), "Distância: %d m" % roundi(s.dist), 23, DIM)
 	if not missed:
 		var big := "%d pontos" % s.points if s.has("points") else "Dano %d" % roundi(s.damage)
 		_text(bold, box.position + Vector2(16, 104), big, 34, AMBER)
@@ -388,8 +393,8 @@ func _last_shot(s: Dictionary) -> void:
 		draw_rect(bar, Color(BONE, 0.14))
 		var k: float = s.left / s.full
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * k, 10)), RED if k < 0.3 else Color(0.62, 0.70, 0.36))
-		_text(font, box.position + Vector2(270, 102), "Resistência %d de %d" % [ceili(s.left), roundi(s.full)], 19, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 184)
-	_text(font, box.position + Vector2(16, 164), s.get("note", ""), 20, BONE, HORIZONTAL_ALIGNMENT_LEFT, 440)
+		_text(font, box.position + Vector2(270, 102), "Resistência %d de %d" % [ceili(s.left), roundi(s.full)], 22, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 184)
+	_text(font, box.position + Vector2(16, 164), s.get("note", ""), 23, BONE, HORIZONTAL_ALIGNMENT_LEFT, 440)
 	if s.has("sheet"):
 		_sheet(s.sheet)
 	# o número sobe de onde a bala bateu
@@ -412,7 +417,7 @@ func _sheet(sheet: Dictionary) -> void:
 		var newest: bool = i == sheet.holes.size() - 1
 		draw_circle(p, 4.5, AMBER if newest else Color(0.95, 0.95, 0.9))
 		draw_circle(p, 2.8, Color(0.05, 0.05, 0.04))
-	_text(font, c + Vector2(-150, 172), "Agrupamento: %s cm" % ("%.1f" % (ShootingRange.spread_of(sheet.holes) * 100.0)).replace(".", ","), 20, BONE, HORIZONTAL_ALIGNMENT_CENTER, 300)
+	_text(font, c + Vector2(-150, 172), "Agrupamento: %s cm" % ("%.1f" % (ShootingRange.spread_of(sheet.holes) * 100.0)).replace(".", ","), 23, BONE, HORIZONTAL_ALIGNMENT_CENTER, 300)
 
 
 func _compass() -> void:
@@ -445,12 +450,10 @@ func _squad() -> void:
 		var on := o == Game.player
 		var w := 250.0 if on else 200.0
 		var r := Rect2(x, y - (12 if on else 0), w, 84 if on else 72)
-		draw_rect(r, INK)
+		MenuSkin.slab(self, r.grow(3), on)
 		var side := r.size.y
 		var tint := Color.WHITE if o.active() else Color(0.55, 0.3, 0.28)
 		draw_texture_rect_region(faces, Rect2(r.position, Vector2(side, side)), FACES[o.id], tint)
-		if on:
-			draw_rect(Rect2(r.position + Vector2(0, side), Vector2(w, 4)), AMBER)
 		var t := r.position + Vector2(side + 12, 26)
 		_text(bold, t, "%d  %s" % [i + 1, o.info.name], 23, BONE if on else DIM)
 		var bar := Rect2(t + Vector2(0, 11), Vector2(w - side - 26, 7))
@@ -478,7 +481,7 @@ func _squad() -> void:
 				state = "Descansando"
 			else:
 				state = "Esperando" if o.hold_pos != Vector3.INF else "Seguindo"
-		_text(font, t + Vector2(0, 39), state, 17, AMBER if state in ["Escondido", "Abrigado"] else (RED if not o.active() else DIM))
+		_text(font, t + Vector2(0, 39), state, 19, AMBER if state in ["Escondido", "Abrigado"] else (RED if not o.active() else DIM))
 		x += w + 12
 
 
@@ -487,23 +490,23 @@ func _weapon(p: Operative) -> void:
 	var y := size.y - 124
 	var count := "Recarregando" if p.reload_left > 0.0 else str(p.ammo)
 	_text(bold, Vector2(right - 400, y + 48), count, 34 if p.reload_left > 0.0 else 62, RED if p.ammo <= p.weapon.mag * 0.2 else BONE, HORIZONTAL_ALIGNMENT_RIGHT, 325)
-	_text(font, Vector2(right - 66, y + 48), "/ %d" % p.reserve, 24, DIM)
+	_text(font, Vector2(right - 66, y + 48), "/ %d" % p.reserve, 27, DIM)
 	# desenho da arma em uso e, menor ao lado, a que está guardada
 	_gun_icon(p.weapon.model, Rect2(right - 270, y - 92, 270, 84), BONE)
 	var other: Dictionary = p.guns[1 - p.slot]
 	var spare := Rect2(right - 420, y - 60, 122, 42)
 	_gun_icon(other.model, spare, Color(BONE, 0.5))
-	_text(bold, Vector2(spare.position.x, spare.end.y + 24), Controls.hint("X", "Y"), 20, AMBER, HORIZONTAL_ALIGNMENT_RIGHT, 78)
-	_text(font, Vector2(spare.position.x + 84, spare.end.y + 24), str(p.bags[1 - p.slot][0] + p.bags[1 - p.slot][1]), 18, DIM)
+	MenuSkin.cap(self, Rect2(spare.position.x + 50, spare.end.y + 4, 28, 27), Controls.hint("X", "Y"), 18, AMBER)
+	_text(font, Vector2(spare.position.x + 84, spare.end.y + 24), str(p.bags[1 - p.slot][0] + p.bags[1 - p.slot][1]), 21, DIM)
 	var bar := Rect2(right - 270, y + 66, 270, 38)
-	draw_rect(bar, INK)
+	MenuSkin.slab(self, bar.grow(2), p.suppress_left > 0.0)
 	var charge: float = 1.0 - p.ability_wait / p.info.recharge
 	if p.suppress_left > 0.0:
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * p.suppress_left / 6.0, 38)), Color(AMBER, 0.55))
 	elif charge < 1.0:
 		draw_rect(Rect2(bar.position, Vector2(bar.size.x * charge, 38)), Color(BONE, 0.14))
-	_text(bold, bar.position + Vector2(12 if not Controls.pad else 7, 27), Controls.hint("Q", "LB"), 23 if not Controls.pad else 19, AMBER if charge >= 1.0 else DIM)
-	_text(font, bar.position + Vector2(40, 26), p.info.ability, 20, BONE if charge >= 1.0 else DIM)
+	MenuSkin.cap(self, Rect2(bar.position + Vector2(6, 5), Vector2(28, 28)), Controls.hint("Q", "LB"), 18, AMBER if charge >= 1.0 else DIM)
+	_text(font, bar.position + Vector2(46, 27), p.info.ability, 23, BONE if charge >= 1.0 else DIM)
 
 
 ## Desenha a arma encostada à direita e centrada na altura da caixa.
@@ -525,9 +528,9 @@ func _gun_icon(model: String, box: Rect2, c: Color) -> void:
 func _base() -> void:
 	_text(bold, Vector2(40, 58), Themes.home(), 32, BONE)
 	if Game.boarding:
-		_text(font, Vector2(40, 88), "%s: embarque no helicóptero. %d de 3 a bordo." % [Missions.LIST[main.mission].name, Game.crew().filter(func(s: Soldier) -> bool: return s.aboard()).size()], 21, AMBER)
+		_text(font, Vector2(40, 88), "%s: embarque no helicóptero. %d de 3 a bordo." % [Missions.LIST[main.mission].name, Game.crew().filter(func(s: Soldier) -> bool: return s.aboard()).size()], 24, AMBER)
 	else:
-		_text(font, Vector2(40, 88), "Escolha a missão na mesa do mapa, debaixo da lona.", 21, DIM)
+		_text(font, Vector2(40, 88), "Escolha a missão na mesa do mapa, debaixo da lona.", 24, DIM)
 	var cam := Game.camera.cam
 	for i in Game.interactables:
 		if Game.boarding and i.title != "Helicóptero":
@@ -540,7 +543,7 @@ func _base() -> void:
 		if s.x < 60 or s.x > size.x - 60 or s.y < 110 or s.y > size.y - 200:
 			continue
 		draw_colored_polygon([s + Vector2(0, -8), s + Vector2(7, 0), s + Vector2(0, 8), s + Vector2(-7, 0)], AMBER)
-		_text(font, s + Vector2(-110, 28), "%s  %d m" % [i.title, roundi(far)], 18, BONE, HORIZONTAL_ALIGNMENT_CENTER, 220)
+		_text(font, s + Vector2(-110, 28), "%s  %d m" % [i.title, roundi(far)], 21, BONE, HORIZONTAL_ALIGNMENT_CENTER, 220)
 
 
 ## O mapa se aproxima do estado escolhido e desliza para nada dele ficar debaixo da ficha.
@@ -570,11 +573,11 @@ func _map_pin(lonlat: Vector2) -> Vector2:
 
 
 func _launch_button() -> Rect2:
-	return Rect2(size.x - 474, size.y - 108, 410, 60)
+	return Rect2(size.x - SHEET + 40, size.y - 100, 420, 56)
 
 
 func _level_button(i: int) -> Rect2:
-	return Rect2(size.x - 474 + i * 104, size.y - 160, 98, 38)
+	return Rect2(size.x - SHEET + 40 + i * 106, size.y - 150, 102, 38)
 
 
 ## Clique no mapa: em um alfinete, escolhe; devolve se foi no botão de partir.
@@ -665,70 +668,80 @@ func _map() -> void:
 			draw_polyline([p + Vector2(10, -13), p + Vector2(13, -10), p + Vector2(19, -17)], BONE, 2.5, true)
 	if near and region:
 		_region(m)
-	# ficha da missão
+	var list := [[Controls.hint("A D", "← →"), "Missão"]]
+	if Themes.now.bases.size() > 1:
+		list.append([Controls.hint("Q E", "LB RB"), "Estado"])
+	list.append([Controls.hint("W S", "↑ ↓"), "Dificuldade"])
+	if near and not region:
+		list.append([Controls.hint("C", "X"), "Carta da região"])
+	list.append([Controls.hint("Enter", "A"), "Partir"])
+	list.append([Controls.hint("C", "X"), "Fechar a carta"] if near and region else [Controls.hint("Esc", "B"), "Voltar à base"])
+	draw_polygon([Vector2(0, size.y - 100), Vector2(size.x - SHEET, size.y - 100), Vector2(size.x - SHEET, size.y), Vector2(0, size.y)], [none, none, shade, shade])
+	MenuSkin.keys(self, Vector2(56, size.y - 28), list)
+	_briefing(m, mine)
+
+
+## A ficha da missão, na prancheta em pé à direita do mapa.
+func _briefing(m: Dictionary, mine: Array) -> void:
 	var left := size.x - SHEET
-	draw_rect(Rect2(left, 0, SHEET, size.y), Color(0.035, 0.045, 0.025, 0.93))
-	draw_rect(Rect2(left, 0, 4, size.y), AMBER)
+	MenuSkin.sheet(self, Rect2(left - 14, -46, SHEET + 26, size.y + 60))
+	var pen := MenuSkin.INK
+	var soft := MenuSkin.SOFT
+	var red := MenuSkin.STAMP
 	var done := mine.filter(func(i: int) -> bool: return Missions.best.has(Missions.LIST[i].id)).size()
-	_text(bold, Vector2(left + 34, 46), Themes.post.region, 24, BONE)
-	_text(font, Vector2(left + 34, 46), "%s   %d de %d" % [Themes.home(), done, mine.size()], 18, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 434)
-	draw_rect(Rect2(left + 34, 60, 434, 1), Color(BONE, 0.2))
-	var at := Vector2(left + 34, 96)
-	_text(font, at, m.place, 21, AMBER)
-	_text(bold, at + Vector2(0, 48), m.name, 44, BONE)
-	var y := at.y + 96
-	var px := 22 if String(m.brief).length() < 235 else 18
-	draw_multiline_string(font, Vector2(at.x, y), m.brief, HORIZONTAL_ALIGNMENT_LEFT, 434, px, -1, BONE)
-	y += font.get_multiline_string_size(m.brief, HORIZONTAL_ALIGNMENT_LEFT, 434, px).y + 26
-	var shut_ := not Missions.is_open(main.mission)
-	var clock := "Bloqueada. %s." % Missions.why(main.mission) if shut_ else "Ainda não cumprida. Vale %d de experiência" % Missions.worth(m, Missions.hard)
+	MenuSkin.ink(self, bold, Vector2(left + 40, 66), Themes.post.region, 25, pen)
+	MenuSkin.ink(self, font, Vector2(left + 40, 66), "%s   %d de %d" % [Themes.home(), done, mine.size()], 21, soft, HORIZONTAL_ALIGNMENT_RIGHT, 376)
+	draw_rect(Rect2(left + 40, 76, 376, 2), Color(pen, 0.35))
+	var at := Vector2(left + 40, 104)
+	MenuSkin.ink(self, font, at, m.place, 24, red)
+	MenuSkin.ink(self, bold, at + Vector2(0, 45), m.name, MenuSkin.fit(bold, m.name, 46, 420), pen)
+	var y := at.y + 80
+	var px := 23 if String(m.brief).length() < 235 else 21
+	draw_multiline_string(font, Vector2(at.x, y), m.brief, HORIZONTAL_ALIGNMENT_LEFT, 420, px, -1, pen)
+	y += font.get_multiline_string_size(m.brief, HORIZONTAL_ALIGNMENT_LEFT, 420, px).y + 16
+	var shut := not Missions.is_open(main.mission)
+	var clock := "Bloqueada. %s." % Missions.why(main.mission) if shut else "Ainda não cumprida. Vale %d de experiência" % Missions.worth(m, Missions.hard)
 	if Missions.best.has(m.id):
 		clock = "Cumprida em %d:%02d, no %s" % [int(Missions.best[m.id]) / 60, int(Missions.best[m.id]) % 60, Missions.LEVELS[Missions.peak.get(m.id, 1)].name]
 	for f: Array in [["Objetivo", m.task], ["Condições", m.when], ["Distância", "%d km da base" % Missions.distance(main.mission)], ["Extração", Missions.way_out(m)], ["Situação", clock]]:
-		_text(font, Vector2(at.x, y), f[0], 18, DIM)
-		draw_multiline_string(font, Vector2(at.x + 116, y), f[1], HORIZONTAL_ALIGNMENT_LEFT, 318, 21, -1, BONE if f[0] != "Situação" or not shut_ else AMBER.lerp(RED, main.refused))
-		y += maxf(34.0, font.get_multiline_string_size(f[1], HORIZONTAL_ALIGNMENT_LEFT, 318, 21).y + 9.0)
-	_text(font, Vector2(at.x, y), "Perigo", 18, DIM)
+		MenuSkin.ink(self, font, Vector2(at.x, y), f[0], 21, soft)
+		draw_multiline_string(font, Vector2(at.x + 100, y), f[1], HORIZONTAL_ALIGNMENT_LEFT, 320, 23, -1, pen if f[0] != "Situação" or not shut else red.lerp(RED, main.refused))
+		y += maxf(31.0, font.get_multiline_string_size(f[1], HORIZONTAL_ALIGNMENT_LEFT, 320, 23).y + 4.0)
+	MenuSkin.ink(self, font, Vector2(at.x, y), "Perigo", 21, soft)
 	for i in 4:
-		draw_rect(Rect2(at.x + 116 + i * 34, y - 13, 28, 11), AMBER if i < m.level else Color(BONE, 0.15))
+		draw_rect(Rect2(at.x + 100 + i * 32, y - 13, 26, 12), red if i < m.level else Color(pen, 0.18))
 	var n := Missions.foes(m)
 	if m.has("waves"):
 		for w: int in m.waves:
 			n += roundi(w * float(Missions.level().foes))
-	_text(font, Vector2(at.x + 266, y), "%d inimigos" % n, 19, BONE)
-	y += 30
+	MenuSkin.ink(self, font, Vector2(at.x + 242, y), "%d inimigos" % n, 22, pen)
+	y += 18
 	sheet_end = y
 	var room := _level_button(0).position.y - 58.0 - y
-	if room > 146.0:
+	if room > 134.0:
 		for i in 3: # quem vai e com o quê
 			var o := Game.squad[i]
 			draw_texture_rect_region(faces, Rect2(at.x, y, 42, 42), FACES[o.id])
-			_text(bold, Vector2(at.x + 54, y + 18), o.info.name, 19, BONE)
-			_text(font, Vector2(at.x + 54, y + 38), "%s  /  %s" % [o.guns[0].name, o.guns[1].name], 17, DIM)
-			y += 49
+			MenuSkin.ink(self, bold, Vector2(at.x + 54, y + 18), o.info.name, 22, pen)
+			MenuSkin.ink(self, font, Vector2(at.x + 54, y + 39), "%s  /  %s" % [o.guns[0].name, o.guns[1].name], 20, soft)
+			y += 46
 	elif room > 40.0: # texto comprido: só os rostos e os nomes
 		for i in 3:
 			var o := Game.squad[i]
-			draw_texture_rect_region(faces, Rect2(at.x + i * 146, y, 38, 38), FACES[o.id])
-			_text(bold, Vector2(at.x + i * 146 + 46, y + 26), o.info.name, 18, BONE)
+			draw_texture_rect_region(faces, Rect2(at.x + i * 142, y, 38, 38), FACES[o.id])
+			MenuSkin.ink(self, bold, Vector2(at.x + i * 142 + 46, y + 26), o.info.name, 21, pen)
 	# dificuldade: quatro botões
-	_text(font, Vector2(at.x, _level_button(0).position.y - 34), "Dificuldade", 18, DIM)
-	_text(font, Vector2(at.x, _level_button(0).position.y - 11), Missions.level().note, 19, BONE)
+	MenuSkin.ink(self, bold, Vector2(at.x, _level_button(0).position.y - 12), "Dificuldade", 22, red)
+	MenuSkin.ink(self, font, Vector2(at.x + 112, _level_button(0).position.y - 12), Missions.level().note, 21, pen)
 	for i in Missions.LEVELS.size():
-		var box := _level_button(i)
-		var on: bool = i == Missions.hard
-		draw_rect(box, AMBER if on else Color(BONE, 0.10))
-		draw_string(bold, box.position + Vector2(0, 26), Missions.LEVELS[i].name, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 20, Color(0.08, 0.07, 0.03) if on else BONE)
+		MenuSkin.chip(self, _level_button(i), Missions.LEVELS[i].name, i == Missions.hard)
 	var b := _launch_button()
-	if shut_:
+	if shut:
 		b.position.x += sin(main.refused * 40.0) * 7.0 * main.refused
-		draw_rect(b, Color(0.17, 0.17, 0.13))
+	MenuSkin.plate(self, b, not shut, 0, false)
+	if shut:
 		_padlock(b.position + Vector2(b.size.x * 0.5 - 84, 31), 1.3, DIM)
-		draw_string(bold, b.position + Vector2(18, 41), "Bloqueada", HORIZONTAL_ALIGNMENT_CENTER, b.size.x, 32, DIM)
-	else:
-		draw_rect(b, AMBER)
-		draw_string(bold, b.position + Vector2(0, 41), "Partir", HORIZONTAL_ALIGNMENT_CENTER, b.size.x, 32, Color(0.08, 0.07, 0.03))
-	_text(font, Vector2(64, size.y - 30), Controls.hint("A D: missão     ", "← →: missão     ") + (Controls.hint("Q E: estado     ", "LB RB: estado     ") if Themes.now.bases.size() > 1 else "") + Controls.hint("W S: dificuldade     ", "↑ ↓: dificuldade     ") + ("" if not near or region else Controls.hint("C: carta da região     ", "X: carta da região     ")) + Controls.hint("Enter: partir     ", "A: partir     ") + (Controls.hint("C ou Esc: fechar a carta", "X ou B: fechar a carta") if near and region else Controls.hint("Esc: voltar à base", "B: voltar à base")), 20, AMBER)
+	draw_string(bold, b.position + Vector2(18 if shut else -30, 42), "Bloqueada" if shut else "Partir", HORIZONTAL_ALIGNMENT_CENTER, b.size.x, 36, DIM if shut else MenuSkin.DARK)
 
 
 ## A carta da região, no lugar do mapa do estado.
@@ -738,7 +751,7 @@ func _region(m: Dictionary) -> void:
 	var wide := minf(room.size.x - 128.0, (room.size.y - 260.0) * 16.0 / 9.0)
 	var box := Rect2(Vector2((room.size.x - wide) * 0.5, 150.0), Vector2(wide, wide * 9.0 / 16.0))
 	_text(bold, Vector2(box.position.x, 78), m.name, 52, BONE)
-	_text(font, Vector2(box.position.x, 118), "%s.  Carta da região, %d × %d km" % [m.place, roundi(m.region.km), roundi(m.region.km * 9.0 / 16.0)], 22, AMBER)
+	_text(font, Vector2(box.position.x, 118), "%s.  Carta da região, %d × %d km" % [m.place, roundi(m.region.km), roundi(m.region.km * 9.0 / 16.0)], 25, AMBER)
 	RegionMap.draw(self, m, box)
 	RegionMap.rule(self, m, box, Vector2(box.position.x + 22, box.end.y - 22))
 	draw_rect(box, Color(BONE, 0.45), false, 2.0)
@@ -763,7 +776,7 @@ func _experience(at: Vector2) -> void:
 	var from: int = Missions.RANKS[r][1]
 	var to: int = xp if top else Missions.RANKS[r + 1][1]
 	_text(bold, at, Missions.RANKS[r][0], 24, AMBER)
-	_text(font, at + Vector2(0, 30), "%d de experiência" % xp if top else "%d de %d para %s" % [xp, to, String(Missions.RANKS[r + 1][0]).to_lower()], 19, BONE)
+	_text(font, at + Vector2(0, 30), "%d de experiência" % xp if top else "%d de %d para %s" % [xp, to, String(Missions.RANKS[r + 1][0]).to_lower()], 22, BONE)
 	draw_rect(Rect2(at + Vector2(0, 42), Vector2(330, 6)), Color(BONE, 0.18))
 	draw_rect(Rect2(at + Vector2(0, 42), Vector2(330.0 * (1.0 if top else clampf(float(xp - from) / (to - from), 0.0, 1.0)), 6)), AMBER)
 
@@ -846,17 +859,17 @@ func _trip() -> void:
 	draw_rect(Rect2(0, size.y - h, size.x, h), Color.BLACK)
 	var shade := Color(SHADE, 0.88)
 	draw_polygon([Vector2(0, size.y - h - 210), Vector2(size.x, size.y - h - 210), Vector2(size.x, size.y - h), Vector2(0, size.y - h)], [Color(shade, 0.0), Color(shade, 0.0), shade, shade])
-	_text(font, Vector2(66, size.y - h - 112), "%s.  %s" % [m.place, m.when], 24, AMBER)
+	_text(font, Vector2(66, size.y - h - 112), "%s.  %s" % [m.place, m.when], 27, AMBER)
 	_text(bold, Vector2(64, size.y - h - 54), m.name, 58, BONE)
-	_text(font, Vector2(66, size.y - h - 20), m.task, 23, BONE)
+	_text(font, Vector2(66, size.y - h - 20), m.task, 26, BONE)
 	var far := Missions.distance(main.mission) * (1.0 - k)
 	if near > 0.0:
 		far = maxf(far, 0.42 * float(m.region.km) * (1.0 - close))
 		u = main.trip
 	_text(bold, Vector2(size.x - 364, size.y - h - 54), "%d km" % ceili(far) if u < 1.0 else "Chegando", 46, BONE, HORIZONTAL_ALIGNMENT_RIGHT, 300)
-	_text(font, Vector2(size.x - 364, size.y - h - 20), "até a área da missão" if u < 1.0 else "Preparando as cordas", 21, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 300)
+	_text(font, Vector2(size.x - 364, size.y - h - 20), "até a área da missão" if u < 1.0 else "Preparando as cordas", 24, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 300)
 	if u < 1.0:
-		_text(font, Vector2(size.x - 364, size.y - h * 0.38), Controls.hint("Enter: pular", "A: pular"), 20, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 300)
+		MenuSkin.key_right(self, Vector2(size.x - 64, size.y - h * 0.38), Controls.hint("Enter", "A"), "Pular")
 
 
 ## O helicóptero do jogo visto de cima, com as hélices girando, para a viagem no mapa.
@@ -905,13 +918,14 @@ func _loading() -> void:
 		var m: Dictionary = Missions.LIST[main.mission]
 		draw_texture_rect(Chart.picture(self), _map_rect(), false, Color(0.45, 0.45, 0.45))
 		draw_rect(Rect2(0, size.y * 0.52, size.x, size.y * 0.48), Color(SHADE, 0.86))
-		_text(font, Vector2(120, size.y * 0.62), m.place, 26, AMBER)
+		_text(font, Vector2(120, size.y * 0.62), m.place, 30, AMBER)
 		_text(bold, Vector2(116, size.y * 0.62 + 84), m.name, 92, BONE)
-		_text(font, Vector2(120, size.y * 0.62 + 136), m.task, 28, BONE)
-		_text(font, Vector2(120, size.y * 0.62 + 190), "Voando para a área da missão...", 22, DIM)
+		_text(font, Vector2(120, size.y * 0.62 + 136), m.task, 32, BONE)
+		_text(font, Vector2(120, size.y * 0.62 + 190), "Voando para a área da missão...", 25, DIM)
 	else:
+		MenuSkin.leaves(self)
 		_text(bold, Vector2(120, size.y * 0.55), Themes.home() if main.mode == "base" else "Campo de tiro", 84, BONE)
-		_text(font, Vector2(124, size.y * 0.55 + 50), "Preparando...", 22, DIM)
+		_text(font, Vector2(124, size.y * 0.55 + 50), "Preparando...", 25, DIM)
 
 
 # --- arsenal ----------------------------------------------------------------------
@@ -922,6 +936,7 @@ func _arsenal() -> void:
 	var ts := backdrop.get_size()
 	var k := maxf(size.x / ts.x, size.y / ts.y)
 	draw_texture_rect(backdrop, Rect2((size - ts * k) * 0.5, ts * k), false)
+	MenuSkin.leaves(self) # atrás de quem está no palco
 	if main.stage:
 		draw_texture_rect(main.stage.get_texture(), Rect2(Vector2.ZERO, size), false)
 	var shade := Color(SHADE, 0.85)
@@ -936,31 +951,24 @@ func _arsenal() -> void:
 		var o: Operative = Game.squad[i]
 		var r := _arsenal_tab(i)
 		var on: bool = i == main.pick
-		draw_rect(r, Color(0.16, 0.13, 0.05, 0.88) if on else INK)
-		if on:
-			draw_rect(Rect2(r.position, Vector2(4, r.size.y)), AMBER)
+		MenuSkin.slab(self, r, on)
 		draw_texture_rect_region(faces, Rect2(r.position + Vector2(12, 8), Vector2(60, 60)), FACES[o.id], Color.WHITE if on else Color(0.7, 0.7, 0.7))
 		_text(bold, r.position + Vector2(84, 46), "%d  %s" % [i + 1, o.info.name], 25, BONE if on else DIM)
 	_text(bold, Vector2(64, size.y - 112), who.info.name, 58, BONE)
-	_text(font, Vector2(66, size.y - 80), who.info.ability, 22, AMBER)
+	_text(font, Vector2(66, size.y - 80), who.info.ability, 25, AMBER)
 
 	var x := size.x - 784
-	draw_rect(Rect2(x - 20, 72, 760, 760), Color(0.035, 0.045, 0.025, 0.74))
+	MenuSkin.panel(self, Rect2(x - 40, 54, 800, 792), true)
 	for i in 2:
 		var r := _arsenal_slot(i)
 		var on := i == slot
-		draw_rect(r, Color(AMBER, 0.20) if on else Color(BONE, 0.06))
-		if on:
-			draw_rect(Rect2(r.position + Vector2(0, r.size.y - 4), Vector2(r.size.x, 4)), AMBER)
-		_text(font, r.position + Vector2(14, 26), ["Principal", "Secundária"][i], 18, AMBER if on else DIM)
+		MenuSkin.slab(self, r, on)
+		_text(font, r.position + Vector2(14, 26), ["Principal", "Secundária"][i], 21, AMBER if on else DIM)
 		_text(bold, r.position + Vector2(14, 58), who.guns[i].name, 27, BONE if on else DIM)
 	# a arma de perfil, sobre um claro que destaca o metal escuro
 	var box := Rect2(x, 182, 720, 208)
-	var mid := box.get_center().x
-	var edge := Color(0.30, 0.31, 0.24, 0.55)
-	var lit := Color(0.66, 0.65, 0.54, 0.95)
-	for half: Array in [[box.position.x, mid, edge, lit], [mid, box.end.x, lit, edge]]:
-		draw_polygon([Vector2(half[0], box.position.y), Vector2(half[1], box.position.y), Vector2(half[1], box.end.y), Vector2(half[0], box.end.y)], [half[2], half[3], half[3], half[2]])
+	draw_texture_rect_region(MenuSkin.PAPER, box, Rect2(130, 300, 760, 219)) # a folha com o desenho da arma
+	draw_rect(box, Color(0.10, 0.08, 0.04, 0.8), false, 3.0)
 	var key := "cor_" + String(w.model)
 	if not icons.has(key):
 		icons[key] = load("res://art/arsenal/%s.png" % w.model)
@@ -971,17 +979,17 @@ func _arsenal() -> void:
 	draw_texture_rect(t, Rect2(box.get_center() - t.get_size() * fit * 0.5, t.get_size() * fit), false)
 	for sx: int in [-1, 1]:
 		var c := _arsenal_arrow(sx).get_center()
-		draw_colored_polygon(PackedVector2Array([c + Vector2(sx * 11, 0), c + Vector2(-sx * 8, -17), c + Vector2(-sx * 8, 17)]), Color(0.10, 0.09, 0.04))
+		draw_colored_polygon(PackedVector2Array([c + Vector2(sx * 11, 0), c + Vector2(-sx * 8, -17), c + Vector2(-sx * 8, 17)]), MenuSkin.STAMP)
 	var list := Arsenal.options(who.id, slot)
 	var at := list.find(w.model)
 	_text(bold, Vector2(x, 440), w.name, 44, BONE)
-	_text(font, Vector2(x, 438), "Arma de origem" if at == 0 else "%d de %d" % [at + 1, list.size()], 20, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 720)
+	_text(font, Vector2(x, 438), "Arma de origem" if at == 0 else "%d de %d" % [at + 1, list.size()], 23, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 720)
 	# barras; o risco claro é a arma de origem, para comparar
 	var base := _gun_bars(Arsenal.original(who.id, slot))
 	var bars := _gun_bars(w)
 	for i in bars.size():
 		var p := Vector2(x, 484 + i * 33)
-		_text(font, p, bars[i][0], 21, DIM)
+		_text(font, p, bars[i][0], 24, DIM)
 		draw_rect(Rect2(p + Vector2(100, -13), Vector2(250, 11)), Color(BONE, 0.15))
 		draw_rect(Rect2(p + Vector2(100, -13), Vector2(250 * bars[i][1], 11)), AMBER)
 		if at != 0:
@@ -991,16 +999,15 @@ func _arsenal() -> void:
 		facts = [["Calibre", w.cal], ["Comprimento", "%d mm" % w.len], ["Peso", ("%.2f kg" % w.kg).replace(".", ",")], ["Disparo", "%d tiros/min" % w.rpm if w.has("rpm") else "um por clique"]] + facts
 	for i in facts.size():
 		var p := Vector2(x + 400, 484 + i * 33)
-		_text(font, p, facts[i][0], 21, DIM)
-		_text(font, p + Vector2(140, 0), facts[i][1], 21, BONE)
+		_text(font, p, facts[i][0], 24, DIM)
+		_text(font, p + Vector2(140, 0), facts[i][1], 24, BONE)
 	for i in list.size():
 		var r := _arsenal_thumb(i)
 		var on := i == at
-		draw_rect(r, Color(AMBER, 0.24) if on else Color(BONE, 0.07))
-		if on:
-			draw_rect(r, AMBER, false, 2.0)
+		MenuSkin.slab(self, r, on)
 		_gun_thumb(list[i], r.grow(-7), BONE if on else Color(BONE, 0.62))
-	_center(font, size.y - 24, Controls.hint("1 2 3: personagem     W S: principal ou secundária     A D ou roda: trocar     Arraste: girar     Botão direito: mirar     Enter: pronto", "RB: personagem     ↑ ↓: principal ou secundária     ← →: trocar     Analógico direito: girar     LT: mirar     A: pronto"), 20, AMBER)
+	MenuSkin.keys(self, Vector2(size.x * 0.5, size.y - 20), [["1 2 3", "Personagem"], ["W S", "Principal ou secundária"], ["A D", "Trocar"], ["Arrastar", "Girar"], ["Btn. dir.", "Mirar"], ["Enter", "Pronto"]] if not Controls.pad
+		else [["RB", "Personagem"], ["↑ ↓", "Principal ou secundária"], ["← →", "Trocar"], ["Direito", "Girar"], ["LT", "Mirar"], ["A", "Pronto"]], true)
 
 
 ## Dados de uma arma de 0 a 1, para as barras.
@@ -1084,13 +1091,21 @@ func _interaction(p: Operative) -> void:
 	if p.interact.is_empty():
 		var o := p.can_pass # encostado em algo que dá para passar
 		if o.has("top") and not o.has("no") and not p.aiming and not p.leap.busy() and float(o.gap) < float(o.half) + 1.1:
-			_center(font, y, Controls.hint("Espaço", "A") + "   " + ("Pular" if o.top <= Travessia.HOP else ("Passar por cima" if o.top <= 1.2 else "Escalar")), 25, Color(BONE, 0.8))
+			_prompt(y, Controls.hint("Espaço", "A"), "Pular" if o.top <= Travessia.HOP else ("Passar por cima" if o.top <= 1.2 else "Escalar"))
 		return
 	if p.interact.has("blocked"):
-		_center(font, y, p.interact.label, 25, BONE)
+		_center(font, y, p.interact.label, 28, BONE)
 		return
-	_center(font, y, Controls.hint("E", "X") + "   " + p.interact.label, 27, BONE)
-	var w := 220.0
-	var r := Rect2(size.x * 0.5 - w * 0.5, y + 14, w, 6)
-	draw_rect(r, INK)
-	draw_rect(Rect2(r.position, Vector2(w * clampf(p.interact_t / p.interact.time, 0, 1), 6)), AMBER)
+	_prompt(y, Controls.hint("E", "X"), p.interact.label, clampf(p.interact_t / p.interact.time, 0, 1))
+
+
+## A tecla e o que ela faz, no meio da tela, sobre uma plaqueta que se enche enquanto se segura.
+func _prompt(y: float, key: String, what: String, k := 0.0) -> void:
+	var cap := maxf(34.0, bold.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 20.0)
+	var wide := font.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+	var box := Rect2(size.x * 0.5 - (cap + wide + 46.0) * 0.5, y - 32, cap + wide + 46.0, 48)
+	MenuSkin.slab(self, box)
+	if k > 0.0:
+		draw_rect(Rect2(box.position + Vector2(12, box.size.y - 7), Vector2((box.size.x - 24.0) * k, 4)), AMBER)
+	MenuSkin.cap(self, Rect2(box.position + Vector2(14, 8), Vector2(cap, 32)), key, 21, AMBER)
+	_text(font, Vector2(box.position.x + cap + 28.0, y + 1), what, 28, BONE)

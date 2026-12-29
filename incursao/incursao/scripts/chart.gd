@@ -6,7 +6,7 @@ extends Control
 const SIZE := Vector2(1600, 900)
 
 static var _vp: SubViewport
-var font: SystemFont
+var font: Font = MenuSkin.TEXT
 
 
 static func to_px(lonlat: Vector2) -> Vector2:
@@ -34,11 +34,6 @@ static func forget() -> void:
 	if _vp and is_instance_valid(_vp):
 		_vp.queue_free()
 	_vp = null
-
-
-func _ready() -> void:
-	font = SystemFont.new()
-	font.font_names = PackedStringArray(["Bahnschrift", "DIN Alternate", "Roboto Condensed", "Arial"])
 
 
 ## Pontos em pixels, com curvas suaves e, nos rios, meandros.
