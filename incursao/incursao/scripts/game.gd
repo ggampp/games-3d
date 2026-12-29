@@ -11,6 +11,7 @@ const L_WORLD := 1
 const L_SQUAD := 2
 const L_ENEMY := 4
 const L_NAV := 16 ## só a navegação da IA enxerga
+const L_ROOT := 256 ## raiz de árvore: só barra gente a pé (Raizes)
 const L_BARRIER := 8 ## bloqueia corpos, mas não balas nem visão
 const L_PROP := 32 ## bloqueia balas, mas não corpos nem visão: toras caídas, caixa de munição
 

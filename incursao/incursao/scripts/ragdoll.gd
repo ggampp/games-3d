@@ -197,7 +197,7 @@ func _floor() -> void:
 		var r: float = RADIUS[i]
 		if i <= HIP_R:
 			r += _pack * up_face * (1.0 if i <= SH_R else 0.35) + 0.02 * lying
-		var y := ground(p[i]) + r
+		var y := ground(p[i]) + minf(Raizes.at(p[i]), Raizes.WALL) + r # deita por cima da raiz baixa
 		if p[i].y < y:
 			var v := p[i] - _old[i]
 			p[i].y = y

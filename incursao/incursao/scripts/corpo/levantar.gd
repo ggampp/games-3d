@@ -33,7 +33,7 @@ func root(rag: Ragdoll) -> Transform3D:
 	var yaw := atan2(lying.x, lying.z) - atan2(axis.x, axis.z)
 	var turn := Basis(Vector3.UP, yaw)
 	var at := belly - turn * hip
-	return Transform3D(turn, Vector3(at.x, Ragdoll.ground(at, true), at.z))
+	return Transform3D(turn, Vector3(at.x, Ragdoll.ground(at, true) + minf(Raizes.walk(at), Raizes.WALL), at.z))
 
 ## Pontos do corpo no passo `k`, com as medidas deste personagem.
 func points(rig: Rig, k: int) -> PackedVector3Array:

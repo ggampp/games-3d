@@ -9,6 +9,9 @@ const LIT: Texture2D = preload("res://art/menu/chapa_acesa.webp")
 const PANEL: Texture2D = preload("res://art/menu/painel.webp")
 const PLAIN: Texture2D = preload("res://art/menu/painel_liso.webp") ## sem folhas nem garras; as duas metades se emendam em qualquer altura do espelho
 const PAPER: Texture2D = preload("res://art/menu/prancheta.webp")
+const TALL: Texture2D = preload("res://art/menu/prancheta_alta.webp")
+const SMALL: Texture2D = preload("res://art/menu/botao.webp") ## para os botões de verdade (contato_tela.gd)
+const SMALL_LIT: Texture2D = preload("res://art/menu/botao_aceso.webp")
 const LEAVES: Texture2D = preload("res://art/menu/folhas.webp")
 const DARK := Color(0.09, 0.07, 0.015) ## letra sobre a chapa amarela
 const INK := Color(0.165, 0.141, 0.094) ## letra sobre o papel
@@ -147,3 +150,52 @@ static func rounds(h: Hud, mid: Vector2, value: int, on: bool) -> void:
 		h.draw_colored_polygon([Vector2(x + 1, y - 4), Vector2(x + 2.5, y - 9), Vector2(x + 5.5, y - 13), Vector2(x + 8.5, y - 9), Vector2(x + 10, y - 4)], Color(Color(0.36, 0.11, 0.01) if on else Color(0.72, 0.38, 0.18), a))
 		h.draw_rect(Rect2(x, y - 3, 11, 12), brass)
 		h.draw_rect(Rect2(x - 1, y + 10, 13, 2), brass)
+
+
+# --- dentro do jogo -------------------------------------------------------------------------
+
+## Plaqueta de aço com os cantos cortados, para o que fica por cima da mata: leve e fácil de ler. `on`: a escolhida.
+static func slab(h: Hud, box: Rect2, on := false, a := 1.0) -> void:
+	var c := minf(11.0, box.size.y * 0.24)
+	var p := box.position
+	var e := box.end
+	var pts := PackedVector2Array([p + Vector2(c, 0), Vector2(e.x - c, p.y), Vector2(e.x, p.y + c), Vector2(e.x, e.y - c), Vector2(e.x - c, e.y), Vector2(p.x + c, e.y), Vector2(p.x, e.y - c), p + Vector2(0, c)])
+	h.draw_colored_polygon(pts, Color(0.16, 0.125, 0.03, 0.90 * a) if on else Color(0.045, 0.065, 0.04, 0.80 * a))
+	pts.append(pts[0])
+	h.draw_polyline(pts, Color(Hud.AMBER, (0.95 if on else 0.32) * a), 2.0, true)
+
+
+## Botão pequeno: plaqueta, ou amarelo cheio quando é o escolhido.
+static func chip(h: Hud, box: Rect2, text: String, on: bool, px := 21) -> void:
+	slab(h, box, on)
+	if on: # o miolo da chapa acesa, sem as pontas
+		h.draw_texture_rect_region(LIT, box.grow_individual(-4, -4, -4, -4), Rect2(220, 24, 560, 130))
+	h.draw_string(FACE, Vector2(box.position.x, box.get_center().y + px * 0.36), text, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, fit(FACE, text, px, box.size.x - 24.0), DARK if on else Hud.BONE)
+
+
+## Uma fileira de teclas com o que fazem. `at` é o começo da linha; com `middle`, o meio dela.
+static func keys(h: Hud, at: Vector2, list: Array, middle := false) -> void:
+	if middle:
+		var w := -30.0
+		for k: Array in list:
+			w += maxf(28.0, FACE.get_string_size(k[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 18.0) + 39.0 + TEXT.get_string_size(k[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x
+		at.x -= w * 0.5
+	for k: Array in list:
+		at.x = key(h, at, k[0], k[1])
+
+
+## A tecla encostada à direita, em `right`.
+static func key_right(h: Hud, right: Vector2, name: String, what: String) -> void:
+	var w := maxf(28.0, FACE.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 18.0) + 9.0 + TEXT.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x
+	key(h, right - Vector2(w, 0), name, what)
+
+
+## A prancheta em pé, da ficha da missão no mapa.
+static func sheet(h: Hud, box: Rect2) -> void:
+	h.draw_texture_rect(_shade(), box.grow_individual(44, 10, 10, 10), false, Color(0, 0, 0, 0.75))
+	h.draw_texture_rect(TALL, box, false)
+
+
+## Texto no papel: sem sombra.
+static func ink(h: Hud, f: Font, at: Vector2, text: String, px: int, c := INK, align := HORIZONTAL_ALIGNMENT_LEFT, wide := -1.0) -> void:
+	h.draw_string(f, at, text, align, wide, px, c)

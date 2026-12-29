@@ -436,7 +436,7 @@ func _buttresses(giants: Array) -> void:
 			list.append(Transform3D(b * Basis.from_scale(Vector3(s, s, s)), foot))
 			for part: Array in [[1.8, 1.5, 2.5], [3.3, 1.5, 0.9]]: # duas caixas seguem o perfil da lâmina: distância, comprimento, altura
 				var box := BoxShape3D.new()
-				box.size = Vector3(part[1], part[2], 0.24) * s
+				box.size = Vector3(part[1], part[2], 0.36) * s
 				_collider(box, foot + b.x * float(part[0]) * s + Vector3.UP * float(part[2]) * 0.5 * s, yaw)
 	if list:
 		_scatter(_buttress(), breaks.species.sumauma.bark, list, 90.0, true)
@@ -518,6 +518,35 @@ func _yaw_xf(pos: Vector3, scale3: Vector3) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(scale3), pos)
 
 
+## O pé da árvore barra quem anda até onde a raiz é alta (Raizes), e a malha de navegação dá a volta nele.
+func _foot_of(kind: String, t: Dictionary, h: float, trunk: Transform3D) -> void:
+	Raizes.learn(kind, breaks.species[kind].casca, (t.h[0] + t.h[1]) * 0.5, float(t.r) * 0.9, float(t.profile[0][1]) * 1.25)
+	var f := Raizes.field(kind, Raizes.size_of(h, t.h[0], t.h[1]))
+	_root_body(f, Transform3D(trunk.basis.orthonormalized(), trunk.origin), false, h * float(t.r))
+
+
+var _walls := [] ## pés de árvore à espera do muro: [mapa, transformação, segue a rampa]
+
+func _root_body(f: Dictionary, xf: Transform3D, flat: bool, r: float) -> void:
+	Raizes.put(f, xf, flat, r)
+	if Raizes.on and Array(f.stop).max() > r + 0.1:
+		_walls.append([f, xf, flat])
+
+
+## Os muros das raízes altas, para quem anda e para a malha de navegação dar a volta.
+func _raise_walls() -> void:
+	var faces := Raizes.walls(_walls)
+	for i in _walls.size():
+		if (faces[i] as PackedVector3Array).is_empty():
+			continue
+		var shape := ConcavePolygonShape3D.new()
+		shape.set_faces(faces[i])
+		var xf: Transform3D = _walls[i][1]
+		_collider(shape, xf.origin, 0.0, Game.L_ROOT, true).basis = xf.basis
+		_collider(shape, xf.origin, 0.0, Game.L_NAV).basis = xf.basis
+	_walls = []
+
+
 ## Raízes que correm pelo chão em volta dos troncos grossos e seguem a rampa.
 func _roots(rooted: Dictionary) -> void:
 	if Relief.grid.is_empty():
@@ -554,9 +583,13 @@ func _roots(rooted: Dictionary) -> void:
 	var mesh := st.commit()
 	for kind: String in rooted:
 		var list: Array[Transform3D] = []
+		var t0: Dictionary = TREES[kind]
+		Raizes.learn(kind + " chao", mesh, (t0.h[0] + t0.h[1]) * 0.5 * float(t0.r), 0.0, 6.0)
 		for t: Array in rooted[kind]:
 			var s: float = t[1]
 			list.append(Transform3D(Relief.lean(t[0], 1.0) * Basis(Vector3.UP, dice.randf() * TAU) * Basis.from_scale(Vector3(s, s, s)), t[0] + Vector3.UP * 0.04))
+			var f := Raizes.field(kind + " chao", Raizes.size_of(s, float(t0.h[0]) * float(t0.r), float(t0.h[1]) * float(t0.r)))
+			_root_body(f, Transform3D(list[-1].basis.orthonormalized(), list[-1].origin), true, s)
 		_scatter(mesh, breaks.species[kind].bark, list, 38.0, false)
 
 
@@ -714,6 +747,7 @@ func _trees() -> void:
 	for a: Array in poles:
 		placed.append(a[0])
 	var big := [] # sumaúmas: [lugar, raio]
+	Raizes.clear()
 	var rooted := {} # espécie -> [lugar, raio] das que têm raiz à mostra
 	for i in placed.size():
 		var p := placed[i]
@@ -753,7 +787,7 @@ func _trees() -> void:
 			if kind == "sumauma":
 				big.append([pos, wide])
 			if not t.has("clump"):
-				r = wide * 1.05
+				r = wide * (1.22 if kind == "sumauma" else 1.05)
 		var id := forest.plant(kind, trunk, crown)
 		if i < inside or i >= plain:
 			var shape := CylinderShape3D.new()
@@ -763,9 +797,12 @@ func _trees() -> void:
 			# a malha aguenta 65 mil vértices: no mapa comprido, tronco fino longe da estrada fica fora dela
 			var lost: bool = i >= plain and p.y > SWELL_FROM and path_dist(p) > 7.0
 			breaks.add_tree(kind, _collider(shape, pos + Vector3.UP * 3.05, 0.0, Game.L_WORLD, lost), trunk, crown, id, r, spot)
+			if t.has("model") and not lost and float(t.profile[0][1]) * h > r + 0.35: # pé bem mais largo que o tronco
+				_foot_of(kind, t, h, trunk)
 			if not t.has("pole"): # fino demais para servir de abrigo
 				Game.covers.append(spot)
 	_roots(rooted)
+	_raise_walls()
 	for g: Array in big:
 		_feet.append(Vector2(g[0].x, g[0].z))
 	_buttresses(big)

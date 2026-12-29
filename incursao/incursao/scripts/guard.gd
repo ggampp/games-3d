@@ -27,6 +27,7 @@ func _ready() -> void:
 	if title:
 		var l := Label3D.new()
 		l.text = title
+		l.font = MenuSkin.FACE
 		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		l.pixel_size = 0.0022
 		l.font_size = 48

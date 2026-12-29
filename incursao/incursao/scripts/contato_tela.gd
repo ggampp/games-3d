@@ -34,6 +34,13 @@ func _ready() -> void:
 	back.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	back.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(back)
+	var leaves := TextureRect.new()
+	leaves.texture = MenuSkin.LEAVES
+	leaves.modulate = Color(0.42, 0.42, 0.42)
+	leaves.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	leaves.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	leaves.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(leaves)
 	_body = VBoxContainer.new()
 	_body.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_body.offset_left = PauseMenu.LEFT
@@ -69,6 +76,17 @@ func _box(fill: Color, line: Color) -> StyleBoxFlat:
 	return b
 
 
+## A chapa do menu, como fundo de botão.
+func _plate(lit: bool, light: float) -> StyleBoxTexture:
+	var b := StyleBoxTexture.new()
+	b.texture = MenuSkin.SMALL_LIT if lit else MenuSkin.SMALL
+	b.texture_margin_left = 52.0
+	b.texture_margin_right = 52.0
+	b.modulate_color = Color(light, light, light)
+	b.set_content_margin_all(12)
+	return b
+
+
 func _label(text: String, px := 22, c := Hud.BONE, heavy := false) -> Label:
 	var l := Label.new()
 	l.text = text
@@ -87,8 +105,7 @@ func _button(text: String, act: Callable, main := false) -> Button:
 	b.add_theme_font_size_override("font_size", 25)
 	b.custom_minimum_size = Vector2(230, 52)
 	for state: String in ["normal", "hover", "pressed", "disabled"]:
-		var fill := (Hud.AMBER if state != "hover" else Hud.AMBER.lightened(0.2)) if main else Color(Hud.BONE, 0.12 if state != "hover" else 0.24)
-		b.add_theme_stylebox_override(state, _box(fill if state != "disabled" else Color(fill, 0.35), Color(0, 0, 0, 0)))
+		b.add_theme_stylebox_override(state, _plate(main, 1.25 if state == "hover" else (0.5 if state == "disabled" else 1.0)))
 	b.add_theme_stylebox_override("focus", _box(Color(0, 0, 0, 0), Hud.BONE))
 	if main:
 		for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:

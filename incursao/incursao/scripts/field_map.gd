@@ -270,15 +270,15 @@ static func mini(hud: Hud) -> void:
 	else:
 		_dashes(hud, to.call(guess()), DOUBT * k, Hud.AMBER, inside)
 	_marks(hud, to, turn, 1.0, inside)
-	hud.draw_arc(c, MINI_R + 1.5, 0, TAU, 64, Color(Hud.BONE, 0.55), 2.5, true)
+	hud.draw_arc(c, MINI_R + 2.5, 0, TAU, 64, Color(0.05, 0.07, 0.045), 7.0, true) # aro de aço, com o fio gasto
+	hud.draw_arc(c, MINI_R + 5.5, 0, TAU, 64, Color(Hud.AMBER, 0.55), 1.5, true)
 	var north := c + Vector2.UP.rotated(-turn) * (MINI_R + 2.0)
 	hud.draw_circle(north, 11.0, Color(Hud.SHADE, 0.95))
 	hud._text(hud.bold, north + Vector2(-20, 7), "N", 19, Hud.BONE, HORIZONTAL_ALIGNMENT_CENTER, 40)
 	var goal: Vector2 = to.call(Game.objective_pos() if found() else guess())
 	if found() or goal.distance_to(c) > MINI_R:
 		_diamond(hud, c + (goal - c).limit_length(MINI_R), 8.0)
-	hud._text(hud.bold, c + Vector2(-70 if not Controls.pad else -80, MINI_R + 30), Controls.hint("M", "View"), 19, Hud.AMBER, HORIZONTAL_ALIGNMENT_RIGHT, 62)
-	hud._text(hud.font, c + Vector2(0, MINI_R + 30), "mapa", 18, Hud.DIM)
+	MenuSkin.key(hud, c + Vector2(-46 if not Controls.pad else -58, MINI_R + 34), Controls.hint("M", "View"), "Mapa")
 
 
 static func _goal_ring(hud: Hud, to: Callable, k: float, inside: Callable) -> void:
@@ -289,7 +289,8 @@ static func _goal_ring(hud: Hud, to: Callable, k: float, inside: Callable) -> vo
 ## A carta inteira, com o norte para cima, e ao lado o que fazer e a legenda. O jogo fica parado.
 static func full(hud: Hud) -> void:
 	var size_ := hud.size
-	hud.draw_rect(Rect2(Vector2.ZERO, size_), Color(Hud.SHADE, 0.93))
+	hud.draw_rect(Rect2(Vector2.ZERO, size_), Color(Hud.SHADE, 0.88))
+	MenuSkin.leaves(hud)
 	var whole := Rect2(-World.HALF_X, World.NORTH, World.HALF_X * 2.0, World.SOUTH - World.NORTH)
 	PAGE = whole
 	if whole.size.y > TALL: # mapa comprido: o trecho em volta de quem joga
@@ -297,14 +298,15 @@ static func full(hud: Hud) -> void:
 		PAGE.position.y = clampf(Game.player.global_position.z - TALL * 0.5, whole.position.y, whole.end.y - TALL)
 	var k := (size_.y - 96.0) / PAGE.size.y
 	var page := Rect2(Vector2(size_.x - PAGE.size.x * k - 150.0, 48.0), PAGE.size * k)
+	MenuSkin.panel(hud, page.grow_individual(60, 38, 88, 38), true) # a carta presa em uma chapa
 	hud.draw_texture_rect_region(picture(), page, Rect2((PAGE.position - LAND.position) * M, PAGE.size * M))
 	var to := func(p: Vector3) -> Vector2: return page.position + (Vector2(p.x, p.z) - PAGE.position) * k
 	var inside := func(p: Vector2) -> bool: return page.has_point(p)
 	var note := func(at: Vector3, text: String, down: float) -> void:
 		var p: Vector2 = to.call(at)
 		var x := clampf(p.x - 110.0, page.position.x + 4.0, page.end.x - 224.0)
-		hud.draw_string_outline(hud.font, Vector2(x, p.y + down), text, HORIZONTAL_ALIGNMENT_CENTER, 220, 19, 5, Color(0, 0, 0, 0.7))
-		hud.draw_string(hud.font, Vector2(x, p.y + down), text, HORIZONTAL_ALIGNMENT_CENTER, 220, 19, Hud.BONE)
+		hud.draw_string_outline(hud.font, Vector2(x, p.y + down), text, HORIZONTAL_ALIGNMENT_CENTER, 220, 21, 5, Color(0, 0, 0, 0.7))
+		hud.draw_string(hud.font, Vector2(x, p.y + down), text, HORIZONTAL_ALIGNMENT_CENTER, 220, 21, Hud.BONE)
 	note.call(World.START, "Chegada", World.START_R * k + 4.0)
 	note.call(Vector3(World.BRIDGE_X, 0, 10), "Ponte", 36.0)
 	_dashes(hud, to.call(World.EXTRACTION), World.EXTRACTION_R * k, Hud.AMBER if Game.phase == Game.Phase.EXTRACT else Color(Hud.BONE, 0.7), inside)
@@ -318,7 +320,7 @@ static func full(hud: Hud) -> void:
 	_marks(hud, to, 0.0, 1.35, inside)
 	if found():
 		_diamond(hud, to.call(Game.objective_pos()), 11.0)
-	hud.draw_rect(page, Color(Hud.BONE, 0.45), false, 2.0)
+	hud.draw_rect(page, Color(Hud.AMBER, 0.55), false, 3.0)
 	for i in int(PAGE.size.x / 20.0): # quadrícula: letras de oeste a leste, números de norte a sul
 		hud._text(hud.font, Vector2(page.position.x + (i * 20.0 + 10.0) * k - 20.0, page.position.y - 12.0), "ABCDEFGHIJKLMNOP"[i], 18, Hud.DIM, HORIZONTAL_ALIGNMENT_CENTER, 40)
 	for i in int(whole.size.y / 20.0):
@@ -353,13 +355,13 @@ static func _strip(hud: Hud, whole: Rect2, at: Rect2) -> void:
 static func _side(hud: Hud, right: float) -> void:
 	var x := 80.0
 	var m: Dictionary = World.mission
-	hud.draw_multiline_string(hud.bold, Vector2(x, 112), m.get("name", ""), HORIZONTAL_ALIGNMENT_LEFT, right - x, 58, 2, Hud.BONE)
-	var y := 112.0 + hud.bold.get_multiline_string_size(m.get("name", ""), HORIZONTAL_ALIGNMENT_LEFT, right - x, 58, 2).y - 14.0
-	hud._text(hud.font, Vector2(x, y), "%s.  %s" % [m.get("place", ""), m.get("when", "")], 22, Hud.DIM)
+	hud.draw_multiline_string(hud.bold, Vector2(x, 112), m.get("name", ""), HORIZONTAL_ALIGNMENT_LEFT, right - x, 62, 2, Hud.BONE)
+	var y := 112.0 + hud.bold.get_multiline_string_size(m.get("name", ""), HORIZONTAL_ALIGNMENT_LEFT, right - x, 62, 2).y - 14.0
+	hud._text(hud.font, Vector2(x, y), "%s.  %s" % [m.get("place", ""), m.get("when", "")], 25, Hud.DIM)
 	y += 66.0
-	hud._text(hud.bold, Vector2(x, y), Game.objective_text(), 32, Hud.AMBER)
+	hud._text(hud.bold, Vector2(x, y), Game.objective_text(), 34, Hud.AMBER, HORIZONTAL_ALIGNMENT_LEFT, right - x)
 	var hint: String = Game.way_hint() if not found() else "A %d m de você." % roundi(Game.flat_dist(Game.objective_pos(), Game.player.global_position))
-	hud.draw_multiline_string(hud.font, Vector2(x, y + 36), hint, HORIZONTAL_ALIGNMENT_LEFT, right - x, 22, 4, Hud.BONE)
+	hud.draw_multiline_string(hud.font, Vector2(x, y + 36), hint, HORIZONTAL_ALIGNMENT_LEFT, right - x, 25, 4, Hud.BONE)
 	y += 170.0
 	var all := func(_p: Vector2) -> bool: return true
 	var rows := ["Você", "Equipe", "Inimigo marcado ou em combate", "Objetivo", "Veículo", "Helicóptero", "Rastro", "Curva de nível, a cada metro", "Munição caída", "Companheiro caído"]
@@ -386,5 +388,5 @@ static func _side(hud: Hud, right: float) -> void:
 			10:
 				hud.draw_line(p - Vector2(14, 0), p + Vector2(14, 0), Color(0.16, 0.12, 0.07), 9.0)
 				hud.draw_line(p - Vector2(14, 0), p + Vector2(14, 0), Color(0.70, 0.58, 0.38), 6.0)
-		hud._text(hud.font, p + Vector2(32, 7), rows[i], 21, Hud.BONE)
-	hud._text(hud.font, Vector2(x, hud.size.y - 56), Controls.hint("M ou Esc: fechar      N: esconder ou mostrar o minimapa", "B: fechar"), 21, Hud.AMBER)
+		hud._text(hud.font, p + Vector2(32, 7), rows[i], 24, Hud.BONE)
+	MenuSkin.keys(hud, Vector2(x, hud.size.y - 50), [[Controls.hint("M", "B"), "Fechar"]] if Controls.pad else [["M", "Fechar"], ["N", "Esconder ou mostrar o minimapa"]])
