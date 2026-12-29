@@ -1,0 +1,61 @@
+# Até o Limite na VPS: o nginx entrega o jogo só a quem passou pelo porteiro, atrás do Traefik que já atende o servidor.
+# ENDERECO vem do .env ao lado, que o publicar.sh escreve.
+services:
+  ate-o-limite:
+    image: nginxinc/nginx-unprivileged:1.27-alpine
+    container_name: ate-o-limite
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 96m
+    volumes:
+      - ./site:/srv/site:ro
+      - ./conf:/etc/nginx/conf.d:ro
+    networks: [edge, dentro]
+    depends_on: [porteiro]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/saude"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=edge"
+      - "traefik.http.routers.ate-o-limite.rule=Host(`${ENDERECO:?}`)"
+      - "traefik.http.routers.ate-o-limite.entrypoints=websecure"
+      - "traefik.http.routers.ate-o-limite.tls=true"
+      - "traefik.http.routers.ate-o-limite.tls.certresolver=le"
+      - "traefik.http.routers.ate-o-limite.service=ate-o-limite"
+      - "traefik.http.services.ate-o-limite.loadbalancer.server.port=8080"
+
+  porteiro:
+    image: python:3.13-alpine
+    container_name: ate-o-limite-porteiro
+    restart: unless-stopped
+    command: ["python", "-I", "/app/porteiro.py"]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    pids_limit: 100
+    environment:
+      SEM_HTTPS: "${SEM_HTTPS:-}"
+    volumes:
+      - ./servidor:/app:ro
+      - ./acesso:/acesso:ro
+    networks: [dentro]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/saude"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  edge:
+    external: true
+  dentro:
+    internal: true

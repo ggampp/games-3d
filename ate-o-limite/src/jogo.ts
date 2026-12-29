@@ -4,7 +4,7 @@ import type { Regiao } from './city/ruas.ts';
 import { Rng, clamp, type V3 } from './core/util.ts';
 import { Dano } from './crash/dano.ts';
 import { molde } from './crash/forma.ts';
-import { ficha, indice } from './drive/carros.ts';
+import { ficha, indice, TODOS } from './drive/carros.ts';
 import { PARADO } from './drive/veiculo.ts';
 import { Entrada, type Acao } from './input/entrada.ts';
 import { CACADAS, LICENCAS, MISSOES, NOME_TIPO, type Missao } from './missions/dados.ts';
@@ -36,6 +36,8 @@ export class Jogo {
   // missão
   private contagem = 0; private fimEm = 0; private segura = 0; private cartao = 0; private festa: { n: number; vez: number; rodada: number; pontos: number[] } | null = null;
   // passeio
+  /** Nome de quem entrou pelo login do site; vazio quando não há login. */
+  pessoa = '';
   private radioT = 5; private radioNo = ''; private radioAte = 0; gps: string | null = null; private linha: number[][] | null = null; private linhaT = 0;
   private caca: { c: Carro; carro: string; t: number } | null = null; private cacaT = 45; private combo = 0; private comboT = 0; private climaT = 0; private climaI = 0; private rajada = 0;
   private rua = { nome: '', t: 0, dist: 0, fora: 0, x: 0, z: 0 }; private tam: Record<string, number> = {}; private showRua = '';
@@ -69,6 +71,7 @@ export class Jogo {
   private achados(vale: boolean) { const f = new Set<number>(); if (vale) for (const o of this.w.cid.objetos) if ((o.tipo === 'placa' && this.p.placas.includes(o.n)) || (o.tipo === 'portao' && this.p.portoes.includes(o.n))) { f.add(o.id); this.w.quebrados.add(o.id); } this.pal.cidade.refaz(f); }
 
   menu() {
+    this.giroMenu = { ult: null, off: [0, 0, 0], y: null, alto: null };
     this.limpaTudo(); this.festa = null;
     this.w.trocaCarro(ficha(this.p.carro), this.cor()); this.w.largada(this.w.jogador, 'leme', { via: this.w.cid.via('Avenida Atlântica', 'leme').i, direto: true }, 0, 20);
     this.w.abasteceTudo(); this.achados(true); this.robo = new Robo(this.w, null); this.estado = 'menu'; this.hud.mostra(false); this.pal.marcos([]); this.pal.muda('tarde'); this.som.silencia(); this.som.toca('passeio'); this.pag.menu();
@@ -125,10 +128,12 @@ export class Jogo {
   garagem() {
     const doMenu = this.estado === 'menu'; if (this.estado === 'pausa') this.som.pausa(false);
     this.limpaTudo(); this.robo = null; this.estado = 'garagem'; this.hud.mostra(false); this.pal.marcos([]); this.som.silencia();
-    const v = this.w.cid.via('Avenida Vieira Souto', 'arpoador'), a = this.w.cid.ponto(v, v.len * 0.45, v.meia + 13); this.vitrine.pos = [a.x, this.w.cid.terreno(a.x, a.z), a.z];
+    const v = this.w.cid.via('Avenida Vieira Souto', 'arpoador'), a = this.w.cid.ponto(v, v.len * 0.45, -v.meia - 21); this.vitrine.pos = [a.x, this.w.cid.terreno(a.x, a.z), a.z];
     this.pag.garagem(() => (doMenu ? this.menu() : this.livre(true)));
   }
   private vitrine = { pos: [0, 0, 0] as V3, fi: 0, cor: 0, dano: null as Dano | null, id: 60000, tem: true };
+  /** Para os roteiros de teste. */
+  ficha(id: string) { return ficha(id); }
   mostraCarro(id: string, cor: number, tem: boolean) { const f = ficha(id); Object.assign(this.vitrine, { fi: indice(id), cor: tem ? cor : 0x2a3138, dano: new Dano(molde(f)), tem, id: this.vitrine.id + 1 }); }
 
   // ------------------------------------------------------------ replay
@@ -208,18 +213,29 @@ export class Jogo {
 
     this.pal.carros(w, k, this.freio);
     this.pal.rastros(w, real * w.escala, [this.pal.cam.position.x, 0, this.pal.cam.position.z]);
-    if (this.estado === 'menu' || this.estado === 'resultado') this.cameraMenu(); else this.pal.camera(w, k, real, this.ent.segura('atras'), w.cid);
+    if (this.estado === 'menu' || this.estado === 'resultado') this.cameraMenu(k, real); else this.pal.camera(w, k, real, this.ent.segura('atras'), w.cid);
     if (this.estado !== 'menu' && this.estado !== 'resultado') { this.motores(real); vento = j.batido ? 0 : clamp((j.v.v - 52) / 35, 0, 1) * (j.v.turboLigado ? 1 : 0.5); }
     this.som.passo(real, w.escala);
     this.pal.mede(real); this.pal.desenha(real * w.escala, this.t, vento);
   }
 
   private conta(real: number) { const a = Math.ceil(this.contagem); this.contagem -= real; const b = Math.ceil(this.contagem); if (this.partida?.m.tipo === 'cruzamento') return; if (b !== a || this.contagem <= 0) { if (b > 0) this.hud.destaque(String(b), '', 'azul'); else this.hud.destaque('Vai!'); } if (a === 3 && this.contagem > 2.9) this.hud.destaque('3', '', 'azul'); }
-  private cameraMenu() { const v = this.w.jogador, p = v.batido ? this.w.destrocos.get(v.id)?.p ?? [v.v.x, v.v.y, v.v.z] : [v.v.x, v.v.y, v.v.z], a = this.t * 0.11, x = p[0] + Math.sin(a) * 9, z = p[2] + Math.cos(a) * 9, y = Math.max(p[1] + 2.4 + Math.sin(this.t * 0.2) * 1.2, this.w.cid.chao(x, z, p[1] + 2).y + 1); this.pal.fixa([x, y, z], [p[0] + Math.cos(a) * 1.4, p[1] + 0.9, p[2] - Math.sin(a) * 1.4], 52); }
+  /** Órbita do menu e do resultado. Segue a posição desenhada (entre dois passos), não a do último passo: senão o carro treme na tela. */
+  private cameraMenu(k: number, real: number) {
+    const j = this.w.jogador, s = this.pal.poses.le(j.id, k)?.p, p: V3 = s ? [...s] : [j.v.x, j.v.y, j.v.z], g = this.giroMenu, a = this.t * 0.11;
+    // Depois de uma batida o carro volta à pista mais adiante: a câmera desliza até ele em vez de pular.
+    if (g.ult && Math.hypot(p[0] - g.ult[0], p[2] - g.ult[2]) > 9) { const d = Math.hypot(p[0] - g.ult[0], p[2] - g.ult[2]) < 120 ? 1 : 0; for (let i = 0; i < 3; i++) g.off[i] = (g.off[i] + g.ult[i] - p[i]) * d; }
+    g.ult = p; const f = Math.exp(-2.6 * real); for (let i = 0; i < 3; i++) g.off[i] *= f;
+    const o = [p[0] + g.off[0], p[1] + g.off[1], p[2] + g.off[2]], x = o[0] + Math.sin(a) * 9, z = o[2] + Math.cos(a) * 9;
+    g.y = g.y === null ? o[1] : o[1] + (g.y - o[1]) * Math.exp(-8 * real);
+    const alvo = Math.max(g.y + 2.4 + Math.sin(this.t * 0.2) * 1.2, this.w.cid.chao(x, z, o[1] + 2).y + 1); g.alto = g.alto === null || Math.abs(g.alto - alvo) > 6 ? alvo : alvo + (g.alto - alvo) * Math.exp(-5 * real);
+    this.pal.fixa([x, g.alto, z], [o[0] + Math.cos(a) * 1.4, g.y + 0.9, o[2] - Math.sin(a) * 1.4], 52);
+  }
+  private giroMenu = { ult: null as V3 | null, off: [0, 0, 0], y: null as number | null, alto: null as number | null };
   private desenhaGaragem(real: number) {
     const F = this.pal.frota, v = this.vitrine, a = 0.7 + this.t * 0.35, [x, y, z] = v.pos;
     F.inicio(); if (v.dano) { F.carro({ id: v.id, fi: v.fi, cor: v.cor, p: v.pos, q: [0, Math.sin(a / 2), 0, Math.cos(a / 2)], dano: v.dano, vira: 0.5, giro: 0, v: 0, freio: false }, 0); F.chao(x, y, z, a, v.fi, 0); } F.fim();
-    this.pal.fixa([x - 4.2, y + 2, z - 5.6], [x + 0.6, y + 0.5, z], 46); this.som.passo(real, 1); this.pal.desenha(real, this.t, 0);
+    const d = clamp(TODOS[v.fi].comp / 4.6, 0.62, 1.15); this.pal.fixa([x - 3.6 * d, y + 1.75 * d, z - 4.8 * d], [x + 0.6 * d, y + 0.55, z], 46); this.som.passo(real, 1); this.pal.desenha(real, this.t, 0);
   }
 
   private motores(real: number) {

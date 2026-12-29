@@ -1,0 +1,27 @@
+# Cabine: planta arredondada que encolhe até o teto.
+def pl(f, t, w, r) = [(w, f - r), (w * 0.97, f - r * 0.45), (w * 0.86, f - r * 0.12), (w * 0.55, f), (0 - w * 0.55, f), (0 - w * 0.86, f - r * 0.12), (0 - w * 0.97, f - r * 0.45), (0 - w, f - r), (0 - w * 1.01, (f + t) / 2), (0 - w, t + r), (0 - w * 0.97, t + r * 0.45), (0 - w * 0.86, t + r * 0.12), (0 - w * 0.55, t), (w * 0.55, t), (w * 0.86, t + r * 0.12), (w * 0.97, t + r * 0.45), (w, t + r), (w * 1.01, (f + t) / 2)]
+def viga(u) = le(sPara, tetoF, u)
+def nivel(u, o) = pl(0 - le(sTras, tetoT, u) + o, 0 - le(sPara, tetoF, u) - o, le(W * 0.9, W * topo, u) + o, mn(0.24, (viga(u) - le(sTras, tetoT, u) + 2 * o) * 0.4))
+def cab(o) = loft([(cinto - 0.08, nivel(0 - 0.06, o)), (cinto + 0.02, nivel(0.02, o)), (le(cinto, H, 0.5), nivel(0.53, o + 0.008)), (H - 0.1, nivel(0.88, o + 0.004)), (H - 0.035, nivel(0.985, o - 0.03)), (H, nivel(1.0, o - 0.14))])
+_cab = cab(0)
+_casca = cab(0.013)
+# Vãos das janelas
+_janela = extrude2d(fillet2d([(0 - viga(0.1) + 0.13, cinto + 0.035), (0 - viga(0.84) + 0.1, H - 0.115), (0 - colB + 0.028, H - 0.105), (0 - colB + 0.028, cinto + 0.035)], r=0.03, segs=3), 0 - 3, 3, plane="yz")
+_janela2 = extrude2d(fillet2d([(0 - colB - 0.0 + 0.085, cinto + 0.035), (0 - colB + 0.085, H - 0.108), (0 - le(sTras, tetoT, 0.84) - 0.09, H - 0.125), (0 - le(sTras, tetoT, 0.14) - 0.16, cinto + 0.045)], r=0.03, segs=3), 0 - 3, 3, plane="yz")
+def tr(b, t, z0, z1) = fillet2d([(0 - b, z0), (b, z0), (t, z1), (0 - t, z1)], r=0.05, segs=3)
+_vfrente = extrude2d(tr(W * 0.8, W * topo * 0.86, cinto + 0.03, H - 0.085), 0 - 3, 0 - tetoF + 0.03, plane="xz")
+_vtras = extrude2d(tr(W * 0.74, W * topo * 0.8, cinto + 0.06, H - 0.1), 0 - tetoT - 0.03, 3, plane="xz")
+_moldura = _casca | cut(_janela) | cut(_janela2) | cut(_vfrente) | cut(_vtras) | intersect(reg(0 - 9, 9, 0 - 3, 3, cinto - 0.02, 3))
+_rquadro = reg(0 - 9, le(sTras, tetoT, 0.9), 0 - quadroL, quadroL, 0, H - 0.07)
+malas_quadro = _moldura | intersect(_rquadro) | tinta()
+_moldura2 = _moldura | cut(_rquadro)
+teto = _moldura2 | cut(_rf) | tinta()
+teto_faixa = _moldura2 | intersect(_rf) | faixa()
+_dentro = _cab | intersect(reg(0 - 9, 9, 0 - 3, 3, cinto - 0.01, H - 0.05))
+_xg = W * topo * 0.9
+parabrisa = _dentro | intersect(reg(tetoF - 0.02, 9, 0 - _xg, _xg, 0, 3)) | vidro()
+vidroT = _dentro | intersect(reg(0 - 9, tetoT + 0.02, 0 - _xg, _xg, 0, 3)) | vidro()
+_lados = _dentro | cut(reg(tetoF - 0.02, 9, 0 - _xg, _xg, 0, 3)) | cut(reg(0 - 9, tetoT + 0.02, 0 - _xg, _xg, 0, 3))
+vidroE = _lados | intersect(reg(0 - 9, 9, W * 0.3, 3, 0, 3)) | vidro()
+vidroD = _lados | intersect(reg(0 - 9, 9, 0 - 3, 0 - W * 0.3, 0, 3)) | vidro()
+

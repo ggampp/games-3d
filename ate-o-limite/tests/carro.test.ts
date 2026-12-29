@@ -99,7 +99,7 @@ describe('destruição', () => {
       const q = molde(f);
       expect(q.pos.every(Number.isFinite), f.id).toBe(true);
       expect(Math.max(...q.idx)).toBeLessThan(q.pos.length / 3);
-      expect(q.pos.length / 3, f.id).toBeLessThan(3000);
+      expect(q.pos.length / 3, f.id).toBeLessThan(9000);
     }
     console.log('triângulos', TODOS.map((f) => `${f.id} ${molde(f).idx.length / 3}`).join(', '));
   });

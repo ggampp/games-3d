@@ -1,0 +1,19 @@
+# Frente
+parachoqueF_grade = reg(M - 0.13, M - 0.055, 0 - gradeL, gradeL, gradeB, gradeA) | preto()
+parachoqueF_frisos = union([reg(M - 0.06, M - 0.028, 0 - gradeL + 0.01, gradeL - 0.01, z, z + 0.012) for z in [le(gradeB, gradeA, (i + 0.7) / 4.4) for i in range(4)]]) | cromo()
+parachoqueF_labio = reg(M - 0.42, M - 0.0, 0 - larg(M) * 0.86, larg(M) * 0.86, fundo(M) - 0.02, fundo(M) + 0.03) | bevel(vertical, 0.13, segs=3) | preto()
+farolE = _corpo | intersect(_rfarol | scale(0.985, 1, 1)) | intersect(reg(M - 0.34, M - 0.012, 0, 3, 0, 3)) | luz()
+farolD = _corpo | intersect(_rfarolD | scale(0.985, 1, 1)) | intersect(reg(M - 0.34, M - 0.012, 0 - 3, 0, 0, 3)) | luz()
+# Traseira
+lanternaE = _corpo | intersect(_rlant | scale(0.985, 1, 1)) | intersect(reg(0 - M + 0.01, 0 - M + 0.16, 0, 3, 0, 3)) | verm()
+lanternaD = _corpo | intersect(_rlantD | scale(0.985, 1, 1)) | intersect(reg(0 - M + 0.01, 0 - M + 0.16, 0 - 3, 0, 0, 3)) | verm()
+malas_painel = reg(0 - M - 0.004, 0 - M + 0.1, 0 - painelL, painelL, painelB, painelA) | bevel(all, 0.008) | preto()
+parachoqueT_placa = reg(0 - M - 0.012, 0 - M + 0.06, 0 - 0.2, 0.2, _zt - 0.13, _zt - 0.03) | mat("placa", color=(0.86, 0.87, 0.89), roughness=0.4)
+parachoqueT_difusor = reg(0 - M - 0.0, 0 - M + 0.3, 0 - W * 0.6, W * 0.6, fundo(0 - M) - 0.03, fundo(0 - M) + 0.07) | bevel(vertical, 0.05, segs=2) | preto()
+parachoqueT_escape = pipe(0.042, 0.03, 0.14) | rot(90, 0, 0) | move(W * 0.5, M + 0.01, fundo(0 - M) + 0.03) | mirror(x) | cromo()
+# Portas: retrovisor e maçaneta
+_retro = add(box(0.17, 0.09, 0.105, at=(W * 0.93 + 0.12, 0 - sPara + 0.24, cinto + 0.085)) | bevel(all, 0.028, segs=2), box(0.12, 0.04, 0.03, at=(W * 0.9, 0 - sPara + 0.25, cinto + 0.045)))
+portaE_retrovisor = _retro | tinta()
+portaD_retrovisor = _retro | scale(0 - 1, 1, 1) | tinta()
+portaE_macaneta = reg(porT + 0.1, porT + 0.24, W * 0.93, W * 1.012, cinto - 0.115, cinto - 0.09) | bevel(all, 0.008) | cromo()
+portaD_macaneta = portaE_macaneta | scale(0 - 1, 1, 1) | cromo()

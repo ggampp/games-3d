@@ -1,3 +1,4 @@
+import { prova } from './render/texturas.ts';
 import '@fontsource/barlow-condensed/600.css';
 import '@fontsource/barlow-condensed/800.css';
 import '@fontsource/barlow-condensed/800-italic.css';
@@ -12,11 +13,15 @@ const ui = document.getElementById('ui')!, canvas = document.getElementById('jog
 const tela = el('div', 'pagina carregando', el('div', '', el('h1', 'titulo', 'Até o', el('span', '', 'Limite')), 'Abrindo a ponte…'));
 ui.append(tela);
 
+/** No site com login, o servidor diz quem está jogando; em outros lugares não há conta. */
+const conta = () => fetch('./quem', { cache: 'no-store' }).then(async (r) => (r.ok && r.headers.get('content-type')?.includes('json') ? ((await r.json()) as { nome: string }).nome : ''), () => '');
+
 async function abre() {
-  await Promise.all([iniciaFisica(), document.fonts.load('800 20px "Barlow Condensed"')]);
+  const [nome] = await Promise.all([conta(), iniciaFisica(), document.fonts.load('800 20px "Barlow Condensed"')]);
   await new Promise((r) => setTimeout(r, 30));
   const jogo = new Jogo(canvas, ui, new Cidade(), carrega());
-  (window as unknown as { __JOGO__: Jogo }).__JOGO__ = jogo;
+  (window as unknown as { __JOGO__: Jogo }).__JOGO__ = jogo; (window as unknown as { __TEX__: unknown }).__TEX__ = prova;
+  jogo.pessoa = nome;
   await jogo.inicia();
   tela.remove();
 }

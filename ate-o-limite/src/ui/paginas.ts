@@ -29,6 +29,7 @@ export class Paginas {
     const lado = el('div', 'lado', el('h1', 'titulo', 'Até o', el('span', '', 'Limite')),
       el('p', 'licenca', `Licença ${LICENCAS[l].nome} · ${e} de 120 ★`, el('br'), prox ? `Faltam ${prox.estrelas - e} para ${prox.nome}` : 'Todas as licenças'),
       botao(e || p.visto.length ? 'Continuar' : 'Jogar', () => this.j.livre()), botao('Mapa e missões', () => this.mapa(true), 'liso'), botao('Garagem', () => this.j.garagem(), 'liso'), botao('Álbum de batidas', () => void this.album(), 'liso'), botao('Festa: 2 a 8 pessoas', () => this.festa(), 'liso'), botao('Opções', () => this.opcoes(() => this.menu()), 'liso'));
+    if (this.j.pessoa) { const f = el('form', 'conta', el('span', '', this.j.pessoa), el('button', 'liso mini', 'Sair')); f.method = 'post'; f.action = './sair'; lado.append(f); }
     this.abre(el('div', 'pagina menu', lado));
   }
 

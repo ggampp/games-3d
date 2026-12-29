@@ -12,7 +12,7 @@ const DT = 1 / 60;
 /** O robô joga a missão e devolve o resultado. Tenta de novo se perder, como qualquer pessoa. */
 export function joga(cid: Cidade, n: number, tentativa: number) {
   const m = MISSOES[n - 1], carro = ['marreta', 'relampago', 'cometa'][tentativa % 3], w = new Mundo(cid, ficha(carro), 0xffffff);
-  for (let i = 0; i < tentativa * 7; i++) w.novoId();
+  w.semeia(tentativa);
   const p = new Partida(w, m, m.carro ? undefined : { f: carro, cor: 0xffffff }), r = new Robo(w, p);
   let t = 0, max = 0;
   const t0 = performance.now();

@@ -183,9 +183,9 @@ Cada peça passa por quatro estados: **inteira → amassada → pendurada → ar
 4. Há um limite de afundamento (45 cm) e um miolo que não deforma, para o carro nunca virar do avesso.
 5. A zona perde resistência e, se for o caso, a peça muda de estado.
 
-O cálculo só roda no instante do choque, não a cada quadro. O sombreado facetado do estilo do jogo dispensa recalcular a iluminação da malha.
+O cálculo só roda no instante do choque, não a cada quadro. A lataria inteira tem brilho liso; onde ela cede, o desenho passa a facetas, com cara de metal dobrado.
 
-**Exigência para os modelos:** cada carro precisa ter capô, portas, para-choques, vidros e rodas separados. Por isso os carros serão montados por código, a partir de uma ficha de medidas. Geradores de modelo por IA costumam entregar uma casca única, sem peças para arrancar.
+**Exigência para os modelos:** cada carro precisa ter capô, portas, para-choques, vidros e rodas separados. Por isso os carros são modelados por código no Sculta (`modelos/`), a partir de uma ficha de medidas, e o nome de cada parte diz a que peça ela pertence. Geradores de modelo por IA costumam entregar uma casca única, sem peças para arrancar.
 
 ### Durante a batida
 
@@ -425,7 +425,7 @@ Dois são dados no início, quatro vêm das licenças e seis precisam ser tomado
 
 ## 9. Visual e som
 
-**Visual:** miniatura de brinquedo. Carros rechonchudos com rodas grandes, prédios simples de cor chapada, céu em degradê, sol baixo e quente. O exagero fica nos efeitos: fumaça em bolotas, faíscas grossas, vidro em cubinhos, letreiros enormes de "DERRUBADA!".
+**Visual:** miniatura de brinquedo. Carros rechonchudos com rodas grandes, prédios de fachada pintada com lojas no térreo, calçadão de ondas na orla, sombra de sol nítida, céu em degradê, sol baixo e quente. O exagero fica nos efeitos: fumaça e poeira macias que se desfazem, explosões com fogo e fuligem, faíscas, vidro estilhaçado, letreiros enormes de "DERRUBADA!".
 
 **Leitura em alta velocidade:** tráfego em cores claras, rivais em cores fortes com contorno, perigo em amarelo e preto. Do carro até o horizonte, a pista é sempre a área mais limpa da tela.
 
@@ -538,7 +538,7 @@ O limite de 90 objetos vem do Splinter, em que 695 corpos no Rapier custaram 37 
 | O carro não vira do avesso | Mil batidas sorteadas; nenhum vértice passa do limite |
 | Não atravessa muro | Robô a 320 km/h contra paredes em vários ângulos |
 | O replay é fiel | Posição e dano iguais aos gravados em qualquer instante, também voltando |
-| As missões têm solução | Um robô joga as 40 e consegue pelo menos 1 estrela em cada |
+| As missões têm solução | Um robô joga as 40 e consegue pelo menos 1 estrela em cada, em até 9 tentativas com sorteios diferentes |
 | Nada fica inacessível | Teste percorre todas as ruas e pontos do mapa |
 | Desempenho | Medição no navegador com a placa real, em cenas fixas |
 | É divertido | Você joga ao fim de cada fase. Nenhum teste substitui isso |
@@ -600,16 +600,22 @@ Todas podem mudar; as duas primeiras são as mais caras de trocar depois.
 | Dia e noite contínuos | A hora muda depois de uma missão ou dentro de um túnel longo |
 | Semáforo colorido nas missões | Só o facho de luz colorido no cruzamento |
 
+| Carros por formas simples no próprio código | Modelados no Sculta: 23 modelos, 4 a 9 mil triângulos cada; longe da câmera o trânsito usa a forma simples antiga |
+| Prédios e chão de cor lisa | 14 texturas do Muse em duas pilhas, com a cor do lugar por cima: custam 0,7 ms |
+| Só uma mancha escura sob os carros | Mapa de sombra do sol, técnica da lição 11 do [tinyrenderer](https://github.com/ssloy/tinyrenderer), feito com o recurso do Three.js |
+
 ## 16. Medições
 
-Em 28/12/2026, Chrome sem janela, 1920 × 1080, Intel UHD 770, sem limite de quadros, com o robô dirigindo:
+Em 28/12/2026, Chrome sem janela, 1920 × 1080, Intel UHD 770, com o robô dirigindo. O tempo é do quadro inteiro, simulação mais desenho, esperando a placa terminar (`scripts/mede_missoes.mjs`):
 
 | Cena | Quadro típico | Pior 5% | Chamadas de desenho | Triângulos |
 |---|---|---|---|---|
-| Fúria no Centro | 7,4 ms | 8,2 ms | 53 | 203 mil |
-| Corrida na Zona Sul | 6,6 ms | 13,3 ms | 74 | 187 mil |
-| Volta da Baía | 5,8 ms | 6,8 ms | 70 | 170 mil |
-| Feriadão na ponte | 6,4 ms | 11,6 ms | 76 | 253 mil |
+| Hora do Rush (Centro) | 13,3 ms | 15,7 ms | 94 | 398 mil |
+| Verão Sem Lei (Copacabana) | 13,0 ms | 15,8 ms | 127 | 396 mil |
+| Volta da Baía | 12,2 ms | 13,9 ms | 111 | 334 mil |
+| Feriadão (ponte) | 11,3 ms | 15,6 ms | 121 | 363 mil |
+
+A primeira versão marcava de 5,8 a 7,4 ms, mas por outro método, que não esperava a placa: os números não se comparam direto. As sombras custam cerca de 3 ms. Se o jogo ficar lento, a resolução cai sozinha e, no limite, a sombra sai; a qualidade "baixa" já começa sem ela.
 
 A meta de 60 quadros por segundo é 16,7 ms.
 

@@ -77,6 +77,9 @@ export class Mundo {
   private pulos = 0;
   novoId = () => this.seq++;
 
+  /** Troca o sorteio de tudo: trânsito, destroços e peças. O mesmo número repete a mesma partida. */
+  semeia(n: number) { this.R = new Rng(7 + n * 977); this.traf.semeia(n); }
+
   constructor(cid: Cidade, ficha: Ficha, cor: number) {
     this.cid = cid;
     this.traf = new Trafego(cid, this.novoId);

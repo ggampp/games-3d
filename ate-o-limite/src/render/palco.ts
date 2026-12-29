@@ -6,14 +6,18 @@ import type { Evento, Mundo } from '../sim/mundo.ts';
 import { CidadeMalha } from './cidadeMalha.ts';
 import { Efeitos } from './efeitos.ts';
 import { Frota } from './carros.ts';
+import { ajustaSombra, carregaTexturas } from './texturas.ts';
 
 export type Clima = 'tarde' | 'dia' | 'noite' | 'neblina';
 const CLIMAS: Record<Clima, { topo: number; meio: number; baixo: number; sol: number; forca: number; ceu: number; chao: number; amb: number; perto: number; longe: number; alt: number; expo: number }> = {
-  tarde: { topo: 0x3f8fd0, meio: 0x9fd3e6, baixo: 0xffd9a8, sol: 0xffe2b0, forca: 2.7, ceu: 0xbfe2f5, chao: 0xd9b48a, amb: 1.55, perto: 420, longe: 1900, alt: 0.5, expo: 1.02 },
-  dia: { topo: 0x2f86d6, meio: 0x8ccdf0, baixo: 0xe6f3f2, sol: 0xfff6df, forca: 2.9, ceu: 0xcdeaff, chao: 0xc9bfa2, amb: 1.6, perto: 500, longe: 2200, alt: 0.95, expo: 1 },
+  tarde: { topo: 0x3f8fd0, meio: 0x9fd3e6, baixo: 0xffd9a8, sol: 0xffe2b0, forca: 4.1, ceu: 0xbfe2f5, chao: 0xd9b48a, amb: 1.1, perto: 420, longe: 1900, alt: 0.88, expo: 1.02 },
+  dia: { topo: 0x2f86d6, meio: 0x8ccdf0, baixo: 0xe6f3f2, sol: 0xfff6df, forca: 4.1, ceu: 0xcdeaff, chao: 0xc9bfa2, amb: 1.15, perto: 500, longe: 2200, alt: 1.3, expo: 1 },
   noite: { topo: 0x081226, meio: 0x1c2f55, baixo: 0x50467a, sol: 0x9fb8ff, forca: 0.75, ceu: 0x7d93d6, chao: 0x5a5480, amb: 2.1, perto: 260, longe: 1500, alt: 0.8, expo: 1.15 },
   neblina: { topo: 0xa9b8bd, meio: 0xc3ced0, baixo: 0xd3dbda, sol: 0xf2efe2, forca: 1.1, ceu: 0xdfe8ea, chao: 0xaab0a8, amb: 1.7, perto: 18, longe: 170, alt: 0.9, expo: 0.95 },
 };
+
+/** Meio lado, em metros, do quadrado de chão com sombra do sol. */
+const ALCANCE_SOMBRA = 105;
 
 /** Guarda a pose anterior de tudo que se mexe, para desenhar entre dois passos da simulação. */
 export class Poses {
@@ -43,16 +47,19 @@ export class Palco {
   cidade: CidadeMalha; frota = new Frota(); fx = new Efeitos(); poses = new Poses();
   private sol = new THREE.DirectionalLight(0xffffff, 2.5); private amb = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
   private ceu: THREE.Mesh; private matCeu: THREE.ShaderMaterial; private farol = new THREE.SpotLight(0xfff0cf, 0, 75, 0.52, 0.6, 1.1); private alvoFarol = new THREE.Object3D();
-  clima: Clima = 'tarde';
+  clima: Clima = 'tarde'; private dirSol = new THREE.Vector3(0, 1, 0);
   private fachos: THREE.InstancedMesh | null = null;
   // câmera
   private cy = 0; private cd = 7; private treme = 0; tremor = 1; private fov = 62; modo = 0; private orb = 0; private alto = 0; private cp = new THREE.Vector3(); private olho = new THREE.Vector3(); private novo = true;
   // qualidade
-  escalaRes = 1; private qualidade: 'auto' | 'alta' | 'baixa' = 'auto'; private lento = 0; private folga = 0;
+  escalaRes = 1; private qualidade: 'auto' | 'alta' | 'baixa' = 'auto'; private lento = 0; private sombreia = true; private folga = 0;
 
   constructor(canvas: HTMLCanvasElement, cid: Cidade) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.info.autoReset = true;
+    ajustaSombra(); void carregaTexturas(); this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap;
+    const S = this.sol.shadow, sc = S.camera; this.sol.castShadow = true; S.mapSize.set(1536, 1536); S.radius = 1; S.bias = -0.0006; S.normalBias = 0.12; S.intensity = 0.72;
+    sc.left = sc.bottom = -ALCANCE_SOMBRA; sc.right = sc.top = ALCANCE_SOMBRA; sc.near = 1; sc.far = 520; sc.updateProjectionMatrix();
     this.cidade = new CidadeMalha(cid);
     this.matCeu = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { topo: { value: new THREE.Color() }, meio: { value: new THREE.Color() }, baixo: { value: new THREE.Color() }, sol: { value: new THREE.Vector3() }, cs: { value: new THREE.Color() }, estrela: { value: 0 }, nuvem: { value: 1 }, t: { value: 0 } },
       vertexShader: 'varying vec3 d; void main(){ d=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }',
@@ -66,7 +73,7 @@ export class Palco {
           gl_FragColor=vec4(c,1.);
           #include <colorspace_fragment>
         }` });
-    this.ceu = new THREE.Mesh(new THREE.SphereGeometry(100, 24, 16), this.matCeu); this.ceu.frustumCulled = false; this.ceu.renderOrder = -10;
+    this.ceu = new THREE.Mesh(new THREE.SphereGeometry(100, 24, 16), this.matCeu); this.ceu.frustumCulled = false; this.ceu.renderOrder = 50; // por último entre os opacos: só pinta onde a cidade não cobriu
     this.farol.target = this.alvoFarol;
     this.cena.add(this.ceu, this.sol, this.sol.target, this.amb, this.cidade.raiz, this.frota.raiz, this.fx.raiz, this.farol, this.alvoFarol, this.cam);
     this.cena.fog = new THREE.Fog(0xffffff, 400, 2000);
@@ -82,22 +89,25 @@ export class Palco {
     this.clima = c;
     const q = CLIMAS[c], u = this.matCeu.uniforms, dir = new THREE.Vector3(0.62, q.alt, 0.46).normalize();
     u.topo.value.set(q.topo); u.meio.value.set(q.meio); u.baixo.value.set(q.baixo); u.cs.value.set(q.sol); u.sol.value.copy(dir); u.estrela.value = c === 'noite' ? 1 : 0; u.nuvem.value = c === 'neblina' ? 0 : c === 'noite' ? 0.18 : 1;
-    this.sol.color.set(q.sol); this.sol.intensity = q.forca; this.sol.position.copy(dir).multiplyScalar(100);
+    this.sol.color.set(q.sol); this.sol.intensity = q.forca; this.dirSol.copy(dir); this.sol.castShadow = c !== 'neblina' && this.sombreia; this.sol.shadow.intensity = c === 'noite' ? 0.5 : 0.78;
     this.amb.color.set(q.ceu); this.amb.groundColor.set(q.chao); this.amb.intensity = q.amb;
     const f = this.cena.fog as THREE.Fog; f.color.set(q.baixo); f.near = q.perto; f.far = q.longe;
     this.r.toneMappingExposure = q.expo; this.cidade.alcance = Math.min(1700, q.longe);
     this.cidade.ambiente(c === 'noite', new THREE.Color(q.baixo), q.perto, q.longe * 1.25, new THREE.Color(q.meio));
-    this.farol.intensity = c === 'noite' ? 260 : c === 'neblina' ? 60 : 0;
+    this.farol.intensity = c === 'noite' ? 260 : c === 'neblina' ? 60 : 0; this.farol.visible = this.farol.intensity > 0; // apagado, ainda custaria conta em cada ponto da tela
+    this.fx.fumo.ilumina(({ tarde: 0xfff0dc, dia: 0xffffff, noite: 0x7480a8, neblina: 0xe4e8e6 } as const)[c]);
     // Reflexo barato na lataria: o próprio céu.
     const pm = new THREE.PMREMGenerator(this.r), s = new THREE.Scene(), m = this.matCeu.clone(); m.depthWrite = false;
     s.add(new THREE.Mesh(new THREE.SphereGeometry(10, 16, 12), m)); this.cena.environment?.dispose(); this.cena.environment = pm.fromScene(s, 0.02).texture; this.cena.environmentIntensity = c === 'noite' ? 0.5 : 0.55; pm.dispose();
   }
 
-  define(q: 'auto' | 'alta' | 'baixa') { this.qualidade = q; this.escalaRes = q === 'baixa' ? 0.65 : 1; this.fx.intenso = q === 'baixa' ? 0.6 : 1; this.ajusta(); }
+  define(q: 'auto' | 'alta' | 'baixa') { this.qualidade = q; this.escalaRes = q === 'baixa' ? 0.65 : 1; this.sombreia = q !== 'baixa'; this.sol.castShadow = this.sombreia && this.clima !== 'neblina'; this.fx.intenso = q === 'baixa' ? 0.6 : 1; this.ajusta(); }
   /** Se os quadros caírem, a resolução cai antes dos efeitos. */
   mede(dt: number) {
     if (this.qualidade !== 'auto' || document.hidden || dt > 0.2) return;
     this.lento = damp(this.lento, dt > 1 / 50 ? 1 : 0, 1.6, dt); this.folga = dt < 1 / 57 ? this.folga + dt : Math.max(0, this.folga - dt * 3);
+    // Resolução já no mínimo e ainda lento: a sombra do sol sai.
+    if (this.lento > 0.75 && this.escalaRes <= 0.55 && this.sombreia) { this.sombreia = this.sol.castShadow = false; this.lento = 0; }
     if (this.lento > 0.75 && this.escalaRes > 0.55) { this.escalaRes = Math.max(0.55, this.escalaRes - 0.12); this.lento = 0; this.folga = 0; this.ajusta(); }
     else if (this.folga > 14 && this.escalaRes < 1) { this.escalaRes = Math.min(1, this.escalaRes + 0.08); this.folga = 0; this.ajusta(); }
   }
@@ -115,7 +125,7 @@ export class Palco {
   carros(w: Mundo, k: number, freio: boolean) {
     const F = this.frota, t = w.t;
     F.inicio();
-    F.transito(w.traf.unidades.map((u) => { const p = this.poses.le(u.id, k); return p ? { ...u, x: p.p[0], y: p.p[1], z: p.p[2] } : u; }), t);
+    F.transito(w.traf.unidades.map((u) => { const p = this.poses.le(u.id, k); return p ? { ...u, x: p.p[0], y: p.p[1], z: p.p[2] } : u; }), t, this.cam.position);
     for (const c of [w.jogador, ...w.rivais]) {
       if (c.batido || c.fora) continue;
       const s = this.poses.le(c.id, k), p: V3 = s ? [...s.p] : [c.v.x, c.v.y, c.v.z], q = (s ? [...s.q] : c.v.quat()) as Quat, eu = c === w.jogador;
@@ -137,11 +147,11 @@ export class Palco {
       const v = c.v, id = c.id * 4;
       if (c.batido || c.fora || Math.abs(v.x - pose[0]) + Math.abs(v.z - pose[2]) > 220) continue;
       const s = Math.sin(v.yaw), co = Math.cos(v.yaw), e = -v.f.eixo, l = v.f.larg * 0.42;
-      for (const i of [-1, 1]) { const x = v.x + s * e + co * l * i, z = v.z + co * e - s * l * i; if (v.derrapando && v.noChao) { this.fx.marca(id + i, x, v.y, z, s, co); if (Math.random() < dt * 34) this.fx.fumaPneu([x, v.y, z], v.chao.tipo === 'terra'); } else { this.fx.semMarca(id + i); if (v.noChao && v.chao.tipo === 'terra' && v.v > 12 && Math.random() < dt * 14) this.fx.fumaPneu([x, v.y, z], true); } }
+      for (const i of [-1, 1]) { const x = v.x + s * e + co * l * i, z = v.z + co * e - s * l * i; if (v.derrapando && v.noChao) { this.fx.marca(id + i, x, v.y, z, s, co); for (let n = dt * 70; n > Math.random(); n--) this.fx.fumaPneu([x, v.y, z], v.chao.tipo === 'terra', v.velocidade()); } else { this.fx.semMarca(id + i); if (v.noChao && v.chao.tipo === 'terra' && v.v > 12 && Math.random() < dt * 26) this.fx.fumaPneu([x, v.y, z], true, v.velocidade()); } }
       if (v.turboLigado) { const q = v.quat(), a = v.velocidade(); for (const i of [-1, 1]) { const o = rotate(q, [i * v.f.larg * 0.28, 0.34, -v.f.comp / 2 - 0.1]); this.fx.chama([v.x + o[0], v.y + o[1], v.z + o[2]], [a[0] * 0.86, a[1], a[2] * 0.86]); } }
-      if (c.dano.total > 3.2 && Math.random() < dt * 9) { const o = rotate(v.quat(), [0, 0.6, v.f.comp * 0.36]); this.fx.fumaca([v.x + o[0], v.y + o[1], v.z + o[2]], c.dano.total > 5); }
+      if (c.dano.total > 3.2 && Math.random() < dt * 16) { const o = rotate(v.quat(), [0, 0.6, v.f.comp * 0.36]); this.fx.fumaca([v.x + o[0], v.y + o[1], v.z + o[2]], c.dano.total > 5); }
     }
-    for (const d of w.destrocos.values()) if (d.dano.total > 2.4 && Math.random() < dt * 6) this.fx.fumaca(d.p, d.pavio > 0 || d.dano.total > 5);
+    for (const d of w.destrocos.values()) if (d.dano.total > 2.4 && Math.random() < dt * 13) this.fx.fumaca(d.p, d.pavio > 0 || d.dano.total > 5);
   }
 
   acontece(ev: readonly Evento[], eu: number, foco: V3) {
@@ -208,9 +218,22 @@ export class Palco {
   /** Câmera parada em um ponto, olhando para outro (menu, garagem, replay). */
   fixa(p: V3, o: V3, fov: number) { this.cam.position.set(...p); this.cam.up.set(0, 1, 0); this.cam.lookAt(...o); if (Math.abs(this.cam.fov - fov) > 0.05) { this.cam.fov = this.fov = fov; this.cam.updateProjectionMatrix(); } this.novo = true; }
 
+  /** Leva o mapa de sombra para a frente da câmera, em saltos de um ponto do mapa para a borda não tremer. */
+  private sombra() {
+    const c = this.cam.position, f = this.cam.getWorldDirection(this.fr), h = Math.hypot(f.x, f.z) || 1, d = this.dirSol, S = this.sol.shadow, p = (2 * ALCANCE_SOMBRA) / S.mapSize.x;
+    const x = c.x + (f.x / h) * ALCANCE_SOMBRA * 0.62, z = c.z + (f.z / h) * ALCANCE_SOMBRA * 0.62, y = Math.max(0, c.y - 3);
+    // Eixos do mapa vistos do sol; arredonda ao longo deles.
+    const rx = d.z, rz = -d.x, n = Math.hypot(rx, rz) || 1, ux = rx / n, uz = rz / n, vx = -uz * d.y, vz = ux * d.y, vy = uz * d.x - ux * d.z;
+    const a = x * ux + z * uz, b = x * vx + y * vy + z * vz, da = Math.round(a / p) * p - a, db = Math.round(b / p) * p - b;
+    this.sol.target.position.set(x + ux * da + vx * db, y + vy * db, z + uz * da + vz * db);
+    this.sol.position.copy(this.sol.target.position).addScaledVector(d, 260);
+  }
+  private fr = new THREE.Vector3();
+
   desenha(dt: number, t: number, vento: number) {
     this.matCeu.uniforms.t.value = t;
     this.cam.updateMatrixWorld();
+    this.sombra();
     this.fx.passo(dt, this.cam, vento);
     this.cidade.atualiza(this.cam.position, t);
     this.r.render(this.cena, this.cam);

@@ -1,5 +1,6 @@
 import { clamp, lerp, smooth } from '../core/util.ts';
 import type { Ficha, Forma } from '../drive/carros.ts';
+import arquivo from './modelos.json';
 
 /** Peças do carro. O miolo nunca se solta. E = esquerda (+x), D = direita (-x). */
 export const PECAS = ['miolo', 'parachoqueF', 'parachoqueT', 'capo', 'malas', 'portaE', 'portaD', 'paralamaE', 'paralamaD', 'lateralE', 'lateralD', 'teto',
@@ -9,6 +10,8 @@ export const P = Object.fromEntries(PECAS.map((p, i) => [p, i])) as Record<Peca,
 
 export interface Molde {
   pos: Float32Array; cor: Float32Array; pinta: Float32Array; peca: Uint8Array; idx: Uint16Array;
+  /** Normal suave, aspereza e metal por vértice. A cor já vem com a sombra de contato. */
+  nor: Float32Array; rm: Float32Array;
   /** Meias medidas da caixa e do miolo rígido. */
   w: number; l: number; alt: number; soleira: number; cinto: number;
   dobra: Record<number, { x: number; y: number; z: number; eixo: 'x' | 'y' | 'z'; ang: number }>;
@@ -37,8 +40,56 @@ const cache = new Map<string, Molde>();
 /** Molde do carro a partir da ficha. As cores da lataria ficam brancas, com `pinta` 1, para receber a tinta depois. */
 export function molde(f: Ficha): Molde {
   let m = cache.get(f.id);
-  if (!m) cache.set(f.id, (m = f.forma === 'moto' ? moto(f) : carro(f)));
+  if (!m) {
+    m = f.forma === 'moto' ? moto(f) : carro(f);
+    const g = malha(f.id);
+    if (g) m = { ...m, ...g, dobra: f.forma === 'moto' ? m.dobra : dobras(g, m) };
+    cache.set(f.id, m);
+  }
   return m;
+}
+
+/** Dobradiças no lugar certo da malha: capô atrás, tampa na frente (ou no alto, em hatch e van), portas na frente. */
+function dobras(g: Pick<Molde, 'pos' | 'peca'>, m: Molde): Molde['dobra'] {
+  const cx = (p: number, teto = 99) => { let a = 99, b = -99, h = -99; for (let i = 0; i < g.peca.length; i++) if (g.peca[i] === p && g.pos[i * 3 + 1] < teto) { a = Math.min(a, g.pos[i * 3 + 2]); b = Math.max(b, g.pos[i * 3 + 2]); h = Math.max(h, g.pos[i * 3 + 1]); } return { a, b, h }; };
+  const d: Molde['dobra'] = {}, baixo = m.cinto * 0.85;
+  for (const [k, v] of Object.entries(m.dobra)) {
+    const p = Number(k), c = cx(p, p === P.capo || p === P.malas ? 99 : baixo);
+    if (c.a > c.b) continue;
+    d[p] = p === P.capo ? { ...v, y: c.h - 0.04, z: c.a } : p === P.malas ? { ...v, y: c.h - 0.06, z: c.b } : v.eixo !== 'y' ? v : p === P.paralamaE || p === P.paralamaD ? { ...v, z: c.a } : { ...v, z: c.b };
+  }
+  return d;
+}
+
+/** Forma simples do mesmo carro, para quem está longe: umas dez vezes menos triângulos. */
+export function moldeLonge(f: Ficha): Molde {
+  const m = f.forma === 'moto' ? moto(f) : carro(f), N = m.nor, p = m.pos, a = m.idx;
+  for (let i = 0; i < a.length; i += 3) {
+    const [x, y, z] = [a[i] * 3, a[i + 1] * 3, a[i + 2] * 3], ux = p[y] - p[x], uy = p[y + 1] - p[x + 1], uz = p[y + 2] - p[x + 2], vx = p[z] - p[x], vy = p[z + 1] - p[x + 1], vz = p[z + 2] - p[x + 2];
+    const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    for (const v of [x, y, z]) for (let k = 0; k < 3; k++) N[v + k] += n[k];
+  }
+  for (let i = 0; i < N.length; i += 3) { const l = Math.hypot(N[i], N[i + 1], N[i + 2]) || 1; N[i] /= l; N[i + 1] /= l; N[i + 2] /= l; }
+  return m;
+}
+
+interface Bruto { v: number; pos: string; nor: string; ao: string; cls: string; peca: string; idx: string }
+const M = arquivo as unknown as { classes: { nome: string; cor: number[]; r: number; m: number }[]; modelos: Record<string, Bruto | undefined> };
+const bytes = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
+/** Luzes acesas passam de 1 para brilhar; o resto usa a cor do modelo. */
+const ACESA: Record<string, number> = { farol: 1.5, lanterna: 1.45, seta: 1.25 };
+/** Malha feita no Sculta (scripts/modela_carros.mjs), aberta para o formato do jogo. */
+export function malha(id: string): Pick<Molde, 'pos' | 'cor' | 'pinta' | 'peca' | 'idx' | 'nor' | 'rm'> | null {
+  const b = M.modelos[id];
+  if (!b) return null;
+  const p = new Int16Array(bytes(b.pos)), n = new Int8Array(bytes(b.nor)), ao = new Uint8Array(bytes(b.ao)), c = new Uint8Array(bytes(b.cls)), N = b.v;
+  const pos = Float32Array.from(p, (v) => v / 2000), nor = Float32Array.from(n, (v) => v / 127), cor = new Float32Array(N * 3), pinta = new Float32Array(N), rm = new Float32Array(N * 2);
+  for (let i = 0; i < N; i++) {
+    const q = M.classes[c[i]], luz = ACESA[q.nome], s = luz ?? 0.3 + 0.7 * (ao[i] / 255);
+    for (let k = 0; k < 3; k++) cor[i * 3 + k] = q.cor[k] * s;
+    pinta[i] = q.nome === 'tinta' ? 1 : 0; rm[i * 2] = q.r; rm[i * 2 + 1] = q.m;
+  }
+  return { pos, cor, pinta, peca: new Uint8Array(bytes(b.peca)), idx: new Uint16Array(bytes(b.idx)), nor, rm };
 }
 
 class Obra {
@@ -62,8 +113,8 @@ class Obra {
     this.grade(p, n, n, (u, v) => f(k(u), 1, -k(v)), cor); this.grade(p, n, n, (u, v) => f(k(u), -1, k(v)), cor);
     this.grade(p, n, n, (u, v) => f(k(u), k(v), 1), cor); this.grade(p, n, n, (u, v) => f(-k(u), k(v), -1), cor);
   }
-  pronto(resto: Omit<Molde, 'pos' | 'cor' | 'pinta' | 'peca' | 'idx'>): Molde {
-    return { pos: new Float32Array(this.pos), cor: new Float32Array(this.cor), pinta: new Float32Array(this.pinta), peca: new Uint8Array(this.peca), idx: new Uint16Array(this.idx), ...resto };
+  pronto(resto: Omit<Molde, 'pos' | 'cor' | 'pinta' | 'peca' | 'idx' | 'nor' | 'rm'>): Molde {
+    return { nor: new Float32Array(this.pos.length), rm: new Float32Array((this.pos.length / 3) * 2).fill(0.35), pos: new Float32Array(this.pos), cor: new Float32Array(this.cor), pinta: new Float32Array(this.pinta), peca: new Uint8Array(this.peca), idx: new Uint16Array(this.idx), ...resto };
   }
 }
 

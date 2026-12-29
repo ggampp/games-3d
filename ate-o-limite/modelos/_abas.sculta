@@ -1,0 +1,6 @@
+# Abas pretas em volta das rodas, para carro de terra e de briga.
+_aba = pipe(ra + 0.055, ra - 0.012, 0.13, segs=26) | rot(0, 90, 0) | cut(box(1, 3, 2, at=(0, 0, sol - rr - 0.99)))
+paralamaE_aba = _aba | move(W * 0.965, 0 - eixo, rr) | preto()
+paralamaD_aba = _aba | move(0 - W * 0.965, 0 - eixo, rr) | preto()
+lateralE_aba = _aba | move(W * 0.965, eixo, rr) | preto()
+lateralD_aba = _aba | move(0 - W * 0.965, eixo, rr) | preto()

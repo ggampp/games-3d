@@ -141,9 +141,12 @@ export class Cabine {
     if (!tipo) { this.bGrava.textContent = 'Navegador sem gravação'; return; }
     this.pal.grava(true); this.cancela = false;
     const g = new MediaRecorder(this.pal.r.domElement.captureStream(60), { mimeType: tipo, videoBitsPerSecond: 14e6 }), p: Blob[] = [];
-    let tam = 0;
+    let tam = 0; const ini = performance.now();
     g.ondataavailable = (e) => { if (e.data.size) { p.push(e.data); tam += e.data.size; } };
-    g.onstop = () => { this.gravando = null; this.pal.grava(false); this.bGrava.textContent = 'Baixar vídeo'; if (tam) this.baixa(new Blob(p, { type: tipo }), `ate-o-limite-${Date.now()}.${tipo.includes('mp4') ? 'mp4' : 'webm'}`); else if (!this.cancela) this.video(n + 1); };
+    g.onstop = () => { this.gravando = null; this.pal.grava(false); this.bGrava.textContent = 'Baixar vídeo'; 
+      // Com a placa ocupada o H.264 pode entregar quase só o cabeçalho: vale como vazio, enquanto houver outro formato para tentar.
+      const magro = tam < 25 * (performance.now() - ini) && n + 1 < l.length && !this.cancela;
+      if (tam && !magro) this.baixa(new Blob(p, { type: tipo }), `ate-o-limite-${Date.now()}.${tipo.includes('mp4') ? 'mp4' : 'webm'}`); else if (!this.cancela) this.video(n + 1); };
         this.pula(0); this.tocando = true; this.marca(); this.gravando = g; this.bGrava.textContent = 'Gravando… parar'; g.start(400);
   }
   private cancela = false;

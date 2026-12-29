@@ -1,0 +1,5 @@
+malas_aba = extrude2d([(1.12, H - 0.05), (1.5, H - 0.03), (1.52, H - 0.06), (1.3, H - 0.12)], 0 - W * 0.62, W * 0.62, plane="yz") | tinta()
+teto_barras = box(1.3, 0.05, 0.05, at=[(0, 0 - 0.22, H + 0.03), (0, 0.72, H + 0.03)]) | preto()
+teto_prancha = ellipsoid(0.27, 1.12, 0.05) | move(0.16, 0.3, H + 0.1) | mat("prancha", color=(1.0, 0.93, 0.72), roughness=0.3)
+teto_risco = ellipsoid(0.05, 1.05, 0.056) | move(0.16, 0.3, H + 0.1) | seta()
+teto_quilha = extrude2d([(1.22, H + 0.12), (1.34, H + 0.12), (1.38, H + 0.27)], 0.145, 0.175, plane="yz") | preto()

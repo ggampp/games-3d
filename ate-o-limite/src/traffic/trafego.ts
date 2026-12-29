@@ -29,6 +29,7 @@ export class Trafego {
   private faixas = new Map<number, Unidade[]>();
   private cid: Cidade;
   private novoId: () => number;
+  semeia(n: number) { this.R = new Rng(31 + n * 613); }
   constructor(cid: Cidade, novoId: () => number) { this.cid = cid; this.novoId = novoId; }
 
   private pose(u: Unidade) {
