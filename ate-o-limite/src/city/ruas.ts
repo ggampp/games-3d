@@ -28,7 +28,7 @@ export interface Planta {
   /** Cruzamentos com nome, para as missões. */
   lugares: Record<string, number>;
   trechos: { a: number; b: number; tipo: Tipo; nome: string; faixas: number; meia: number; mao: number; alto: number; pts: number[][]; /** Pedaço de uma avenida partida pelas ruas de bairro: o resto dela vem antes na lista. */ corte?: number }[];
-  /** Onde todas as ruas residenciais entraram: x de, x até, z de, z até. */
+  /** Onde todas as ruas residenciais entraram: x de, x até, z de, z até, e 1 se há prédios e não só casas. */
   bairros?: number[][];
   /** Terreno na grade do jogo, em 1/20 de metro, e um bit por quadrado de área verde. */
   alturas: string; verde: string;

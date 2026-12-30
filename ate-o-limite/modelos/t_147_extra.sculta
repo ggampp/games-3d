@@ -1,0 +1,11 @@
+# Detalhes da ficha do 147.
+capo_respiro = respiroCapo(6)
+teto_respiro = respiroColuna(1.29, 1.43, 0.985, 5)
+parachoqueF_seta = reg(M - 0.06, M + 0.004, 0.5, 0.72, 0.475, 0.518) | mirror(x) | seta()
+malas_nome = reg(0 - M - 0.004, 0 - M + 0.09, 0.3, 0.44, 0.71, 0.74) | mirror(x) | preto()
+portaE_retrovisor = _espC | cromo()
+portaD_retrovisor = _espC | scale(0 - 1, 1, 1) | cromo()
+portaE_macaneta = macaneta(porT + 0.05) | cromo()
+portaD_macaneta = portaE_macaneta | scale(0 - 1, 1, 1) | cromo()
+parachoqueF_borracha = _borr | preto()
+parachoqueT_borracha = _borr | scale(1, 0 - 1, 1) | preto()

@@ -107,6 +107,22 @@ vec3 tx(int k, vec2 u, vec2 dx, vec2 dy, float e) { return textureGrad(chao, vec
   return m;
 }
 
+/**
+ * Pinturas das fichas (`folhagem.webp`): folhagem recortada e painéis, com a mesma luz de ilustração do resto. `camada`: 0 pintura; 1 tampa vista do alto, que por baixo fica na sombra; 3 pintura sem a cor do exemplar; 4 cor lisa sem ela; 5 cor lisa com ela.
+ * Folha vista quase de perfil some, para não virar um risco. As folhas em pé recebem a luz como se olhassem para cima, dos dois lados: senão metade da copa sairia preta.
+ */
+export function materialFolhagem() {
+  const t = new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'texturas/folhagem.webp'); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = aparelho === 'pc' ? 4 : 1;
+  const m = new THREE.MeshLambertMaterial({ map: t, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.42 });
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, uEstilo);
+    s.vertexShader = s.vertexShader.replace('#include <common>', 'attribute float camada; varying float vDisco;\n#include <common>').replace('#include <project_vertex>', '#include <project_vertex>\n vDisco = camada;').replace('#include <color_vertex>', '#include <color_vertex>\n if (camada > 2.5 && camada < 4.5) vColor.rgb = color.rgb;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', 'varying float vDisco;\n#define BORDA 0.0\n' + ESTILO_DEF).replace('#include <lights_fragment_end>', ESTILO)
+      .replace('#include <map_fragment>', 'if (vDisco < 3.5) {\n#include <map_fragment>\n}').replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n if (vDisco < 1.5) { vec3 fn = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); if (abs(dot(fn, normalize(vViewPosition))) < 0.17) discard; if (vDisco > 0.5 && !gl_FrontFacing) diffuseColor.rgb *= 0.5; } else if (vDisco > 4.5 && gl_FrontFacing) diffuseColor.rgb *= 0.58;').replace('#include <normal_fragment_begin>', '#undef DOUBLE_SIDED\n#include <normal_fragment_begin>');
+  };
+  return m;
+}
+
 export function texturizaPredio(m: THREE.MeshLambertMaterial) {
   uFach.fachadas.value ??= vazia();
   m.onBeforeCompile = (s) => {

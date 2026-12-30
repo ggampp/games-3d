@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clamp, hash, smooth } from '../core/util.ts';
-import { ALT_CALCADA, BEIRA, CEL, FAVELA, FUME, SOBRADO, VIDRO, type Cidade, type Modelo, type Muro, type Predio, type Rampa, type Servico, type Via } from '../city/cidade.ts';
+import { ALT_CALCADA, BEIRA, CEL, FAVELA, FUME, SOBRADO, VIDRO, type Calcada, type Cidade, type Modelo, type Muro, type Predio, type Rampa, type Servico, type Via } from '../city/cidade.ts';
 import { abreMalha, Blocos, type Malha, type MalhaCrua, type Pronto } from './blocos.ts';
 import { MOLDES } from '../city/edificios.ts';
 import { ASFALTO as T_ASFALTO, CONCRETO, CONTEINER, daFachada, LAJE, LOJA, ONDA, PEDRA, TELHA, TERRENO } from './camadas.ts';
@@ -74,7 +74,7 @@ export class Fabrica {
       const w = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], copa = this.cid.areia(x + 6, z + 6), praia = copa ? 1 : this.praia(i, j), lagoa = !copa && this.naLagoa(i, j), D = (X: number, Z: number) => (denso || !urb ? (Number(this.cid.denso(X - 6, Z - 6)) + Number(this.cid.denso(X + 6, Z - 6)) + Number(this.cid.denso(X - 6, Z + 6)) + Number(this.cid.denso(X + 6, Z + 6))) / 4 : 1);
       const t = (q: number, n: number, y: number) => {
         // Margem de lagoa é mato e lama, não areia.
-        const sa = lagoa ? (1 - smooth(0.2, 1.3, y)) * 0.55 : Math.max(1 - smooth(2.7, 3.45, y), praia * (1 - (copa ? smooth(8, 10, y) : smooth(4.4, 5.4, y)))), ma = urb ? 0 : smooth(13, 20, y), pe = inc > 0.95 ? smooth(0.95, 1.5, inc) : 0;
+        const sa = lagoa ? (1 - smooth(0.2, 1.3, y)) * 0.55 : Math.max(1 - smooth(2.7, 3.45, y), praia * (1 - (copa ? smooth(this.cid.orlaIcarai(x, z) ? 15 : 8, this.cid.orlaIcarai(x, z) ? 18 : 10, y) : smooth(4.4, 5.4, y)))), ma = urb ? 0 : smooth(13, 20, y), pe = inc > 0.95 ? smooth(0.95, 1.5, inc) : 0;
         w[n * 4] = sa * (1 - pe); w[n * 4 + 1] = ma * (1 - sa) * (1 - pe); w[n * 4 + 2] = pe; const X = x + (n === 2 || (n === 0 && q) ? CEL : 0), Z = z + (n === 1 || (n === 2 && q) ? CEL : 0), qu = urb ? smooth(0.5, 0.75, 0.5 + 0.3 * Math.sin(X * 0.051 + Math.sin(Z * 0.033)) + 0.3 * Math.cos(Z * 0.061 - X * 0.021)) * 0.8 : 0;
         const cheio = urb ? (denso ? D(X, Z) : 1) : 0;
         w[n * 4 + 3] = urb ? (1 - sa) * (1 - ma) * (1 - pe) * (1 - qu) * cheio : 0;
@@ -110,6 +110,11 @@ export class Fabrica {
     }
   }
 
+  /** Perto das esquinas a calçada vem em pedaços de 2 m, para a conta ficar rente à outra rua. No desenho, os iguais se juntam até 8 m. */
+  private emenda(l: Calcada[]) {
+    const r: Calcada[] = []; for (const c of l) { const u = r[r.length - 1]; if (u && u.lado === c.lado && u.larg === c.larg && u.quina === c.quina && Math.abs(u.e - c.s) < 0.01 && c.e - u.s < 8.5) u.e = c.e; else r.push({ ...c }); } return r;
+  }
+
   private ruas(solo: Map<string, Blocos>, luz: Map<string, Blocos>, em: (m: Map<string, Blocos>, x: number, z: number) => Blocos) {
     const cid = this.cid, S = (x: number, z: number) => em(solo, x, z), concreto = C(0xb3b0a8), escuro = C(0x8d8b86);
     for (const v of this.aqui.vias) {
@@ -117,7 +122,7 @@ export class Fabrica {
       this.fita(v, S, -m, m, dy, ponte ? ASFALTO_PONTE : ASFALTO, 0, v.len, 8, T_ASFALTO);
       const ra = cid.raioNo[v.a] + 1, rb = v.len - cid.raioNo[v.b] - 1;
       this.saias(v, S);
-      for (const c of cid.calcadas(v)) {
+      for (const c of this.emenda(cid.calcadas(v))) {
         this.fita(v, S, c.lado > 0 ? m : -m - c.larg, c.lado > 0 ? m + c.larg : -m, c.quina ? -0.02 : ALT_CALCADA, CALCADA, c.s, c.e, 8, ORLA.test(v.nome) ? ONDA : PEDRA);
         // Meio-fio: fecha o degrau entre a pista e a calçada.
         if (!c.quina) for (let s = c.s, n = Math.max(1, Math.round((c.e - c.s) / 8)), k = 0; k < n; k++) { const e = s + (c.e - c.s) / n, p = cid.ponto(v, s, c.lado * (m - 0.02)), q = cid.ponto(v, e, c.lado * (m - 0.02)); S(p.x, p.z).quad([p.x, p.y - 0.08, p.z], [q.x, q.y - 0.08, q.z], [q.x, q.y + ALT_CALCADA + 0.005, q.z], [p.x, p.y + ALT_CALCADA + 0.005, p.z], MEIOFIO); s = e; }
@@ -154,7 +159,9 @@ export class Fabrica {
   /** Muros de frente com portão, e as piscinas. */
   private lotes(b: Blocos) {
     for (const m of this.aqui.muros) {
-      const l = Math.hypot(m.bx - m.ax, m.bz - m.az), yaw = Math.atan2(m.bx - m.ax, m.bz - m.az), P = (t: number) => [m.ax + (m.bx - m.ax) * t, m.az + (m.bz - m.az) * t], v = m.vao < 0 ? 0 : Math.min(0.42, 3.1 / l), peca = (a: number, e: number, h: number, w: number, cor: number) => { if (e - a < 0.02) return; const [x, z] = P((a + e) / 2); b.caixa(x, m.y, z, w, h, (e - a) * l, cor, yaw); };
+      const l = Math.hypot(m.bx - m.ax, m.bz - m.az), yaw = Math.atan2(m.bx - m.ax, m.bz - m.az), P = (t: number) => [m.ax + (m.bx - m.ax) * t, m.az + (m.bz - m.az) * t], v = m.vao < 0 ? 0 : Math.min(0.42, 3.1 / l), peca = (a: number, e: number, h: number, w: number, cor: number) => { if (e - a < 0.02) return; const [x0, z0] = P(a), [x1, z1] = P(e), nx = Math.cos(yaw) * w / 2, nz = -Math.sin(yaw) * w / 2, y = m.y, Y = m.y + h, c = C(cor), pe = c.clone().multiplyScalar(0.78);
+        // Frente, fundo e topo: a base e as juntas ninguém vê.
+        b.quad([x1 + nx, y, z1 + nz], [x0 + nx, y, z0 + nz], [x0 + nx, Y, z0 + nz], [x1 + nx, Y, z1 + nz], pe, undefined, c); b.quad([x0 - nx, y, z0 - nz], [x1 - nx, y, z1 - nz], [x1 - nx, Y, z1 - nz], [x0 - nx, Y, z0 - nz], pe, undefined, c); b.quad([x0 - nx, Y, z0 - nz], [x1 - nx, Y, z1 - nz], [x1 + nx, Y, z1 + nz], [x0 + nx, Y, z0 + nz], c); };
       if (!v) { peca(0, 1, m.h, 0.18, m.cor); continue; }
       peca(0, m.vao, m.h, 0.18, m.cor); peca(m.vao + v, 1, m.h, 0.18, m.cor); peca(m.vao, m.vao + v, m.h * 0.94, 0.08, [0x4a5a52, 0x6e4a34, 0x2f3438, 0xd9d6cc][Math.floor(m.vao * 97) % 4]);
     }
@@ -175,7 +182,8 @@ export class Fabrica {
     if (v.alto) return;
     const m = v.meia + 0.02, cor = C(0x9d9990), pe = C(0x6f6f74);
     for (const l of [-1, 1]) for (let s = 0; s < v.len - 0.1; s += 8) {
-      const e = Math.min(v.len, s + 8), p = this.cid.ponto(v, s, l * m), q = this.cid.ponto(v, e, l * m), a = Math.min(p.y, this.cid.terreno(p.x, p.z)) - 0.5, c = Math.min(q.y, this.cid.terreno(q.x, q.z)) - 0.5;
+      const e = Math.min(v.len, s + 8), p = this.cid.ponto(v, s, l * m), q = this.cid.ponto(v, e, l * m), tem = v.tipo === 'local' && this.cid.largCalcada(v.i, s + 0.5, l) > 0 && this.cid.largCalcada(v.i, (s + e) / 2, l) > 0 && this.cid.largCalcada(v.i, e - 0.5, l) > 0, a = Math.min(p.y, this.cid.terreno(p.x, p.z)) - 0.5, c = Math.min(q.y, this.cid.terreno(q.x, q.z)) - 0.5;
+      if (tem) continue; // a calçada já fecha esse lado
       const b = S(p.x, p.z); b.camada = CONCRETO; const Q = [[p.x, p.y + 0.02, p.z], [q.x, q.y + 0.02, q.z], [q.x, c, q.z], [p.x, a, p.z]] as [number[], number[], number[], number[]];
       if (l > 0) b.quad(Q[0], Q[1], Q[2], Q[3], cor, undefined, pe); else b.quad(Q[1], Q[0], Q[3], Q[2], cor, undefined, pe); b.camada = 0;
     }

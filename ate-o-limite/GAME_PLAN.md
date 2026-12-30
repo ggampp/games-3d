@@ -758,6 +758,27 @@ Feito em 2026-12-30. O usuário mandou a foto de satélite de Piratininga ao lad
 - **TV emulada:** 60 quadros por segundo no bairro, 399 MB na página, abre em 21 s com o APK recém-instalado.
 - **Fica de fora:** 22 trechos do recorte que não se ligam ao resto do mapa (Imbuí e borda leste). A imagem do Google serviu só para comparar: nada dela entrou no jogo.
 
+## 15m. Icaraí, Santa Rosa e Vital Brazil
+
+Feito em 2026-12-30, segundo bairro da receita da seção 15l.
+
+- **Ruas:** todas as residenciais que se ligam à malha, 218 trechos e 25 km, com nome real. Ficaram de fora as vielas de morro com ladeira acima de 17,5%, que não cabem num carro; o roteiro as lista ao rodar. Cotovelo vira curva, e rua que passa em cima da boca de um túnel sobe o bastante.
+- **Prédios:** nas ruas pequenas de Icaraí, quase só prédio (4 a 13 andares); em Santa Rosa, metade casa e metade prédio baixo; no Vital Brazil e morro acima, casa. As avenidas seguem como eram. Posição e altura são estimadas onde o mapa aberto não traz o contorno. A divisão fica em `parteCasa` (`cidade.ts`).
+- **Praia de Icaraí:** areia da avenida até a água. Antes havia prédios do lado do mar. O Campo de São Bento e as outras praças ganharam árvores.
+- **Atalho:** saiu um, que virou rua de verdade (Rua Ator Paulo Gustavo). São 25.
+- **Peso:** calçada perto das esquinas desenhada em pedaços maiores, muros sem as faces escondidas e árvores e postes mais leves a mais de 150 m do quarteirão. Com o robô dirigindo, contra a versão anterior: Condomínio Atrasado (Santa Rosa) de 22,1 para 20,9 ms; Orla Voadora de 15,4 para 16,6 ms, sem limite de quadros. TV emulada: 60 quadros por segundo e 435 MB na página.
+- **Teste do guia:** com mais ruas o sorteio mudou, e o limite de contramão no meio do caminho passou de 4 para 6 em 300. Em troca, agora só vale em alça, rodovia e ponte: em rua comum, nenhuma.
+
+## 15n. Modelos refeitos por ficha
+
+Feito em 2026-12-30. O usuário pediu para testar o método do projeto `local-render` (ficha com vistas e partes separadas, depois o modelo) sem deixar o jogo mais lento, e depois "Pode refazer". Fichas novas no Muse, em `originais/fichas/`; as dos carros são as pranchas de `rio-80-90/`. As duas pastas ficam fora do Git.
+
+- **Carros:** Fiat 147, Gol, Chevette, Uno e Kombi, com medidas tiradas da ficha com régua, no mesmo molde do Sculta. Acabamento comum em `modelos/_ficha.sculta` (borracha dos vidros, limpadores, respiros, saia do para-choque). A Kombi passou à frente lisa de 1988, com um aro liso no lugar do emblema: logotipo de marca real não entra. O Fusca já batia com a ficha e ficou como estava. Cada um ganhou de 7% a 17% de triângulos.
+- **Plantas** (`src/render/rua.ts`): amendoeira, oiti, ipê e coqueiro. Modelar folha por face deu um pinheiro; ficou bom com a pintura recortada em `public/texturas/folhagem.webp` (380 KB, `scripts/prepara_folhagem.py`), em folhas cruzadas e uma tampa vista do alto. No ipê só a flor leva a cor do exemplar.
+- **Mobiliário:** quiosque, banca, orelhão e ponto de ônibus, com revistas, cardápio, arte e placa pintadas na mesma textura. Poste de concreto com cruzeta nas ruas; em ponte e via expressa, sem cruzeta (`EXPRESSA`).
+- **Peso no PC** (1080p, mesma cena, alternando só árvores e postes antigos e novos): diferença de -0,5 a +0,3 ms por quadro, com 3% a 14% menos triângulos na cena.
+- **TV emulada:** na mesma cena, a folha recortada não pesou mais que a mesma forma com cor lisa. O quadro absoluto não vale: a máquina estava ocupada, e a TV oscilou também sem as plantas. Repetir com a máquina livre.
+
 ## 16. Medições
 
 Em 28/12/2026, Chrome sem janela, 1920 × 1080, Intel UHD 770, com o robô dirigindo. O tempo é do quadro inteiro, simulação mais desenho, esperando a placa terminar (`scripts/mede_missoes.mjs`):
