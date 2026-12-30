@@ -3,7 +3,7 @@ import type { Fita } from '../replay/fita.ts';
 import { CACADAS, LICENCAS, POR_LICENCA, PREMIO_FINAL } from '../missions/dados.ts';
 import type { Acao } from '../input/entrada.ts';
 
-export interface Opcoes { som: Volumes; tremor: number; clarao: boolean; qualidade: 'auto' | 'alta' | 'baixa'; radio: boolean; /** Câmera que corta para o rival na derrubada. */ cortes: boolean; /** Na tela do celular, o carro acelera sem dedo no pedal. */ sozinho: boolean; teclas: Partial<Record<Acao, string>> }
+export interface Opcoes { som: Volumes; tremor: number; clarao: boolean; qualidade: 'auto' | 'alta' | 'baixa'; radio: boolean; /** Câmera que corta para o rival na derrubada. */ cortes: boolean; /** Na tela do celular, o carro acelera sem dedo no pedal. */ sozinho: boolean; /** Virar inclinando o celular, e quanto ele responde, de 0 a 1. */ inclina: boolean; sensivel: number; teclas: Partial<Record<Acao, string>> }
 export interface Progresso {
   versao: 1; /** Mapa dos recordes, placas, portões e saltos guardados. */ mapa: string; estrelas: Record<number, number>; recordes: Record<number, number>; carros: string[]; carro: string; cores: Record<string, number>;
   placas: number[]; portoes: number[]; saltos: number[]; ruas: Record<string, { tempo?: number; show?: number }>;
@@ -12,7 +12,7 @@ export interface Progresso {
 const CHAVE = 'ate-o-limite', MAPA = 'niteroi', SUFIXO = ' (Niterói real)';
 export const novo = (): Progresso => ({
   versao: 1, mapa: MAPA, estrelas: {}, recordes: {}, carros: ['fubica', 'marreta'], carro: 'fubica', cores: {}, placas: [], portoes: [], saltos: [], ruas: {}, derrubadas: 0, maiorPrejuizo: 0, visto: [],
-  opcoes: { som: { geral: 0.8, motor: 0.6, efeitos: 0.9, voz: 1, musica: 0.45 }, tremor: 1, clarao: true, qualidade: 'auto', radio: true, cortes: true, sozinho: true, teclas: {} },
+  opcoes: { som: { geral: 0.8, motor: 0.6, efeitos: 0.9, voz: 1, musica: 0.45 }, tremor: 1, clarao: true, qualidade: 'auto', radio: true, cortes: true, sozinho: true, inclina: false, sensivel: 0.5, teclas: {} },
 });
 /** Quem jogou na antiga baía mantém estrelas, carros e cores; o que era daquele mapa recomeça. */
 export function converte(s: Partial<Progresso>): Partial<Progresso> {

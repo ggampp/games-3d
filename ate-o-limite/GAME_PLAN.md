@@ -721,6 +721,7 @@ Feito em 2026-12-30, a pedido: o mesmo jogo no navegador do computador e do celu
 
 - **Um jogo, três perfis:** `aparelho.ts` descobre se é computador, celular ou TV e diz quanto desenhar. No computador nada mudou. Celular e TV começam em 1280 × 720, sem sombra, com 75% e 60% da distância de visão e do trânsito. Se ainda ficar lento, cai a resolução e depois a distância. Nas missões de batida o trânsito é inteiro, porque a meta conta o estrago.
 - **Toque:** volante onde o dedo cair, do lado esquerdo, e pedais à direita, com o turbo no canto. Os botões mudam na batida. O carro acelera sozinho, e dá para desligar.
+- **Inclinação:** opcional, com ajuste de sensibilidade (tudo virado de 45 a 15 graus). Vale segurar em pé, como um volante, ou deitado, como uma bandeja. O freio passa para a mão esquerda. Se o aparelho não tiver o sensor, fica o volante da tela. O iPhone pede permissão a cada visita.
 - **Controle remoto:** ele só manda uma tecla por vez. Por isso o carro acelera sozinho, um toque em ▲ mantém o turbo até a barra acabar e OK segura o freio de mão por meio segundo: assim dá para virar ao mesmo tempo. Show de Batidas e Rever batida ficam na pausa.
 - **Voltar:** o botão do celular, da TV ou o B do controle fecha a tela aberta ou pausa. Só no menu principal ele sai.
 - **APK:** uma janela só (`Jogo.java`), sem biblioteca de fora e sem permissão de internet, com os arquivos do jogo dentro. Serve para Android 7 ou mais novo.

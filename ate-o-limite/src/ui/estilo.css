@@ -150,6 +150,8 @@ select { font: 400 .95em var(--titulo); color: var(--noite); padding: .35em .7em
 /* O que mais se usa fica no canto, onde o polegar descansa. */
 .pedais .t-turbo, .pedais .t-ok { grid-area: 2 / 1; } .pedais .t-freia { grid-area: 2 / 2; } .pedais .t-mao, .pedais .t-explode { grid-area: 1 / 1; } .pedais .t-acelera { grid-area: 1 / 2; } .t-turbo { color: var(--amarelo); } .t-explode { color: var(--coral); }
 .cima { position: absolute; right: calc(var(--dir) + 1vh); top: max(2vh, env(safe-area-inset-top)); display: flex; gap: 2vh; } .cima .tecla { width: 13vh; height: 12vh; font-size: 2.5vh; } .cima .tecla svg { width: 44%; }
+/* Virando pela inclinação, a mão esquerda fica livre: o freio vai para ela, e o volante vira só um mostrador. */
+.toque.inclina .volante { pointer-events: none; } .toque.inclina .aro { width: 15vh; height: 15vh; left: calc(var(--esq) + 5vh); bottom: calc(var(--pe) + 25vh); opacity: .7; } .toque.inclina .aro i { display: none; } .toque.inclina .t-freia { position: fixed; left: calc(var(--esq) + 2vh); bottom: calc(var(--pe) + 1vh); width: 21vh; height: 20vh; }
 /* Com os comandos na tela, o que estava embaixo sobe: mapa no alto à esquerda, velocidade no meio. */
 [data-modo=toque] .canto { top: 2vh; bottom: auto; } [data-modo=toque] .objetivo { left: calc(var(--esq) + 28vh); font-size: .92em; } [data-modo=toque] .topo { left: 47%; } [data-modo=toque] .guia, [data-modo=toque] .ruas { font-size: .86em; }
 [data-modo=toque] .painel { right: auto; left: 50%; bottom: calc(var(--pe) - 1vh); transform: translateX(-50%); align-items: center; font-size: .74em; } [data-modo=toque] .riscos { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); }

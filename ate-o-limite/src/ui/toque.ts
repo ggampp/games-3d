@@ -9,7 +9,7 @@ const DESENHO: Partial<Record<Acao, string>> = {
   show: '<path d="M2 15h4l2-5h5l3 5h2M20 5l-2 5 4 1-3 6"/><circle cx="7" cy="17" r="2"/><circle cx="14" cy="17" r="2"/>', replay: '<path d="M11 6L4 12l7 6zM20 6l-7 6 7 6z" fill="currentColor"/>', atras: '<path d="M20 19V9H6M10 4L5 9l5 5"/>',
 };
 const NOME: Partial<Record<Acao, string>> = { turbo: 'Turbo', acelera: 'Acelera', freia: 'Freio', mao: 'Derrapa', explode: 'Explode', ok: 'Pista', show: 'Show', replay: 'Rever' };
-export interface Vista { batido: boolean; explode: boolean; livre: boolean; sozinho: boolean; fita: boolean; show: boolean }
+export interface Vista { batido: boolean; explode: boolean; livre: boolean; sozinho: boolean; inclina: boolean; fita: boolean; show: boolean }
 
 /** Os comandos na tela: volante do lado esquerdo, onde o dedo cair, e pedais do lado direito. */
 export class Toque {
@@ -33,7 +33,9 @@ export class Toque {
   }
   /** `null` esconde tudo. */
   mostra(v: Vista | null) {
+    if (v?.inclina) this.gira(this.e.viraTela); // o volante pequeno só mostra quanto está virando
     const k = v ? JSON.stringify(v) : ''; if (k === this.antes) return; this.antes = k; this.raiz.classList.toggle('some', !v); if (!v) { this.e.solta(); this.gira(0); for (const d of Object.values(this.b)) d.classList.remove('on'); return; }
+    if (this.raiz.classList.toggle('inclina', v.inclina)) this.e.viraDedo = 0; else this.gira(this.e.viraDedo);
     const ve = (a: Acao, sim: boolean) => { const d = this.b[a]!; if (!sim && this.e.dedos.has(a)) { this.e.toca(a, false); d.classList.remove('on'); } d.classList.toggle('some', !sim); };
     ve('acelera', !v.sozinho && !v.batido); ve('freia', !v.batido || !v.show); ve('mao', !v.batido); ve('turbo', !v.batido || v.show); ve('ok', v.batido && !v.show); ve('explode', v.batido && v.explode && !v.show); ve('show', v.livre && !v.batido); ve('replay', v.livre && v.fita && !v.batido); ve('mapa', v.livre && !v.batido); ve('camera', !v.batido);
   }

@@ -36,7 +36,7 @@ O jogo descobre sozinho em que aparelho está. No computador, `?aparelho=celular
 
 | Onde | Como abrir | Comandos |
 |---|---|---|
-| Celular e tablet, no navegador | O mesmo endereço do site; dá para pôr na tela inicial | Volante do lado esquerdo da tela, pedais do lado direito; acelera sozinho (desliga em Opções) |
+| Celular e tablet, no navegador | O mesmo endereço do site; dá para pôr na tela inicial | Volante do lado esquerdo da tela, pedais do lado direito; acelera sozinho (desliga em Opções). Em Opções também dá para virar inclinando o celular |
 | Celular e tablet Android, aplicativo | APK, instalado à mão | Os mesmos |
 | Google TV e Android TV | O mesmo APK | Controle remoto: acelera sozinho, ◀ ▶ viram, ▲ turbo, ▼ freio e ré, OK freio de mão, Voltar pausa. Controle de videogame também funciona |
 | Fire TV com Fire OS | O mesmo APK | Os mesmos |
