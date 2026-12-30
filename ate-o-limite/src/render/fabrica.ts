@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clamp, hash, smooth } from '../core/util.ts';
-import { ALT_CALCADA, BEIRA, CEL, FAVELA, FUME, SOBRADO, VIDRO, type Cidade, type Modelo, type Predio, type Rampa, type Servico, type Via } from '../city/cidade.ts';
+import { ALT_CALCADA, BEIRA, CEL, FAVELA, FUME, SOBRADO, VIDRO, type Cidade, type Modelo, type Muro, type Predio, type Rampa, type Servico, type Via } from '../city/cidade.ts';
 import { abreMalha, Blocos, type Malha, type MalhaCrua, type Pronto } from './blocos.ts';
 import { MOLDES } from '../city/edificios.ts';
 import { ASFALTO as T_ASFALTO, CONCRETO, CONTEINER, daFachada, LAJE, LOJA, ONDA, PEDRA, TELHA, TERRENO } from './camadas.ts';
@@ -9,7 +9,7 @@ import { ASFALTO as T_ASFALTO, CONCRETO, CONTEINER, daFachada, LAJE, LOJA, ONDA,
 export const BL = 384;
 export const chaveBloco = (x: number, z: number) => `${Math.floor(x / BL)},${Math.floor(z / BL)}`;
 const C = (h: number) => new THREE.Color(h);
-const ASFALTO = C(0x6a6a6b), ASFALTO_PONTE = C(0x747476), CALCADA = C(0xdccbb0), FAIXA = C(0xf3efe2), AMARELA = C(0xf0b93a), RAMPINHA = C(0xc9bfa9), MEIOFIO = C(0xb9b4a8), BRANCO = C(0xffffff);
+const ASFALTO = C(0x6a6a6b), ASFALTO_PONTE = C(0x747476), CALCADA = C(0xdccbb0), FAIXA = C(0xf3efe2), AMARELA = C(0xf0b93a), RAMPINHA = C(0xc9bfa9), MEIOFIO = C(0xb9b4a8), BRANCO = C(0xffffff), LAMA = C(0x8d8156);
 /** Cores de parede por tipo de fachada, na ordem de `estilo`: bege, creme e pastilha nos prédios; só os sobrados são coloridos. */
 const PALETAS = [
   [0xf5efe0, 0xe9dcc3, 0xf0e4d2, 0xd9cdb8, 0xe3c9ac, 0xd3d9d5], [0xffffff, 0xe6e2d8, 0xd3dade], [0xf2cf7a, 0xe8a07c, 0xe9b9ae, 0x9fc4cf, 0xb9cf9f, 0xf4ead2, 0xd98a6a, 0xf0dfb8, 0xf7f1e2], [0xf1e8d6, 0xe2d3bb, 0xd8dcd2],
@@ -20,7 +20,7 @@ const corDe = (p: Predio) => { const l = PALETAS[p.estilo]; return l[p.cor % l.l
 /** Avenidas de frente para o mar: calçadão de ondas. */
 const ORLA = /Jornalista Alberto|Almirante Tamandaré|Sylvio Picanço|Florestan Fernandes|Praia d[eo]|Avenida Atlântica|Quintino Bocaiúva|Avenida Rio Branco|Beira-Mar/;
 
-type Aqui = { vias: Via[]; nos: string[]; predios: Predio[]; rampas: Rampa[]; marcos: Cidade['marcos']; servicos: Servico[]; modelos: Modelo[]; fios: number[][] };
+type Aqui = { vias: Via[]; nos: string[]; predios: Predio[]; rampas: Rampa[]; marcos: Cidade['marcos']; servicos: Servico[]; modelos: Modelo[]; fios: number[][]; muros: Muro[]; piscinas: Cidade['piscinas'] };
 export interface Pecas { solo: Pronto | null; pred: Pronto | null; luz: Pronto | null }
 /** Recebe o que cai fora do quarteirão pedido e joga fora. */
 class Nada extends Blocos { override quad() { /* fora */ } override tri() { /* fora */ } }
@@ -33,7 +33,7 @@ export class Fabrica {
   private malhas = new Map<string, Malha>(); private crus: Record<string, MalhaCrua>;
   constructor(cid: Cidade, crus: Record<string, MalhaCrua>) {
     this.cid = cid; this.crus = crus;
-    const em = (x: number, z: number) => { const k = chaveBloco(x, z); let a = this.indice.get(k); if (!a) this.indice.set(k, (a = { vias: [], nos: [], predios: [], rampas: [], marcos: [], servicos: [], modelos: [], fios: [] })); return a; };
+    const em = (x: number, z: number) => { const k = chaveBloco(x, z); let a = this.indice.get(k); if (!a) this.indice.set(k, (a = { vias: [], nos: [], predios: [], rampas: [], marcos: [], servicos: [], modelos: [], fios: [], muros: [], piscinas: [] })); return a; };
     for (const v of cid.vias) { const tem = new Set<Aqui>(), f = v.meia + 26; for (let i = 0; i < v.px.length; i++) for (const a of [-f, f]) for (const b of [-f, f]) { const q = em(v.px[i] + a, v.pz[i] + b); if (!tem.has(q)) { tem.add(q); q.vias.push(v); } } }
     for (const id in cid.ligacoes) if (cid.ligacoes[id].length) em(cid.nos[id].x, cid.nos[id].z).nos.push(id);
     for (const p of cid.predios) em(p.x, p.z).predios.push(p);
@@ -42,6 +42,7 @@ export class Fabrica {
     for (const p of cid.servicos) em(p.x, p.z).servicos.push(p);
     for (const p of cid.modelos) em(p.x, p.z).modelos.push(p);
     for (const p of cid.fios) em(p[0], p[2]).fios.push(p);
+    for (const p of cid.muros) em((p.ax + p.bx) / 2, (p.az + p.bz) / 2).muros.push(p); for (const p of cid.piscinas) em(p[0], p[2]).piscinas.push(p);
     // As ruas de cada quarteirão seguem a ordem do mapa, para as pistas sobrepostas ficarem sempre iguais.
     for (const a of this.indice.values()) a.vias.sort((p, q) => p.i - q.i);
   }
@@ -51,11 +52,11 @@ export class Fabrica {
 
   pecas(k: string): Pecas {
     const c = this.cid, [bi, bj] = k.split(',').map(Number), cel = (b: number, t0: number, n: number) => clamp(Math.ceil((b * BL - t0) / CEL), 0, n);
-    this.aqui = this.indice.get(k) ?? { vias: [], nos: [], predios: [], rampas: [], marcos: [], servicos: [], modelos: [], fios: [] };
+    this.aqui = this.indice.get(k) ?? { vias: [], nos: [], predios: [], rampas: [], marcos: [], servicos: [], modelos: [], fios: [], muros: [], piscinas: [] };
     this.celas = [cel(bi, c.tx0, c.tnx), cel(bi + 1, c.tx0, c.tnx), cel(bj, c.tz0, c.tnz), cel(bj + 1, c.tz0, c.tnz)];
     const solo = new Map<string, Blocos>(), pred = new Map<string, Blocos>(), luz = new Map<string, Blocos>(), nada = new Nada();
     const em = (m: Map<string, Blocos>, x: number, z: number) => { if (chaveBloco(x, z) !== k) return nada; let b = m.get(k); if (!b) m.set(k, (b = new Blocos())); return b; };
-    this.terreno(solo, em); this.ruas(solo, luz, em); this.predios(solo, pred, em); this.rampas(solo, luz, em); this.marcos(solo, em); this.modelos(solo, pred, em); this.fiacao(em(solo, (bi + 0.5) * BL, (bj + 0.5) * BL));
+    this.terreno(solo, em); this.ruas(solo, luz, em); this.predios(solo, pred, em); this.rampas(solo, luz, em); this.marcos(solo, em); this.modelos(solo, pred, em); this.lotes(em(solo, (bi + 0.5) * BL, (bj + 0.5) * BL)); this.fiacao(em(solo, (bi + 0.5) * BL, (bj + 0.5) * BL));
     const d = (m: Map<string, Blocos>) => { const b = m.get(k); return b && !b.vazio ? b.dados() : null; };
     return { solo: d(solo), pred: d(pred), luz: d(luz) };
   }
@@ -67,15 +68,17 @@ export class Fabrica {
       const k = j * (this.cid.tnx + 1) + i, h = [A[k], A[k + 1], A[k + this.cid.tnx + 1], A[k + this.cid.tnx + 2]];
       if (Math.max(...h) < -2.5 || this.cid.buracos.has(j * this.cid.tnx + i)) continue;
       const x = this.cid.tx0 + i * CEL, z = this.cid.tz0 + j * CEL, b = em(solo, x, z), a = [x, h[0], z], c = [x + CEL, h[1], z], d = [x, h[2], z + CEL], e = [x + CEL, h[3], z + CEL];
-      const m = (h[0] + h[1] + h[2] + h[3]) / 4, inc = (Math.max(...h) - Math.min(...h)) / CEL, urb = !this.cid.ehVerde(i, j) && m < 34 && this.cid.bairro(x, z) !== 'casa' && !this.cid.ehTrevo(x + 6, z + 6);
+      const m = (h[0] + h[1] + h[2] + h[3]) / 4, inc = (Math.max(...h) - Math.min(...h)) / CEL, denso = this.cid.denso(x + 6, z + 6), urb = !this.cid.ehVerde(i, j) && m < 34 && (denso || this.cid.bairro(x, z) !== 'casa') && !this.cid.ehTrevo(x + 6, z + 6);
       b.camada = TERRENO;
       // Cor por vértice: a areia se funde com a grama em vez de fazer dentes.
-      const w = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], copa = this.cid.areia(x + 6, z + 6), praia = copa ? 1 : this.praia(i, j);
+      const w = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], copa = this.cid.areia(x + 6, z + 6), praia = copa ? 1 : this.praia(i, j), lagoa = !copa && this.naLagoa(i, j), D = (X: number, Z: number) => (denso || !urb ? (Number(this.cid.denso(X - 6, Z - 6)) + Number(this.cid.denso(X + 6, Z - 6)) + Number(this.cid.denso(X - 6, Z + 6)) + Number(this.cid.denso(X + 6, Z + 6))) / 4 : 1);
       const t = (q: number, n: number, y: number) => {
-        const sa = Math.max(1 - smooth(2.7, 3.45, y), praia * (1 - (copa ? smooth(8, 10, y) : smooth(4.4, 5.4, y)))), ma = urb ? 0 : smooth(13, 20, y), pe = inc > 0.95 ? smooth(0.95, 1.5, inc) : 0;
+        // Margem de lagoa é mato e lama, não areia.
+        const sa = lagoa ? (1 - smooth(0.2, 1.3, y)) * 0.55 : Math.max(1 - smooth(2.7, 3.45, y), praia * (1 - (copa ? smooth(8, 10, y) : smooth(4.4, 5.4, y)))), ma = urb ? 0 : smooth(13, 20, y), pe = inc > 0.95 ? smooth(0.95, 1.5, inc) : 0;
         w[n * 4] = sa * (1 - pe); w[n * 4 + 1] = ma * (1 - sa) * (1 - pe); w[n * 4 + 2] = pe; const X = x + (n === 2 || (n === 0 && q) ? CEL : 0), Z = z + (n === 1 || (n === 2 && q) ? CEL : 0), qu = urb ? smooth(0.5, 0.75, 0.5 + 0.3 * Math.sin(X * 0.051 + Math.sin(Z * 0.033)) + 0.3 * Math.cos(Z * 0.061 - X * 0.021)) * 0.8 : 0;
-        w[n * 4 + 3] = urb ? (1 - sa) * (1 - ma) * (1 - pe) * (1 - qu) : 0;
-        const cor = K[n].copy(urb ? piso : grama).lerp(quintal, qu).lerp(areia, sa);
+        const cheio = urb ? (denso ? D(X, Z) : 1) : 0;
+        w[n * 4 + 3] = urb ? (1 - sa) * (1 - ma) * (1 - pe) * (1 - qu) * cheio : 0;
+        const cor = K[n].copy(urb ? piso : grama).lerp(quintal, qu); if (cheio < 1 && urb) cor.lerp(grama, 1 - cheio); if (lagoa) cor.lerp(mata, 0.45 * (1 - smooth(1.5, 4.2, y))); cor.lerp(lagoa ? LAMA : areia, sa);
         if (ma > 0) cor.lerp(mata, ma * (0.6 + hash(i, j, 5) * 0.4));
         if (y < 0.2) cor.lerp(fundo, clamp(0.4 - y * 0.3, 0, 1));
         if (inc > 0.95) cor.lerp(pedra, smooth(0.95, 1.5, inc));
@@ -85,10 +88,14 @@ export class Fabrica {
       b.camada = 0;
     }
   }
+  /** Água de lagoa a menos de 60 m, e nada de mar? */
+  private naLagoa(i: number, j: number) {
+    const c = this.cid, W = c.aguas(); let l = false; for (let b = -5; b <= 5; b++) for (let a = -5; a <= 5; a++) { const x = i + a, z = j + b; if (x < 0 || z < 0 || x >= c.tnx || z >= c.tnz) continue; const q = W[z * c.tnx + x]; if (q === 1) return false; if (q === 2) l = true; } return l;
+  }
   /** 1 junto ao mar, 0 a mais de 75 m: é onde o chão plano vira areia. */
   private praia(i: number, j: number) {
     const A = this.cid.alturas; let m = 99;
-    for (let b = -6; b <= 6; b++) for (let a = -6; a <= 6; a++) { const x = i + a, z = j + b; if (x < 0 || z < 0 || x > this.cid.tnx || z > this.cid.tnz) continue; if (A[z * (this.cid.tnx + 1) + x] < 0) m = Math.min(m, Math.hypot(a, b)); }
+    for (let b = -6; b <= 6; b++) for (let a = -6; a <= 6; a++) { const x = i + a, z = j + b; if (x < 0 || z < 0 || x > this.cid.tnx || z > this.cid.tnz) continue; if (A[z * (this.cid.tnx + 1) + x] < 0 && this.cid.queAgua(this.cid.tx0 + x * CEL + 1, this.cid.tz0 + z * CEL + 1) !== 2) m = Math.min(m, Math.hypot(a, b)); }
     return 1 - smooth(4.4, 6, m);
   }
 
@@ -106,7 +113,7 @@ export class Fabrica {
   private ruas(solo: Map<string, Blocos>, luz: Map<string, Blocos>, em: (m: Map<string, Blocos>, x: number, z: number) => Blocos) {
     const cid = this.cid, S = (x: number, z: number) => em(solo, x, z), concreto = C(0xb3b0a8), escuro = C(0x8d8b86);
     for (const v of this.aqui.vias) {
-      const m = v.meia, dy = 0.03 + (v.i % 7) * 0.012, ponte = v.tipo === 'ponte' || v.tipo === 'servico' || !!v.alto;
+      const m = v.meia, dy = v.tipo === 'local' ? 0.012 + (v.i % 4) * 0.004 : 0.03 + (v.i % 7) * 0.012, ponte = v.tipo === 'ponte' || v.tipo === 'servico' || !!v.alto;
       this.fita(v, S, -m, m, dy, ponte ? ASFALTO_PONTE : ASFALTO, 0, v.len, 8, T_ASFALTO);
       const ra = cid.raioNo[v.a] + 1, rb = v.len - cid.raioNo[v.b] - 1;
       this.saias(v, S);
@@ -121,6 +128,7 @@ export class Fabrica {
         if (c.lado > 0) b.quad(Q[0], Q[1], Q[2], Q[3], RAMPINHA, uv); else b.quad(Q[1], Q[0], Q[3], Q[2], RAMPINHA, [uv[2], uv[3], uv[0], uv[1], uv[6], uv[7], uv[4], uv[5]]);
         b.camada = 0;
       }
+      if (v.tipo === 'local') { if (v.alto) this.obraPonte(v, S, concreto, escuro); continue; } // sem faixa pintada
       // Pintura no chão
       for (const l of [-1, 1]) this.fita(v, S, l * (m - 0.5) - 0.09, l * (m - 0.5) + 0.09, dy + 0.02, FAIXA, ra, rb, 16);
       if (v.faixas > 1 && !v.mao) for (const l of [-0.28, 0.28]) this.fita(v, S, l - 0.09, l + 0.09, dy + 0.02, AMARELA, ra, rb, 16);
@@ -141,6 +149,16 @@ export class Fabrica {
       for (let i = 0; i < n; i++) { const a = (i / n) * 6.2832, c = ((i + 1) / n) * 6.2832; b.tri([p.x, p.y + 0.085, p.z], [p.x + Math.sin(a) * r, p.y + 0.085, p.z + Math.cos(a) * r], [p.x + Math.sin(c) * r, p.y + 0.085, p.z + Math.cos(c) * r], ASFALTO); }
       b.camada = 0;
     }
+  }
+
+  /** Muros de frente com portão, e as piscinas. */
+  private lotes(b: Blocos) {
+    for (const m of this.aqui.muros) {
+      const l = Math.hypot(m.bx - m.ax, m.bz - m.az), yaw = Math.atan2(m.bx - m.ax, m.bz - m.az), P = (t: number) => [m.ax + (m.bx - m.ax) * t, m.az + (m.bz - m.az) * t], v = m.vao < 0 ? 0 : Math.min(0.42, 3.1 / l), peca = (a: number, e: number, h: number, w: number, cor: number) => { if (e - a < 0.02) return; const [x, z] = P((a + e) / 2); b.caixa(x, m.y, z, w, h, (e - a) * l, cor, yaw); };
+      if (!v) { peca(0, 1, m.h, 0.18, m.cor); continue; }
+      peca(0, m.vao, m.h, 0.18, m.cor); peca(m.vao + v, 1, m.h, 0.18, m.cor); peca(m.vao, m.vao + v, m.h * 0.94, 0.08, [0x4a5a52, 0x6e4a34, 0x2f3438, 0xd9d6cc][Math.floor(m.vao * 97) % 4]);
+    }
+    for (const [x, y, z, yaw] of this.aqui.piscinas) { b.caixa(x, y - 0.4, z, 3.6, 0.55, 5.6, 0xe9e2d2, yaw); b.caixa(x, y - 0.3, z, 2.8, 0.47, 4.8, 0x35b6d6, yaw); }
   }
 
   /** Três fios com barriga entre um poste e outro. */

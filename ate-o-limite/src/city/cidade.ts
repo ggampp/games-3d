@@ -8,7 +8,11 @@ export interface Via {
   px: number[]; py: number[]; pz: number[]; s: number[]; len: number;
   /** Mão única, de a para b. Pista elevada: não assenta o terreno e tem mureta. */
   mao?: boolean; alto?: boolean;
+  /** Sobra de uma avenida partida pelas ruas de bairro. */
+  corte?: boolean;
 }
+/** Muro de frente de lote: de a até b, com o pé em `y`. `vao`: onde fica o portão, de 0 a 1. */
+export interface Muro { ax: number; az: number; bx: number; bz: number; y: number; h: number; cor: number; vao: number }
 export interface Parede { ax: number; az: number; bx: number; bz: number; nx: number; nz: number; y0: number; y1: number; quebra: boolean; id: number }
 export interface Predio { x: number; z: number; w: number; d: number; h: number; yaw: number; y: number; estilo: number; cor: number; casa?: boolean;
   /** Contorno, quando não é um retângulo: x e z a partir do centro, com o lado de fora à direita de quem anda. */ forma?: number[];
@@ -91,7 +95,7 @@ export class Cidade {
     this.montaParedes();
     this.favela = mapa.epoca ? bytes(mapa.epoca.favela) : null;
     this.montaEspeciais(); this.montaPrediosReais(mapa); this.montaFavelas(mapa);
-    this.montaPredios(); if (mapa.epoca) this.montaMiolos();
+    this.montaLotes(); this.montaPredios(); if (mapa.epoca) this.montaMiolos();
     this.montaObjetos(); this.montaSinais();
   }
 
@@ -101,7 +105,7 @@ export class Cidade {
     r.trechos.forEach((t, i) => {
       const px = t.pts.map((p) => p[0]), pz = t.pts.map((p) => p[1]), py = t.pts.map((p) => p[2]), s = [0];
       for (let k = 1; k < px.length; k++) s.push(s[k - 1] + Math.max(0.01, Math.hypot(px[k] - px[k - 1], pz[k] - pz[k - 1])));
-      this.registra({ i, a: this.idNo(t.a), b: this.idNo(t.b), tipo: t.tipo, nome: t.nome, regiao: t.nome.startsWith('Ponte') ? 'ponte' : px[0] < RIO ? 'rio' : 'niteroi', meia: t.meia, faixas: t.faixas, limite: TIPOS[t.tipo].limite, px, py, pz, s, len: s[s.length - 1], mao: !!t.mao, alto: !!t.alto });
+      this.registra({ i, a: this.idNo(t.a), b: this.idNo(t.b), tipo: t.tipo, nome: t.nome, regiao: t.nome.startsWith('Ponte') ? 'ponte' : px[0] < RIO ? 'rio' : 'niteroi', meia: t.meia, faixas: t.faixas, limite: TIPOS[t.tipo].limite, px, py, pz, s, len: s[s.length - 1], mao: !!t.mao, alto: !!t.alto, corte: !!t.corte });
     });
   }
   private montaRelevo(r: Planta) {
@@ -121,17 +125,17 @@ export class Cidade {
     this.gradeSeg.near(x, z, 80, (g) => { const t = clamp((x - g.ax) * g.dx + (z - g.az) * g.dz, 0, g.len), d = Math.hypot(x - g.ax - g.dx * t, z - g.az - g.dz * t); if (g.tipo === 'rodovia' || g.tipo === 'alca') r = Math.min(r, d); else c = Math.min(c, d); });
     return r < 70 && c > 26;
   }
-  /** Cruzamento comum, plano e com semáforo. Entradas de viaduto e de rodovia ficam de fora. */
+  /** Cruzamento comum, plano e com semáforo. Esquina de rua de bairro não tem. Entradas de viaduto e de rodovia ficam de fora. */
   praca(no: string) {
     let r = this.pracas.get(no);
-    if (r === undefined) this.pracas.set(no, (r = this.ligacoes[no].every((l) => { const v = this.vias[l.via]; return !v.alto && v.tipo !== 'rodovia' && v.tipo !== 'alca' && Math.abs(this.ponto(v, v.a === no ? 6 : v.len - 6).inclina) < 0.035; })));
+    if (r === undefined) this.pracas.set(no, (r = (this.ligacoes[no].every((l) => this.vias[l.via].tipo !== 'local') || this.ligacoes[no].filter((l) => this.vias[l.via].tipo !== 'local').length > 2) && this.ligacoes[no].every((l) => { const v = this.vias[l.via]; return !v.alto && v.tipo !== 'rodovia' && v.tipo !== 'alca' && Math.abs(this.ponto(v, v.a === no ? 6 : v.len - 6).inclina) < 0.035; })));
     return r;
   }
   private pracas = new Map<string, boolean>();
   /** Onde o passeio começa: na ponte, chegando a Niterói. */
   inicio() { return this.vias.find((v) => v.a === 'ponte')!; }
   /** Avenidas compridas, da mais longa para a mais curta. */
-  private avenidas() { return this.vias.filter((v) => !v.alto && (v.tipo === 'avenida' || v.tipo === 'expressa' || v.tipo === 'rua') && v.len > 150).sort((a, b) => b.len - a.len); }
+  private avenidas() { return this.vias.filter((v) => !v.alto && !v.corte && (v.tipo === 'avenida' || v.tipo === 'expressa' || v.tipo === 'rua') && v.len > 150).sort((a, b) => b.len - a.len); }
   private montaEspeciais() {
     const av = this.avenidas();
     // Marcos: caricaturas próprias, no canto livre mais perto do lugar de verdade. Largura e fundo são os da base, onde o carro bate.
@@ -277,16 +281,18 @@ export class Cidade {
   /** Areia de praia: a de Copacabana inteira ou a faixa de até 70 m do mar. */
   ehAreia(x: number, z: number) {
     if (this.areia(x, z)) return true; const i = Math.floor((x - this.tx0) / CEL), j = Math.floor((z - this.tz0) / CEL);
-    for (let b = -5; b <= 5; b++) for (let a = -5; a <= 5; a++) { const u = i + a, w = j + b; if (u >= 0 && w >= 0 && u <= this.tnx && w <= this.tnz && this.alturas[w * (this.tnx + 1) + u] < 0) return !this.ehVerde(i, j) && this.terreno(x, z) < 4.6; } return false;
+    for (let b = -5; b <= 5; b++) for (let a = -5; a <= 5; a++) { const u = i + a, w = j + b; if (u >= 0 && w >= 0 && u <= this.tnx && w < this.tnz && u < this.tnx && this.alturas[w * (this.tnx + 1) + u] < 0 && this.aguas()[w * this.tnx + u] !== 2) return !this.ehVerde(i, j) && this.terreno(x, z) < 4.6; } return false;
   }
-  /** A praia de Copacabana: tudo o que fica entre a Avenida Atlântica e o mar. */
+  /** Praias largas, de areia até a avenida: Copacabana e Piratininga. */
   areia(x: number, z: number) {
-    if (z < 8500 || x > -5000 || x < -8000) return false;
-    if (!this.beira) { this.beira = []; for (const v of this.vias) if (v.nome === 'Avenida Atlântica') for (let s = 0; s < v.len; s += 12) for (const l of [-1, 1]) if (this.vaiAoMar(v, s, l)) { const q = this.ponto(v, s); this.beira.push([q.x, q.z, -q.dz * l, q.dx * l, v.meia + 4]); } }
+    if (!((z > 8500 && x < -5000 && x > -8000) || (this.mapa.bairros && x > 1560 && x < 4260 && z > 7420 && z < 8300))) return false;
+    if (!this.beira) { this.beira = []; for (const v of this.vias) if (v.nome === 'Avenida Atlântica' || (this.mapa.bairros && v.tipo !== 'local' && v.px[0] > 1500 && v.px[0] < 4300 && v.pz[0] > 7300 && v.pz[0] < 8300)) for (let s = 0; s < v.len; s += 12) for (const l of [-1, 1]) if (this.vaiAoMar(v, s, l) && this.daNoMar(v, s, l)) { const q = this.ponto(v, s); this.beira.push([q.x, q.z, -q.dz * l, q.dx * l, v.meia + 4]); } }
     let d = 230 * 230, m: number[] | null = null; for (const q of this.beira) { const k = (x - q[0]) ** 2 + (z - q[1]) ** 2; if (k < d) { d = k; m = q; } }
     return !!m && (x - m[0]) * m[2] + (z - m[1]) * m[3] > m[4];
   }
   private beira: number[][] | null = null;
+  /** A água daquele lado é mar, e não lagoa? */
+  private daNoMar(v: Via, s: number, lado: number) { for (let l = v.meia + 14; l < 280; l += 12) { const q = this.ponto(v, s, lado * l), a = this.queAgua(q.x, q.z); if (a) return a === 1; } return false; }
   private ocup = new Grid<Predio>(40);
   /** Os prédios do OpenStreetMap, já cortados rente às ruas do jogo por scripts/prepara_predios.py. */
   private montaPrediosReais(r: Planta) {
@@ -358,16 +364,16 @@ export class Cidade {
   /** Pedaços de calçada de uma rua. É a mesma lista para desenhar e para andar em cima. Ela afina, ou some, onde invadiria a pista vizinha. */
   calcadas(v: Via): Calcada[] {
     let r = this.passeios.get(v.i); if (r) return r;
-    this.passeios.set(v.i, (r = [])); if (v.alto || (v.tipo !== 'avenida' && v.tipo !== 'rua' && v.tipo !== 'expressa')) return r;
+    this.passeios.set(v.i, (r = [])); if (v.alto || (v.tipo !== 'avenida' && v.tipo !== 'rua' && v.tipo !== 'expressa' && v.tipo !== 'local')) return r;
     // Perto das esquinas os pedaços são curtos, para a calçada chegar rente à outra rua.
     const ini = this.raioNo[v.a] + 18, fim = v.len - this.raioNo[v.b] - 18;
     for (const lado of [-1, 1]) for (let s = 0; s < v.len - 0.2;) {
       const e = Math.min(v.len, s + (s >= ini && s + 8 <= fim ? 8 : 2)), q = [s, (s + e) / 2, e];
-      for (const larg of [LARG_CALCADA, 3, 1.8, 0.9]) if (q.every((k) => { const p = this.ponto(v, k, lado * (v.meia + larg - Math.min(0.8, larg / 2))); return this.livre(p.x, p.z, 0.3, v.i, p.y); })) { r.push({ s, e, lado, larg }); break; }
+      for (const larg of v.tipo === 'local' ? [1.8, 0.9] : [LARG_CALCADA, 3, 1.8, 0.9]) if (q.every((k) => { const p = this.ponto(v, k, lado * (v.meia + larg - Math.min(0.8, larg / 2))); return this.livre(p.x, p.z, 0.3, v.i, p.y); })) { r.push({ s, e, lado, larg }); break; }
       const u = r[r.length - 1]; if ((u?.lado !== lado || u.s !== s) && (s < ini || e > fim)) {
         // Só onde a rua vizinha não passa mais baixo: senão a calçada apareceria por cima dela.
         const cobre = q.every((k) => [0.4, 2.2, LARG_CALCADA].every((o) => { const p = this.ponto(v, k, lado * (v.meia + o)); for (const g of this.gradeSeg.at(p.x, p.z)) { if (g.via === v.i) continue; const f = clamp((p.x - g.ax) * g.dx + (p.z - g.az) * g.dz, 0, g.len); if (Math.hypot(p.x - g.ax - g.dx * f, p.z - g.az - g.dz * f) < g.meia + 0.6 && lerp(g.ay, g.by, f / g.len) < p.y - 0.03) return false; } return true; }));
-        if (cobre) r.push({ s, e, lado, larg: LARG_CALCADA, quina: true });
+        if (cobre && v.tipo !== 'local') r.push({ s, e, lado, larg: LARG_CALCADA, quina: true });
       }
       s = e;
     }
@@ -451,7 +457,7 @@ export class Cidade {
       if (m === para) break;
       feito.add(m);
       for (const l of this.ligacoes[m]) {
-        const v = this.vias[l.via], c = custo[m] + v.len * (v.tipo === 'rua' ? 1.15 : v.tipo === 'servico' ? 1.5 : 1) * (evita?.has(l.via) ? 1.7 : 1) * (v.mao && v.a !== m ? 5 : 1);
+        const v = this.vias[l.via], c = custo[m] + v.len * (v.tipo === 'rua' ? 1.15 : v.tipo === 'servico' ? 1.5 : v.tipo === 'local' ? 1.9 : 1) * (evita?.has(l.via) ? 1.7 : 1) * (v.mao && v.a !== m ? 5 : 1);
         if (c < (custo[l.outro] ?? Infinity)) { custo[l.outro] = c; veio[l.outro] = { via: l.via, de: m }; poe(c + reta(l.outro), l.outro); }
       }
     }
@@ -548,9 +554,10 @@ export class Cidade {
 
   // ------------------------------------------------------------ prédios
   private montaPredios() {
-    const R = new Rng(2026), ocup = this.ocup;
+    const ocup = this.ocup;
     for (const v of this.vias) {
-      if (v.alto || v.tipo === 'rodovia' || v.tipo === 'alca' || v.tipo === 'ponte' || v.tipo === 'servico' || v.tipo === 'tunel' || v.tipo === 'serra') continue;
+      const R = new Rng(2026 + v.i * 7919); // cada rua com o seu sorteio: mexer numa não muda as casas das outras
+      if (v.tipo === 'local' || v.alto || v.tipo === 'rodovia' || v.tipo === 'alca' || v.tipo === 'ponte' || v.tipo === 'servico' || v.tipo === 'tunel' || v.tipo === 'serra') continue;
       for (const lado of [-1, 1]) {
         let s = this.raioNo[v.a] + 7;
         while (s < v.len - this.raioNo[v.b] - 12) {
@@ -560,7 +567,7 @@ export class Cidade {
           s += w + (casa ? (R.next() < 0.3 ? R.range(18, 60) : R.range(3, 9)) : R.next() < 0.22 ? R.range(5, 9) : R.range(0.6, 2));
           const yaw = Math.atan2(p.dx, p.dz), sn = Math.sin(yaw), c = Math.cos(yaw);
           // Onde os dados são completos, só se inventa no lugar de um prédio que a rua larga comeu.
-          if (!this.podeInventar(p.x, p.z) || this.clareiras.some(([x, z, a, b, l, q]) => { const f = (p.x - x) * a + (p.z - z) * b; return f > 0 && f < q && Math.abs((p.x - x) * b - (p.z - z) * a) < l + 9; })) continue;
+          if (this.noBairro(p.x, p.z) || !this.podeInventar(p.x, p.z) || this.clareiras.some(([x, z, a, b, l, q]) => { const f = (p.x - x) * a + (p.z - z) * b; return f > 0 && f < q && Math.abs((p.x - x) * b - (p.z - z) * a) < l + 9; })) continue;
           // Do lado do mar não se constrói: a orla fica aberta para a praia.
           const vista = this.ponto(v, s - w / 2, lado * (v.meia + 46)), beira = this.ponto(v, s - w / 2, lado * (v.meia + 40));
           if (this.terreno(vista.x, vista.z) < 1.5 || this.terreno(beira.x, beira.z) < 1.5) continue;
@@ -590,7 +597,7 @@ export class Cidade {
 
   // ------------------------------------------------------------ objetos quebráveis
   private montaObjetos() {
-    const R = new Rng(515), reais = new Grid<[number, number, number, number]>(60), temReal = (x: number, z: number, d: number) => { let t = false; reais.near(x, z, d, (a) => { if (!t && (a[0] - x) ** 2 + (a[1] - z) ** 2 < d * d) t = true; }); return t; };
+    let R = new Rng(515); const reais = new Grid<[number, number, number, number]>(60), temReal = (x: number, z: number, d: number) => { let t = false; reais.near(x, z, d, (a) => { if (!t && (a[0] - x) ** 2 + (a[1] - z) ** 2 < d * d) t = true; }); return t; };
     if (this.mapa.epoca) { const A = new Int16Array(bytes(this.mapa.epoca.arvores).buffer); for (let i = 0; i < A.length; i += 3) { const x = A[i] / 2, z = A[i + 1] / 2; reais.add(x, z, x, z, [x, z, A[i + 2] & 255, ((A[i + 2] >> 8) & 255) / 10]); } }
     const naPraia = new Set(['Avenida Quintino Bocaiúva', 'Avenida Visconde do Rio Branco', 'Avenida Jornalista Alberto Francisco Torres', 'Avenida Almirante Tamandaré', 'Avenida Prefeito Sylvio Picanço', 'Avenida Milton Tavares de Souza', 'Avenida Professor Florestan Fernandes', 'Avenida Rodrigues Alves', 'Avenida Alfred Agache', 'Avenida Beira-Mar', 'Avenida Presidente Vargas', 'Avenida Atlântica', 'Praia de Botafogo', 'Praia do Flamengo', 'Avenida Infante Dom Henrique', 'Avenida das Nações Unidas']);
     const cabe = (x: number, z: number, y: number, via: number) => {
@@ -601,6 +608,7 @@ export class Cidade {
       return true;
     };
     for (const v of this.vias) {
+      R = new Rng(515 + v.i * 6151);
       if (v.tipo === 'tunel' || v.tipo === 'servico') continue;
       if (v.alto || v.tipo === 'rodovia' || v.tipo === 'alca') {
         const fora = v.alto ? -0.4 : 1.6;
@@ -614,16 +622,16 @@ export class Cidade {
       }
       let k = 0; const ult: Record<number, [number, Objeto]> = {};
       for (let s = ini; s < fim; s += 13, k++) for (const l of [-1, 1]) {
-        const p = this.ponto(v, s + (l > 0 ? 6 : 0), l * (v.meia + 2)), yaw = Math.atan2(p.dx, p.dz);
+        const p = this.ponto(v, s + (l > 0 ? 6 : 0), l * (v.meia + (v.tipo === 'local' ? 1.1 : 2))), yaw = Math.atan2(p.dx, p.dz);
         if (!cabe(p.x, p.z, p.y, v.i)) continue;
         if (k % 3 === 0) {
           const o = this.objeto('poste', p.x, p.z, yaw + (l > 0 ? 0 : Math.PI), 0.3, 8.5, p.y - 0.2), a = ult[l]; ult[l] = [k, o];
-          if (v.tipo === 'rua' && l === (v.i % 2 ? 1 : -1) && a?.[0] === k - 3) this.fios.push([a[1].x, a[1].y + 7.6, a[1].z, o.x, o.y + 7.6, o.z]);
+          if ((v.tipo === 'rua' || v.tipo === 'local') && l === (v.i % 2 ? 1 : -1) && a?.[0] === k - 3) this.fios.push([a[1].x, a[1].y + 7.6, a[1].z, o.x, o.y + 7.6, o.z]);
         }
         else if (v.tipo === 'serra') { if (k % 3 === 1) this.objeto('arvore', p.x - p.dz * l * 5, p.z + p.dx * l * 5, R.range(0, 6), 0.6, 7); }
         else if (praia && k % 6 === 4 && l === -1) this.objeto('quiosque', p.x - p.dz * l * 3, p.z + p.dx * l * 3, yaw, 1.9, 3);
         // Onde há cadastro de árvores, valem as de verdade.
-        else if (k % 3 === 1) { const g = R.range(0, 6); if (!temReal(p.x, p.z, 75)) this.objeto(praia ? 'palmeira' : k % 2 ? 'arvore' : 'sombreiro', p.x, p.z, g, 0.5, praia ? 9 : 6, p.y - 0.2); }
+        else if (k % 3 === 1) { const g = R.range(0, 6); if (!temReal(p.x, p.z, 75) && (v.tipo !== 'local' || this.livre(p.x, p.z, 0.9))) this.objeto(praia ? 'palmeira' : k % 2 ? 'arvore' : 'sombreiro', p.x, p.z, g, 0.5, praia ? 9 : 6, p.y - 0.2); }
         else if (R.next() < 0.25) this.objeto('lixeira', p.x, p.z, yaw, 0.6, 1.2, p.y);
       }
     }
@@ -640,6 +648,14 @@ export class Cidade {
       const x = A[i] / 2, z = A[i + 1] / 2, e = A[i + 2] & 255, h = ((A[i + 2] >> 8) & 255) / 10, y = naCalcada(x, z), t = TIPO[e]; if (!cabe(x, z, y, -1) || !vago(x, z, 3.2) || this.reservado(x, z)) continue;
       this.objeto(t, x, z, (i * 2.39) % 6.28, 0.5, Math.min(h, 7), y - 0.15); const o = this.objetos[this.objetos.length - 1]; o.esc = clamp(h / ALTO[t], 0.55, 1.7); o.var = e === 3 ? 0 : e === 4 ? 1 : e === 5 ? 2 : i % 5;
     } }
+    // Quintais, e a mata de beira de lagoa onde há bairro.
+    for (const [x, z, k] of this.quintais) { const y = this.terreno(x, z); if (!vago(x, z, 2.6)) continue; const t = k > 0.75 ? 'sombreiro' : k > 0.68 ? 'palmeira' : 'arvore', o = this.objeto(t, x, z, k * 40, 0.4, 5, y - 0.15); o.esc = k; }
+    for (const [x0, x1, z0, z1] of this.mapa.bairros ?? []) for (let z = z0; z < z1; z += 9) for (let x = x0; x < x1; x += 9) {
+      const a = hash(x, z, 3), X = x + a * 8, Z = z + hash(x, z, 4) * 8, y = this.terreno(X, Z); if (y < 0.7 || y > 4.6 || a > 0.62 || !this.livre(X, Z, 3.4) || this.reservado(X, Z) || this.noAtalho(X, Z, 6)) continue;
+      let beira = false; for (const [e, f] of [[14, 0], [-14, 0], [0, 14], [0, -14]]) if (this.queAgua(X + e, Z + f) === 2) beira = true; if (!beira || !vago(X, Z, 5)) continue;
+      let casa = false; this.ocup.near(X, Z, 3, (o) => { if (toca(X, Z, 0, 4, 4, o.x, o.z, o.yaw, o.w, o.d)) casa = true; }); if (casa) continue;
+      const o = this.objeto(a < 0.4 ? 'arvore' : 'sombreiro', X, Z, a * 9, 0.4, 5, y - 0.2); o.esc = 0.5 + a * 0.7; o.var = 3;
+    }
     // Barracas de praia: fileiras coloridas na areia, longe do calçadão.
     if (this.mapa.epoca) for (const v of this.vias) if (naPraia.has(v.nome) && !v.alto) for (let s = 20; s < v.len - 20; s += 17) for (const l of [-1, 1]) {
       const k = Math.floor(s * 7 + v.i * 31) % 97, p = this.ponto(v, s + (k % 9), l * (v.meia + 26 + (k % 30))), t = this.terreno(p.x, p.z);
@@ -647,7 +663,7 @@ export class Cidade {
       this.objeto('barraca', p.x, p.z, k, 0.9, 2.2, t).var = k % 5;
     }
     // Portões amarelos e placas: por enquanto só para quebrar. O número -1 diz que não contam para o progresso.
-    const cand = this.vias.filter((v) => v.len > 90 && v.tipo !== 'tunel' && v.tipo !== 'ponte' && v.tipo !== 'servico' && v.tipo !== 'rodovia' && v.tipo !== 'alca' && !v.alto);
+    R = new Rng(516); const cand = this.vias.filter((v) => v.len > 90 && !v.corte && v.tipo !== 'local' && v.tipo !== 'tunel' && v.tipo !== 'ponte' && v.tipo !== 'servico' && v.tipo !== 'rodovia' && v.tipo !== 'alca' && !v.alto);
     for (let t = 0; this.portoes < 80 && t < 4000; t++) {
       const v = cand[t % cand.length], l = R.next() < 0.5 ? -1 : 1, p = this.ponto(v, R.range(ini0(v, this), v.len - ini0(v, this)), l * (v.meia + 2.9));
       if (!this.livre(p.x, p.z, 2, v.i) || Math.abs(this.terreno(p.x, p.z) - p.y) > 2.2) continue;
@@ -658,9 +674,83 @@ export class Cidade {
     }
     for (let t = 0; this.placas < 28 && t < 4000; t++) {
       const v = cand[(t * 7) % cand.length], l = R.next() < 0.5 ? -1 : 1, p = this.ponto(v, R.range(0.3, 0.7) * v.len, l * (v.meia + 3));
-      let ok = this.livre(p.x, p.z, 2, v.i) && Math.abs(this.terreno(p.x, p.z) - p.y) < 2;
+      let ok = this.livre(p.x, p.z, 2, v.i) && Math.abs(this.terreno(p.x, p.z) - p.y) < 2 && !this.noAtalho(p.x, p.z, 5);
       this.gradeObj.near(p.x, p.z, 200, (o) => { if (o.tipo === 'placa' && Math.hypot(o.x - p.x, o.z - p.z) < 170) ok = false; });
       if (ok) this.placas++, this.objeto('placa', p.x, p.z, Math.atan2(p.dx, p.dz), 2.6, 3.6, p.y, -1);
+    }
+  }
+
+  /** Está num bairro em que todas as ruas entraram? Ali os lotes são ocupados um a um. */
+  noBairro(x: number, z: number) { return !!this.mapa.bairros?.some(([a, b, c, d]) => x > a && x < b && z > c && z < d) && this.denso(x, z); }
+  private densos: Uint8Array | null = null;
+  /** O ponto fica a menos de 45 m de uma rua de bairro? */
+  denso(x: number, z: number) {
+    const n = this.tnx, em = (a: number, b: number) => Math.floor((b - this.tz0) / CEL) * n + Math.floor((a - this.tx0) / CEL);
+    if (!this.densos) { this.densos = new Uint8Array(n * this.tnz); for (const v of this.vias) if (v.tipo === 'local') for (let k = 0; k < v.px.length; k++) for (let b = -48; b <= 48; b += CEL) for (let a = -48; a <= 48; a += CEL) if (a * a + b * b < 2300) this.densos[em(v.px[k] + a, v.pz[k] + b)] = 1; }
+    return this.densos[em(x, z)] === 1;
+  }
+  private agua: Uint8Array | null = null;
+  /** Água de cada quadrado do terreno: 0 terra, 1 mar, 2 lagoa. O mar é o que se alcança da borda do mapa sem passar por canal estreito. */
+  aguas() {
+    if (this.agua) return this.agua; const n = this.tnx, m = this.tnz, A = this.alturas, W = new Uint8Array(n * m), r = (this.agua = new Uint8Array(n * m)), f: number[] = [];
+    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const k = j * (n + 1) + i; if ((A[k] + A[k + 1] + A[k + n + 1] + A[k + n + 2]) / 4 < 0.4) W[j * n + i] = 1; }
+    const larga = (i: number, j: number) => { for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const u = i + a, w = j + b; if (u >= 0 && w >= 0 && u < n && w < m && !W[w * n + u]) return false; } return true; };
+    const poe = (i: number, j: number) => { const k = j * n + i; if (W[k] && !r[k] && larga(i, j)) { r[k] = 1; f.push(k); } };
+    for (let i = 0; i < n; i++) { poe(i, 0); poe(i, m - 1); } for (let j = 0; j < m; j++) { poe(0, j); poe(n - 1, j); }
+    while (f.length) { const k = f.pop()!, i = k % n, j = (k / n) | 0; if (i) poe(i - 1, j); if (i < n - 1) poe(i + 1, j); if (j) poe(i, j - 1); if (j < m - 1) poe(i, j + 1); }
+    // A beira do mar, que a conta larga deixou de fora, e depois o que sobrou: lagoa.
+    for (let v = 0; v < 3; v++) { const q: number[] = []; for (let j = 1; j < m - 1; j++) for (let i = 1; i < n - 1; i++) { const k = j * n + i; if (W[k] && !r[k] && (r[k - 1] === 1 || r[k + 1] === 1 || r[k - n] === 1 || r[k + n] === 1)) q.push(k); } for (const k of q) r[k] = 1; }
+    for (let k = 0; k < r.length; k++) if (W[k] && !r[k]) r[k] = 2; return r;
+  }
+  /** 0 terra, 1 mar, 2 lagoa. */
+  queAgua(x: number, z: number) { const i = Math.floor((x - this.tx0) / CEL), j = Math.floor((z - this.tz0) / CEL); return i < 0 || j < 0 || i >= this.tnx || j >= this.tnz ? 1 : this.aguas()[j * this.tnx + i]; }
+
+  muros: Muro[] = [];
+  /** Piscinas nos quintais: x, z e giro. */
+  piscinas: [number, number, number, number][] = [];
+  /** Árvores de quintal: x, z e tamanho. Entram com os outros objetos. */
+  private quintais: [number, number, number][] = [];
+  /**
+   * Bairro com todas as ruas: cada rua é repartida em lotes de 10 a 14 m, dos dois lados, como nas fotos aéreas. Casa recuada, muro na frente,
+   * e às vezes árvore ou piscina no fundo. O mapa aberto não traz essas casas: a posição é estimada, a rua é a de verdade.
+   */
+  private montaLotes() {
+    if (!this.mapa.bairros) return;
+    const COR = [0xf3ecdd, 0xe9dcc2, 0xd9c9ae, 0xf7f4ea, 0xd8d4c8, 0xc9a98a, 0xe6cfae];
+    // As ruas de bairro primeiro: a avenida ocupa o que sobrar na frente dela.
+    for (const v of [...this.vias].sort((a, b) => Number(b.tipo === 'local') - Number(a.tipo === 'local') || a.i - b.i)) {
+      if (v.alto || !(v.tipo === 'local' || v.tipo === 'rua' || v.tipo === 'avenida' || v.tipo === 'expressa') || !this.noBairro(v.px[v.px.length >> 1], v.pz[v.pz.length >> 1])) continue;
+      const R = new Rng(9100 + v.i * 4001), passeio = v.tipo === 'local' ? 1.9 : 4.5;
+      for (const lado of [-1, 1]) for (let s = this.raioNo[v.a] + 2; s < v.len - this.raioNo[v.b] - 9;) {
+        const frente = Math.min(R.range(10, 14.5), v.len - this.raioNo[v.b] - 2 - s), recuo = R.range(2.6, 5.6), w = frente - R.range(1.2, 2.8), meio = s + frente / 2, cor = R.int(1000), g = R.next(), piso = R.next(), extra = R.next(), alto = R.range(1.8, 2.5);
+        let fundo = R.range(12, 18.5), feito = false;
+        // Sem espaço para a casa inteira, uma mais rasa.
+        for (let t = 0; t < 3 && !feito && w > 5; t++, fundo *= 0.72) {
+          const p = this.ponto(v, meio, lado * (v.meia + passeio + recuo + fundo / 2)), yaw = Math.atan2(p.dx, p.dz), sn = Math.sin(yaw), c = Math.cos(yaw); let ok = true, lo = Infinity, hi = -Infinity;
+          for (const [l, f] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5], [0, 0], [-0.5, 0], [0.5, 0]]) {
+            const x = p.x + l * fundo * c + f * w * sn, z = p.z - l * fundo * sn + f * w * c, h = this.terreno(x, z); lo = Math.min(lo, h); hi = Math.max(hi, h);
+            if (h < 2.2 || this.queAgua(x + (x - p.x) * 1.1, z + (z - p.z) * 1.1) || this.reservado(x, z) || this.noAtalho(x, z, 6) || !this.livre(x, z, 2.1) || this.ehVerde(Math.floor((x - this.tx0) / CEL), Math.floor((z - this.tz0) / CEL)) || this.ehAreia(x, z)) { ok = false; break; }
+          }
+          if (!ok || hi - lo > 5) continue; const raio = Math.hypot(w, fundo) / 2;
+          this.ocup.near(p.x, p.z, raio, (o) => { if (ok && toca(p.x, p.z, yaw, fundo + 1.2, w + 0.6, o.x, o.z, o.yaw, o.w, o.d)) ok = false; }); if (!ok) continue;
+          const predio = v.tipo !== 'local' && g < 0.16, h = predio ? 12.8 : g < 0.6 ? 3.6 : 6.6, b: Predio = { x: p.x, z: p.z, w: fundo, d: w, h: h + (hi - lo), yaw, y: lo - 0.4, estilo: this.fachada(p.x, p.z, h, !predio, piso), cor, casa: !predio || undefined };
+          this.predios.push(b); this.ocup.add(p.x - raio, p.z - raio, p.x + raio, p.z + raio, b); this.caixa(b.x, b.z, yaw, b.w, b.d, b.y - 2, b.y + b.h, false); feito = true;
+          // Fundo do lote: árvore, piscina ou nada.
+          const q = this.ponto(v, meio + (extra - 0.5) * 5, lado * (v.meia + passeio + recuo + fundo + 3.4)), livre = this.livre(q.x, q.z, 6) && this.terreno(q.x, q.z) > 2.4 && !this.reservado(q.x, q.z); let vago = livre;
+          if (livre) this.ocup.near(q.x, q.z, 3, (o) => { if (toca(q.x, q.z, yaw, 5.4, 6.6, o.x, o.z, o.yaw, o.w, o.d)) vago = false; });
+          // Edícula: o puxadinho no fundo do terreno.
+          if (vago && extra > 0.62) { const D = 6.2, W = Math.min(w, 5 + g * 5), k = this.ponto(v, meio + (g - 0.5) * 2, lado * (v.meia + passeio + recuo + fundo + 1 + D / 2)); let cabe = this.livre(k.x, k.z, 6) && this.terreno(k.x, k.z) > 2.6; this.ocup.near(k.x, k.z, 6, (o) => { if (toca(k.x, k.z, yaw, D + 0.6, W + 0.4, o.x, o.z, o.yaw, o.w, o.d)) cabe = false; });
+            if (cabe) { const e: Predio = { x: k.x, z: k.z, w: D, d: W, h: 3.1, yaw, y: this.terreno(k.x, k.z) - 0.3, estilo: b.estilo, cor: (cor * 13 + 7) % 1000, casa: true }; this.predios.push(e); this.ocup.add(k.x - 5, k.z - 5, k.x + 5, k.z + 5, e); this.caixa(k.x, k.z, yaw, D, W, e.y - 2, e.y + e.h, false); } }
+          else if (vago) { if (extra < 0.13) this.piscinas.push([q.x, this.terreno(q.x, q.z), q.z, yaw]); else if (extra < 0.62) this.quintais.push([q.x, q.z, 0.55 + extra * 0.6]); }
+          else if (recuo > 4.4) { const j = this.ponto(v, meio + (extra > 0.5 ? 1 : -1) * w * 0.3, lado * (v.meia + passeio + recuo * 0.55)); if (this.livre(j.x, j.z, 1.2)) this.quintais.push([j.x, j.z, 0.42 + extra * 0.15]); }
+        }
+        // O muro acompanha o lote, com casa ou terreno vazio, menos onde ele cairia noutra rua ou na água.
+        const a = this.ponto(v, s, lado * (v.meia + passeio + 0.2)), e = this.ponto(v, s + frente, lado * (v.meia + passeio + 0.2)), y = Math.min(this.terreno(a.x, a.z), this.terreno(e.x, e.z), a.y, e.y);
+        if ((feito || extra < 0.45) && y > 2.4 && Math.abs(a.y - this.terreno(a.x, a.z)) < 2 && [0, 0.25, 0.5, 0.75, 1].every((f) => this.livre(a.x + (e.x - a.x) * f, a.z + (e.z - a.z) * f, 1.4)) && [a, e].every((k) => !this.reservado(k.x, k.z) && !this.noAtalho(k.x, k.z, 5) && !this.ehAreia(k.x, k.z) && !this.queAgua(k.x + (k.x - this.ponto(v, meio).x), k.z + (k.z - this.ponto(v, meio).z)))) {
+          this.muros.push({ ax: a.x, az: a.z, bx: e.x, bz: e.z, y: y - 0.3, h: Math.max(a.y, e.y) - y + 0.3 + alto, cor: COR[cor % COR.length], vao: feito ? 0.12 + g * 0.5 : -1 }); this.parede(a.x, a.z, e.x, e.z, y - 1, Math.max(a.y, e.y) + alto, false);
+        }
+        s += frente;
+      }
     }
   }
 
@@ -670,7 +760,7 @@ export class Cidade {
     for (let j = 0; j * P < this.tnz * CEL; j++) for (let i = 0; i * P < this.tnx * CEL; i++) {
       const g = (k: number) => hash(i, j, k), x = this.tx0 + (i + 0.3 + g(1) * 0.4) * P, z = this.tz0 + (j + 0.3 + g(2) * 0.4) * P; if (x < RIO || g(3) > 0.72) continue;
       const t = this.terreno(x, z); if (t < 2.4 || t > 30 || this.ehVerde(Math.floor((x - this.tx0) / CEL), Math.floor((z - this.tz0) / CEL)) || !this.livre(x, z, 17) || this.livre(x, z, 75)) continue;
-      const q = this.viaPerto(x, z, t, 110), bairro = this.bairro(x, z), casa = bairro === 'casa' || g(4) < 0.55; if (!q || (bairro === 'casa' && g(5) < 0.5) || this.vaiAoMar(q.via, q.s, 1) || this.vaiAoMar(q.via, q.s, -1)) continue;
+      const q = this.viaPerto(x, z, t, 110), bairro = this.bairro(x, z), casa = bairro === 'casa' || g(4) < 0.55; if (!q || (bairro === 'casa' && g(5) < 0.5) || this.noBairro(x, z) || this.vaiAoMar(q.via, q.s, 1) || this.vaiAoMar(q.via, q.s, -1)) continue;
       const w = casa ? 8 + g(6) * 5 : 12 + g(6) * 5, d = casa ? 8 + g(7) * 6 : 12 + g(7) * 6, raio = Math.hypot(w, d) / 2, p = this.ponto(q.via, q.s), yaw = Math.atan2(p.dx, p.dz), sn = Math.sin(yaw), c = Math.cos(yaw);
       let ok = !this.reservado(x, z), lo = Infinity, hi = -Infinity;
       for (const [l, f] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) { const X = x + l * w * c + f * d * sn, Z = z - l * w * sn + f * d * c, y = this.terreno(X, Z); lo = Math.min(lo, y); hi = Math.max(hi, y); if (this.reservado(X, Z) || this.noAtalho(X, Z, 7)) ok = false; }

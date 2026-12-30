@@ -3,7 +3,7 @@
  * x cresce para leste, z cresce para o sul, y é a altura. Tudo em metros.
  * O mapa vem pronto de scripts/prepara_mapa.py. Dele saem a malha, a colisão, o trânsito, os caminhos e o minimapa.
  */
-export type Tipo = 'expressa' | 'avenida' | 'rua' | 'ponte' | 'servico' | 'tunel' | 'serra' | 'rodovia' | 'alca';
+export type Tipo = 'expressa' | 'avenida' | 'rua' | 'ponte' | 'servico' | 'tunel' | 'serra' | 'rodovia' | 'alca' | /** Rua residencial, de scripts/prepara_bairros.py: estreita e sem pintura. */ 'local';
 export type Regiao = 'ponte' | 'niteroi' | 'rio';
 
 /** Faixas por sentido e meia largura da pista. */
@@ -17,6 +17,7 @@ export const TIPOS: Record<Tipo, { faixas: number; meia: number; limite: number 
   serra: { faixas: 1, meia: 7, limite: 17 },
   rodovia: { faixas: 3, meia: 7.5, limite: 27 },
   alca: { faixas: 1, meia: 5, limite: 17 },
+  local: { faixas: 1, meia: 4.4, limite: 10 },
 };
 
 /** Um lugar de verdade, preparado por scripts/prepara_mapa.py a partir do OpenStreetMap. */
@@ -26,7 +27,9 @@ export interface Planta {
   grade: number[];
   /** Cruzamentos com nome, para as missões. */
   lugares: Record<string, number>;
-  trechos: { a: number; b: number; tipo: Tipo; nome: string; faixas: number; meia: number; mao: number; alto: number; pts: number[][] }[];
+  trechos: { a: number; b: number; tipo: Tipo; nome: string; faixas: number; meia: number; mao: number; alto: number; pts: number[][]; /** Pedaço de uma avenida partida pelas ruas de bairro: o resto dela vem antes na lista. */ corte?: number }[];
+  /** Onde todas as ruas residenciais entraram: x de, x até, z de, z até. */
+  bairros?: number[][];
   /** Terreno na grade do jogo, em 1/20 de metro, e um bit por quadrado de área verde. */
   alturas: string; verde: string;
   /** De scripts/prepara_predios.py: x, z, largura, fundo, giro, altura (0: não informada) e contorno em decímetros a partir do centro (vazio: retângulo). Os especiais trazem ainda o tipo e o nome. */
