@@ -65,6 +65,8 @@ export class Grid<T> {
   at(x: number, z: number): readonly T[] {
     return this.m.get(this.key(Math.floor(x / this.cell), Math.floor(z / this.cell))) ?? VAZIO;
   }
+  /** A mesma grade, com o número de cada peça no lugar dela. */
+  numeros(f: (v: T) => number) { const r = new Map<number, number[]>(); for (const [k, l] of this.m) r.set(k, l.map(f)); return r; }
   near(x: number, z: number, r: number, f: (v: T) => void) {
     const c = this.cell;
     const visto = new Set<T>();

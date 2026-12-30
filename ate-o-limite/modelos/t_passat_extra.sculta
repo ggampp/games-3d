@@ -1,0 +1,16 @@
+# Detalhes da ficha do Passat: respiros na coluna e no capô, filete de metal, espelho e maçaneta cromados.
+teto_respiro = respiroColuna(1.5, 1.7, 1.0, 6)
+capo_respiro = respiroCapo(7)
+parachoqueF_filete = filete(pcB, pcA)
+parachoqueT_filete = filete(pcB, pcA) | scale(1, 0 - 1, 1) | cromo()
+portaE_retrovisor = _espC | cromo()
+portaD_retrovisor = _espC | scale(0 - 1, 1, 1) | cromo()
+portaE_macaneta = macaneta(porT + 0.05) | cromo()
+portaD_macaneta = portaE_macaneta | scale(0 - 1, 1, 1) | cromo()
+# Lanterna em três cores, na ordem da prancha.
+lanternaE_luz = fx(0.24, 0.74) | verm()
+lanternaE_seta = fx(0.76, 1) | seta()
+lanternaE_re = fx(0, 0.22) | re()
+lanternaD_luz = espelha(lanternaE_luz) | verm()
+lanternaD_seta = espelha(lanternaE_seta) | seta()
+lanternaD_re = espelha(lanternaE_re) | re()

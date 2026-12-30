@@ -40,6 +40,13 @@ describe('Piratininga com todas as ruas', () => {
     for (const n of ['Rua Marquês de Caxias', 'Rua Visconde de Sepetiba', 'Rua da Penha', 'Rua Visconde de Uruguai']) expect(ruas.some((v) => v.nome === n), n).toBe(true);
     const aterro = cid.predios.filter((p) => p.x < -1230 && p.x > -1450 && p.z > 220 && p.z < 580); expect(aterro.length).toBeLessThan(12);
   });
+  it('São Francisco e Charitas: ruas com nome, casas, e nada entre a avenida e o mar', () => {
+    const ruas = locais.filter((v) => v.px[0] > 400 && v.px[0] < 3150 && v.pz[0] > 3080 && v.pz[0] < 5950); expect(ruas.length).toBeGreaterThan(200);
+    for (const n of ['Rua Timbiras', 'Rua General Rondon', 'Rua Tupinambás', 'Avenida Taubaté']) expect(ruas.some((v) => v.nome === n), n).toBe(true);
+    const orla = cid.vias.filter((v) => /Quintino Bocaiúva|Sylvio Picanço/.test(v.nome) && v.tipo !== 'local' && v.pz[0] > 3400 && v.pz[0] < 4400); expect(orla.length).toBeGreaterThan(8);
+    expect(cid.muros.filter((m) => cid.orlaFrancisco(m.ax, m.az) && cid.areia(m.ax, m.az)).length).toBe(0);
+    expect(cid.predios.filter((p) => p.casa && cid.noBairro(p.x, p.z) && cid.areia(p.x, p.z) && p.h > 5).map((p) => `${p.x.toFixed(0)},${p.z.toFixed(0)}`)).toEqual([]);
+  });
   it('muros não fecham a rua, e nenhum fica dentro da pista', () => {
     expect(cid.muros.length).toBeGreaterThan(3000);
     for (const m of cid.muros) for (const f of [0, 0.25, 0.5, 0.75, 1]) expect(cid.livre(m.ax + (m.bx - m.ax) * f, m.az + (m.bz - m.az) * f, 1), `${m.ax.toFixed(0)},${m.az.toFixed(0)}`).toBe(true);

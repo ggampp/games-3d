@@ -20,7 +20,7 @@ const corDe = (p: Predio) => { const l = PALETAS[p.estilo]; return l[p.cor % l.l
 /** Avenidas de frente para o mar: calçadão de ondas. */
 const ORLA = /Jornalista Alberto|Almirante Tamandaré|Sylvio Picanço|Florestan Fernandes|Praia d[eo]|Avenida Atlântica|Quintino Bocaiúva|Avenida Rio Branco|Beira-Mar/;
 
-type Aqui = { vias: Via[]; nos: string[]; predios: Predio[]; rampas: Rampa[]; marcos: Cidade['marcos']; servicos: Servico[]; modelos: Modelo[]; fios: number[][]; muros: Muro[]; piscinas: Cidade['piscinas'] };
+type Aqui = { vias: Via[]; nos: string[]; /** Números em cid.predios. */ predios: number[]; rampas: Rampa[]; marcos: Cidade['marcos']; servicos: Servico[]; modelos: Modelo[]; fios: number[][]; muros: Muro[]; piscinas: Cidade['piscinas'] };
 export interface Pecas { solo: Pronto | null; pred: Pronto | null; luz: Pronto | null }
 /** Recebe o que cai fora do quarteirão pedido e joga fora. */
 class Nada extends Blocos { override quad() { /* fora */ } override tri() { /* fora */ } }
@@ -36,7 +36,7 @@ export class Fabrica {
     const em = (x: number, z: number) => { const k = chaveBloco(x, z); let a = this.indice.get(k); if (!a) this.indice.set(k, (a = { vias: [], nos: [], predios: [], rampas: [], marcos: [], servicos: [], modelos: [], fios: [], muros: [], piscinas: [] })); return a; };
     for (const v of cid.vias) { const tem = new Set<Aqui>(), f = v.meia + 26; for (let i = 0; i < v.px.length; i++) for (const a of [-f, f]) for (const b of [-f, f]) { const q = em(v.px[i] + a, v.pz[i] + b); if (!tem.has(q)) { tem.add(q); q.vias.push(v); } } }
     for (const id in cid.ligacoes) if (cid.ligacoes[id].length) em(cid.nos[id].x, cid.nos[id].z).nos.push(id);
-    for (const p of cid.predios) em(p.x, p.z).predios.push(p);
+    for (let i = 0; i < cid.predios.length; i++) em(cid.predios.x(i), cid.predios.z(i)).predios.push(i);
     for (const p of cid.rampas) em(p.x, p.z).rampas.push(p);
     for (const p of cid.marcos) em(p.x, p.z).marcos.push(p);
     for (const p of cid.servicos) em(p.x, p.z).servicos.push(p);
@@ -230,7 +230,8 @@ export class Fabrica {
   }
 
   private predios(solo: Map<string, Blocos>, pred: Map<string, Blocos>, em: (m: Map<string, Blocos>, x: number, z: number) => Blocos) {
-    for (const p of this.aqui.predios) {
+    for (const i of this.aqui.predios) {
+      const p = this.cid.predios.de(i);
       if (p.forma) { this.contorno(p, em(pred, p.x, p.z), em(solo, p.x, p.z)); continue; }
       const b = em(pred, p.x, p.z), s = em(solo, p.x, p.z), cor = p.tipo ? MOLDES[p.tipo].cor! : corDe(p), loja = [0xf1dcc0, 0xe8cdb2, 0xd9e0cf, 0xd3dce6, 0xf4e2b8][p.cor % 5];
       if (p.estilo === FAVELA && p.casa) { this.barraco(p, b, s); continue; }

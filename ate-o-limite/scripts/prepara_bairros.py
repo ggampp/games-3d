@@ -6,7 +6,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 from baixa_mapa import CEL, KX, KZ, LAT, LON, PARTES, RAIZ, TNX, TNZ, TX0, TZ0
 # x de, x até, z de, z até. Bairro novo entra aqui. PREDIOS: os que não são só de casas.
-BAIRROS = {'Piratininga': (900, 5480, 6560, 8560), 'Icaraí e Santa Rosa': (-330, 2250, 1480, 3080), 'Centro e Ingá': (-2300, -10, -560, 2820)}; PREDIOS = {'Icaraí e Santa Rosa', 'Centro e Ingá'}
+BAIRROS = {'Piratininga': (900, 5480, 6560, 8560), 'Icaraí e Santa Rosa': (-330, 2250, 1480, 3080), 'Centro e Ingá': (-2300, -10, -560, 2820), 'São Francisco e Charitas': (400, 3150, 3080, 5950)}; PREDIOS = {'Icaraí e Santa Rosa', 'Centro e Ingá'}
 MEIA, PASSO, RAMPA, CURTO, INGREME = 4.4, 9., .12, 22., .175   # meia largura, metros entre pontos, ladeira desejada, menor trecho, ladeira que não entra
 ARQ = pathlib.Path('src/city/niteroi.json'); m = json.loads(ARQ.read_text(encoding='utf8'))
 if any(t['tipo'] == 'local' for t in m['trechos']): sys.exit('Este mapa já tem ruas de bairro: rode prepara_mapa.py antes.')

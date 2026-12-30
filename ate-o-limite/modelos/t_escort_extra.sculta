@@ -1,0 +1,14 @@
+# Detalhes da ficha do Escort: para-choque alto de plástico com garras, respiros no capô e na coluna, limpador atrás.
+teto_respiro = respiroColuna(1.5, 1.66, 0.95, 4)
+capo_respiro = respiroCapo(8)
+_garra = box(0.05, 0.03, 0.12, at=[(0.36, 0 - M - 0.08, pcA - 0.07), (0 - 0.36, 0 - M - 0.08, pcA - 0.07)])
+parachoqueF_garra = _garra | preto()
+parachoqueF_saia = saia()
+parachoqueT_saia = saia() | scale(1, 0 - 1, 1) | preto()
+# Lanterna em três cores, na ordem da prancha.
+lanternaE_luz = fx(0.24, 0.74) | verm()
+lanternaE_seta = fx(0.76, 1) | seta()
+lanternaE_re = fx(0, 0.22) | re()
+lanternaD_luz = espelha(lanternaE_luz) | verm()
+lanternaD_seta = espelha(lanternaE_seta) | seta()
+lanternaD_re = espelha(lanternaE_re) | re()

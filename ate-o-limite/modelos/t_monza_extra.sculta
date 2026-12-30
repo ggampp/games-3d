@@ -1,0 +1,11 @@
+# Detalhes da ficha do Monza: lanterna em dois andares, saia da cor do carro, filete de metal e respiro na coluna.
+teto_respiro = respiroColuna(1.26, 1.38, 0.98, 4)
+parachoqueF_filete = filete(pcB, pcA)
+parachoqueT_filete = filete(pcB, pcA) | scale(1, 0 - 1, 1) | cromo()
+# Dois andares: laranja por fora em cima, branca no meio embaixo, o resto vermelho.
+lanternaE_seta = fx(0.5, 1) | intersect(fz(0.53, 1)) | seta()
+lanternaE_re = fx(0.34, 0.66) | intersect(fz(0, 0.48)) | re()
+lanternaE_luz = union([(fx(0, 0.48) | intersect(fz(0.53, 1))), (fx(0, 0.32) | intersect(fz(0, 0.48))), (fx(0.68, 1) | intersect(fz(0, 0.48)))]) | verm()
+lanternaD_luz = espelha(lanternaE_luz) | verm()
+lanternaD_seta = espelha(lanternaE_seta) | seta()
+lanternaD_re = espelha(lanternaE_re) | re()

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import epoca from '../src/city/epoca.json';
-import { FAVELA, FUME, SOBRADO, VIDRO } from '../src/city/cidade.ts';
+import { FAVELA, FUME, SOBRADO, VIDRO, type Objeto } from '../src/city/cidade.ts';
 import { niteroi, pista } from './mapa.ts';
 
 const cid = niteroi(), de = (...t: string[]) => cid.objetos.filter((o) => t.includes(o.tipo)), arvores = de('arvore', 'sombreiro', 'ipe', 'palmeira');
 /** A frente (+x do modelo) aponta para a rua? */
-const olhaRua = (o: (typeof cid.objetos)[number]) => { const q = cid.viaPerto(o.x, o.z, o.y, 40); if (!q) return true; const p = cid.ponto(q.via, q.s); return (p.x - o.x) * Math.cos(o.yaw) - (p.z - o.z) * Math.sin(o.yaw) > 0; };
+const olhaRua = (o: Objeto) => { const q = cid.viaPerto(o.x, o.z, o.y, 40); if (!q) return true; const p = cid.ponto(q.via, q.s); return (p.x - o.x) * Math.cos(o.yaw) - (p.z - o.z) * Math.sin(o.yaw) > 0; };
 
 describe('a cidade dos anos 90', () => {
   it('as árvores são muitas, variadas e nenhuma está na pista', () => {

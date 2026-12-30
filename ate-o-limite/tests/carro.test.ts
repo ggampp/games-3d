@@ -50,7 +50,7 @@ describe('direção', () => {
   it('nunca atravessa parede sólida, em qualquer ângulo, a 320 km/h', () => {
     const R = new Rng(9);
     for (let i = 0; i < 250; i++) {
-      const b = cid.predios[R.int(cid.predios.length)], a = R.range(0, 6.283), d = 45, v = new Veiculo(ficha('cometa'));
+      const b = cid.predios.de(R.int(cid.predios.length)), a = R.range(0, 6.283), d = 45, v = new Veiculo(ficha('cometa'));
       v.coloca(b.x + Math.sin(a) * d, b.y + 1, b.z + Math.cos(a) * d, a + Math.PI + R.range(-0.25, 0.25), 89);
       for (let t = 0; t < 1; t += DT) {
         v.passo(DT, PARADO, cid);
