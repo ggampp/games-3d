@@ -1,0 +1,5 @@
+# baixados e resultados: o modelo se baixa pelo endereço em capturar.py
+modelo/
+entrada/
+saida/
+__pycache__/
