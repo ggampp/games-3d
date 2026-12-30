@@ -1,0 +1,100 @@
+# Peças comuns às fichas dos acampamentos inimigos. É lido antes de cada arquivo.
+# Medidas em metros. Z para cima; a frente (a porta) olha para -Y, que no jogo é o sul (+Z).
+# Origem no chão, no meio do objeto. O nome do material é o ladrilho da textura (acabar.py).
+# Peças com nome começado em "solido", "caminho" ou "tiro" não aparecem: viram caixas de colisão
+# (corpo e bala; só o desvio da IA; só a bala). A caixa segue o giro da peça.
+def r(i, s=0) = noise(i * 1.73 + 0.31, s * 2.17 + 0.77, 0.5)
+
+def madeira(m) = m | mat("madeira", color=(0.55, 0.38, 0.22), roughness=0.9)
+def velha(m) = m | mat("madeira_velha", color=(0.36, 0.31, 0.25), roughness=0.95)
+def casca(m) = m | mat("casca", color=(0.33, 0.26, 0.18), roughness=0.95)
+def palha(m) = m | mat("palha", color=(0.50, 0.42, 0.25), roughness=1.0)
+def verde(m) = m | mat("palha_verde", color=(0.24, 0.34, 0.14), roughness=0.9)
+def zinco(m) = m | mat("zinco", color=(0.50, 0.42, 0.36), metallic=0.4, roughness=0.6)
+def ferrugem(m) = m | mat("ferrugem", color=(0.38, 0.20, 0.11), metallic=0.2, roughness=0.9)
+def barro(m) = m | mat("barro", color=(0.50, 0.34, 0.20), roughness=1.0)
+def cascalho(m) = m | mat("cascalho", color=(0.58, 0.44, 0.26), roughness=1.0)
+def saco(m) = m | mat("saco", color=(0.68, 0.64, 0.54), roughness=1.0)
+def pele(m) = m | mat("pele", color=(0.56, 0.40, 0.22), roughness=1.0)
+def folhas(m) = m | mat("folhas_secas", color=(0.28, 0.26, 0.13), roughness=1.0)
+def lama(m) = m | mat("agua_suja", color=(0.60, 0.42, 0.22), roughness=0.1)
+def caldo(m) = m | mat("agua_verde", color=(0.22, 0.28, 0.10), roughness=0.1)
+def azul(m) = m | mat("lona_azul", color=(0.12, 0.30, 0.55), roughness=0.6)
+def preta(m) = m | mat("lona_preta", color=(0.07, 0.07, 0.08), roughness=0.5)
+def lverde(m) = m | mat("lona_verde", color=(0.20, 0.26, 0.15), roughness=0.8)
+def laranja(m) = m | mat("lona_laranja", color=(0.72, 0.33, 0.10), roughness=0.6)
+def lbranca(m) = m | mat("lona_branca", color=(0.76, 0.76, 0.72), roughness=0.6)
+def pazul(m) = m | mat("plastico_azul", color=(0.08, 0.22, 0.50), roughness=0.45)
+def pbranco(m) = m | mat("plastico_branco", color=(0.78, 0.77, 0.71), roughness=0.5)
+def pverde(m) = m | mat("plastico_verde", color=(0.16, 0.34, 0.18), roughness=0.5)
+def metal(m) = m | mat("metal_cinza", color=(0.45, 0.46, 0.46), metallic=0.4, roughness=0.55)
+def mverde(m) = m | mat("metal_verde", color=(0.16, 0.30, 0.18), metallic=0.2, roughness=0.6)
+def amarelo(m) = m | mat("metal_amarelo", color=(0.78, 0.52, 0.10), metallic=0.2, roughness=0.6)
+def vermelho(m) = m | mat("metal_vermelho", color=(0.52, 0.10, 0.07), metallic=0.2, roughness=0.6)
+def mpreto(m) = m | mat("metal_preto", color=(0.09, 0.09, 0.09), metallic=0.3, roughness=0.6)
+def borracha(m) = m | mat("borracha", color=(0.08, 0.08, 0.08), roughness=0.85)
+def pardo(m) = m | mat("fardo", color=(0.46, 0.33, 0.18), roughness=0.5)
+def vidro(m) = m | mat("vidro", color=(0.55, 0.66, 0.62), roughness=0.08)
+def corda(m) = m | mat("corda", color=(0.50, 0.42, 0.28), roughness=1.0)
+def couro(m) = m | mat("couro", color=(0.45, 0.32, 0.20), roughness=1.0)
+def carvao(m) = m | mat("carvao", color=(0.08, 0.08, 0.08), roughness=1.0)
+def serragem(m) = m | mat("serragem", color=(0.64, 0.48, 0.30), roughness=1.0)
+def terra(m) = m | mat("terra", color=(0.30, 0.21, 0.13), roughness=1.0)
+def anel(m) = m | mat("anel", color=(0.62, 0.42, 0.24), roughness=0.95)
+def liso(m) = m | mat("zinco_liso", color=(0.55, 0.42, 0.34), metallic=0.3, roughness=0.6)
+def solar(m) = m | mat("painel", color=(0.06, 0.10, 0.26), roughness=0.2)
+def camo(m) = m | mat("camuflado", color=(0.24, 0.27, 0.15), roughness=0.95)
+def carne(m) = m | mat("carne", color=(0.34, 0.09, 0.07), roughness=0.7)
+def musgo(m) = m | mat("musgo", color=(0.14, 0.24, 0.08), roughness=1.0)
+def tijolo(m) = m | mat("tijolo", color=(0.55, 0.26, 0.17), roughness=1.0)
+def cobre(m) = m | mat("cobre", color=(0.60, 0.32, 0.16), metallic=0.6, roughness=0.4)
+
+def pau(x, y, h, rr=0.06, z0=0) = cyl(rr, h, segs=7, at=(x, y, z0 + h / 2))
+def vara(a, b, rr=0.045) = tube([a, b], r=rr)
+# tábua: tamanho, centro e giro em Z
+def tab(sx, sy, sz, x, y, z, g=0) = box(sx, sy, sz, rot=(0, 0, g), at=(x, y, z))
+# pano ou palha sobre uma cumeeira ao longo de X: meia largura b, alturas da cumeeira e da beira, barriga
+def agua(cx, a, b, zc, zb, lado, bar=0.10, t=0.03, nx=8, ny=5, s=1) = sheet([[(cx - a + 2 * a * i / nx, lado * b * j / ny, zc + (zb - zc) * j / ny - bar * sin(pi * j / ny) * (0.6 + 0.4 * abs(sin(pi * i / nx * 3))) + 0.02 * r(i * 5 + j, s)) for i in range(nx + 1)] for j in range(ny + 1)], t=t)
+# parede de pano, reta entre dois pontos do chão, com dobras e a barra desigual
+def pano(x0, y0, x1, y1, h, s=1, n=12, z0=0.06) = sheet([[(x0 + (x1 - x0) * i / n + (0.04 * sin(i * 1.9 + s) if abs(y1 - y0) > 0.01 else 0), y0 + (y1 - y0) * i / n + (0.04 * sin(i * 2.1 + s) if abs(x1 - x0) > 0.01 else 0), z0 + (0.05 * r(i, s) if j == 0 else 0) + (h - z0) * j / 4) for i in range(n + 1)] for j in range(5)], t=0.018)
+# caixas de colisão em lista: só com material a lista vira uma peça da cena
+def fora(m) = m | mat("fora", color=(0.6, 0.6, 0.6))
+
+# --- peças que as fichas visuais (fichas/*.webp) repetem -----------------------------------------------------
+# amarração de cipó num esteio: quatro voltas e o nó
+def amarra(x, y, z, rr) = [torus(rr + 0.008, 0.011, segs=8, rings=3) | rot(7 * (k % 2) - 3, 9 - 6 * k, 0) | move(x, y, z - 0.035 + 0.022 * k) for k in range(4)]
+# corda de estai com estaca, do ponto p até o chão em (x, y)
+def estai(px, py, pz, x, y) = [tube([(px, py, pz), ((px + x) / 2, (py + y) / 2, pz / 2 - 0.03), (x, y, 0.12)], r=0.009)]
+def estaca(x, y, dx, dy) = vara((x - dx * 0.05, y - dy * 0.05, 0.22), (x + dx * 0.05, y + dy * 0.05, -0.05), 0.022)
+# pano com dobras que descem: usado nas paredes e nos telhados
+def dobra(i, j, s) = 0.030 * sin(i * 1.31 + s) * (0.35 + 0.65 * j) + 0.022 * sin(i * 2.7 + j * 2.2 + s * 1.7) + 0.012 * sin(i * 5.3 - j * 3.1 + s)
+def panodx(x0, x1, y, z0, z1, s, n=22, m=6) = sheet([[(x0 + (x1 - x0) * i / n, y + dobra(i, j / m, s), z0 + (0.04 * r(i, s) if j == m else 0) + (z1 - z0) * (m - j) / m + (0.035 * abs(sin(pi * i * 3 / n)) * -1 if j == 0 else 0)) for i in range(n + 1)] for j in range(m + 1)], t=0.012)
+def panody(x, y0, y1, z0, z1, s, n=20, m=6) = sheet([[(x + dobra(i, j / m, s), y0 + (y1 - y0) * i / n, z0 + (0.04 * r(i, s) if j == m else 0) + (z1 - z0) * (m - j) / m + (0.035 * abs(sin(pi * i * 3 / n)) * -1 if j == 0 else 0)) for i in range(n + 1)] for j in range(m + 1)], t=0.012)
+def lonao(a, b, zc, zb, lado, s, nx=26, ny=9) = sheet([[(-a + 2 * a * i / nx, lado * b * j / ny, zc + (zb - zc) * j / ny - 0.045 * sin(pi * j / ny) * abs(sin(pi * i / nx * 2)) + 0.6 * dobra(i, j / ny, s) * sin(pi * min(1, (j + 0.6) / ny)) - (0.05 * abs(sin(i * 0.9 + s)) if j == ny else 0)) for i in range(nx + 1)] for j in range(ny + 1)], t=0.012)
+# telha de zinco ondulada de verdade: largura w (x), comprimento l (y), onda de 7,6 cm
+def telha(w, l) = extrude2d([(-w / 2 + w * i / 44, 0.011 * sin(2 * pi * i / 4)) for i in range(45)] + [(w / 2 - w * i / 44, 0.011 * sin(2 * pi * (44 - i) / 4) - 0.004) for i in range(45)], -l / 2, l / 2) | rot(90, 0, 0)
+def parafuso(x, y, z, rr=0.012) = cyl(rr, 0.014, segs=6, at=(x, y, z))
+def prego(x, y, z) = box(0.014, 0.010, 0.014, at=(x, y, z))
+def abracadeira(x, y, z, rr) = pipe(rr + 0.012, rr, 0.035) | move(x, y, z)
+# tora ou acha: casca por fora e os anéis nas pontas
+def tora_x(x, y, z, rr, l) = cyl(rr, l, segs=14, axis="x", at=(x, y, z))
+def topo_x(x, y, z, rr, l) = cyl(rr * 0.93, l + 0.014, segs=14, axis="x", at=(x, y, z))
+def tora_y(x, y, z, rr, l) = cyl(rr, l, segs=9, axis="y", at=(x, y, z))
+def topo_y(x, y, z, rr, l) = cyl(rr * 0.93, l + 0.012, segs=9, axis="y", at=(x, y, z))
+# saco de pano amarrado na boca
+def sacola(x, y, k=1.0) = revolve([(0, 0), (0.19 * k, 0.005), (0.245 * k, 0.07 * k), (0.25 * k, 0.20 * k), (0.215 * k, 0.34 * k), (0.13 * k, 0.45 * k), (0.045 * k, 0.495 * k), (0.042 * k, 0.515 * k), (0.075 * k, 0.56 * k), (0.02 * k, 0.55 * k), (0, 0.54 * k)], segs=16) | deform("noise", amount=0.05 * k, scale=3.2, octaves=4, seed=3) | scale(1.0, 0.86, 1.0) | rot(0, 0, 90 * r(x * 3 + y)) | move(x, y, 0)
+# panela de alça com tampa
+def panela(x, y, z, k=1.0) = [revolve([(0, 0), (0.11 * k, 0.005), (0.155 * k, 0.06 * k), (0.16 * k, 0.14 * k), (0.145 * k, 0.17 * k), (0.165 * k, 0.18 * k), (0.15 * k, 0.19 * k), (0.06 * k, 0.215 * k), (0, 0.22 * k)], segs=16) | move(x, y, z), torus(0.03 * k, 0.008 * k, segs=8, rings=4) | rot(90, 0, 0) | move(x, y, z + 0.235 * k)] + [torus(0.028 * k, 0.008 * k, segs=8, rings=4) | move(x + s * 0.175 * k, y, z + 0.13 * k) for s in [-1, 1]]
+# tambor de 200 litros com frisos, borda e bujões (raio 0,29 e altura 0,88)
+def tambor(x, y, z=0) = [revolve([(0, 0.02), (0.265, 0.02), (0.272, 0.0), (0.292, 0.0), (0.292, 0.03), (0.285, 0.05), (0.285, 0.27), (0.298, 0.285), (0.298, 0.305), (0.285, 0.32), (0.285, 0.56), (0.298, 0.575), (0.298, 0.595), (0.285, 0.61), (0.285, 0.83), (0.292, 0.85), (0.292, 0.88), (0.272, 0.88), (0.265, 0.86), (0, 0.86)], segs=20) | move(x, y, z), cyl(0.032, 0.022, segs=8, at=(x + 0.17, y + 0.05, z + 0.87)), cyl(0.022, 0.02, segs=8, at=(x - 0.17, y - 0.05, z + 0.87))]
+# bombona de plástico: corpo abaulado, tampa rosqueada (raio 0,29 e altura 0,92)
+def bombona(x, y, z=0) = [revolve([(0, 0), (0.24, 0.0), (0.275, 0.03), (0.285, 0.12), (0.292, 0.30), (0.288, 0.32), (0.293, 0.34), (0.293, 0.62), (0.286, 0.64), (0.291, 0.66), (0.28, 0.80), (0.255, 0.87), (0.268, 0.885), (0.268, 0.915), (0.235, 0.92), (0.228, 0.895), (0, 0.89)], segs=20) | move(x, y, z), cyl(0.045, 0.035, segs=9, at=(x + 0.13, y + 0.05, z + 0.905)), cyl(0.045, 0.035, segs=9, at=(x - 0.13, y - 0.05, z + 0.905))]
+# galão com alça vazada e X em relevo (0,36 x 0,22 x 0,48 m)
+def galao(x, y, z, g=0) = [box(0.36, 0.22, 0.40, at=(0, 0, 0.20)) | bevel(all, 0.035, segs=2), box(0.30, 0.17, 0.07, at=(0.02, 0, 0.415)) | bevel(all, 0.025), box(0.20, 0.035, 0.03, at=(0.05, 0, 0.485)) | bevel(all, 0.01), box(0.03, 0.035, 0.07, at=(0.145, 0, 0.455)), box(0.03, 0.035, 0.07, at=(-0.045, 0, 0.455))] + [box(0.34, 0.012, 0.028, rot=(0, a, 0), at=(0, s * 0.112, 0.20)) for a in [-46, 46] for s in [-1, 1]] | rot(0, 0, g) | move(x, y, z)
+def tampa(x, y, z, g=0) = cyl(0.036, 0.05, segs=10) | move(-0.115, 0, 0.465) | rot(0, 0, g) | move(x, y, z)
+# motor a diesel de 4 cilindros, de 1,0 x 0,5 x 0,75 m, com a base em z e a ventoinha para -X
+def motor_bloco(x, y, z) = [box(0.92, 0.34, 0.30, at=(0, 0, 0.27)) | bevel(all, 0.02), box(0.90, 0.40, 0.18, at=(0, 0, 0.47)) | bevel(all, 0.025), box(0.86, 0.30, 0.12, at=(0, 0, 0.60)) | bevel(all, 0.02), cyl(0.21, 0.10, segs=16, axis="x", at=(0.47, 0, 0.32)), cyl(0.13, 0.08, segs=14, axis="x", at=(-0.48, 0, 0.30))] + [box(0.035, 0.44, 0.22, at=(-0.36 + 0.18 * i, 0, 0.34)) for i in range(5)] + [cyl(0.05, 0.05, segs=10, axis="y", at=(-0.27 + 0.18 * i, -0.185, 0.27)) for i in range(4)] | move(x, y, z)
+def motor_preto(x, y, z) = [box(0.82, 0.24, 0.10, at=(0, 0, 0.70)) | bevel(all, 0.03, segs=2), box(0.78, 0.28, 0.14, at=(0, 0, 0.07)) | bevel(all, 0.03), cyl(0.035, 0.05, segs=9, at=(0.24, 0, 0.77)), cyl(0.09, 0.20, segs=14, at=(0.05, -0.27, 0.40)), cyl(0.075, 0.22, segs=12, axis="x", at=(-0.22, -0.27, 0.36)), cyl(0.10, 0.05, segs=16, axis="x", at=(-0.545, 0, 0.30)), cyl(0.06, 0.05, segs=12, axis="x", at=(-0.545, -0.26, 0.40))] + [cyl(0.018, 0.10, segs=7, at=(-0.27 + 0.18 * i, 0.10, 0.76)) for i in range(4)] + [tube([(-0.27 + 0.18 * i, 0.10, 0.80), (-0.20 + 0.14 * i, 0.20, 0.78), (-0.05 + 0.03 * i, 0.27, 0.50)], r=0.008) for i in range(4)] | move(x, y, z)
+def motor_escape(x, y, z) = [cyl(0.032, 0.12, segs=8, axis="y", at=(-0.27 + 0.18 * i, 0.24, 0.52)) for i in range(4)] + [cyl(0.05, 0.72, segs=10, axis="x", at=(0.0, 0.31, 0.52))] | move(x, y, z)
+def ventoinha(x, y, z, rr) = [box(rr * 0.42, 0.02, rr * 0.95, rot=(0, 0, 24), at=(0, 0, rr * 0.52)) | rot(0, 60 * i, 0) | rot(0, 0, 90) | move(x, y, z) for i in range(6)] + [cyl(rr * 0.22, 0.06, segs=10, axis="x", at=(x, y, z))]
+def corrente(p, q, n) = [torus(0.030, 0.0085, segs=8, rings=4) | scale(1.45, 1, 1) | rot(90 * (k % 2), 0, 0) | rot(0, 0 - atan2(q[2] - p[2], sqrt((q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2)) * 180 / pi, atan2(q[1] - p[1], q[0] - p[0]) * 180 / pi) | move(p[0] + (q[0] - p[0]) * (k + 0.5) / n, p[1] + (q[1] - p[1]) * (k + 0.5) / n, p[2] + (q[2] - p[2]) * (k + 0.5) / n) for k in range(n)]

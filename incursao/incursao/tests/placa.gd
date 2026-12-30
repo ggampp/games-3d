@@ -3,6 +3,8 @@ extends Node
 ## godot --path . --rendering-method forward_plus res://tests/placa.tscn -- nome [foto]
 ## Sem --rendering-method, mede o renderizador do jogo (mobile). foto: guarda res://shots/placa_<nome>_<lugar>_<efeito>.jpg
 
+## `-- nome fase=12` mede só o acampamento dessa fase, com e sem os objetos de campo.gd, da entrada e do meio.
+
 const FRAMES := 60 ## quadros medidos em cada caso, por rodada
 const ROUNDS := 3 ## os casos se alternam: o Forward+ compila shaders nos primeiros segundos, e a placa esquenta
 var got := {}
@@ -13,7 +15,12 @@ var label := "agora"
 func _ready() -> void:
 	var args := Array(OS.get_cmdline_user_args())
 	label = args[0] if args else label
-	Missions.file = "user://progresso_placa.cfg"
+	var one := 0
+	for a: String in args.duplicate():
+		if a.begins_with("fase="):
+			one = int(a.trim_prefix("fase="))
+			args.erase(a)
+	Missions.file = "user://progresso_placa%d.cfg" % one
 	Themes.use(Themes.FIRST)
 	Missions.save()
 	Engine.max_fps = 0
@@ -22,10 +29,10 @@ func _ready() -> void:
 	var plus := RenderingServer.get_current_rendering_method() == "forward_plus"
 	print("%s: %s, %s" % [label, RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name()])
 	var script: GDScript = load("res://scripts/main.gd")
-	for where: String in ["base", "acampamento"]:
+	for where: String in ["base", "acampamento"] if one == 0 else ["entrada", "meio"]:
 		seed(5)
 		script.set("mode", "base" if where == "base" else "missao")
-		script.set("mission", 0)
+		script.set("mission", maxi(0, one - 1))
 		script.set("skip_title", true)
 		var main: Node = load("res://scenes/main.tscn").instantiate()
 		main.auto = where != "base"
@@ -39,13 +46,20 @@ func _ready() -> void:
 				e.process_mode = Node.PROCESS_MODE_DISABLED
 			for k in 3:
 				var o := Game.squad[k]
-				o.global_position = Relief.on(World.warp(0, -27) + Vector3([-1.6, 0.0, 1.8][k], 0, [1.0, 0.0, 1.6][k]), 0.1)
+				o.global_position = Relief.on((World.in_camp(Vector2(0, 5)) if where == "meio" else World.in_camp(Vector2(0, 18))) + Vector3([-1.6, 0.0, 1.8][k], 0, [1.0, 0.0, 1.6][k]), 0.1)
 				o.rotation.y = 0.0
 				o.hold_pos = o.global_position
 			Game.camera.yaw = 0.0
 			Game.camera.pitch = -0.02
 		var cases := {"puro": func() -> void: pass}
-		if plus:
+		if one > 0:
+			var show := func(on: bool) -> void:
+				for n in Game.world.get_children():
+					if n.scene_file_path.begins_with(Campo.HOME):
+						n.visible = on
+			cases.puro = show.bind(true)
+			cases.sem_objetos = show.bind(false)
+		elif plus:
 			var fsr := Viewport.SCALING_3D_MODE_FSR
 			cases.puro_77 = func() -> void: _scale(0.77, fsr)
 			cases.sombra_contato = _contact

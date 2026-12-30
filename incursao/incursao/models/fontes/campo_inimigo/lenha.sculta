@@ -1,0 +1,9 @@
+# LENHA E MACHADO (fichas/acampamento_pecas.webp): cepo com o machado fincado e achas rachadas em volta. 1,5 x 1,2 m, 1 m. Só enfeite.
+cepo = cyl(0.24, 0.40, segs=18, at=(0.45, 0, 0.20)) | deform("noise", amount=0.03, scale=5.0, octaves=3, seed=2) | casca()
+topo = cyl(0.23, 0.02, segs=18, at=(0.45, 0, 0.405)) | anel()
+cabo = tube([(0.40, 0.02, 0.50), (0.22, 0.02, 0.62), (0.02, 0.03, 0.72), (-0.18, 0.03, 0.90), (-0.22, 0.03, 0.96)], r=0.018) | madeira()
+ferro = [extrude2d([(-0.05, -0.02), (0.05, -0.02), (0.075, -0.17), (0.0, -0.195), (-0.075, -0.17)], -0.016, 0.016) | rot(90, 0, 0) | rot(0, -28, 0) | move(0.43, 0.02, 0.535), box(0.09, 0.05, 0.06, rot=(0, -28, 0), at=(0.42, 0.02, 0.54))] | ferrugem()
+def acha(x, y, z, a, b) = extrude2d([(0, 0), (0.15, 0.02), (0.13, 0.10), (0.06, 0.14)], -0.28, 0.28) | rot(90, 0, 0) | rot(0, b, a) | move(x, y, z)
+achas = [acha(-0.45 + 0.17 * (i % 5) + 0.04 * r(i), -0.15 + 0.08 * r(i, 2), 0.01 + 0.12 * (i // 5), 90 * 0 + 14 * r(i, 3), 8 * r(i, 5)) for i in range(13)] | madeira()
+achas_b = [acha(0.25, -0.55, 0.0, 70, 0), acha(0.75, -0.42, 0.0, 130, 0), acha(0.0, 0.55, 0.0, 40, 0)] | madeira()
+lascas = [box(0.13, 0.045, 0.014, rot=(9 * r(i), 0, 83 * i), at=(0.45 + 0.5 * cos(i * 2.4), -0.1 + 0.55 * sin(i * 2.4), 0.012)) for i in range(14)] | madeira()

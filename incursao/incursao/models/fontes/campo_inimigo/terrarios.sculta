@@ -1,0 +1,16 @@
+# TERRÁRIOS (fichas/laboratorio_campo.webp): estante de aço perfurado com caixas de vidro de quina preta, musgo, galho, sapo e cobra. 2 x 0,6 m, 1,85 m.
+estante = [box(2.0, 0.55, 0.025, at=(0, 0, z)) for z in [0.12, 0.70, 1.28, 1.80]] + [box(2.0, 0.012, 0.055, at=(0, s * 0.27, z - 0.015)) for s in [-1, 1] for z in [0.12, 0.70, 1.28, 1.80]] + [box(0.05, 0.012, 1.85, at=(x, y, 0.925)) for x in [-0.98, 0.98] for y in [-0.275, 0.275]] + [box(0.012, 0.05, 1.85, at=(x * 1.005, y * 0.92, 0.925)) for x in [-1.0, 1.0] for y in [-0.275, 0.275]] | metal()
+furos = [cyl(0.009, 0.006, segs=6, axis="y", at=(x, -0.283, 0.22 + 0.10 * i)) for x in [-0.98, 0.98] for i in range(16)] | mpreto()
+def tx(i) = -0.66 + 0.66 * (i % 3)
+def tz(i) = 0.135 + 0.58 * (i // 3)
+quinas = [box(0.58, 0.014, 0.018, at=(tx(i), s * 0.205, tz(i) + z)) for i in range(9) for s in [-1, 1] for z in [0.012, 0.40]] + [box(0.014, 0.42, 0.018, at=(tx(i) + s * 0.283, 0, tz(i) + z)) for i in range(9) for s in [-1, 1] for z in [0.012, 0.40]] + [box(0.014, 0.014, 0.40, at=(tx(i) + a * 0.283, b * 0.205, tz(i) + 0.20)) for i in range(9) for a in [-1, 1] for b in [-1, 1]] | mpreto()
+vidros = [box(0.55, 0.005, 0.38, at=(tx(i), 0.203, tz(i) + 0.20)) for i in range(9)] + [box(0.005, 0.40, 0.38, at=(tx(i) + s * 0.281, 0, tz(i) + 0.20)) for i in range(9) for s in [-1, 1]] | vidro()
+terra_ = [box(0.555, 0.40, 0.07, at=(tx(i), 0, tz(i) + 0.05)) for i in range(9)] | terra()
+musgo_ = [icosphere(1.0, subdiv=2) | deform("noise", amount=0.25, scale=2.4, octaves=3, seed=i) | scale(0.24, 0.17, 0.075) | move(tx(i) + 0.04 * r(i), 0.02, tz(i) + 0.09) for i in range(9)] | musgo()
+plantas = [box(0.16, 0.035, 0.003, rot=(0, -50 + 14 * r(i + k, 2), 60 * k + 40 * r(i)), at=(tx(i) - 0.12 + 0.06 * cos(60 * k * pi / 180), 0.08 + 0.05 * sin(60 * k * pi / 180), tz(i) + 0.20)) for i in range(9) for k in range(6)] | verde()
+galhos = [vara((tx(i) - 0.22, 0.10, tz(i) + 0.09), (tx(i) + 0.20, -0.02, tz(i) + 0.30), 0.012) for i in range(9)] | casca()
+_sapo = [sphere(1.0, segs=10, rings=7) | scale(0.038, 0.052, 0.028) | move(0, 0, 0.03), sphere(0.024, segs=8, rings=6, at=(0, -0.045, 0.036)), sphere(0.009, segs=6, rings=4, at=(0.014, -0.05, 0.056)), sphere(0.009, segs=6, rings=4, at=(-0.014, -0.05, 0.056)), sphere(1.0, segs=8, rings=5) | scale(0.016, 0.032, 0.016) | move(0.038, 0.025, 0.018), sphere(1.0, segs=8, rings=5) | scale(0.016, 0.032, 0.016) | move(-0.038, 0.025, 0.018)]
+sapos = [_sapo | rot(0, 0, 40 * r(i)) | move(tx(i) + 0.12, -0.10, tz(i) + 0.115) for i in [0, 2, 4]] | amarelo()
+sapos_b = [_sapo | rot(0, 0, 40 * r(i)) | move(tx(i) + 0.10, -0.10, tz(i) + 0.115) for i in [1, 5]] | mverde()
+cobras = [tube([(tx(i) + (0.05 + 0.0045 * k) * cos(k * 0.55), -0.05 + (0.05 + 0.0045 * k) * 0.8 * sin(k * 0.55), tz(i) + 0.15 + 0.004 * k) for k in range(20)], r=0.012) for i in [3, 6, 7, 8]] | couro()
+solido_e = box(2.05, 0.62, 1.82, at=(0, 0, 0.91))

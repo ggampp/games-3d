@@ -903,6 +903,10 @@ func _landmarks() -> void:
 					_block("tronco", Vector3(3.4, 0.42, 0.46), p, yaw, false)
 					_slant(3.0)
 					breaks.recs[-1].hp = 240.0
+					# baixa demais para a malha de navegação, que na ladeira passava por cima dela: quem só anda (o refém) parava ali
+					var bar := BoxShape3D.new()
+					bar.size = Vector3(3.4, 1.8, 0.46)
+					_collider(bar, p + Vector3.UP * 0.9, yaw, Game.L_NAV)
 					_last_prop.scale = Vector3(1.83, 0.47, 0.44)
 				_:
 					_prop(id, p, yaw).scale = Vector3.ONE * size

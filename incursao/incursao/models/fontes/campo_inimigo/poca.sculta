@@ -1,0 +1,4 @@
+# POÇA DE LAMA: a água amarela que sobra na cava, com a borda de barro pisado. 7 x 5 m, só enfeite.
+def bx(i, k, s) = (k * (3.1 + 0.55 * sin(i * 0.7 + s) + 0.35 * r(i, s)) * cos(2 * pi * i / 26), k * (2.2 + 0.4 * sin(i * 1.1 + s) + 0.25 * r(i, s + 1)) * sin(2 * pi * i / 26))
+borda = extrude2d([bx(i, 1.13, 2) for i in range(26)], -0.05, 0.022) | cascalho()
+lamina = extrude2d([bx(i, 1.0, 2) for i in range(26)], -0.05, 0.030) | lama()

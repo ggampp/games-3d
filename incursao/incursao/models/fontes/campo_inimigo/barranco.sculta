@@ -1,0 +1,10 @@
+# BARRANCO: a parede de terra que o jato derruba, com raízes no alto e blocos caídos. 9 x 2,8 m, 3 m.
+def fz(x, z) = 0.45 * sin(x * 1.3 + z * 0.8) + 0.22 * sin(x * 3.1 + 1.7) + 0.35 * noise(x * 0.9, z * 1.1, 3.0) + 0.16 * noise(x * 2.7, z * 3.3, 7.0)
+def topo_(x) = (2.75 + 0.35 * noise(x * 0.6, 4.0, 1.0)) * (1 - (abs(x) / 4.7) ** 4)
+frente_ = sheet([[(-4.5 + 9.0 * i / 30, -0.9 + 0.75 * j / 9 + 0.5 * fz(-4.5 + 9.0 * i / 30, 3.0 * j / 9) * (0.4 + 0.6 * sin(pi * j / 9)), (0.02 + topo_(-4.5 + 9.0 * i / 30)) * j / 9) for i in range(31)] for j in range(10)], t=0.03) | barro()
+topo = sheet([[(-4.5 + 9.0 * i / 30, -0.18 + 0.5 * fz(-4.5 + 9.0 * i / 30, 3.0) * 0.4 + 2.2 * j / 5, (0.02 + topo_(-4.5 + 9.0 * i / 30)) * (1 - (j / 5) ** 2.2 * 0.98) + 0.02) for i in range(31)] for j in range(6)], t=0.03) | folhas()
+raizes = [tube([(-3.6 + 0.62 * i, -0.15 + 0.1 * r(i), topo_(-3.6 + 0.62 * i) - 0.05), (-3.55 + 0.62 * i + 0.1 * r(i, 2), -0.75, topo_(-3.6 + 0.62 * i) - 0.35), (-3.5 + 0.62 * i + 0.3 * r(i, 3), -0.95, topo_(-3.6 + 0.62 * i) - 0.9 - 0.4 * abs(r(i, 4)))], r=0.025) for i in range(12)] | casca()
+blocos = [icosphere(0.36 + 0.16 * r(i, 5), subdiv=2) | deform("noise", amount=0.10, scale=2.0, octaves=3, seed=i) | scale(1.2, 1, 0.75) | move(-3.2 + 0.95 * i, -1.55 + 0.35 * r(i, 6), 0.14) for i in range(8)] | barro()
+solido_a = box(8.4, 1.7, 2.2, at=(0, 0.25, 1.1))
+solido_b = box(6.4, 1.4, 2.8, at=(0, 0.3, 1.4))
+solido_blocos = box(6.6, 0.8, 0.4, at=(0, -1.35, 0.2))

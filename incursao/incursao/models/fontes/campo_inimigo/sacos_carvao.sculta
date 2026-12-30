@@ -1,0 +1,10 @@
+# SACOS DE CARVÃO (fichas/forno_carvao.webp): sacaria deitada em pilha e três sacos em pé, com carvão derramado. 2,3 x 1,2 m, 1,2 m.
+def sc(x, y, z, g, k) = sphere(1.0, segs=14, rings=9) | scale(0.45, 0.27, 0.165) | deform("noise", amount=0.045, scale=3.5, octaves=3, seed=k) | rot(0, 0, g) | move(x, y, z)
+def orelha(x, y, z, g, s) = cone(0.05, 0.09, 0.10, segs=8) | rot(0, 90 * s, 0) | move(s * 0.47, 0, 0) | rot(0, 0, g) | move(x, y, z)
+a = [sc(-0.66 + 0.66 * (i % 3), -0.26 + 0.52 * ((i // 3) % 2), 0.16 + 0.25 * (i // 6), 8 * r(i), i) for i in range(18)] | saco()
+b = [sc(-0.36 + 0.68 * (i % 2), -0.18 + 0.42 * (i // 2), 0.93, 90 * (i % 2) + 9 * r(i, 3), i + 30) for i in range(4)] | saco()
+pontas = [orelha(-0.66 + 0.66 * (i % 3), -0.26 + 0.52 * ((i // 3) % 2), 0.16 + 0.25 * (i // 6), 8 * r(i), (-1 if i % 3 == 0 else 1)) for i in range(18) if i % 3 != 1] | saco()
+pe = [sacola(1.38 + 0.1 * i, -0.45 + 0.5 * i, 1.25 + 0.08 * r(i)) for i in range(2)] + [sacola(1.75, -0.35, 1.1)] | saco()
+solto = [icosphere(1.0, subdiv=2) | deform("noise", amount=0.25, scale=3.0, octaves=3, seed=3) | scale(0.45, 0.32, 0.13) | cut(box(3, 3, 1, at=(0, 0, -0.5))) | move(0.85, -0.95, 0)] + [box(0.08, 0.06, 0.05, rot=(60 * r(i), 0, 70 * i), at=(0.85 + 0.6 * cos(i * 2.4), -0.95 + 0.42 * sin(i * 2.4), 0.03)) for i in range(14)] | carvao()
+solido_s = box(2.1, 1.05, 1.08, at=(0, 0, 0.54))
+solido_p = box(0.85, 1.05, 0.8, at=(1.5, -0.18, 0.4))

@@ -190,7 +190,12 @@ static func save() -> void:
 ## Texto de um objetivo: o da fase, senão o do tema, senão o comum (temas/comum/objetivos.gd).
 static func say(goal: String, key: String, m: Dictionary = World.mission) -> String:
 	var text: Variant = m.get("say", {}).get(goal, {}).get(key, Themes.now.goals.get(goal, {}).get(key, _texts[goal].get(key, "")))
-	return String(text).replace("{nome}", hostage(m).name)
+	return String(text).replace("{nome}", hostage(m).name).replace("{casa}", house(m))
+
+
+## Onde ficam os dados ou o refém, pela planta do acampamento: "no barraco de tábua".
+static func house(m: Dictionary) -> String:
+	return Themes.part("acampamentos", m.get("acampamento", "comando"), "ACAMPAMENTO").get("casa", "no acampamento")
 
 
 ## "Falta 1" ou "faltam 3", do jeito do objetivo.

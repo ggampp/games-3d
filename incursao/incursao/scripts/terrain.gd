@@ -908,7 +908,7 @@ func _bed_map() -> ImageTexture:
 
 ## Põe um modelo de models/ no mundo.
 func _prop(id: String, pos: Vector3, yaw := 0.0) -> Node3D:
-	var n: Node3D = _palisade() if id == "palicada" else _tote() if id == "conteiner" else (load("res://models/%s.glb" % id) as PackedScene).instantiate()
+	var n: Node3D = Campo.model(id) if Campo.has(id) else _palisade() if id == "palicada" else _tote() if id == "conteiner" else (load("res://models/%s.glb" % id) as PackedScene).instantiate()
 	n.position = pos
 	n.rotation.y = yaw
 	add_child(n)

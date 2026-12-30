@@ -1,0 +1,10 @@
+# VIVEIRO DE MUDAS: canteiro de planta tirada da mata, em saquinho, sob tela. 3 x 1,6 m, 1,5 m.
+paus = [pau(x, y, 1.5, 0.035) for x in [-1.5, 1.5] for y in [-0.8, 0.8]] + [vara((-1.6, y, 1.5), (1.6, y, 1.5), 0.028) for y in [-0.8, 0.8]] | casca()
+tela = sheet([[(-1.7 + 3.4 * i / 8, -0.95 + 1.9 * j / 5, 1.54 - 0.09 * sin(pi * i / 8) * sin(pi * j / 5) + 0.02 * r(i + 9 * j)) for i in range(9)] for j in range(6)], t=0.02) | lverde()
+sacos_ = [cyl(0.075, 0.19, segs=7, at=(-1.32 + 0.36 * (i % 8), -0.55 + 0.36 * (i // 8), 0.10)) for i in range(32)] | mpreto()
+def broto(x, y, k) = [box(0.34, 0.11, 0.008, rot=(0, -38 + 10 * r(k + j, 2), 72 * j + 40 * r(k)), at=(x + 0.09 * cos((72 * j + 40 * r(k)) * pi / 180), y + 0.09 * sin((72 * j + 40 * r(k)) * pi / 180), 0.36 + 0.09 * r(k, 4))) for j in range(5)]
+plantas_a = [broto(-1.32 + 0.36 * (i % 8), -0.55 + 0.36 * (i // 8), i)[j] for i in range(0, 16) for j in range(5)] | verde()
+plantas_b = [broto(-1.32 + 0.36 * (i % 8), -0.55 + 0.36 * (i // 8), i)[j] for i in range(16, 32) for j in range(5)] | verde()
+regador = [cone(0.13, 0.11, 0.24, segs=12, at=(1.75, -0.6, 0.12)), vara((1.85, -0.6, 0.10), (2.08, -0.6, 0.30), 0.018)] | pverde()
+solido_m = box(3.0, 1.3, 0.5, at=(0, 0, 0.25))
+solido_p = [box(0.08, 0.08, 1.5, at=(x, y, 0.75)) for x in [-1.5, 1.5] for y in [-0.8, 0.8]] | fora()

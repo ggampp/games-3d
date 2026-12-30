@@ -36,6 +36,7 @@ A tela inicial e a pausa usam o mesmo menu (`scripts/pause_menu.gd`): uma lista 
 - `scripts/themes.gd`: carrega o tema escolhido; `scripts/missions.gd`, as fases dele, a dificuldade e o progresso
 - O mundo é montado em três camadas: `scripts/terrain.gd` (traçado, clima, chão, rio), `scripts/flora.gd` (árvores e mato) e `scripts/world.gd` (acampamento, objetivos, helicóptero, patrulhas e reforços)
 - `models/`: armas e equipamento em `.glb`. O texto que gera cada peça está em `models/fontes/`; depois de editar, rode `models/fontes/gerar.sh nome` (usa o Sculta 0.5.0 via `npx`)
+- `models/campo/`: os objetos dos acampamentos inimigos, feitos aqui em três passos, em `models/fontes/campo_inimigo/`. 1) a ficha visual (`fichas/*.webp`, imagens do Muse) mostra o objeto inteiro, as vistas e as peças separadas; 2) a ficha de modelagem (`<nome>.sculta`) monta peça por peça, em metros, e as peças que se repetem estão em `comum.sculta`; 3) `acabar.py`, no Blender 5.3 sem janela, põe textura no sentido do veio, corta onde o ladrilho acaba, calcula a sombra dos cantos, o limo, o barro e o gasto das quinas. `./gerar.sh nome` faz os passos 2 e 3; sem nome, faz todos. Todos usam um material só: o atlas de 44 fotos de `tex/` (`python atlas.py ../../campo`), mais `sujeira.webp`, que escorre por cima em outra escala. As caixas de colisão são as peças `solido*`, `caminho*` e `tiro*` da ficha e vão para `objetos.json`. Para ver: `godot --path . res://tests/objetos.tscn -- motobomba dala` (com `caixas` na frente, mostra a colisão). Como cada um quebra está em `scripts/campo.gd`
 - `models/corpo_*.glb`: um corpo por personagem, já com roupa e equipamento. `batedora` (Lara), `lider` (Rafael) e `pesado` (Jorge) saíram das fichas em `../originais/personagens/equipe/`, pelo Meshy; os outros são aparências dos inimigos, sorteadas sem repetir (lista `FOES` em `scripts/rig.gd`)
 - Para acrescentar um inimigo: ponha o GLB em `../originais/personagens/inimigos/`, reduza com `models/fontes/inimigo/reduzir.gd`, junte com `models/fontes/personagens/empacotar.py`, dê esqueleto no Meshy (modelo Mixamo, com dedos) e passe em `models/fontes/personagens/preparar.py` com `--bracadeira`. Ele mostra as medidas para `HEIGHTS` e `FRONT`, em `scripts/rig.gd`; inclua o nome em `FOES` e confira com `res://tests/elenco.tscn`
 - `models/corpo_inimigo.glb`: a partir de "Tactical Operator", de bitstyler (comunidade do Meshy, CC0), com os scripts de `models/fontes/inimigo/`. Os outros 11 inimigos também vieram da comunidade; a página de cada um não foi conferida, mas os termos do Meshy (seção 3.3, lidos em 2026-12-28) põem em CC0 todo modelo publicado lá
@@ -207,6 +208,7 @@ Com o executável de console do Godot, nesta pasta. Acrescente `--audio-driver D
 - Mapa da missão: `--path . res://tests/mapa.tscn -- 3`
 - Mapa comprido: `--headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- comprido 2` confere a estrada (livre de árvores, rampa, comprimento) e leva o jipe por ela inteira. Com janela, mede o quadro na viagem e salva `shots/comprido_<tema>_2.jpg` e `_relevo.jpg`; com `relevo` no fim, só as fotos do relevo
 - Carta da região: `--path . res://tests/regiao.tscn` confere as fases que a têm e fotografa a escolha da missão e o fim do voo (`shots/regiao_*.jpg`)
+- Acampamentos inimigos: `python models/fontes/campo_inimigo/conferir.py plantas` acusa no papel o que se sobrepõe ou tapa caminho, e desenha as 13 plantas; `--path . res://tests/acampamentos.tscn -- 12` fotografa o da fase 12 (`shots/acamp_12.jpg`)
 - Companheiros: `--headless --fixed-fps 60 --path . res://tests/seguir.tscn -- 3` tira os três de vários pontos do acampamento, com ondas chegando; com `ordens`, confere avançar, segurar, a troca de personagem e quem fica preso. `--path . res://tests/caido.tscn` fotografa um deles caído (`shots/caido_*.jpg`)
 - Música e vozes: `--headless --fixed-fps 60 --path . res://tests/som.tscn` confere a faixa de cada momento, se toda fala existe e é pedida em algum lugar do jogo, e se ninguém fala por cima de ninguém
 - Mata alagada e climas novos: `--path . res://tests/alagada.tscn -- 15` confere rastro seco, caminhos e quem se molha, e fotografa a fase (com `dia`, sob o sol)
@@ -243,7 +245,7 @@ Com o executável de console do Godot, nesta pasta. Acrescente `--audio-driver D
 
 ## Base e missões
 
-O jogo se passa inteiro na Amazônia: nove bases, uma por estado, e 40 fases. Cada fase parte da base do seu estado (chave `base`), e cada base tem hora, mata, capitão e nome próprios (`bases`, em `temas/amazonia/tema.gd`). No mapa, A e D trocam de missão, Q e E trocam de estado, e um clique em qualquer alfinete também. Escolher uma missão de outro estado leva a equipe para a base de lá, e o helicóptero já liga. No título e na pausa da base, A e D trocam de base. A escolha e o tempo de cada fase ficam guardados.
+O jogo se passa inteiro na Amazônia: nove bases, uma por estado, e 44 fases. Cada fase parte da base do seu estado (chave `base`), e cada base tem hora, mata, capitão e nome próprios (`bases`, em `temas/amazonia/tema.gd`). No mapa, A e D trocam de missão, Q e E trocam de estado, e um clique em qualquer alfinete também. Escolher uma missão de outro estado leva a equipe para a base de lá, e o helicóptero já liga. No título e na pausa da base, A e D trocam de base. A escolha e o tempo de cada fase ficam guardados.
 
 Os lugares das bases e das fases 16 a 40 foram conferidos em dezembro de 2026 contra as camadas de terras indígenas e de unidades de conservação do INPE (TerraBrasilis), com folga de uns 6 km. O teste `temas` cobra ao menos 54 pontos entre dois alfinetes.
 
@@ -253,7 +255,7 @@ Cada fase é um arquivo em `temas/<tema>/fases/`: lugar, traçado, semente do te
 
 | Base | Nº | Fase | Perigo | Depois de | Extração | Mata | Quando | Objetivo |
 |---|---|---|---|---|---|---|---|---|
-| Base Harpia, AM | 1 | Eco no Rio Negro | 1 | — | perto | igapo | amanhecer com neblina | Copiar os dados da tenda de comando |
+| Base Harpia, AM | 1 | Eco no Rio Negro | 1 | — | perto | igapo | amanhecer com neblina | Copiar os dados do posto |
 |  | 3 | Noite no Javari | 3 | 6 | perto | terra firme | noite de lua | Libertar o pesquisador e levá-lo até a extração |
 |  | 4 | Tempestade no Madeira | 4 | 3 | longe | varzea | tarde de chuva | Neutralizar o chefe da madeireira |
 |  | 6 | Laboratório no Juruá | 2 | 1 | perto | tabocal | madrugada com neblina | Recuperar três lotes de amostras roubadas |
@@ -263,15 +265,18 @@ Cada fase é um arquivo em `temas/<tema>/fases/`: lugar, traçado, semente do te
 | Base Arara, PA | 2 | Garimpo em Chamas | 2 | 1 | perto | garimpo | meio-dia, sol forte | Destruir os três depósitos de combustível |
 |  | 7 | Cerco no Trombetas | 3 | 2 | perto | escudo | fim de tarde, chuva | Socorrer o posto e resistir a três ataques |
 |  | 9 | Pista Fantasma | 4 | 12 | longe | escudo | fim de tarde | Queimar o combustível dos aviões e copiar o plano de voo |
-|  | 12 | O Barranco | 3 | 2 | perto | garimpo | meio-dia, sol a pino | Neutralizar o dono do barranco |
+|  | 12 | O Barranco | 3 | 2 | perto | garimpo | meio-dia, sol a pino | Parar as motobombas e neutralizar o dono do barranco |
+|  | 43 | O Atravessador | 3 | 2 | perto | escudo | fim de tarde | Soltar os animais e neutralizar o atravessador |
 | Base Envira, AC | 13 | O Canal Seco | 2 | 16 | perto | tabocal | verão, dia de friagem | Marcar os fardos no igarapé seco |
 |  | 16 | O Tabocal | 1 | 22 | perto | tabocal | tempo de chuva | Copiar o caderno de quem tira a madeira |
-|  | 17 | A Praia do Purus | 3 | 13 | perto | praia | verão, noite de lua | Tirar Nilo do acampamento da praia |
+|  | 17 | A Praia do Purus | 3 | 13 | perto | praia | verão, noite de lua | Soltar os animais e tirar Nilo da praia |
 |  | 18 | O Ramal | 3 | 13 | longe | terra firme | fim de tarde, com fumaça | Neutralizar o chefe do ramal |
+|  | 41 | A Cozinha | 2 | 13 | perto | terra firme | tarde de chuva | Destruir os três pontos de refino da droga |
 | Base Mutum, RO | 14 | Verão no Jamari | 2 | 19 | longe | praia | verão, rio no osso | Queimar o diesel deixado na areia |
 |  | 19 | O Machado no Osso | 1 | 25 | perto | escudo | verão, fumaça de queimada | Recuperar três lotes de amostras roubadas |
 |  | 20 | O Furo | 3 | 14 | longe | varzea alagada | inverno, noite de temporal | Copiar o caderno do estrado |
 |  | 21 | O Ramal do Mutum | 4 | 20 | longe | galeria | tarde de chuva | Neutralizar o chefe da serraria clandestina |
+|  | 42 | Debaixo da Rede | 4 | 20 | longe | galeria | noite sem lua | Copiar a lista de compradores e destruir o laboratório |
 | Base Jacamim, RR | 5 | Rota do Contrabando | 2 | 22 | perto | galeria | manhã de sol | Marcar três cargas para apreensão |
 |  | 22 | Igapó do Anauá | 1 | 1 | perto | igapo | manhã de névoa | Copiar o caderno do igapó |
 |  | 23 | Mata de Galeria | 2 | 22 | perto | galeria | verão, sol forte | Queimar o diesel escondido na galeria |
@@ -284,17 +289,20 @@ Cada fase é um arquivo em `temas/<tema>/fases/`: lugar, traçado, semente do te
 |  | 29 | Barranco do Araguari | 3 | 31 | longe | escudo | tempo de chuva | Queimar o diesel do barranco |
 |  | 30 | Cheia da Foz | 4 | 29 | longe | varzea alagada | inverno, noite de temporal | Tirar Caetano do estrado |
 |  | 31 | A Moita | 2 | 28 | perto | escudo | fim de tarde | Recuperar três lotes de amostras roubadas |
-| Base Babaçu, MA | 32 | O Babaçu | 1 | 28 | perto | cocais | manhã de sol | Marcar três fardos no palmeiral |
+| Base Babaçu, MA | 32 | O Babaçu | 1 | 28 | perto | cocais | manhã de sol | Soltar os animais presos no palmeiral |
 |  | 33 | O Pindaré | 2 | 32 | perto | cocais | primeira chuva, rio baixo | Queimar o diesel deixado na margem |
 |  | 34 | O Ramal dos Cocais | 3 | 35 | perto | cocais | fim de tarde | Neutralizar o chefe do ramal |
 |  | 35 | Noite nos Cocais | 2 | 33 | longe | cocais | noite de lua | Copiar o caderno das cargas |
 | Base Curió, TO | 36 | Igarapé do Bico | 2 | 38 | longe | varzea alagada | inverno, noite de temporal | Copiar o caderno do estrado |
 |  | 37 | Praia do Tocantins | 3 | 36 | perto | praia | verão, sol forte | Marcar três fardos na praia |
-|  | 38 | A Galeria | 1 | 25 | perto | galeria | madrugada com neblina | Recuperar três lotes de amostras roubadas |
+|  | 38 | A Galeria | 1 | 25 | perto | galeria | madrugada com neblina | Soltar os animais dos caçadores |
 |  | 39 | O Ramal do Bico | 4 | 37 | longe | galeria | noite de lua | Tirar Luzia do acampamento |
 |  | 40 | Debaixo da Palha | 3 | 27 | perto | garimpo | fim de tarde | Achar e destruir a escavadeira |
+|  | 44 | O Ronco | 2 | 25 | perto | garimpo | manhã de friagem | Destruir as três motobombas do garimpo |
 
 O número é o do arquivo, e o que os testes pedem. "Extração longe" é a que obriga a fugir da base inimiga (chave `escape`): do outro lado do rio, a uns 130 m, ou na beira da estrada, a uns 520 m.
+
+**Acampamentos inimigos** (`temas/comum/acampamentos/`). São 14 plantas, uma por tipo de crime: garimpo, droga, tráfico de animais, madeira, carvão e biopirataria. A fase escolhe com `acampamento`, e o jogo espalha as miudezas pelo chão com a semente dela (`World._clutter`), então duas fases com a mesma planta não ficam iguais. Três objetivos nasceram com elas: `animais` (abrir as gaiolas: `World._fill_cages`, `open_cage` e `Bicho.lock`/`release`; ave voa, os outros correm até a mata), `maquinas` e `laboratorio` (três coisas a queimar: `World._target`). As motobombas roncam até queimar, e onde há gaiola ela pode ser aberta em qualquer missão. O [guia dos temas](temas/LEIA-ME.md) explica cada chave.
 
 **Posto amigo** (`goal` `defesa`, fases 7 e 26). Um posto pequeno pede socorro: cinco ou seis soldados (`scripts/ally.gd`, chave `friends`) guardam as barricadas, com a bandeira hasteada, e de longe só se ouvem os tiros. A luta de verdade começa quando a equipe chega perto (`Game.post_awake`). Eles atiram, mudam para a barricada mais ameaçada, caem feridos e podem ser levantados com E em até 80 s; o socorrista faz isso sozinho. Se todos morrem, o posto cai e a missão acaba. O inimigo ataca quem estiver mais perto, soldado ou equipe (`Enemy._quarry`, `Game.targets`). As barricadas e os lugares estão em `more_bags`, `posts` e `flag` do acampamento.
 

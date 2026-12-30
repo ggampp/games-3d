@@ -1,0 +1,15 @@
+# TANQUE DE FOLHA (fichas/tanque_rede.webp): fosso redondo de varas amarradas, forrado de lona preta, com folha de molho e pá. 3 m, 0,85 m.
+esteios = [pau(1.42 * cos(a * pi / 6), 1.42 * sin(a * pi / 6), 0.92, 0.052) for a in range(12)] | casca()
+def anel_(z, rr, s) = [vara(((rr + 0.02 * r(a, s)) * cos(a * pi / 6 - 0.05), (rr + 0.02 * r(a, s)) * sin(a * pi / 6 - 0.05), z + 0.015 * r(a, s + 1)), ((rr + 0.02 * r(a, s)) * cos((a + 1) * pi / 6 + 0.05), (rr + 0.02 * r(a, s)) * sin((a + 1) * pi / 6 + 0.05), z + 0.015 * r(a + 1, s + 1)), 0.042) for a in range(12)]
+varas = anel_(0.12, 1.50, 1) + anel_(0.36, 1.50, 2) + anel_(0.60, 1.50, 3) + anel_(0.82, 1.50, 4) | casca()
+nos = [amarra(1.45 * cos(a * pi / 6), 1.45 * sin(a * pi / 6), 0.80, 0.075)[k] for a in range(12) for k in [0, 2]] | corda()
+lona_ = [torus(1.45, 0.055, segs=48, rings=8) | scale(1, 1, 0.55) | deform("noise", amount=0.016, scale=5.0, octaves=3, seed=4) | move(0, 0, 0.90)] | preta()
+lona_b = [pipe(1.535, 1.520, 0.20) | deform("noise", amount=0.012, scale=5.0, octaves=2, seed=6) | move(0, 0, 0.80)] | preta()
+parede = pipe(1.40, 1.36, 0.84) | move(0, 0, 0.44) | preta()
+caldo_ = cyl(1.37, 0.03, segs=36, at=(0, 0, 0.60)) | caldo()
+folha_ = icosphere(1.0, subdiv=4) | deform("noise", amount=0.10, scale=2.4, octaves=4, seed=9) | scale(1.24, 1.24, 0.075) | move(0, 0, 0.595) | folhas()
+soltas = [box(0.10, 0.05, 0.004, rot=(12 * r(i), 14 * r(i, 2), 67 * i), at=(1.2 * abs(cos(i * 1.7)) * cos(i * 2.4), 1.2 * abs(cos(i * 1.7)) * sin(i * 2.4), 0.625 + 0.012 * r(i, 3))) for i in range(40)] | folhas()
+remo = [vara((0.35, 0.1, 0.62), (1.35, -0.75, 1.75), 0.024), box(0.17, 0.03, 0.46, rot=(0, -42, -40), at=(0.22, 0.21, 0.50)) | bevel(all, 0.01)] | madeira()
+monte = icosphere(1.0, subdiv=4) | deform("noise", amount=0.18, scale=2.6, octaves=4, seed=8) | scale(0.85, 0.7, 0.55) | cut(box(9, 9, 3, at=(0, 0, -1.5))) | move(0.9, 2.05, 0) | folhas()
+balde = revolve([(0, 0), (0.12, 0), (0.165, 0.29), (0.175, 0.30), (0.175, 0.31), (0.155, 0.31), (0.11, 0.015), (0, 0.015)], segs=16) | move(-1.75, -0.9, 0) | pazul()
+solido_t = [box(2.9, 1.6, 0.86, at=(0, 0, 0.43)), box(1.6, 2.9, 0.86, at=(0, 0, 0.43)), box(2.4, 2.4, 0.86, at=(0, 0, 0.43))] | fora()

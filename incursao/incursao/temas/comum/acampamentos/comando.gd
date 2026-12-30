@@ -4,6 +4,7 @@ extends RefCounted
 ## O traçado diz onde ele fica e a fase escolhe as barracas (`tents`) e os objetos (`gear`).
 
 const ACAMPAMENTO := {
+	"casa": "na tenda de comando", # onde estão os dados ou o refém: entra nos textos no lugar de {casa}
 	"data": Vector2(-3, -9), # onde estão os dados, o refém ou o primeiro lote
 	"command": Vector2(-3, -9.5), "radio": Vector2(-3, -11), "mast": Vector2(3.5, -13), "fire": Vector2(0, 3),
 	"tents": [[-14, -5, 0.5], [-15, 5, 1.2], [13, -9, -0.6], [15, 1, -1.4]],

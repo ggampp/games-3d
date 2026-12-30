@@ -1,0 +1,9 @@
+# BANCO DE TORA (fichas/acampamento_pecas.webp): meia tora sobre dois calços, caneca esmaltada e chapéu de palha. 1,9 x 0,5 m. Só enfeite.
+tora_ = cyl(0.19, 1.8, segs=16, axis="x", at=(0, 0, 0.30)) | cut(box(2.2, 0.6, 0.3, at=(0, 0, 0.51))) | casca()
+topo_ = cyl(0.178, 1.812, segs=16, axis="x", at=(0, 0, 0.30)) | cut(box(2.2, 0.6, 0.3, at=(0, 0, 0.508))) | anel()
+assento = box(1.77, 0.335, 0.010, at=(0, 0, 0.363)) | madeira()
+apoios = [cyl(0.105, 0.44, segs=12, axis="y", at=(s * 0.6, 0, 0.085)) for s in [-1, 1]] | casca()
+apoios_t = [cyl(0.098, 0.452, segs=12, axis="y", at=(s * 0.6, 0, 0.085)) for s in [-1, 1]] | anel()
+caneca = [revolve([(0, 0), (0.045, 0), (0.047, 0.09), (0.050, 0.095), (0.042, 0.095), (0.040, 0.008), (0, 0.008)], segs=14) | move(0.55, 0.02, 0.368), torus(0.028, 0.006, segs=10, rings=4) | rot(90, 0, 0) | move(0.605, 0.02, 0.415)] | pbranco()
+aba = [revolve([(0, 0.11), (0.06, 0.125), (0.095, 0.10), (0.105, 0.02), (0.17, 0.004), (0.215, 0.022), (0.215, 0.012), (0.17, -0.006), (0.09, 0.0), (0, 0.0)], segs=20) | move(-0.45, 0, 0.375)] | palha()
+fita = pipe(0.112, 0.100, 0.022) | move(-0.45, 0, 0.405) | mpreto()

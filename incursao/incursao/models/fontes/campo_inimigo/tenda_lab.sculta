@@ -1,0 +1,17 @@
+# TENDA DE COLETA (fichas/laboratorio_campo.webp): túnel de pano branco sobre arcos de aço, boca aberta com abas, estais e piso de lona. 5 x 3,6 m, 2,4 m.
+def ax(k) = -2.45 + 0.98 * k
+def arco(x) = [tube([(x, -1.74 * cos(pi * i / 14), 0.72 + 1.64 * sin(pi * i / 14)) for i in range(15)], r=0.022)] + [vara((x, s * 1.74, 0), (x, s * 1.74, 0.74), 0.022) for s in [-1, 1]]
+arcos = arco(ax(0)) + arco(ax(1)) + arco(ax(2)) + arco(ax(3)) + arco(ax(4)) + arco(ax(5)) + [vara((-2.45, y, z), (2.45, y, z), 0.016) for (y, z) in [(0, 2.36), (-1.23, 1.88), (1.23, 1.88)]] | metal()
+juntas = [pipe(0.034, 0.02, 0.09) | move(ax(k), s * 1.74, 0.74) for k in range(6) for s in [-1, 1]] | metal()
+def yy(j) = -1.775 * cos(pi * (j - 2) / 18) if j > 1 and j < 21 else (-1.80 if j < 2 else 1.80)
+def zz(j) = 0.75 + 1.665 * sin(pi * (j - 2) / 18) if j > 1 and j < 21 else (0.02 if j == 0 or j == 22 else 0.40)
+pele_ = sheet([[(-2.52 + 5.04 * i / 30, yy(j) * (1 - 0.018 * abs(sin(pi * i / 6)) * (1 if j > 2 and j < 20 else 0)) + (0.03 * sin(i * 1.7) if j < 2 or j > 20 else 0), zz(j) - 0.035 * abs(sin(pi * i / 6)) * sin(pi * min(1, max(0, (j - 2) / 18))) + 0.008 * r(i + 31 * j)) for i in range(31)] for j in range(23)], t=0.010) | lbranca()
+fundo = extrude2d([(-1.75, 0.03), (1.75, 0.03), (1.75, 0.76), (1.62, 1.38), (1.23, 1.90), (0.65, 2.25), (0, 2.37), (-0.65, 2.25), (-1.23, 1.90), (-1.62, 1.38), (-1.75, 0.76)], -0.008, 0.008) | rot(90, 0, 0) | rot(0, 0, 90) | move(2.46, 0, 0) | lbranca()
+aba = [sheet([[(-2.53 + 0.035 * sin(i * 2.1 + j * 0.4), s * (1.74 - (0.70 - 0.38 * j / 9) * i / 10), 0.03 + (1.80 - 0.25 * (1 - i / 10)) * j / 9) for i in range(11)] for j in range(10)], t=0.010) for s in [-1, 1]] | lbranca()
+testa = sheet([[(-2.54 + 0.02 * sin(i * 1.9), 1.45 * (-1 + 2 * i / 16), (0.75 + 1.63 * sqrt(1 - (0.82 * (-1 + 2 * i / 16)) ** 2)) - (0.28 + 0.03 * sin(i * 1.3)) * j / 2) for i in range(17)] for j in range(3)], t=0.010) | lbranca()
+estais_ = [estai(ax(k), s * 1.62, 1.35, ax(k), s * 2.45)[0] for k in [0, 2, 3, 5] for s in [-1, 1]] | corda()
+estacas = [estaca(ax(k), s * 2.45, 0, s) for k in [0, 2, 3, 5] for s in [-1, 1]] | metal()
+piso = sheet([[(-2.45 + 4.9 * i / 12, -1.7 + 3.4 * j / 8, 0.016 + 0.008 * r(i + 13 * j)) for i in range(13)] for j in range(9)], t=0.010) | lverde()
+solido_l = [box(5.0, 0.10, 1.9, at=(0, s * 1.74, 0.95)) for s in [-1, 1]] | fora()
+solido_f = box(0.10, 3.5, 2.2, at=(2.45, 0, 1.1))
+solido_t = [box(5.0, 1.55, 0.06, rot=(s * -33, 0, 0), at=(0, s * 0.92, 2.02)) for s in [-1, 1]] | fora()

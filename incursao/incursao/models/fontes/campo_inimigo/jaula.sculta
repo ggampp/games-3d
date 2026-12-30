@@ -1,0 +1,13 @@
+# JAULA DE FERRO (fichas/jaula_gaiolas.webp). 1,9 x 1,1 m, 1,45 m. Peças: quadro de cantoneira, varões, porta que sobe (porta_jaula), rodas de borracha, piso de palha.
+quadro = [box(1.95, 0.07, 0.07, at=(0, s * 0.52, z)) for s in [-1, 1] for z in [0.27, 1.40]] + [box(0.07, 1.11, 0.07, at=(s * 0.94, 0, z)) for s in [-1, 1] for z in [0.27, 1.40]] + [box(0.075, 0.075, 1.20, at=(sx * 0.94, sy * 0.52, 0.84)) for sx in [-1, 1] for sy in [-1, 1]] + [box(1.85, 0.04, 0.045, at=(0, s * 0.52, 0.84)) for s in [-1, 1]] | ferrugem()
+varoes = [cyl(0.0135, 1.1, segs=7, at=(-0.82 + 0.117 * i, s * 0.52, 0.84)) for i in range(15) for s in [-1, 1]] + [cyl(0.0135, 1.1, segs=7, at=(-0.94, -0.40 + 0.115 * i, 0.84)) for i in range(8)] | ferrugem()
+teto = [box(1.98, 1.14, 0.022, at=(0, 0, 1.446)), box(0.05, 1.12, 0.03, at=(0, 0, 1.465))] | ferrugem()
+rebites = [cyl(0.012, 0.012, segs=6, at=(-0.9 + 0.2 * i, s * 0.53, 1.46)) for i in range(10) for s in [-1, 1]] | metal()
+piso = [tab(0.24, 1.0, 0.03, -0.8 + 0.265 * i, 0, 0.32) for i in range(7)] | velha()
+guias = [box(0.05, 0.05, 1.50, at=(0.95, s * 0.45, 1.02)) for s in [-1, 1]] + [box(0.05, 0.95, 0.05, at=(0.95, 0, 1.78))] | ferrugem()
+garfos = [box(0.025, 0.10, 0.20, at=(sx * 0.74 + d * 0.045, sy * 0.46, 0.16)) for sx in [-1, 1] for sy in [-1, 1] for d in [-1, 1]] | ferrugem()
+rodas = [cyl(0.115, 0.055, segs=16, axis="x", at=(sx * 0.74, sy * 0.46, 0.115)) | bevel(all, 0.012) for sx in [-1, 1] for sy in [-1, 1]] | borracha()
+cubos = [cyl(0.05, 0.066, segs=10, axis="x", at=(sx * 0.74, sy * 0.46, 0.115)) for sx in [-1, 1] for sy in [-1, 1]] | metal()
+palha_ = icosphere(1.0, subdiv=3) | deform("noise", amount=0.2, scale=3.0, octaves=3, seed=2) | scale(0.85, 0.44, 0.045) | move(0, 0, 0.35) | folhas()
+cadeado = [box(0.06, 0.025, 0.07, at=(0.985, 0.50, 0.90)), torus(0.022, 0.006, segs=9, rings=4) | rot(90, 0, 0) | move(0.985, 0.50, 0.94)] | metal()
+solido_j = box(2.0, 1.15, 1.47, at=(0, 0, 0.735))

@@ -67,6 +67,7 @@ var _fruit: MeshInstance3D
 var _skip := 0.0
 var _step := 0
 var _sense := 0.0
+var _way: Array[Vector3] = [] ## de quem acabou de ser solto da gaiola até a mata
 
 
 static func info(id: String) -> Dictionary:
@@ -139,6 +140,68 @@ func _show(mesh: Mesh, m: Material) -> MeshInstance3D:
 	return n
 
 
+## Preso em uma gaiola: só olha em volta e chama.
+func lock(at: Vector3, yaw: float) -> void:
+	state = "preso"
+	position = at
+	home = at
+	_yaw = yaw
+	basis = Basis(Vector3.UP, yaw)
+
+
+## A gaiola abriu. Ave levanta voo dali mesmo; os outros correm até a mata, dando a volta nas coisas, e só
+## então voltam a viver como os soltos.
+func release(from: Vector3) -> void:
+	if state != "preso":
+		return
+	home = position
+	if me.brain == "ave":
+		state = "galho"
+		tree = -2
+		scare(from, 9.0)
+		wait = 0.0
+		return
+	state = "solto"
+	var out := (position - World.CAMP) * Vector3(1, 0, 1)
+	var best := INF
+	for k in 8: # o lado da mata a que se chega andando menos
+		var goal_ := Relief.on(World.CAMP + out.normalized().rotated(Vector3.UP, k * TAU / 8.0) * 33.0)
+		var path := NavigationServer3D.map_get_path(get_world_3d().navigation_map, Game.on_nav(from), goal_, true)
+		var total := 0.0
+		for i in path.size() - 1:
+			total += path[i].distance_to(path[i + 1])
+		if path.size() > 1 and total < best and Game.flat_dist(path[-1], World.CAMP) > 27.0:
+			best = total
+			_way.assign(path)
+	alarm = 6.0
+
+
+func _bolt(delta: float) -> void:
+	while _way and Game.flat_dist(_way[0], position) < 0.5:
+		_way.pop_front()
+	if _way.is_empty():
+		home = position
+		goal = Vector3.INF
+		danger = World.CAMP
+		alarm = 5.0
+		state = {"macaco": "galho", "cacador": "some", "bando": "corre"}.get(me.brain, "")
+		if me.brain == "macaco":
+			_climb_back()
+		return
+	var d := _way[0] - position
+	speed = me.run
+	var left := speed * delta # longe da câmera cada passo é comprido: pode passar por vários pontos
+	while _way and left > 0.0:
+		var to := Vector3(_way[0].x, position.y, _way[0].z)
+		var gap := position.distance_to(to)
+		position = position.move_toward(to, left)
+		left -= gap
+		if left > 0.0:
+			_way.pop_front()
+	_yaw = lerp_angle(_yaw, atan2(-d.x, -d.z), 1.0 - exp(-delta * 9.0))
+	_ground(delta)
+
+
 ## Um tiro, uma explosão ou alguém perto demais.
 func scare(from: Vector3, secs: float) -> void:
 	if kind == "harpia":
@@ -162,6 +225,14 @@ func _physics_process(delta: float) -> void:
 	alarm = maxf(0.0, alarm - delta)
 	wait -= delta
 	_sense -= delta
+	if state in ["preso", "solto"]:
+		speed = 0.0
+		if state == "solto":
+			_bolt(delta)
+		else:
+			_voice(delta)
+		_pose(delta)
+		return
 	if me.fear > 0.0 and _sense <= 0.0:
 		_sense = 0.12
 		var who := fauna.nearest_human(global_position, me.fear)

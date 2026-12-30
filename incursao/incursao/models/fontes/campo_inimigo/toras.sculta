@@ -1,0 +1,10 @@
+# TORAS (fichas/toras_tabuas.webp): cinco toras grandes empilhadas, com anéis na ponta, corrente por cima e cunhas de ferro. 5 x 2,3 m, 1,45 m.
+def lg(i) = [(-0.80, 0.40, 0.39), (0.0, 0.39, 0.38), (0.80, 0.40, 0.39), (-0.41, 1.06, 0.37), (0.41, 1.07, 0.38)][i]
+casca_ = [cyl(lg(i)[2], 4.7 + 0.35 * r(i), segs=22, axis="x") | deform("noise", amount=0.045, scale=3.5, octaves=4, seed=i) | move(0.18 * r(i, 2), lg(i)[0], lg(i)[1]) for i in range(5)] | casca()
+topos = [cyl(lg(i)[2] * 0.955, 4.7 + 0.35 * r(i) + 0.03, segs=22, axis="x") | move(0.18 * r(i, 2), lg(i)[0], lg(i)[1]) for i in range(5)] | anel()
+galhos = [cyl(0.07, 0.10, segs=9, at=(-1.4 + 0.9 * i, lg(3 + i % 2)[0], lg(3 + i % 2)[1] + 0.385)) for i in range(4)] | anel()
+cunhas = [extrude2d([(0, 0), (0.34, 0), (0, 0.26)], -0.09, 0.09) | rot(90, 0, 0) | rot(0, 0, 90 * s) | move(x, s * 1.12, 0) for x in [-1.5, 1.5] for s in [1, -1]] | ferrugem()
+cadeia = corrente((1.0, -1.22, 0.30), (1.0, -0.72, 1.32), 13) + corrente((1.0, -0.72, 1.32), (1.0, -0.36, 1.46), 5) + corrente((1.0, -0.36, 1.46), (1.0, 0.38, 1.47), 9) + corrente((1.0, 0.38, 1.47), (1.0, 0.75, 1.32), 5) + corrente((1.0, 0.75, 1.32), (1.0, 1.22, 0.30), 13) | ferrugem()
+lascas = [box(0.22, 0.07, 0.016, rot=(9 * r(i), 8 * r(i, 2), 61 * i), at=(2.7 * cos(i * 1.7) + 0.2 * r(i, 3), 1.5 * sin(i * 1.7), 0.014)) for i in range(16)] | casca()
+solido_a = box(4.8, 2.35, 0.80, at=(0, 0, 0.40))
+solido_b = box(4.7, 1.55, 1.42, at=(0, 0, 0.71))
