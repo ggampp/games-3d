@@ -1,6 +1,5 @@
 import { clamp, lerp, smooth } from '../core/util.ts';
 import type { Ficha, Forma } from '../drive/carros.ts';
-import arquivo from './modelos.json';
 
 /** Peças do carro. O miolo nunca se solta. E = esquerda (+x), D = direita (-x). */
 export const PECAS = ['miolo', 'parachoqueF', 'parachoqueT', 'capo', 'malas', 'portaE', 'portaD', 'paralamaE', 'paralamaD', 'lateralE', 'lateralD', 'teto',
@@ -96,7 +95,10 @@ export function moldeLonge(f: Ficha): Molde {
 
 type Bytes = string | ArrayLike<number> & { buffer: ArrayBufferLike };
 interface Bruto { v: number; pos: Bytes; nor: Bytes; ao: Bytes; cls: Bytes; peca: Bytes; idx: Bytes }
-const M = arquivo as unknown as { classes: { nome: string; cor: number[]; r: number; m: number }[]; modelos: Record<string, Bruto | undefined> };
+interface Modelos { classes: { nome: string; cor: number[]; r: number; m: number }[]; modelos: Record<string, Bruto | undefined> }
+let M: Modelos = { classes: [], modelos: {} };
+/** Recebe `modelos.json`, antes de qualquer molde. Fora do código ele ocupa um terço da memória. Testes e a garagem de provas usam `modelosDireto.ts`. */
+export function usaModelos(d: unknown) { M = d as Modelos; cache.clear(); }
 const bytes = (s: Bytes): ArrayBuffer => (typeof s === 'string' ? Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer : s.buffer as ArrayBuffer);
 /** Luzes acesas passam de 1 para brilhar; o resto usa a cor do modelo. */
 const ACESA: Record<string, number> = { farol: 1.5, lanterna: 1.45, seta: 1.25, op_giro: 1.4 };

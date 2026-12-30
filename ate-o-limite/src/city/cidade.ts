@@ -77,6 +77,8 @@ export class Cidade {
   readonly nos: Record<string, No>;
   private verde!: Uint8Array;
   private nome: Record<number, string> = {};
+  /** Só para desenhar: quem monta quarteirões não precisa das paredes nem dos objetos soltos, que são metade da memória. */
+  soDesenho() { this.paredes.length = this.objetos.length = 0; this.gradePar = new Grid(24); this.gradeObj = new Grid(24); return this; }
   private idNo(i: number) { return this.nome[i] ?? `n${i}`; }
 
   constructor(mapa: Planta) {
@@ -680,8 +682,11 @@ export class Cidade {
   }
 
   /** Está no caminho de algum atalho? */
+  private gradeAtalho: Grid<number[]> | null = null;
+  /** `folga` até 8 m. É perguntado centenas de milhares de vezes na montagem: a grade evita olhar os que estão longe. */
   private noAtalho(x: number, z: number, folga: number) {
-    for (const [ax, az, bx, bz] of this.mapa.atalhos ?? []) { const ex = bx - ax, ez = bz - az, t = clamp(((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez), 0, 1); if (Math.hypot(x - ax - ex * t, z - az - ez * t) < folga) return true; }
+    if (!this.gradeAtalho) { this.gradeAtalho = new Grid(48); for (const a of this.mapa.atalhos ?? []) this.gradeAtalho.add(Math.min(a[0], a[2]) - 8, Math.min(a[1], a[3]) - 8, Math.max(a[0], a[2]) + 8, Math.max(a[1], a[3]) + 8, a); }
+    for (const [ax, az, bx, bz] of this.gradeAtalho.at(x, z)) { const ex = bx - ax, ez = bz - az, t = clamp(((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez), 0, 1); if (Math.hypot(x - ax - ex * t, z - az - ez * t) < folga) return true; }
     return false;
   }
   /** Atalhos: portões para romper e setas amarelas. Rampas: losangos azuis na entrada e 70 m antes. */

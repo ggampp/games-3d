@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { aparelho } from '../core/aparelho.ts';
+
+function solta(this: THREE.BufferAttribute) { (this as { array: unknown }).array = null; }
 
 export interface Pronto { pos: Float32Array; nor: Int8Array; cor: Float32Array; uv: Float32Array; cam: Float32Array | null; pes: Uint8Array | null; idx: Uint32Array | Uint16Array }
 export function geoDe(d: Pronto) {
@@ -6,6 +9,8 @@ export function geoDe(d: Pronto) {
   a('position', d.pos, 3); a('normal', d.nor, 3, true); a('color', d.cor, 3); a('uv', d.uv, 2);
   if (d.cam) a('camada', d.cam, 1); if (d.pes) a('pesos', d.pes, 4, true);
   g.setIndex(new THREE.BufferAttribute(d.idx, 1)); g.computeBoundingSphere();
+  // Em aparelho com pouca memória, a cópia sai assim que a placa de vídeo recebe a dela.
+  if (aparelho !== 'pc') for (const v of [...Object.values(g.attributes), g.index!]) (v as THREE.BufferAttribute).onUpload(solta);
   return g;
 }
 

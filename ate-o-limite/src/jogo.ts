@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import { Som } from './audio/som.ts';
+import { acordado, perfil, telaCheia } from './core/aparelho.ts';
 import { ATALHO, type Cidade } from './city/cidade.ts';
 import type { Regiao } from './city/ruas.ts';
 import { Rng, clamp, type V3 } from './core/util.ts';
@@ -7,7 +8,7 @@ import { Dano } from './crash/dano.ts';
 import { molde } from './crash/forma.ts';
 import { ficha, indice, TODOS } from './drive/carros.ts';
 import { PARADO } from './drive/veiculo.ts';
-import { Entrada, type Acao } from './input/entrada.ts';
+import { Entrada, type Acao, type Modo } from './input/entrada.ts';
 import { placas, abrevia } from './city/placas.ts';
 import { caminho, destinoNo, Guia, type Destino, type Lugar } from './city/guia.ts';
 import { CACADAS, FESTA, LICENCAS, MISSOES, NOME_TIPO, type Missao } from './missions/dados.ts';
@@ -21,6 +22,7 @@ import { album, cacadaDisponivel, guarda, licenca, registra, totalEstrelas, type
 import { Mundo, type Carro, type Evento, type TipoDerrubada } from './sim/mundo.ts';
 import { Robo } from './sim/robo.ts';
 import { cartaoMissao, metaTxt, Paginas } from './ui/paginas.ts';
+import { Toque } from './ui/toque.ts';
 import { COR_TIPO, el, Hud, Mapa, metros, ROTA } from './ui/tela.ts';
 
 const DT = 1 / 60;
@@ -31,7 +33,7 @@ const FAMOSAS: Record<Regiao, [string, TipoDerrubada]> = { ponte: ['Mergulho da 
 
 export class Jogo {
   estado: Estado = 'menu';
-  w: Mundo; pal: Palco; som = new Som(); ent = new Entrada(); hud: Hud; mapa: Mapa; pag: Paginas; partida: Partida | null = null;
+  w: Mundo; pal: Palco; som = new Som(); ent = new Entrada(); hud: Hud; mapa: Mapa; pag: Paginas; partida: Partida | null = null; private dedos: Toque;
   grav = new Gravador(); cabine: Cabine | null = null;
   private acc = 0; private ultimo = 0; private t = 0; private R = new Rng(Date.now() & 0xffff); private robo: Robo | null = null;
   private voltaPara: Estado = 'livre'; private freio = false;
@@ -58,14 +60,29 @@ export class Jogo {
     this.pal.chaoDe = (q) => cid.chao(q[0], q[2], q[1] + 0.8).y;
     this.w = new Mundo(cid, ficha(p.carro), this.cor());
     this.hud = new Hud(ui); this.mapa = new Mapa(cid); this.guia = new Guia(cid); this.pag = new Paginas(this);
+    this.dedos = new Toque(ui, this.ent); this.w.traf.peso = perfil.carros;
+    this.hud.aoTocar(() => { const m = MISSOES.find((q) => q.n === this.cartao); if (m && m.licenca <= licenca(totalEstrelas(p))) { telaCheia(); this.comeca(m); } }, () => this.ent.novas.add('gps'));
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { this.pausa(); this.som.esconde(true); } else if (this.estado !== 'pausa') this.som.esconde(false); if (!document.hidden) acordado(); });
     this.ent.gesto = () => this.som.acorda();
     for (const v of cid.vias) this.tam[v.nome] = (this.tam[v.nome] ?? 0) + v.len;
     this.aplica();
   }
   private cor() { return this.p.cores[this.p.carro] ?? ficha(this.p.carro).cores[0]; }
   salva() { guarda(this.p); }
-  aplica() { const o = this.p.opcoes; this.som.volumes(o.som); this.pal.tremor = o.tremor; this.pal.define(o.qualidade); this.ent.teclas(o.teclas); }
-  private tc(a: Acao) { const pad: Partial<Record<Acao, string>> = { turbo: 'A', explode: 'B', mao: 'X', show: 'LB+RB', replay: '↑', gps: '↓', ok: 'A' }; return this.ent.usandoPad ? pad[a] ?? '' : this.ent.tecla(a, this.p.opcoes.teclas); }
+  aplica() { const o = this.p.opcoes; this.som.volumes(o.som); this.pal.tremor = o.tremor; this.pal.define(o.qualidade); this.ent.teclas(o.teclas); this.ent.acelSozinho = o.sozinho; }
+  /** Como se chama o comando no que a pessoa tem na mão. Vazio quando não há botão para ele. */
+  private tc(a: Acao) {
+    const N: Partial<Record<Modo, Partial<Record<Acao, string>>>> = { pad: { turbo: 'A', explode: 'B', mao: 'X', show: 'LB+RB', replay: '↑', gps: '↓', ok: 'A' }, remoto: { turbo: '▲', explode: '▲', mao: 'OK', ok: 'OK' }, toque: { turbo: 'Turbo', explode: 'Explode', ok: 'Pista', gps: 'Toque aqui' } }, n = N[this.ent.modo];
+    return n ? n[a] ?? '' : this.ent.tecla(a, this.p.opcoes.teclas);
+  }
+  /** Botão Voltar do celular ou do controle remoto. Devolve falso só no menu, onde voltar é sair do jogo. */
+  volta(): boolean {
+    if (this.cortina) return true;
+    if (this.abre) { this.abre.pula = true; return true; }
+    if (this.estado === 'replay') { this.cabine?.sai(); return true; }
+    if (this.pag.aberta) return this.pag.volta();
+    this.pausa(); return true;
+  }
 
   async inicia() { await this.som.prepara(); this.menu(); this.ultimo = performance.now(); requestAnimationFrame(this.quadro); }
 
@@ -96,7 +113,7 @@ export class Jogo {
     if (daqui) { const q = this.w.cid.viaPerto(...([pos[0], pos[2], Math.max(1, pos[1])] as [number, number, number]), 400); this.w.jogador.v.coloca(...pos, h, 0); if (q) this.w.volta(false); }
     else { const a = this.saida(); this.w.jogador.v.coloca(a.x, a.y, a.z, a.rumo, 14); }
     this.w.ev.length = 0; this.w.abasteceTudo(); this.achados(true);
-    this.w.turbo.barra = 100; this.estado = 'livre'; this.hud.mostra(true); this.fachos(); this.som.toca('passeio'); this.ent.limpa(); this.pal.corta();
+    telaCheia(); acordado(); this.w.turbo.barra = 100; this.estado = 'livre'; this.hud.mostra(true); this.fachos(); this.som.toca('passeio'); this.ent.limpa(); this.pal.corta();
     if (eraMissao) this.outroClima();
     if (!this.p.visto.includes('inicio')) { this.p.visto.push('inicio'); this.salva(); this.radioT = 2.5; }
   }
@@ -164,7 +181,7 @@ export class Jogo {
   private festaProxima() { const f = this.festa!, m = FESTA[f.rodada]; this.pag.festaVez(f.vez, m, f.rodada + 1, f.pontos, () => this.comeca(m, true)); }
 
   pausa() { if (this.estado !== 'livre' && this.estado !== 'missao') return; this.voltaPara = this.estado; this.estado = 'pausa'; this.som.pausa(true); this.pag.pausa(); }
-  despausa() { if (this.estado !== 'pausa') return; this.pag.fecha(); this.estado = this.voltaPara; this.som.pausa(false); this.ent.limpa(); this.ultimo = performance.now(); }
+  despausa() { if (this.estado !== 'pausa') return; telaCheia(); this.pag.fecha(); this.estado = this.voltaPara; this.som.pausa(false); this.ent.limpa(); this.ultimo = performance.now(); }
 
   garagem() {
     const doMenu = this.estado === 'menu'; if (this.estado === 'pausa') this.som.pausa(false);
@@ -213,7 +230,9 @@ export class Jogo {
   /** Um quadro inteiro. Os testes chamam direto, com tempo fixo. */
   passo(real: number) {
     this.t += real; this.ent.le();
-    if (this.ent.usandoPad && this.pag.aberta) { if (this.ent.apertou('replay')) this.pag.navega(-1); if (this.ent.apertou('gps')) this.pag.navega(1); if (this.ent.apertou('ok')) this.pag.aciona(); }
+    if (this.ent.usandoPad && (this.pag.aberta || this.estado === 'replay')) { if (this.ent.menu) this.pag.anda(...this.ent.menu); if (this.ent.apertou('ok')) this.pag.aciona(); if (this.ent.apertou('volta')) this.volta(); this.ent.apertou('replay'); this.ent.apertou('gps'); }
+    const bt = this.w.jogador.batido; this.dedos.mostra(this.ent.modo === 'toque' && (this.estado === 'livre' || this.estado === 'missao') && !this.pag.aberta && !this.abre && !this.cortina && this.contagem <= 0 && !this.corte && !this.fimEm ? { batido: bt, explode: this.w.carga >= 100, livre: this.estado === 'livre', sozinho: this.ent.sozinho, fita: !!this.ultimaFita, show: bt && this.w.modo !== 'normal' } : null);
+    if (this.modoAntes !== this.ent.modo) { this.modoAntes = this.ent.modo; this.ui.dataset.modo = this.ent.modo; this.cartao = 0; }
     const carregando = this.abrindoRuas();
     if (this.abre && this.abertura(real, carregando)) { this.som.passo(real, 1); return; }
     if (carregando) return;
@@ -225,7 +244,7 @@ export class Jogo {
     if (this.estado === 'pausa') { if (this.ent.apertou('pausa')) this.despausa(); this.pal.desenha(0, this.t, 0); return; }
 
     if (this.ent.apertou('pausa')) { this.pausa(); if ((this.estado as Estado) === 'pausa') return; }
-    let cmd = PARADO;
+    this.ent.segueTurbo(w.turbo.ligado); let cmd = PARADO;
     if (this.estado === 'resultado') { this.robo ??= new Robo(w, null); cmd = this.robo.comando(real); if (j.batido && w.acabouBatida) w.volta(false); }
     else if (this.fimEm > 0) cmd = { ...PARADO, freio: 0.4 };
     else cmd = this.ent.comando();
@@ -347,7 +366,7 @@ export class Jogo {
       case 'batida': {
         const eu = e.id === j.id;
         S.um(e.f > 20 || eu ? 'batida_forte' : 'batida_media', { dist: eu ? 0 : dist(e.p) }); S.um('grave_impacto', { dist: eu ? 0 : dist(e.p), vol: eu ? 1 : 0.6 });
-        if (eu) { if (o.clarao) this.hud.clarao(0.75); this.ent.vibra(1, 420); setTimeout(() => S.um('tempo_impacto', { vol: 0.6 }), 90); this.bat = { n: this.grav.n - 1, id: j.id, f: e.f, pecas: ev.filter((q) => q.t === 'peca' && q.de === j.id).length, voo: 0, lugar: this.lugar() }; if (e.causa === 'baia') this.radio('radio_ponte_queda', 0.5); }
+        if (eu) { if (o.clarao) this.hud.clarao(0.75); this.ent.vibra(1, 420); this.ent.apertou('ok'); this.ent.apertou('explode'); setTimeout(() => S.um('tempo_impacto', { vol: 0.6 }), 90); this.bat = { n: this.grav.n - 1, id: j.id, f: e.f, pecas: ev.filter((q) => q.t === 'peca' && q.de === j.id).length, voo: 0, lugar: this.lugar() }; if (e.causa === 'baia') this.radio('radio_ponte_queda', 0.5); }
         break;
       }
       case 'choque': if (e.c.f > 3) S.um(e.c.f > 12 ? 'batida_media' : 'batida_leve', { dist: e.id === j.id ? 0 : dist(e.p), vol: clamp(e.c.f / 16, 0.3, 1), espera: 0.07 }); if (e.id === j.id) this.ent.vibra(e.c.f / 20, 120); break;
@@ -402,7 +421,7 @@ export class Jogo {
     if (!j.batido) { this.hud.batida(null, 0, ''); return; }
     if (this.ent.apertou('explode') && w.explode()) this.narra('explosao', true);
     const livre = w.modo === 'normal';
-    this.hud.batida(reais(w.prejuizo), w.modo === 'show' ? w.energia : w.carga, w.modo === 'show' ? `${this.tc('turbo')} quica · setas conduzem` : w.carga >= 100 ? `${this.tc('explode')}: Explosão!` : livre ? `Conduza os destroços · ${this.tc('ok')} volta à pista` : 'Conduza os destroços contra os carros');
+    this.hud.batida(reais(w.prejuizo), w.modo === 'show' ? w.energia : w.carga, w.modo === 'show' ? `${this.tc('turbo')} quica · ${{ teclado: 'setas conduzem', pad: 'a alavanca conduz', toque: 'o volante conduz', remoto: '◀ ▶ conduzem' }[this.ent.modo]}` : w.carga >= 100 ? `${this.tc('explode')}: Explosão!` : livre ? `Conduza os destroços · ${this.tc('ok')} volta à pista` : 'Conduza os destroços contra os carros');
     if (livre && (w.acabouBatida || (w.tReal > 0.7 && this.ent.apertou('ok')))) { this.fechaFita(); w.volta(false); this.trata(w.ev.splice(0)); }
     else if (w.modo === 'show' && w.acabouBatida) {
       const v = w.prejuizo, r = this.showRua; this.fechaFita(); w.modo = 'normal'; w.traf.densidade = 1; w.volta(false); w.ev.length = 0; this.pal.corta();
@@ -432,9 +451,11 @@ export class Jogo {
 
   private missaoPerto(real: number, cmd: typeof PARADO) {
     const v = this.w.jogador.v, no = this.w.cid.noPerto(v.x, v.z), n = this.w.cid.nos[no], d = Math.hypot(n.x - v.x, n.z - v.z), m = MISSOES.find((q) => q.no === no);
-    if (!m || d > this.w.cid.raioNo[no] + 16 || Math.abs(v.v) > 16 || Math.abs(n.y - v.y) > 6 || this.w.jogador.batido) { if (this.cartao) { this.cartao = 0; this.hud.cartaoMissao(null); } this.segura = 0; return; }
+    const facil = this.ent.sozinho || this.ent.modo === 'toque'; // sem pedal na mão, parar em cima do ponto seria difícil
+    if (!m || d > this.w.cid.raioNo[no] + (facil ? 26 : 16) || Math.abs(v.v) > (facil ? 27 : 16) || Math.abs(n.y - v.y) > 6 || this.w.jogador.batido) { if (this.cartao) { this.cartao = 0; this.hud.cartaoMissao(null); } this.segura = 0; return; }
     const pode = m.licenca <= licenca(totalEstrelas(this.p));
-    if (this.cartao !== m.n) { this.cartao = m.n; const metas = new Partida0(this.w, m).metas; this.hud.cartaoMissao(cartaoMissao(m, this.p, metas, pode, this.ent.usandoPad ? 'Segure RT + LT' : `Segure ${this.ent.tecla('acelera', this.p.opcoes.teclas)} + ${this.ent.tecla('freia', this.p.opcoes.teclas)}`)); }
+    if (this.cartao !== m.n) { this.cartao = m.n; this.ent.apertou('ok'); const metas = new Partida0(this.w, m).metas; this.hud.cartaoMissao(cartaoMissao(m, this.p, metas, pode, { pad: 'Segure RT + LT', toque: 'Toque aqui para jogar', remoto: 'Aperte OK para jogar', teclado: `Segure ${this.ent.tecla('acelera', this.p.opcoes.teclas)} + ${this.ent.tecla('freia', this.p.opcoes.teclas)}` }[this.ent.modo])); }
+    if (pode && this.ent.modo === 'remoto' && this.ent.apertou('ok')) { this.comeca(m); return; }
     if (pode && cmd.acel > 0.5 && cmd.freio > 0.5) { v.v *= Math.exp(-6 * real); this.segura += real; const e = v.f.eixo, s = Math.sin(v.yaw), c = Math.cos(v.yaw); this.pal.fx.fumaPneu([v.x - s * e + (this.R.next() - 0.5) * 1.6 * c, v.y, v.z - c * e], false); this.som.laco('pneu_derrapa', 0.7, 1.05); if (this.segura > 0.7) { this.segura = 0; this.comeca(m); } } else this.segura = 0;
   }
 
@@ -449,7 +470,7 @@ export class Jogo {
     const l = licenca(totalEstrelas(this.p)), v = this.w.jogador.v, op = MISSOES.filter((m) => m.licenca <= l).map((m) => ({ m, k: Math.hypot(this.w.cid.nos[m.no].x - v.x, this.w.cid.nos[m.no].z - v.z) * (0.7 + this.R.next() * 0.6) + (this.p.estrelas[m.n] ? 2500 : 0) })).sort((a, b) => a.k - b.k)[0];
     if (!op) { this.radio(this.R.pick(['radio_abertura_2', 'radio_sequencia'])); return; }
     this.som.um('radio_sintoniza', { vol: 0.3 }); const f = { texto: op.m.dica ? `${NOME_TIPO[op.m.tipo]} em ${op.m.lugar}: ${op.m.nome}. ${op.m.dica}` : op.m.nome, seg: 5 };
-    if (f) { this.hud.fala(`${f.texto}  [${this.tc('gps')}] marca o caminho`, f.seg + 1.5, 'Rádio Limite'); this.radioNo = op.m.no; this.radioAte = this.t + f.seg + 22; }
+    if (f) { this.hud.fala(this.tc('gps') ? `${f.texto}  [${this.tc('gps')}] marca o caminho` : f.texto, f.seg + 1.5, 'Rádio Limite'); this.radioNo = op.m.no; this.radioAte = this.t + f.seg + 22; }
   }
 
   private cacada(real: number) {
@@ -515,14 +536,14 @@ export class Jogo {
     pts.push({ x: v.x, z: v.z, cor: '#fff', forma: 'seta', r: 9 });
     this.mapa.desenha(H.mini, v.x, v.z, v.rumo, 0.42 - clamp(v.v / 90, 0, 1) * 0.14, true, pts, G.linha(aqui), this.t);
     const novato = totalEstrelas(this.p) < 3;
-    H.ajuda(j.batido || !novato || this.cartao ? [] : P ? [[this.tc('turbo'), 'turbo'], [this.tc('mao'), 'derrapar']] : [[this.tc('turbo'), 'turbo'], [this.tc('mao'), 'derrapar'], [this.tc('show'), 'Show de Batidas'], ...(this.ultimaFita ? [[this.tc('replay'), 'rever batida'] as [string, string]] : [])]);
+    H.ajuda(j.batido || !novato || this.cartao || this.ent.modo === 'toque' ? [] : this.ent.modo === 'remoto' ? [['▲', 'turbo'], ['▼', 'freia'], ['OK', 'derrapa'], ['Voltar', 'pausa']] : P ? [[this.tc('turbo'), 'turbo'], [this.tc('mao'), 'derrapar']] : [[this.tc('turbo'), 'turbo'], [this.tc('mao'), 'derrapar'], [this.tc('show'), 'Show de Batidas'], ...(this.ultimaFita ? [[this.tc('replay'), 'rever batida'] as [string, string]] : [])]);
   }
-  private placaT = 0; private famosoT = 0; private vistos = new Map<string, number>(); private semTurbo = -9; private semAtalho = -9;
+  private modoAntes: Modo | null = null; private placaT = 0; private famosoT = 0; private vistos = new Map<string, number>(); private semTurbo = -9; private semAtalho = -9;
   /** Placa com a próxima virada e setas na pista. Só no passeio: nas missões vale qualquer caminho. */
   private mostraCaminho(sim: boolean) {
     const G = this.guia, R = G.rota;
     if (!sim || !R || !G.destino) { this.hud.guia(null); this.pal.trilho([]); return; }
-    const n = G.prox, d = n ? Math.max(0, n.s - G.s) : G.falta, resto = `${metros(G.falta)} até o destino · ${this.tc('gps')} apaga`;
+    const n = G.prox, d = n ? Math.max(0, n.s - G.s) : G.falta, resto = `${metros(G.falta)} até o destino${this.tc('gps') && this.ent.modo !== 'toque' ? ` · ${this.tc('gps')} apaga` : ''}`;
     if (G.volta) this.hud.guia('retorno', 'Dê meia-volta', G.destino.nome, resto, true);
     else if (n) this.hud.guia(n.tipo, `${{ direita: 'Direita', esquerda: 'Esquerda', manterD: 'Fique à direita', manterE: 'Fique à esquerda', retorno: 'Retorno' }[n.tipo]} em ${metros(d)}`, n.rua, resto, d < 40 + this.w.jogador.v.v * 2.2);
     else this.hud.guia('reto', `Siga por ${metros(d)}`, G.destino.nome, resto, false);

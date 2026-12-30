@@ -1,3 +1,4 @@
+import { perfil } from '../core/aparelho.ts';
 import type { Cidade } from '../city/cidade.ts';
 import type { TipoMissao } from '../missions/dados.ts';
 
@@ -36,7 +37,7 @@ export class Mapa {
   private base = document.createElement('canvas');
   readonly esc: number; private ox: number; private oz: number;
   constructor(cid: Cidade) {
-    const L = cid.tnx * 12, A = cid.tnz * 12, e = (this.esc = Math.min(0.34, 4096 / Math.max(L, A))), b = this.base; this.ox = 16 - cid.tx0; this.oz = 26 - cid.tz0; b.width = (L + 52) * e; b.height = (A + 20) * e;
+    const L = cid.tnx * 12, A = cid.tnz * 12, e = (this.esc = Math.min(0.34, perfil.mapa / Math.max(L, A))), b = this.base; this.ox = 16 - cid.tx0; this.oz = 26 - cid.tz0; b.width = (L + 52) * e; b.height = (A + 20) * e;
     const g = b.getContext('2d')!;
     g.fillStyle = '#1d6f86'; g.fillRect(0, 0, b.width, b.height);
     // Um ponto por quadrado do terreno, ampliado de uma vez.
@@ -108,7 +109,7 @@ export class Hud {
   velocimetro(kmh: number, barra: number, tam: number, ligado: boolean, pronto: boolean, comb: number) {
     this.txt('vel', this.vel, String(Math.round(kmh)));
     this.cheio.style.transform = `scaleX(${barra / (tam * 100)})`;
-    if (this.ultimo.tam !== String(tam)) { this.ultimo.tam = String(tam); this.marcas.replaceChildren(...Array.from({ length: tam }, () => el('i'))); this.barra.style.width = `${200 + tam * 34}px`; }
+    if (this.ultimo.tam !== String(tam)) { this.ultimo.tam = String(tam); this.marcas.replaceChildren(...Array.from({ length: tam }, () => el('i'))); this.barra.style.width = `${9.5 + tam * 1.62}em`; }
     this.barra.classList.toggle('ligado', ligado); this.barra.classList.toggle('pronto', pronto);
     this.txt('risco', this.risco, comb > 0 ? `Combustão x${comb}` : '');
     this.borda.style.opacity = ligado ? '1' : '0';
@@ -140,7 +141,9 @@ export class Hud {
   fala(txt: string, seg: number, quem: string) { this.legenda.replaceChildren(el('span', 'quem', quem), txt); this.legenda.classList.add('on'); clearTimeout(this.tl); this.tl = window.setTimeout(() => this.legenda.classList.remove('on'), seg * 1000 + 600); }
   private tl = 0;
   semFala() { this.legenda.classList.remove('on'); }
-  cartaoMissao(c: HTMLElement | null) { if (c) this.cartao.replaceChildren(c); this.cartao.classList.toggle('on', !!c); }
+  /** Na tela de toque, o cartão começa a missão e a fala da rádio marca o caminho. */
+  aoTocar(cartao: () => void, fala: () => void) { this.cartao.onclick = cartao; this.legenda.onclick = fala; }
+  cartaoMissao(c: HTMLElement | null) { if (c) this.cartao.replaceChildren(c); this.cartao.classList.toggle('on', !!c); this.raiz.classList.toggle('comcartao', !!c); }
   batida(v: string | null, carga: number, dica: string) { this.estrago.classList.toggle('on', v !== null); if (v !== null) { this.txt('valor', this.valor, v); this.carga.style.transform = `scaleX(${carga / 100})`; this.txt('dica', this.dica, dica); this.estrago.classList.toggle('cheia', carga >= 100); } }
   vidaRival(nome: string | null, vida = 0, max = 1) { this.rival.classList.toggle('on', !!nome); const k = `${nome}${vida}/${max}`; if (nome && this.ultimo.rv !== k) { this.ultimo.rv = k; this.rival.replaceChildren(el('small', '', 'Rival solto'), el('b', '', nome), el('div', 'vidas', ...Array.from({ length: max }, (_, i) => el('i', i < vida ? 'on' : '')))); } }
   clarao(forca: number) { this.flash.style.transition = 'none'; this.flash.style.opacity = String(forca); void this.flash.offsetWidth; this.flash.style.transition = 'opacity .35s'; this.flash.style.opacity = '0'; }

@@ -18,6 +18,8 @@ const PESOS = TRAFEGO.map((f) => FREQUENCIA[f.id] / 100), LEVES = TRAFEGO.filter
 export class Trafego {
   unidades: Unidade[] = [];
   maximo = 60;
+  /** Aparelho fraco leva menos carros. Nas missões de batida, que contam o estrago, o trânsito é inteiro. */
+  peso = 1;
   densidade = 1;
   distraidos = false;
   /** Repõe carros mais perto: no Show de Batidas o foco quase não anda. */
@@ -64,7 +66,7 @@ export class Trafego {
   abastece(fx: number, fz: number, vx: number, vz: number, perto: boolean, evita: Obstaculo[] = []) {
     const longe = 430, min = perto ? 45 : this.colado ? 95 : 250;
     this.unidades = this.unidades.filter((u) => Math.hypot(u.x - fx, u.z - fz) < longe + 40 && u.parado < 25);
-    const alvo = Math.round(this.maximo * this.densidade), tent = perto ? alvo * 12 : this.colado ? 14 : 5;
+    const alvo = Math.round(this.maximo * this.densidade * (this.maximo > 60 ? 1 : this.peso)), tent = perto ? alvo * 12 : this.colado ? 14 : 5;
     const vel = Math.hypot(vx, vz), nx = vel > 8 ? vx / vel : 0, nz = vel > 8 ? vz / vel : 0;
     for (let i = 0; i < tent && this.unidades.length < alvo; i++) {
       const a = this.R.range(0, 6.283), r = Math.sqrt(this.R.range(min * min, longe * longe)), x = fx + Math.sin(a) * r, z = fz + Math.cos(a) * r;

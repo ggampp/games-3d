@@ -19,4 +19,6 @@ button:hover, button:focus-visible { transform: translateX(.3em) scale(1.05); ou
 input:focus-visible { outline: 3px solid var(--amarelo); outline-offset: 2px; }
 #aviso { margin: 0 0 .9em; padding: .4em .7em .5em; background: #b3261a; border-left: .35em solid var(--amarelo); line-height: 1.2; }
 @media (max-width: 640px) { main { width: 100%; padding-inline: 5vw; } main::before { inset: 0; -webkit-mask: none; mask: none; background: rgba(13, 14, 17, .8); } }
+/* Celular deitado. A letra dos campos não desce de 16 pontos: abaixo disso o iPhone amplia a página ao tocar neles. */
+@media (max-height: 480px) { main { font-size: 13px; padding-block: 8px; } h1 { margin-bottom: .5em; } h1 img { width: min(15em, 60%); } input { font-size: 16px; padding-block: .25em; margin-bottom: .6em; } button { margin-top: .1em; } }
 @media (prefers-reduced-motion: reduce) { button, button::after { transition: none; } }

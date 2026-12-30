@@ -715,6 +715,21 @@ Feito em 2026-12-29. O usuário achou que o menu parecia aplicação web, viu qu
 
 - **Sem parada na primeira vez:** a placa de vídeo só preparava cada jeito de desenhar quando ele aparecia. A primeira noite e a primeira neblina paravam o jogo 0,4 s cada, no meio da corrida. `ensaia`, em `palco.ts`, faz tudo isso atrás da tela de espera, com e sem sombra e com e sem farol; a abertura leva o mesmo tempo. Quem criar material novo que só aparece durante o jogo deve pôr um exemplar ali.
 
+## 15j. Celular e TV
+
+Feito em 2026-12-30, a pedido: o mesmo jogo no navegador do computador e do celular, num APK e na TV.
+
+- **Um jogo, três perfis:** `aparelho.ts` descobre se é computador, celular ou TV e diz quanto desenhar. No computador nada mudou. Celular e TV começam em 1280 × 720, sem sombra, com 75% e 60% da distância de visão e do trânsito. Se ainda ficar lento, cai a resolução e depois a distância. Nas missões de batida o trânsito é inteiro, porque a meta conta o estrago.
+- **Toque:** volante onde o dedo cair, do lado esquerdo, e pedais à direita, com o turbo no canto. Os botões mudam na batida. O carro acelera sozinho, e dá para desligar.
+- **Controle remoto:** ele só manda uma tecla por vez. Por isso o carro acelera sozinho, um toque em ▲ mantém o turbo até a barra acabar e OK segura o freio de mão por meio segundo: assim dá para virar ao mesmo tempo. Show de Batidas e Rever batida ficam na pausa.
+- **Voltar:** o botão do celular, da TV ou o B do controle fecha a tela aberta ou pausa. Só no menu principal ele sai.
+- **APK:** uma janela só (`Jogo.java`), sem biblioteca de fora e sem permissão de internet, com os arquivos do jogo dentro. Serve para Android 7 ou mais novo.
+- **Memória:** os dados do mapa e dos carros viraram arquivo em vez de código, e o que já foi usado é solto. No Google TV emulado, o jogo ocupa de 580 a 650 MB. Aparelho com 1 GB não deve aguentar; 2 GB é o recomendado.
+- **Abertura:** a cidade era calculada duas vezes seguidas, na página e no processo auxiliar; agora é ao mesmo tempo. A cidade montada é idêntica, conferida por soma. No Google TV emulado caiu de 37 para 21 s.
+- **Defeito antigo corrigido:** no controle, quem tinha usado o turbo e apertava Start via a pausa fechar sozinha.
+- **Vega OS:** os Fire TV Stick mais novos não rodam Android. Para eles, só um aplicativo próprio na loja da Amazon; não foi feito.
+- **Provado:** emuladores de Google TV (Android 12, navegador interno de 2021) e de celular (Android 16). Falta provar num celular, num Fire TV e numa TV de verdade, onde a placa de vídeo é muito mais fraca que a deste computador.
+
 ## 16. Medições
 
 Em 28/12/2026, Chrome sem janela, 1920 × 1080, Intel UHD 770, com o robô dirigindo. O tempo é do quadro inteiro, simulação mais desenho, esperando a placa terminar (`scripts/mede_missoes.mjs`):

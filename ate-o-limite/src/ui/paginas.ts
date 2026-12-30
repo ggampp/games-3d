@@ -1,12 +1,16 @@
 import { CARROS, EXTRAS, ficha } from '../drive/carros.ts';
 import { CACADAS, LICENCAS, MISSOES, NOME_TIPO, OBJETIVO, type Missao } from '../missions/dados.ts';
 import { reais, tempoTxt } from '../missions/motor.ts';
-import { NOME_ACAO, PADRAO, nomeTecla, type Acao } from '../input/entrada.ts';
+import { aparelho, noApp } from '../core/aparelho.ts';
+import { codigo, NOME_ACAO, PADRAO, nomeTecla, type Acao } from '../input/entrada.ts';
 import type { Fita } from '../replay/fita.ts';
 import { album, licenca, totalEstrelas, type Progresso } from '../save/save.ts';
 import type { Jogo } from '../jogo.ts';
 import { caminho, destinoClicado, destinoNo, type Destino } from '../city/guia.ts';
-import { botao, COR_TIPO, el, estrelas, logo, metros, opcao, ROTA } from './tela.ts';
+import { botao as comum, COR_TIPO, el, estrelas, logo, metros, opcao, ROTA } from './tela.ts';
+
+/** Sair da tela pelo botão Voltar do celular, do controle remoto ou do controle aperta o botão marcado aqui. */
+const botao: typeof comum = (txt, f, c) => { const b = comum(txt, f, c); if (/^(Voltar|Seguir|Sair|Encerrar|Menu)$/.test(txt)) b.dataset.volta = ''; return b; };
 
 export const metaTxt = (m: Missao, v: number, metas?: readonly number[]) => (m.tipo === 'cruzamento' || m.tipo === 'ataque' ? reais(v) : m.tipo === 'manobras' ? `${v.toLocaleString('pt-BR')} pontos` : m.tipo === 'furia' ? `${v} derrubadas` : m.tipo === 'corrida' || m.tipo === 'eliminacao' ? `${v}º lugar` : m.tipo === 'alvo' ? ['chegar', 'até 2 batidas', 'nenhuma batida'][v - 1] : tempoTxt(metas ? v : v));
 export const recordeTxt = (m: Missao, v: number) => (m.tipo === 'alvo' ? `${v} batida${v === 1 ? '' : 's'}` : metaTxt(m, v));
@@ -18,22 +22,44 @@ export function cartaoMissao(m: Missao, p: Progresso, metas: readonly number[], 
   return c;
 }
 
+const SETA: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+
 export class Paginas {
   private j: Jogo; private at: HTMLElement | null = null;
   constructor(j: Jogo) {
     this.j = j; const som = (n: string, vol: number) => j.som.um(n, { vol, barra: 'efeitos', espera: 0.03 });
     j.ui.addEventListener('focusin', (e) => { if ((e.target as HTMLElement).closest('.opcao')) som('menu_passa', 0.35); });
     j.ui.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('button'); if (b && !b.closest('.replay')) som(b.closest('.menu .faixas') && b === b.parentElement!.firstElementChild ? 'menu_partida' : 'menu_escolhe', 0.6); }, true);
-    addEventListener('keydown', (e) => { if (!this.at) return; if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat && document.activeElement instanceof HTMLButtonElement) { e.preventDefault(); this.aciona(); return; } if (!/^Arrow(Up|Down)$/.test(e.code) || (e.target as HTMLElement).matches?.('select, input[type=range]')) return; e.preventDefault(); this.navega(e.code === 'ArrowUp' ? -1 : 1); });
+    addEventListener('keydown', (e) => { const c = codigo(e), f = document.activeElement, campo = !!f?.matches('select, input[type=range]'); if (!this.foco) return;
+      if ((c === 'Enter' || c === 'Space') && !e.repeat && (f instanceof HTMLButtonElement || (c === 'Enter' && f?.matches('input[type=checkbox]')))) { e.preventDefault(); this.aciona(); return; }
+      const d = SETA[c]; if (!d || (campo && j.ent.modo === 'teclado')) return; e.preventDefault(); this.anda(...d); });
   }
-  fecha() { this.at?.remove(); this.at = null; }
+  /** Onde as setas andam: a página aberta ou, sem teclado, os botões da sala de replay. */
+  private get foco() { return this.at ?? (this.j.ent.modo === 'teclado' ? null : this.j.cabine?.raiz ?? null); }
+  fecha() { this.at?.remove(); this.at = null; this.j.ui.classList.remove('parado'); }
   get aberta() { return !!this.at; }
-  /** Passa a escolha para a opção de cima ou de baixo. */
-  navega(d: number) { const l = [...(this.at?.querySelectorAll<HTMLElement>('button, input, select') ?? [])].filter((b) => b.offsetParent && !(b as HTMLButtonElement).disabled); if (l.length) l[(l.indexOf(document.activeElement as HTMLElement) + d + l.length) % l.length].focus(); }
+  /** Passa a escolha para o que estiver mais perto naquela direção; no fim da lista, dá a volta. */
+  anda(dx: number, dy: number) {
+    const l = [...(this.foco?.querySelectorAll<HTMLElement>('button, input, select') ?? [])].filter((b) => b.offsetParent && !(b as HTMLButtonElement).disabled); if (!l.length) return;
+    const de = document.activeElement as HTMLElement, i = l.indexOf(de); if (i < 0) { l[0].focus(); return; }
+    if (dx && de.matches('select, input[type=range]')) { this.ajusta(de as HTMLInputElement | HTMLSelectElement, dx); return; }
+    const caixa = (b: HTMLElement) => { const r = b.getBoundingClientRect(); return [(r.left + r.right) / 2, (r.top + r.bottom) / 2, r.left, r.right, r.top, r.bottom]; }, a = caixa(de); let melhor: HTMLElement | null = null, m = Infinity;
+    for (const b of l) {
+      if (b === de) continue; const c = caixa(b), frente = dx ? (c[0] - a[0]) * dx : (c[1] - a[1]) * dy; if (frente < 6) continue;
+      const vao = dx ? Math.max(0, a[4] - c[5], c[4] - a[5]) : Math.max(0, a[2] - c[3], c[2] - a[3]), torto = Math.abs(dx ? c[1] - a[1] : c[0] - a[0]);
+      if (dx && vao > frente * 1.5) continue; const n = frente + vao * 2.5 + torto * 0.25; if (n < m) { m = n; melhor = b; }
+    }
+    if (!melhor && dy) melhor = l[(i + dy + l.length) % l.length];
+    melhor?.focus(); melhor?.scrollIntoView({ block: 'nearest' });
+  }
+  private ajusta(b: HTMLInputElement | HTMLSelectElement, d: number) { if (b instanceof HTMLSelectElement) { b.selectedIndex = (b.selectedIndex + d + b.options.length) % b.options.length; b.dispatchEvent(new Event('change')); } else { b.value = String(Number(b.value) + d * 0.1); b.dispatchEvent(new Event('input')); } }
+  /** Botão Voltar. Devolve se havia para onde voltar. */
+  volta() { const b = this.at?.querySelector<HTMLElement>('[data-volta]'); b?.click(); return !!b; }
   /** Aperta o que está escolhido, pelo controle. */
-  aciona() { const b = document.activeElement as HTMLElement | null; if (b && this.at?.contains(b)) b.click(); }
+  aciona() { const b = document.activeElement as HTMLElement | null; if (b && this.foco?.contains(b)) b.click(); }
   private abre(e: HTMLElement, passa = true) {
-    this.fecha(); this.at = e; this.j.ui.append(e); (e.querySelector('.opcao, button') as HTMLButtonElement | null)?.focus({ preventScroll: true }); if (passa) this.passada();
+    this.j.ent.limpa(); // no controle, o botão do turbo é o mesmo do sim: um aperto da corrida não pode escolher nada aqui
+    this.fecha(); this.at = e; this.j.ui.append(e); this.j.ui.classList.toggle('parado', e.classList.contains('pausa')); (e.querySelector('.opcao, button') as HTMLButtonElement | null)?.focus({ preventScroll: true }); if (passa) this.passada();
   }
   /** A pincelada que limpa a tela na troca. */
   passada() { const p = el('div', 'passada', el('i'), el('i')); this.j.ui.append(p); setTimeout(() => p.remove(), 460); }
@@ -55,7 +81,9 @@ export class Paginas {
   private cartaz(fundo: string, dentro: HTMLElement) { const g = el('div', 'pagina cartaz', dentro); g.style.backgroundImage = `url(${import.meta.env.BASE_URL}ui/fundo_${fundo}.webp)`; return g; }
 
   pausa() {
-    const j = this.j, l = el('nav', 'faixas', opcao('Continuar', 'toca', () => j.despausa()));
+    const j = this.j, l = el('nav', 'faixas', opcao('Continuar', 'toca', () => j.despausa())); (l.firstChild as HTMLElement).dataset.volta = '';
+    // O controle remoto não tem botões de sobra: o que não coube nele fica aqui.
+    if (j.ent.modo === 'remoto' && !j.partida && !j.w.jogador.batido) { if (j.ultimaFita) l.append(opcao('Rever batida', 'camera', () => { j.despausa(); j.replay('ultima'); })); l.append(opcao('Show de Batidas', 'toca', () => { j.despausa(); j.ent.novas.add('show'); })); }
     if (j.partida) l.append(opcao('Recomeçar', 'refaz', () => j.comeca(j.partida!.m, true)), opcao('Desistir', 'sai', () => j.desiste()));
     l.append(opcao('Mapa', 'mapa', () => this.mapa(false))); if (!j.partida) l.append(opcao('Garagem', 'chave', () => j.garagem()));
     l.append(opcao('Opções', 'engrenagem', () => this.opcoes(() => this.pausa())), opcao('Menu', 'casa', () => j.menu()));
@@ -66,7 +94,7 @@ export class Paginas {
   abertura(m: Missao, metas: readonly number[], rota: number[][], pula: () => void) {
     const j = this.j, cv = el('canvas'), cor = COR_TIPO[m.tipo], cid = j.w.cid; cv.width = 1160; cv.height = 860;
     const tela = el('div', 'pagina abertura', el('div', 'texto', el('span', 'tipo', NOME_TIPO[m.tipo]), el('h1', '', m.nome), el('p', '', m.lugar), el('p', '', OBJETIVO[m.tipo]),
-      el('div', 'metas', ...[0, 1, 2].map((i) => el('span', '', estrelas(i + 1), metaTxt(m, metas[i], metas)))), m.dica ? el('p', 'dica', m.dica) : null), cv, el('span', 'pula', el('kbd', '', 'Enter'), 'pula'));
+      el('div', 'metas', ...[0, 1, 2].map((i) => el('span', '', estrelas(i + 1), metaTxt(m, metas[i], metas)))), m.dica ? el('p', 'dica', m.dica) : null), cv, el('span', 'pula', ...(j.ent.modo === 'toque' ? ['Toque para pular'] : [el('kbd', '', { teclado: 'Enter', pad: 'A', remoto: 'OK' }[j.ent.modo]), 'pula'])));
     tela.style.setProperty('--cor', cor); tela.onpointerdown = pula; j.ui.append(tela);
     if (cv.clientWidth > 50) cv.height = Math.round((cv.width * cv.clientHeight) / cv.clientWidth);
     const xs = rota.map((p) => p[0]), zs = rota.map((p) => p[1]), a = Math.min(...xs), b = Math.max(...xs), c = Math.min(...zs), d = Math.max(...zs), k = Math.min(0.42, cv.width / (b - a + 700), cv.height / (d - c + 700)), fim = rota[rota.length - 1], de = j.w.jogador.v;
@@ -96,7 +124,7 @@ export class Paginas {
 
   /** Clicar numa rua marca o destino; clicar numa missão também a escolhe. */
   mapa(doMenu: boolean) {
-    const j = this.j, p = j.p, cid = j.w.cid, NO = cid.nos, lic = licenca(totalEstrelas(p)), cv = el('canvas'), lista = el('div', 'lista'), barra = el('div', 'destino'), acao = el('div', 'acoes'), v = j.w.jogador.v;
+    const j = this.j, p = j.p, cid = j.w.cid, NO = cid.nos, lic = licenca(totalEstrelas(p)), cv = el('canvas'), lista = el('div', 'lista'), barra = el('div', 'destino'), acao = el('div', 'acoes joga'), semMouse = () => j.ent.modo === 'remoto' || j.ent.modo === 'pad', v = j.w.jogador.v;
     const de = doMenu ? j.saida() : { x: v.x, y: v.y, z: v.z, rumo: v.rumo }, naMissao = !!j.partida;
     let sel = 0, alvo: Destino | null = doMenu ? null : j.guia.destino, rota = alvo && caminho(cid, de, alvo);
     cv.width = 1300; cv.height = 860; cv.setAttribute('aria-label', 'Mapa: clique numa rua para marcar o destino; a roda do mouse aproxima e arrastar move');
@@ -110,12 +138,12 @@ export class Paginas {
     };
     const diz = (aviso = '') => {
       if (naMissao) { barra.replaceChildren(el('span', '', 'Durante a missão, o caminho é o do próximo ponto.')); return; }
-      if (!alvo || !rota) { barra.replaceChildren(el('span', '', aviso || 'Clique em qualquer rua do mapa para marcar aonde quer ir.')); return; }
+      if (!alvo || !rota) { barra.replaceChildren(el('span', '', aviso || (j.ent.modo === 'toque' ? 'Toque numa rua para marcar aonde quer ir.' : j.ent.modo === 'remoto' ? 'Escolha uma missão na lista para marcar o caminho.' : 'Clique em qualquer rua do mapa para marcar aonde quer ir.'))); return; }
       const d = alvo; barra.replaceChildren(el('span', '', el('b', '', d.nome), `${metros(rota.comp)} pelo caminho marcado`), el('div', 'acoes', botao('Dirigir até lá', () => { if (doMenu) { j.livre(); j.marca(d); } else j.despausa(); }, 'mini'), botao('Apagar', () => marca(null), 'liso mini')));
       (barra.querySelector('button') as HTMLButtonElement).focus({ preventScroll: true });
     };
     const marca = (d: Destino | null, aviso = '') => { alvo = d; rota = d && caminho(cid, de, d); if (!doMenu) j.marca(d); diz(aviso); pinta(); };
-    const escolhe = (n: number) => { sel = n; const m = MISSOES.find((q) => q.n === n)!; lista.querySelectorAll('.item').forEach((e) => e.classList.toggle('on', (e as HTMLElement).dataset.n === String(n))); acao.replaceChildren(m.licenca <= lic ? botao(`Jogar “${m.nome}”`, () => j.comeca(m)) : el('b', '', `Pede licença ${LICENCAS[m.licenca].nome}`), naMissao ? '' : botao('Marcar caminho', () => marca(destinoNo(cid, m.no)), 'liso')); pinta(); };
+    const escolhe = (n: number) => { sel = n; const m = MISSOES.find((q) => q.n === n)!; lista.querySelectorAll('.item').forEach((e) => e.classList.toggle('on', (e as HTMLElement).dataset.n === String(n))); acao.replaceChildren(m.licenca <= lic ? botao(`Jogar “${m.nome}”`, () => j.comeca(m)) : el('b', '', `Pede licença ${LICENCAS[m.licenca].nome}`), naMissao ? '' : botao('Marcar caminho', () => marca(destinoNo(cid, m.no)), 'liso')); if (semMouse()) acao.querySelector('button')?.focus(); pinta(); };
     lista.append(el('h1', 'faixa', 'Mapa'), el('div', 'acoes', botao('Voltar', () => (doMenu ? this.menu() : j.despausa()), 'liso mini')), acao);
     for (const m of MISSOES) { const n = el('span', 'n', el('span', '', String(m.n % 100))); n.style.background = m.licenca <= lic ? COR_TIPO[m.tipo] : '#6d7f86'; const b = el('button', 'item', n, el('span', '', m.nome, el('small', '', `${NOME_TIPO[m.tipo]} · ${m.lugar}`)), estrelas(p.estrelas[m.n] ?? 0)); b.dataset.n = String(m.n); b.onclick = () => escolhe(m.n); lista.append(b); }
     const ruas = Object.entries(p.ruas); if (ruas.length) { lista.append(el('h3', '', 'Dono da Rua')); for (const [r, q] of ruas) lista.append(el('p', '', `${r}: ${q.tempo ? tempoTxt(q.tempo) : '—'} · ${q.show ? reais(q.show) : '—'}`)); }
@@ -139,7 +167,7 @@ export class Paginas {
     this.abre(el('div', 'pagina escura mapao', el('div', 'quadro', cv, vistas, barra), lista));
     // O desenho toma a proporção do quadro na tela, sem sobras em cima e embaixo.
     if (cv.clientWidth > 50) { cv.height = Math.round((cv.width * cv.clientHeight) / cv.clientWidth); vista = tudo = cabe(lim[0], lim[1], lim[2], lim[3]); }
-    diz(); pinta();
+    diz(); pinta(); if (semMouse()) lista.querySelector<HTMLElement>('.item')?.focus();
   }
 
   garagem(sai: () => void) {
@@ -150,14 +178,17 @@ export class Paginas {
       j.mostraCarro(f.id, p.cores[f.id] ?? f.cores[0], tem);
       const como = tem ? f.frase : ca ? `Derrube ${ca.nome} ${ca.vidas} vezes pela cidade (licença ${LICENCAS[ca.licenca].nome}).` : f.como === 'rua' || f.como === 'pista' || f.como === 'elite' ? `Chega com a licença ${{ rua: 'Rua', pista: 'Pista', elite: 'Elite' }[f.como]}.` : f.frase;
       const cores = el('div', 'cores', ...f.cores.map((c) => { const b = botao('', () => { p.cores[f.id] = c; j.salva(); pinta(); }, (p.cores[f.id] ?? f.cores[0]) === c ? 'on' : ''); b.style.setProperty('--c', `#${c.toString(16).padStart(6, '0')}`); b.setAttribute('aria-label', 'Cor'); return b; }));
+      const de = document.activeElement, dentro = pg.contains(de), qual = dentro && de?.parentElement?.className === 'cores' ? [...de.parentElement.children].indexOf(de) : -1, nome = dentro ? de!.textContent : '▶';
       pg.replaceChildren(el('div', 'nome', el('h1', 'faixa', f.nome), el('small', '', `Classe ${{ velocidade: 'velocidade', agressao: 'agressão', manobra: 'manobra' }[f.classe]} · ${i + 1} de ${todos.length}${tem ? '' : ' · trancado'}`)), el('div', 'ficha placa-verde', el('p', '', como), n('Velocidade', (f.vturbo - 70) / 32), n('Arrancada', (f.acel - 14) / 16), n('Curva', (f.curva - 0.8) / 0.55), n('Pancada', (f.forca - 0.3) / 1.7), tem ? cores : null),
         el('div', 'acoes', botao('◀', () => { i = (i + todos.length - 1) % todos.length; pinta(); }, 'liso'), botao('▶', () => { i = (i + 1) % todos.length; pinta(); }, 'liso'), tem ? botao(p.carro === f.id ? 'Pronto' : 'Usar este', () => { p.carro = f.id; j.salva(); sai(); }) : null, botao('Voltar', sai, 'liso')));
+      // A página foi refeita: a escolha continua no mesmo botão.
+      ((qual >= 0 ? cores.children[qual] : [...pg.querySelectorAll('button')].find((b) => b.textContent === nome)) as HTMLElement | undefined)?.focus();
     };
     this.abre(pg); pinta();
   }
 
   async album() {
-    const j = this.j, l = el('div', 'fitas'), f = el('div', 'folha', el('header', '', el('h1', 'faixa', 'Álbum de batidas'), botao('Voltar', () => this.menu(), 'liso')), el('p', '', 'As 10 últimas ficam guardadas sozinhas. Favorite para não perder. Limpar os dados do site apaga o álbum.'), l);
+    const j = this.j, l = el('div', 'fitas'), f = el('div', 'folha', el('header', '', el('h1', 'faixa', 'Álbum de batidas'), botao('Voltar', () => this.menu(), 'liso')), el('p', '', 'As 10 últimas ficam guardadas sozinhas. Favorite para não perder. Limpar os dados do ' + (noApp ? 'aplicativo' : 'site') + ' apaga o álbum.'), l);
     this.abre(this.cartaz('album', f));
     let fitas: Fita[] = []; try { fitas = (await album.lista()).filter((t) => t.info.mapa === j.w.cid.mapa.nome); } catch { /* sem banco no modo privado */ }
     if (!fitas.length) { l.append(el('p', 'vazio-album', 'Nenhuma batida ainda. Vá para a rua e capriche.')); return; }
@@ -170,8 +201,9 @@ export class Paginas {
     const q = el('select'); for (const [v, t] of [['auto', 'Automática'], ['alta', 'Alta'], ['baixa', 'Baixa']]) { const x = el('option', '', t); x.value = v; q.append(x); } q.value = o.qualidade; q.onchange = () => { o.qualidade = q.value as typeof o.qualidade; aplica(); };
     const teclas = (Object.keys(PADRAO) as Acao[]).map((a) => { const b = botao(nomeTecla(o.teclas[a] ?? PADRAO[a]), () => { b.textContent = 'Aperte uma tecla…'; j.ent.captura = (c) => { for (const k of Object.keys(PADRAO) as Acao[]) if ((o.teclas[k] ?? PADRAO[k]) === c && k !== a) o.teclas[k] = o.teclas[a] ?? PADRAO[a]; o.teclas[a] = c; aplica(); this.opcoes(volta); }; }, 'mini liso'); b.style.justifySelf = 'start'; return el('label', '', NOME_ACAO[a], b); });
     this.abre(this.cartaz('opcoes', el('div', 'folha', el('header', '', el('h1', 'faixa', 'Opções'), botao('Voltar', volta, 'liso')),
-      el('div', 'opcoes', faixa('Volume geral', o.som.geral, (n) => { o.som.geral = n; }), faixa('Motor', o.som.motor, (n) => { o.som.motor = n; }), faixa('Batidas e pista', o.som.efeitos, (n) => { o.som.efeitos = n; }), faixa('Narrador e rádio', o.som.voz, (n) => { o.som.voz = n; }), faixa('Música', o.som.musica, (n) => { o.som.musica = n; }), faixa('Tremor da câmera', o.tremor, (n) => { o.tremor = n; }), marca('Clarões na tela', o.clarao, (b) => { o.clarao = b; }), marca('Câmera das derrubadas', o.cortes, (b) => { o.cortes = b; }), marca('Rádio Limite', o.radio, (b) => { o.radio = b; }), el('label', '', 'Qualidade', q)),
-      el('h3', '', 'Teclas'), el('div', 'opcoes', ...teclas), el('div', 'acoes', botao('Teclas de fábrica', () => { o.teclas = {}; aplica(); this.opcoes(volta); }, 'mini liso')),
+      el('div', 'opcoes', faixa('Volume geral', o.som.geral, (n) => { o.som.geral = n; }), faixa('Motor', o.som.motor, (n) => { o.som.motor = n; }), faixa('Batidas e pista', o.som.efeitos, (n) => { o.som.efeitos = n; }), faixa('Narrador e rádio', o.som.voz, (n) => { o.som.voz = n; }), faixa('Música', o.som.musica, (n) => { o.som.musica = n; }), faixa('Tremor da câmera', o.tremor, (n) => { o.tremor = n; }), marca('Clarões na tela', o.clarao, (b) => { o.clarao = b; }), marca('Câmera das derrubadas', o.cortes, (b) => { o.cortes = b; }), marca('Rádio Limite', o.radio, (b) => { o.radio = b; }), aparelho === 'celular' ? marca('Acelerar sozinho', o.sozinho, (b) => { o.sozinho = b; }) : '', el('label', '', 'Qualidade', q)),
+      ...(aparelho === 'pc' ? [el('h3', '', 'Teclas'), el('div', 'opcoes', ...teclas), el('div', 'acoes', botao('Teclas de fábrica', () => { o.teclas = {}; aplica(); this.opcoes(volta); }, 'mini liso'))] : [el('h3', '', 'Comandos')]),
+      aparelho === 'celular' ? el('p', '', 'Na tela: arraste o dedo do lado esquerdo para virar; os pedais ficam do lado direito.') : aparelho === 'tv' ? el('p', '', 'No controle remoto, o carro acelera sozinho: ◀ ▶ viram, ▲ liga o turbo, ▼ freia e dá ré, OK puxa o freio de mão e Voltar abre a pausa.') : null,
       el('p', '', 'No controle: RT acelera, LT freia, A turbo, X freio de mão, B explosão, LB + RB Show de Batidas, direcional para cima revê a batida.'))));
   }
 

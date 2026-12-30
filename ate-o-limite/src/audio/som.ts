@@ -53,6 +53,9 @@ export class Som {
   }
   pausa(sim: boolean) { if (this.ctx) void (sim ? this.ctx.suspend() : this.ctx.resume()); if (this.musica) { if (sim) this.musica.pause(); else void this.musica.play().catch(() => {}); } }
 
+  /** O jogo saiu da frente: outro aplicativo, outra aba ou a tela apagada. */
+  esconde(sim: boolean) { if (!this.ctx) return; void (sim ? this.ctx.suspend() : this.ctx.resume()); if (this.musica) { if (sim) this.musica.pause(); else void this.musica.play().catch(() => {}); } }
+
   /** Som único. `dist` em metros abaixa o volume; `tom` muda a velocidade. */
   um(nome: string, o: { vol?: number; tom?: number; dist?: number; pan?: number; barra?: Barra; espera?: number } = {}) {
     const l = this.man[nome];

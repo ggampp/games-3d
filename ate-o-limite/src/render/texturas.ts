@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { aparelho, perfil } from '../core/aparelho.ts';
 
 export * from './camadas.ts';
 
@@ -32,13 +33,15 @@ const ESTILO = `#include <lights_fragment_end>
 export const luzNoite = (sim: boolean) => { uFach.noite.value = sim ? 1 : 0; };
 
 /** Abre a imagem empilhada como camadas de uma textura só: a cidade inteira segue num desenho por quarteirão. */
-async function pilha(url: string, lado: number, n: number) {
+async function pilha(url: string, de: number, n: number, lado = de) {
   const im = new Image(); im.src = url; await im.decode();
   const c = document.createElement('canvas'); c.width = lado; c.height = lado * n;
-  const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(im, 0, 0);
+  const g = c.getContext('2d', { willReadFrequently: true })!; for (let k = 0; k < n; k++) g.drawImage(im, 0, k * de, de, de, 0, k * lado, lado, lado);
   const d = new Uint8Array(g.getImageData(0, 0, lado, lado * n).data.buffer), t = new THREE.DataArrayTexture(d, lado, lado, n);
   t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = aparelho === 'pc' ? 4 : 2; t.needsUpdate = true;
+  // Depois que a placa recebeu, a cópia na memória só ocupa lugar. Se a placa perder tudo, a página recarrega (ver palco.ts).
+  if (aparelho !== 'pc') t.onUpdate = () => { t.image.data = null; };
   return { t, d };
 }
 const vazia = () => { const t = new THREE.DataArrayTexture(new Uint8Array(4).fill(255), 1, 1, 1); t.needsUpdate = true; return t; };
@@ -53,7 +56,7 @@ export async function carregaTexturas() {
       for (let k = 0; k < NC; k++) { let r = 0, g = 0, b = 0, s = 0; for (let i = k * q; i < (k + 1) * q; i += 37) { r += lin(d[i * 4]); g += lin(d[i * 4 + 1]); b += lin(d[i * 4 + 2]); s++; } uChao.media.value[k].set(r / s, g / s, b / s); }
       uChao.chao.value = t; uChao.pronto.value = 1;
     }),
-    pilha(base + 'fachadas.webp', 1024, 11).then(({ t }) => { uFach.fachadas.value = t; uFach.pronto.value = 1; }),
+    pilha(base + 'fachadas.webp', 1024, 11, perfil.fachada).then(({ t }) => { uFach.fachadas.value = t; uFach.pronto.value = 1; }),
   ]).catch((e) => console.warn('texturas:', e));
 }
 

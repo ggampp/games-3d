@@ -1,0 +1,24 @@
+plugins { id 'com.android.application' }
+
+// Chave própria, para loja: android/assina.properties (fora do Git) com arquivo, senha, nome e senhaNome.
+// Sem ela, o APK sai com a chave de testes desta máquina: instala à mão em qualquer aparelho, mas não entra em loja.
+def assina = new Properties(), fa = rootProject.file('assina.properties')
+if (fa.exists()) fa.withInputStream { assina.load(it) }
+
+android {
+    namespace 'com.ateolimite.jogo'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.ateolimite.jogo'
+        minSdk 24
+        targetSdk 36
+        versionCode Integer.parseInt(project.findProperty('numero') ?: '1')
+        versionName project.findProperty('versao') ?: '1.0'
+    }
+    // O jogo compilado vai inteiro dentro do aplicativo.
+    sourceSets { main { assets.srcDirs = ['../../dist'] } }
+    signingConfigs { if (fa.exists()) loja { storeFile rootProject.file(assina.arquivo); storePassword assina.senha; keyAlias assina.nome; keyPassword assina.senhaNome } }
+    buildTypes { release { minifyEnabled false; signingConfig fa.exists() ? signingConfigs.loja : signingConfigs.debug } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
+    lint { checkReleaseBuilds false }
+}
