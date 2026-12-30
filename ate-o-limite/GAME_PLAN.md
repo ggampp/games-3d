@@ -777,7 +777,7 @@ Feito em 2026-12-30. O usuário pediu para testar o método do projeto `local-re
 - **Plantas** (`src/render/rua.ts`): amendoeira, oiti, ipê e coqueiro. Modelar folha por face deu um pinheiro; ficou bom com a pintura recortada em `public/texturas/folhagem.webp` (380 KB, `scripts/prepara_folhagem.py`), em folhas cruzadas e uma tampa vista do alto. No ipê só a flor leva a cor do exemplar.
 - **Mobiliário:** quiosque, banca, orelhão e ponto de ônibus, com revistas, cardápio, arte e placa pintadas na mesma textura. Poste de concreto com cruzeta nas ruas; em ponte e via expressa, sem cruzeta (`EXPRESSA`).
 - **Peso no PC** (1080p, mesma cena, alternando só árvores e postes antigos e novos): diferença de -0,5 a +0,3 ms por quadro, com 3% a 14% menos triângulos na cena.
-- **TV emulada:** na mesma cena, a folha recortada não pesou mais que a mesma forma com cor lisa. O quadro absoluto não vale: a máquina estava ocupada, e a TV oscilou também sem as plantas. Repetir com a máquina livre.
+- **TV emulada:** comparada com a versão anterior na mesma sessão, reinstalando e conferindo qual estava rodando, em Icaraí e em Piratininga: as duas a 60 quadros por segundo com resolução cheia. Com a máquina ocupada as duas oscilam igual, por isso só vale comparar assim.
 
 ## 16. Medições
 
