@@ -41,7 +41,7 @@ export function destinoNo(cid: Cidade, no: string): Destino {
   return { x: n.x, y: n.y, z: n.z, via: v.i, s: v.a === no ? 0 : v.len, nome: v.nome };
 }
 
-const PESO = (v: Via, direto: boolean) => (v.tipo === 'rua' ? 1.15 : v.tipo === 'servico' ? 1.5 : 1) * (v.mao && !direto ? 40 : 1);
+const PESO = (v: Via, direto: boolean) => (v.tipo === 'rua' ? 1.15 : v.tipo === 'servico' ? 1.5 : v.tipo === 'local' ? 1.6 : 1) * (v.mao && !direto ? 40 : 1);
 /** Virar o carro no meio da rua custa tempo: só compensa quando a volta pela frente é maior que isto. */
 const MEIA_VOLTA = 200;
 export const giro = (a: number, b: number) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };

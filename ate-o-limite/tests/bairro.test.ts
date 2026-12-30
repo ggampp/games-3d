@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import { niteroi } from './mapa.ts';
+
+const cid = niteroi(), locais = cid.vias.filter((v) => v.tipo === 'local');
+
+describe('Piratininga com todas as ruas', () => {
+  it('são mais de 200 trechos e quase todos se ligam ao resto da cidade', () => {
+    expect(locais.length).toBeGreaterThan(200); expect(locais.reduce((n, v) => n + v.len, 0)).toBeGreaterThan(28000);
+    expect(locais.filter((v) => cid.ligacoes[v.a].length > 1 || cid.ligacoes[v.b].length > 1).length / locais.length).toBeGreaterThan(0.98);
+    // Da avenida da praia se chega a todas elas de carro.
+    const praia = cid.vias.find((v) => /Tamandaré/.test(v.nome))!; for (const v of locais) expect(cid.rota(praia.a, v.a).length + Number(praia.a === v.a), v.nome).toBeGreaterThan(0);
+  });
+  it('nenhuma rua de bairro repete outra', () => {
+    const visto = new Set<string>(); for (const v of [...cid.vias].sort((a, b) => Number(a.tipo === 'local') - Number(b.tipo === 'local'))) { const n = v.px.length >> 1, k = [[v.a, v.b].sort().join('>'), v.px[n].toFixed(0), v.pz[n].toFixed(0)].join('|'); if (v.tipo === 'local') expect(visto.has(k), `${v.nome} ${k}`).toBe(false); visto.add(k); }
+  });
+  it('as ruas têm nome de verdade', () => {
+    const nomes = new Set(locais.map((v) => v.nome)); expect(nomes.size).toBeGreaterThan(60); expect(nomes.has('Via Chico Xavier')).toBe(true); expect(locais.filter((v) => /sem nome/i.test(v.nome)).length / locais.length).toBeLessThan(0.3);
+  });
+  it('as casas ficam em terra, fora do asfalto e sem uma em cima da outra', () => {
+    const c = cid.predios.filter((p) => p.casa && cid.noBairro(p.x, p.z)); expect(c.length).toBeGreaterThan(3000);
+    for (const p of c) { expect(cid.queAgua(p.x, p.z), `casa em ${p.x},${p.z}`).toBe(0); expect(cid.livre(p.x, p.z, 1)).toBe(true); }
+    const g = new Map<string, number[][]>(); let juntas = 0;
+    for (const p of c) { const i = Math.floor(p.x / 8), j = Math.floor(p.z / 8); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of g.get(`${i + a},${j + b}`) ?? []) if (Math.hypot(q[0] - p.x, q[1] - p.z) < 3) juntas++; const k = `${i},${j}`; if (!g.has(k)) g.set(k, []); g.get(k)!.push([p.x, p.z]); } expect(juntas).toBe(0);
+  });
+  it('a lagoa não é mar, e a praia é de areia da avenida até a água', () => {
+    expect(cid.queAgua(3400, 6900)).toBe(2); expect(cid.queAgua(3000, 8400)).toBe(1);
+    const l = cid.vias.filter((q) => /Tamandaré/.test(q.nome) && q.tipo !== 'local' && q.px[0] > 1700 && q.px[0] < 4000); expect(l.length).toBeGreaterThan(25);
+    for (const v of l) { const p = [-1, 1].map((k) => cid.ponto(v, v.len / 2, k * (v.meia + 25))).sort((a, b) => b.z - a.z)[0]; expect(cid.ehAreia(p.x, p.z), `${p.x},${p.z}`).toBe(true); }
+  });
+  it('muros não fecham a rua, e nenhum fica dentro da pista', () => {
+    expect(cid.muros.length).toBeGreaterThan(3000);
+    for (const m of cid.muros) for (const f of [0, 0.25, 0.5, 0.75, 1]) expect(cid.livre(m.ax + (m.bx - m.ax) * f, m.az + (m.bz - m.az) * f, 1), `${m.ax.toFixed(0)},${m.az.toFixed(0)}`).toBe(true);
+  });
+});

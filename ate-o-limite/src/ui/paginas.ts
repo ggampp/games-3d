@@ -130,11 +130,12 @@ export class Paginas {
     cv.width = 1300; cv.height = 860; cv.setAttribute('aria-label', 'Mapa: clique numa rua para marcar o destino; a roda do mouse aproxima e arrastar move');
     // Vista: centro em metros e pontos por metro. A roda aproxima em volta do cursor; arrastar move.
     const nx = Object.values(NO).map((n) => n.x), nz = Object.values(NO).map((n) => n.z), lim = [Math.min(...nx) - 300, Math.max(...nx) + 300, Math.min(...nz) - 300, Math.max(...nz) + 300], cabe = (a: number, b: number, c: number, d: number) => ({ x: (a + b) / 2, z: (c + d) / 2, k: Math.min(cv.width / (b - a), cv.height / (d - c)) }); let tudo = cabe(lim[0], lim[1], lim[2], lim[3]);
-    let vista = tudo; const mira = (v: typeof tudo) => { const k = Math.max(tudo.k, Math.min(0.6, v.k)); vista = { k, x: Math.max(lim[0], Math.min(lim[1], v.x)), z: Math.max(lim[2], Math.min(lim[3], v.z)) }; if (k === tudo.k) vista = tudo; pinta(); };
-    const pinta = () => {
+    let vista = tudo; const mira = (v: typeof tudo) => { const k = Math.max(tudo.k, Math.min(2.4, v.k)); vista = { k, x: Math.max(lim[0], Math.min(lim[1], v.x)), z: Math.max(lim[2], Math.min(lim[3], v.z)) }; if (k === tudo.k) vista = tudo; pinta(true); clearTimeout(depois); depois = window.setTimeout(() => { if (cv.isConnected) pinta(); }, 130); };
+    let depois = 0; /** `rapido`: no meio do gesto; o desenho fino vem quando o mapa para. */
+    const pinta = (rapido = false) => {
       const pts = MISSOES.map((m) => ({ x: NO[m.no].x, z: NO[m.no].z, cor: m.licenca <= lic ? COR_TIPO[m.tipo] : '#6d7f86', forma: 'losango' as const, r: m.n === sel ? 14 : 9, txt: String(m.n % 100), pisca: m.n === sel }));
       const s = cid.servicos.map((q) => ({ x: q.x, z: q.z, cor: { oficina: '#2a9d8f', posto: '#e63946', pintura: '#b77bff', ferrovelho: '#c49a6c' }[q.tipo], r: 5 }));
-      cv.dataset.vista = `${vista.x},${vista.z},${vista.k}`; j.mapa.desenha(cv, vista.x, vista.z, de.rumo, vista.k, false, [...s, ...pts, ...(alvo ? [{ x: alvo.x, z: alvo.z, cor: ROTA, forma: 'alfinete' as const, r: 11 }] : []), ...(doMenu && !alvo ? [] : [{ x: de.x, z: de.z, cor: '#fff', forma: 'seta' as const, r: 9 }])], rota ? [[de.x, de.z], ...rota.p.map((q) => [q[0], q[2]])] : null, 0.3);
+      cv.dataset.vista = `${vista.x},${vista.z},${vista.k}`; j.mapa.desenha(cv, vista.x, vista.z, de.rumo, vista.k, false, [...s, ...pts, ...(alvo ? [{ x: alvo.x, z: alvo.z, cor: ROTA, forma: 'alfinete' as const, r: 11 }] : []), ...(doMenu && !alvo ? [] : [{ x: de.x, z: de.z, cor: '#fff', forma: 'seta' as const, r: 9 }])], rota ? [[de.x, de.z], ...rota.p.map((q) => [q[0], q[2]])] : null, 0.3, rapido ? 'rapido' : 'fino');
     };
     const diz = (aviso = '') => {
       if (naMissao) { barra.replaceChildren(el('span', '', 'Durante a missão, o caminho é o do próximo ponto.')); return; }
@@ -154,10 +155,10 @@ export class Paginas {
     cv.onpointerdown = (e) => { pega = { x: e.clientX, y: e.clientY, v: vista }; moveu = false; };
     cv.onpointermove = (e) => { if (!pega || !e.buttons) return; const dx = e.clientX - pega.x, dy = e.clientY - pega.y; if (!moveu && Math.hypot(dx, dy) < 6) return; if (!moveu) { moveu = true; cv.setPointerCapture(e.pointerId); } const k = Math.min(cv.clientWidth / cv.width, cv.clientHeight / cv.height) * pega.v.k; mira({ ...pega.v, x: pega.v.x - dx / k, z: pega.v.z - dy / k }); };
     cv.onpointerup = () => { pega = null; };
-    const aproxima = (q: number, em?: number[]) => { const k = Math.max(tudo.k, Math.min(0.6, vista.k * q)), [x, y] = em ?? [vista.x, vista.z], f = vista.k / k; mira({ k, x: x + (vista.x - x) * f, z: y + (vista.z - y) * f }); };
+    const aproxima = (q: number, em?: number[]) => { const k = Math.max(tudo.k, Math.min(2.4, vista.k * q)), [x, y] = em ?? [vista.x, vista.z], f = vista.k / k; mira({ k, x: x + (vista.x - x) * f, z: y + (vista.z - y) * f }); };
     cv.onwheel = (e) => { e.preventDefault(); aproxima(Math.exp(-e.deltaY * 0.0016), ponto(e)); };
     const perto = (a: number, b: number, c: number, d: number) => () => mira(cabe(a, b, c, d));
-    const vistas = el('div', 'vistas', botao('+', () => aproxima(1.6), 'liso mini'), botao('−', () => aproxima(1 / 1.6), 'liso mini'), botao('Centro', perto(lim[0], -5200, 0, 3700), 'liso mini'), botao('Zona Sul', perto(-8900, -4000, 3400, lim[3]), 'liso mini'), botao('Niterói', perto(-2600, lim[1], -1500, lim[3]), 'liso mini'), botao('Tudo', () => mira(tudo), 'liso mini'), doMenu ? null : botao('Meu carro', () => mira({ x: de.x, z: de.z, k: 0.22 }), 'liso mini'));
+    const vistas = el('div', 'vistas', botao('+', () => aproxima(1.6), 'liso mini'), botao('−', () => aproxima(1 / 1.6), 'liso mini'), botao('Centro', perto(lim[0], -5200, 0, 3700), 'liso mini'), botao('Zona Sul', perto(-8900, -4000, 3400, lim[3]), 'liso mini'), botao('Niterói', perto(-2600, lim[1], -1500, lim[3]), 'liso mini'), botao('Piratininga', perto(1560, 4700, 6700, 8260), 'liso mini'), botao('Tudo', () => mira(tudo), 'liso mini'), doMenu ? null : botao('Meu carro', () => mira({ x: de.x, z: de.z, k: 0.5 }), 'liso mini'));
     cv.onclick = (e) => {
       if (moveu) return;
       const [x, y] = ponto(e); let m: Missao | null = null, d = 14 / vista.k; for (const q of MISSOES) { const n = NO[q.no], l = Math.hypot(n.x - x, n.z - y); if (l < d) { d = l; m = q; } }

@@ -1,5 +1,6 @@
 import { perfil } from '../core/aparelho.ts';
 import type { Cidade } from '../city/cidade.ts';
+import { Atlas } from './atlas.ts';
 import type { TipoMissao } from '../missions/dados.ts';
 
 type Filho = Node | string | null | false | undefined;
@@ -34,9 +35,11 @@ type Ponto = { x: number; z: number; cor: string; r?: number; forma?: 'seta' | '
 
 /** Mapa pequeno e grande, desenhado a partir das mesmas ruas da corrida. */
 export class Mapa {
+  private cid: Cidade; private atlas: Atlas | null = null;
   private base = document.createElement('canvas');
   readonly esc: number; private ox: number; private oz: number;
   constructor(cid: Cidade) {
+    this.cid = cid;
     const L = cid.tnx * 12, A = cid.tnz * 12, e = (this.esc = Math.min(0.34, perfil.mapa / Math.max(L, A))), b = this.base; this.ox = 16 - cid.tx0; this.oz = 26 - cid.tz0; b.width = (L + 52) * e; b.height = (A + 20) * e;
     const g = b.getContext('2d')!;
     g.fillStyle = '#1d6f86'; g.fillRect(0, 0, b.width, b.height);
@@ -46,19 +49,20 @@ export class Mapa {
     gq.putImageData(im, 0, 0); g.drawImage(q, (cid.tx0 + this.ox) * e, (cid.tz0 + this.oz) * e, L * e, cid.tnz * 12 * e);
     g.lineCap = g.lineJoin = 'round';
     for (const p of [0, 1]) for (const v of [...cid.vias].sort((a, c) => Number(!!a.alto) - Number(!!c.alto))) {
-      const m = v.meia;
+      const m = v.meia, viela = v.tipo === 'local';
       g.strokeStyle = p ? (v.tipo === 'tunel' ? '#8fa3b5' : v.tipo === 'ponte' ? '#ffe08a' : v.tipo === 'expressa' || v.tipo === 'rodovia' ? '#fff3d0' : '#eef2ee') : '#16323c';
-      g.lineWidth = (m * 1.5 + (p ? 0 : 9)) * e; if (v.tipo === 'tunel') g.setLineDash(p ? [5, 5] : []); else g.setLineDash([]);
+      g.lineWidth = (m * (viela ? 1.2 : 1.5) + (p ? 0 : viela ? 5 : 9)) * e; if (v.tipo === 'tunel') g.setLineDash(p ? [5, 5] : []); else g.setLineDash([]);
       g.beginPath(); v.px.forEach((x, i) => (i ? g.lineTo((x + this.ox) * e, (v.pz[i] + this.oz) * e) : g.moveTo((x + this.ox) * e, (v.pz[i] + this.oz) * e))); g.stroke();
     }
     // Atalhos em amarelo tracejado e rampas em azul.
     g.setLineDash([9 * e * 2, 7 * e * 2]); g.strokeStyle = '#ffc400'; g.lineWidth = 11 * e; for (const [ax, az, bx, bz] of cid.mapa.atalhos ?? []) { g.beginPath(); g.moveTo((ax + this.ox) * e, (az + this.oz) * e); g.lineTo((bx + this.ox) * e, (bz + this.oz) * e); g.stroke(); }
     g.setLineDash([]); g.fillStyle = '#1668ff'; g.strokeStyle = '#fff'; g.lineWidth = 3 * e; for (const r of cid.rampas) { g.save(); g.translate((r.x + this.ox) * e, (r.z + this.oz) * e); g.rotate(-r.yaw + Math.PI); g.scale(e, e); g.lineWidth = 3; g.beginPath(); g.moveTo(0, -20); g.lineTo(14, 8); g.lineTo(-14, 8); g.closePath(); g.fill(); g.stroke(); g.restore(); }
   }
-  desenha(c: HTMLCanvasElement, x: number, z: number, yaw: number, zoom: number, gira: boolean, pontos: Ponto[], rota: number[][] | null, t: number) {
+  desenha(c: HTMLCanvasElement, x: number, z: number, yaw: number, zoom: number, gira: boolean, pontos: Ponto[], rota: number[][] | null, t: number, perto: 'nao' | 'rapido' | 'fino' = 'nao') {
     const g = c.getContext('2d')!, w = c.width, h = c.height, k = zoom;
-    g.save(); g.fillStyle = '#1d6f86'; g.fillRect(0, 0, w, h); g.translate(w / 2, h * (gira ? 0.66 : 0.5)); if (gira) g.rotate(yaw + Math.PI); g.scale(k, k);
-    g.drawImage(this.base, (-this.ox - x), (-this.oz - z), this.base.width / this.esc, this.base.height / this.esc);
+    if (perto !== 'nao') (this.atlas ??= new Atlas(this.cid)).pinta(g, x, z, k, perto === 'rapido');
+    g.save(); if (perto === 'nao') { g.fillStyle = '#1d6f86'; g.fillRect(0, 0, w, h); } g.translate(w / 2, h * (gira ? 0.66 : 0.5)); if (gira) g.rotate(yaw + Math.PI); g.scale(k, k);
+    if (perto === 'nao') g.drawImage(this.base, (-this.ox - x), (-this.oz - z), this.base.width / this.esc, this.base.height / this.esc);
     if (rota && rota.length > 1) { g.lineJoin = g.lineCap = 'round'; g.beginPath(); rota.forEach((p, i) => (i ? g.lineTo(p[0] - x, p[1] - z) : g.moveTo(p[0] - x, p[1] - z))); g.strokeStyle = '#10232b'; g.lineWidth = 11 / k; g.stroke(); g.strokeStyle = ROTA; g.lineWidth = 7 / k; g.stroke(); }
     for (const p of pontos) {
       let px = p.x - x, pz = p.z - z;

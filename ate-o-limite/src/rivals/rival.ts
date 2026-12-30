@@ -46,7 +46,7 @@ export class Caminho {
     let m: { via: number; direto: boolean } | null = null, q = -Infinity;
     for (const l of this.cid.ligacoes[no]) {
       const v = this.cid.vias[l.via];
-      if (v.tipo === 'servico') continue;
+      if (v.tipo === 'servico' || v.tipo === 'local') continue;
       const p = this.cid.ponto(v, v.a === no ? 25 : v.len - 25), o = nos[no], dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz) || 1;
       let k = (dx * hx + dz * hz) / d / hl + R.range(0, 0.9);
       if (para) { const B = nos[l.outro]; k += 1.4 * ((B.x - o.x) * (para.x - o.x) + (B.z - o.z) * (para.z - o.z)) / (Math.hypot(B.x - o.x, B.z - o.z) * Math.hypot(para.x - o.x, para.z - o.z) + 1); }

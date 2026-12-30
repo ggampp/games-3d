@@ -10,8 +10,8 @@ const cid = niteroi(), DT = 1 / 60;
 beforeAll(iniciaFisica);
 
 describe('Niterói real', () => {
-  it('toda rua faz parte de um circuito e tem saída', () => {
-    for (const id in cid.nos) { const l = cid.ligacoes[id]; expect(l.length, id).toBeGreaterThan(1); expect(l.some((q) => !cid.vias[q.via].mao || cid.vias[q.via].a === id), `${id} sem saída`).toBe(true); }
+  it('toda rua faz parte de um circuito e tem saída; só rua de bairro pode ser sem saída', () => {
+    for (const id in cid.nos) { const l = cid.ligacoes[id]; if (l.length === 1 && cid.vias[l[0].via].tipo === 'local') continue; expect(l.length, id).toBeGreaterThan(1); expect(l.some((q) => !cid.vias[q.via].mao || cid.vias[q.via].a === id), `${id} sem saída`).toBe(true); }
   });
 
   it('de qualquer cruzamento se chega a qualquer outro, sem subida impossível', () => {

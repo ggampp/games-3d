@@ -52,7 +52,7 @@ export class Trafego {
 
   poe(via: Via, s: number, ida: boolean, faixa: number, f = this.sorteia()): Unidade | null {
     if (via.mao && !ida) { ida = true; s = via.len - s; }
-    if (via.tipo === 'rua' || via.tipo === 'serra' || via.tipo === 'servico' || via.tipo === 'alca') if (f.comp > 9 && !this.so) f = LEVES[this.R.int(LEVES.length)];
+    if (via.tipo === 'rua' || via.tipo === 'serra' || via.tipo === 'servico' || via.tipo === 'alca' || via.tipo === 'local') if (f.comp > 9 && !this.so) f = LEVES[this.R.int(LEVES.length)];
     const u: Unidade = { id: this.novoId(), f: indice(f.id), cor: this.R.pick(f.cores), via: via.i, s, ida, faixa, v: 0, alvo: 0, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, curva: null, prox: null, buzinou: 0, fina: false, parado: 0 };
     u.alvo = via.limite * this.R.range(0.72, 1) * (faixa === 0 ? 1 : 0.9);
     u.v = u.alvo;
@@ -74,7 +74,7 @@ export class Trafego {
       const segs = this.cid.gradeSeg.at(x, z);
       if (!segs.length) continue;
       const g = segs[this.R.int(segs.length)], v = this.cid.vias[g.via];
-      if (v.tipo === 'servico') continue;
+      if (v.tipo === 'servico' || (v.tipo === 'local' && (v.len < 60 || this.R.next() < 0.72))) continue; // rua de bairro tem pouco movimento
       const s = clamp(g.s + this.R.range(0, g.len), 14, v.len - 14), ida = this.R.next() < 0.5, p = this.cid.ponto(v, s);
       if (Math.hypot(p.x - fx, p.z - fz) < min || evita.some((o) => Math.hypot(o.x - p.x, o.z - p.z) < 30)) continue;
       this.poe(v, ida ? s : v.len - s, ida, this.R.int(v.faixas));
@@ -125,13 +125,15 @@ export class Trafego {
 
   private entraCurva(u: Unidade, v: Via, no: string, r: number) {
     const op = this.cid.ligacoes[no].filter((l) => l.via !== u.via && this.cid.vias[l.via].tipo !== 'servico' && !(this.cid.vias[l.via].mao && this.cid.vias[l.via].a !== no));
+    // Beco sem saída: some quem chegou ao fim, e ninguém entra nele.
+    for (let i = op.length - 1; i >= 0 && op.length > 1; i--) if (this.cid.vias[op[i].via].tipo === 'local' && (this.cid.ligacoes[op[i].outro].length < 2 || TODOS[u.f].comp > 7)) op.splice(i, 1);
     if (!op.length) { u.parado = 99; return; }
     // Prefere seguir em frente.
     const s = Math.sin(u.yaw), c = Math.cos(u.yaw);
     let m = op[0], q = -Infinity;
     for (const l of op) {
       const w = this.cid.vias[l.via], p = this.cid.ponto(w, w.a === no ? 20 : w.len - 20), n = this.cid.ponto(w, w.a === no ? 0 : w.len), d = Math.hypot(p.x - n.x, p.z - n.z) || 1;
-      const k = ((p.x - n.x) * s + (p.z - n.z) * c) / d + this.R.range(0, 1.1);
+      const k = ((p.x - n.x) * s + (p.z - n.z) * c) / d + this.R.range(0, 1.1) - (w.tipo === 'local' && v.tipo !== 'local' ? 0.75 : 0);
       if (k > q) { q = k; m = l; }
     }
     const w = this.cid.vias[m.via], ida = w.a === no, faixa = Math.min(u.faixa, w.faixas - 1), r2 = this.cid.raioNo[no] + 2;

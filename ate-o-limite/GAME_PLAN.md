@@ -745,6 +745,19 @@ Feito em 2026-12-30. O usuário mostrou o Late Apex, de ray-li, no patch.gg, com
 - **Primeira batida:** a física e as peças se preparam atrás da tela de espera. O pior quadro caiu de 120 para 55 ms.
 - **Fica de fora:** o miolo do carro, atrás das portas, segue uma caixa escura com o banco à frente; caminhão e ônibus têm menos detalhe que os carros.
 
+## 15l. Todas as ruas de Piratininga
+
+Feito em 2026-12-30. O usuário mandou a foto de satélite de Piratininga ao lado da tela de mapa do jogo e pediu o mapa de toda Niterói mais detalhado, começando por esse bairro. É o piloto: a receita serve para os outros.
+
+- **Ruas:** 219 trechos residenciais do OpenStreetMap, quase 30 km, com nome real, entram por cima da malha principal, que não muda (`scripts/prepara_bairros.py`). Onde uma rua chega na avenida nasce um cruzamento. Rua de bairro é estreita, sem pintura e sem semáforo, e pode ser sem saída.
+- **Casas:** cada rua é repartida em lotes de 10 a 14,5 m, com casa recuada, muro, portão, edícula, árvore e piscina. **A posição das casas é estimada:** o mapa aberto só traz 28 contornos no bairro.
+- **Água e areia:** a lagoa deixou de ser mar (cor escura, sem onda, margem de mato) e a praia é de areia da avenida até a água.
+- **Tela de mapa** (`src/ui/atlas.ts`): desenhada na hora como foto aérea, com relevo, mata, lagoa, areia, telhados, piscinas, ruas na largura certa e nomes. Enquanto se arrasta sai um desenho rápido (até 11 ms); parado, o fino (até 57 ms). Botão "Piratininga" nas vistas. O mapinha do canto segue na imagem pronta.
+- **Trânsito e guia:** pouco carro nas ruas de bairro, ônibus nenhum; o caminho marcado prefere as avenidas. As missões continuam nas mesmas ruas.
+- **Custo** (1920x1080, qualidade alta, antes e agora): dentro do bairro o quadro foi de 9,9 para 11,8 ms; em Icaraí, 12,3 e 12,7. O arquivo do mapa cresceu 0,12 MB, para 6,64 MB, antes de comprimir.
+- **TV emulada:** 60 quadros por segundo no bairro, 399 MB na página, abre em 21 s com o APK recém-instalado.
+- **Fica de fora:** 22 trechos do recorte que não se ligam ao resto do mapa (Imbuí e borda leste). A imagem do Google serviu só para comparar: nada dela entrou no jogo.
+
 ## 16. Medições
 
 Em 28/12/2026, Chrome sem janela, 1920 × 1080, Intel UHD 770, com o robô dirigindo. O tempo é do quadro inteiro, simulação mais desenho, esperando a placa terminar (`scripts/mede_missoes.mjs`):
