@@ -48,6 +48,28 @@ export function molde(f: Ficha): Molde {
   return m;
 }
 
+/** Vão embaixo de uma tampa: trecho ao longo do carro, meia largura e altura livre em cada ponta. O chão é o do carro. */
+export interface Cofre { a: number; b: number; w: number; ha: number; hb: number }
+export interface Vaos { capo: Cofre | null; malas: Cofre | null; piso: number; /** Meia largura do miolo escuro na altura das portas. */ dentro: number; /** Pontos do miolo escuro, que afundam quando a tampa abre. */ nucleo: Uint8Array; /** Centro de cada vidro (para-brisa, traseiro, esquerdo e direito), de onde a trinca é medida. */ vidros: ([number, number, number] | null)[] }
+const vaosDe = new WeakMap<Molde, Vaos>();
+export function vaos(m: Molde): Vaos {
+  let q = vaosDe.get(m); if (q) return q;
+  const N = m.peca.length, nucleo = new Uint8Array(N); let dentro = 0;
+  for (let v = 0; v < N; v++) if (m.peca[v] === P.miolo && !m.pinta[v] && m.rm[v * 2] > 0.78 && m.rm[v * 2 + 1] < 0.05) { nucleo[v] = 1; if (Math.abs(m.pos[v * 3 + 2]) < 0.8) dentro = Math.max(dentro, Math.abs(m.pos[v * 3])); }
+  const cofre = (p: number, frente: boolean): Cofre | null => {
+    // Vale a chapa pintada; se ela for só um detalhe, como no capô preto do Marreta, vale a peça toda.
+    const larg = (so: boolean) => { let w = 0; for (let v = 0; v < N; v++) if (m.peca[v] === p && (!so || m.pinta[v])) w = Math.max(w, Math.abs(m.pos[v * 3])); return w; }, so = larg(true) > larg(false) * 0.6;
+    let a = 99, b = -99, w = 0; for (let v = 0; v < N; v++) if (m.peca[v] === p && (!so || m.pinta[v])) { const z = m.pos[v * 3 + 2]; a = Math.min(a, z); b = Math.max(b, z); w = Math.max(w, Math.abs(m.pos[v * 3])); }
+    // Tampa em pé, de van e perua: o vão entra no carro. A altura vai só até a cintura.
+    if (b - a > 0.08 && b - a < 0.42) { if (frente) a = b - 0.55; else b = a + 0.72; }
+    if (b - a < 0.42 || w < 0.3 || (frente ? b < 0 : a > 0)) return null;
+    const alt = (z0: number, z1: number) => { let h = 0, n = 0; for (let v = 0; v < N; v++) if (m.peca[v] === p && (!so || m.pinta[v]) && m.pos[v * 3 + 2] >= z0 && m.pos[v * 3 + 2] <= z1 && Math.abs(m.pos[v * 3]) < w * 0.6) { h += m.pos[v * 3 + 1]; n++; } return Math.max(m.soleira + 0.36, Math.min(n ? h / n - 0.05 : m.cinto * 0.8, m.cinto)); }, t = (b - a) * 0.35;
+    return { a, b, w: w * 0.94, ha: alt(a, a + t), hb: alt(b - t, b) };
+  };
+  const vidros = [P.parabrisa, P.vidroT, P.vidroE, P.vidroD].map((p): [number, number, number] | null => { const lo = [9, 9, 9], hi = [-9, -9, -9]; for (let v = 0; v < N; v++) if (m.peca[v] === p) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], m.pos[v * 3 + k]); hi[k] = Math.max(hi[k], m.pos[v * 3 + k]); } return lo[0] > hi[0] ? null : [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2]; });
+  q = { capo: cofre(P.capo, true), malas: cofre(P.malas, false), piso: m.soleira + 0.03, dentro: dentro || m.w * 0.8, nucleo, vidros }; vaosDe.set(m, q); return q;
+}
+
 /** Aço com calota: o Fusca e os carros de passeio do trânsito. Os outros têm roda de liga. */
 export const rodaDeAco = (f: Ficha) => f.forma === 'fusca' || (f.id.startsWith('t_') && f.comp < 7);
 /** Largura do pneu de cada carro, em metros. */

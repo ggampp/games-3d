@@ -184,6 +184,7 @@ export class Mundo {
       if (u === 'combustao') this.ev.push({ t: 'combustao', n: this.turbo.combustoes });
       const eraChao = j.v.noChao, antes = j.v.chao.salto, ar = j.v.tempoAr;
       if (this.vento && !j.batido) { j.v.ex += this.vento * dt; }
+      j.v.puxa = (j.dano.tortas[1] - j.dano.tortas[0]) * 0.07;
       j.v.passo(dt, { ...cmd, turbo: this.turbo.ligado }, this.cid);
       if (eraChao && !j.v.noChao) { this.saltoAtual = antes; this.saltoDe = [j.v.x, j.v.y, j.v.z]; }
       const giro = j.v.giro, tombo = j.v.tombo;

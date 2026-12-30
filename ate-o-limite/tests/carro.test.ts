@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../src/core/util.ts';
 import { Dano, FUNDO_MAX, INTEIRA } from '../src/crash/dano.ts';
-import { larguraRoda, molde, P, PECAS } from '../src/crash/forma.ts';
+import { larguraRoda, molde, P, PECAS, vaos } from '../src/crash/forma.ts';
 import { CARROS, ficha, FREQUENCIA, TODOS, TRAFEGO } from '../src/drive/carros.ts';
 import { PARADO, Veiculo, quebradas, type Comando } from '../src/drive/veiculo.ts';
 import { pista } from './mapa.ts';
@@ -176,5 +176,25 @@ describe('carros da rua', () => {
   it('peça opcional só aparece na pintura que a pede', () => {
     const n = (id: string) => molde(ficha(id)).peca.length;
     expect(n('t_ambulancia')).toBeGreaterThan(n('t_caravan')); expect(n('t_lotacao')).toBeGreaterThan(n('t_kombi')); expect(n('t_bombeiros')).not.toBe(n('t_1113'));
+  });
+});
+
+describe('estrago à mostra', () => {
+  const m = molde(ficha('fubica')), bate = (d: Dano, x: number, z: number, dx: number, dz: number, f: number, sem = 3) => d.aplica({ x: x * d.m.w, y: 0.55, z: z * d.m.l, dx, dy: 0, dz, f, sem });
+  it('a tinta sai onde bateu e fica do outro lado', () => {
+    const d = new Dano(m); bate(d, 0.4, 1, 0, -1, 40); let frente = 0, tras = 0; for (let v = 0; v < m.peca.length; v++) if (m.pos[v * 3 + 2] > m.l * 0.7) frente = Math.max(frente, d.lata[v]); else if (m.pos[v * 3 + 2] < -m.l * 0.3) tras = Math.max(tras, d.lata[v]);
+    expect(frente).toBeGreaterThan(0.6); expect(tras).toBe(0); d.limpa(); expect(Math.max(...d.lata)).toBe(0);
+  });
+  it('pancada forte de frente trinca o para-brisa antes de quebrar; encostão não', () => {
+    const d = new Dano(m); bate(d, 0.4, 1, 0, -1, 9); expect(d.pecas[P.parabrisa]).toBe(INTEIRA); bate(d, 0.4, 1, 0, -1, 30); expect(d.pecas[P.parabrisa]).toBe(1); expect(d.pecas[P.vidroT]).toBe(INTEIRA);
+  });
+  it('a roda entorta antes de cair, só do lado que bateu', () => {
+    const d = new Dano(m); for (let i = 0; i < 40 && d.rodas[0]; i++) { bate(d, 0.95, 0.7, -0.8, -0.6, 14, i); if (d.rodas[0]) { if (i > 3) expect(d.tortas[0]).toBeGreaterThan(0); } } expect(d.rodas[0]).toBe(false); expect(d.tortas[0]).toBe(1); expect(d.tortas[3]).toBe(0); d.limpa(); expect(Math.max(...d.tortas)).toBe(0);
+  });
+  it('roda torta puxa para o lado dela, e dá para corrigir no volante', () => {
+    const v = naVia('Reta', 'a', 60, 'fubica', 40), w = naVia('Reta', 'a', 60, 'fubica', 40), r = v.rumo; v.puxa = w.puxa = -0.07; anda(v, { acel: 1 }, 1); anda(w, { acel: 1, vira: 0.07 }, 1); expect(v.rumo - r).toBeGreaterThan(0.01); expect(Math.abs(w.rumo - r)).toBeLessThan((v.rumo - r) * 0.4);
+  });
+  it('todo carro fechado tem o que mostrar embaixo do capô ou da tampa, dentro do próprio tamanho', () => {
+    for (const f of TODOS) { if (f.forma === 'moto') continue; const q = molde(f), v = vaos(q); expect(!!(v.capo ?? v.malas), f.id).toBe(true); for (const c of [v.capo, v.malas]) if (c) { expect(c.b, f.id).toBeLessThanOrEqual(q.l + 0.1); expect(c.a, f.id).toBeGreaterThanOrEqual(-q.l - 0.1); expect(c.w, f.id).toBeLessThanOrEqual(q.w); expect(Math.min(c.ha, c.hb) - v.piso, f.id).toBeGreaterThan(0.25); } }
   });
 });

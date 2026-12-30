@@ -84,7 +84,7 @@ export class Cabine {
         const e = m.e;
         if (e.t === 'choque') { const id = e.id & 0xffff; this.dano(id)?.aplica(e.c); }
         if (e.t === 'voltou') this.dano(e.id & 0xffff)?.limpa();
-        this.pal.acontece([e.t === 'mureta' ? { ...e } : e], this.f.foco, this.alvo());
+        this.pal.acontece([e.t === 'mureta' ? { ...e } : e], this.f.foco, this.alvo(), (id) => { const k = id & 0xffff, a = this.f.atores.find((q) => q.id === k && q.peca < 0), p = a && this.pose(agora, k), n = a && this.pose(Math.min(N - 1, agora + 1), k); return a ? { cor: a.cor, v: p && n ? [(n.p[0] - p.p[0]) * 60, 0, (n.p[2] - p.p[2]) * 60] : [0, 0, 0] } : null; });
         this.soa(e);
       }
       this.feitos = agora;

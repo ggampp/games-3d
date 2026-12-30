@@ -32,6 +32,8 @@ export class Veiculo {
   toques: Toque[] = [];
   raspando = 0;
   rodas = 0;
+  /** Roda da frente torta puxa o carro para o lado dela: negativo é para a esquerda. */
+  puxa = 0;
   f: Ficha;
   private aux: Chao = { y: 0, tipo: 'pista', via: -1, salto: -1 };
   private tDeriva = 0;
@@ -95,7 +97,7 @@ export class Veiculo {
 
     const aderencia = (fora ? 24 : 34) * f.curva * (this.derrapando ? 1.45 : 1);
     const taxa = Math.min(a / 5.5, 2.6 * f.curva, aderencia / Math.max(a, 1));
-    this.rumo = wrap(this.rumo - this.volante * taxa * Math.sign(this.v || 1) * dt);
+    this.rumo = wrap(this.rumo - (this.derrapando ? this.volante : this.volante + this.puxa * clamp(a / 25, 0, 1)) * taxa * Math.sign(this.v || 1) * dt);
   }
 
   private ar(dt: number, c: Comando) {

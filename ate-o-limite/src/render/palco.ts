@@ -123,12 +123,12 @@ export class Palco {
    * Prepara a placa de vídeo antes de alguém ver: sem isto, a primeira largada, a primeira batida, a primeira noite e a primeira neblina
    * paravam o jogo de 0,1 a 0,5 s cada. Prepara com e sem sombra, com e sem farol, que é o que muda de um clima para outro.
    */
-  async ensaia() {
+  async ensaia(fi: number, tinta: number) {
     const g = new THREE.Group(), cor = (m: THREE.InstancedMesh) => { m.setColorAt(0, new THREE.Color()); return m; }, caixa = new THREE.BoxGeometry(0.01, 0.01, 0.01);
     caixa.setAttribute('color', new THREE.BufferAttribute(new Float32Array(caixa.attributes.position.count * 3), 3));
     for (const c of Object.keys(CLIMAS) as Clima[]) this.reflexo(c);
     // Semáforo, letreiros e fachos são feitos de novo a toda hora: estes exemplares ficam na cena, escondidos, e o preparo não se perde.
-    g.add(this.frota.ensaia(), new THREE.Mesh(caixa, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), new THREE.Mesh(caixa, new THREE.MeshBasicMaterial({ toneMapped: false })), new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(document.createElement('canvas')), toneMapped: false })), cor(new THREE.InstancedMesh(caixa, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false }), 1)));
+    this.frota.ensaia(fi, tinta); g.add(new THREE.Mesh(caixa, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), new THREE.Mesh(caixa, new THREE.MeshBasicMaterial({ toneMapped: false })), new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(document.createElement('canvas')), toneMapped: false })), cor(new THREE.InstancedMesh(caixa, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false }), 1)));
     g.visible = false; this.cena.add(g);
     // Tudo de uma vez e antes de mostrar: preparar aos poucos, com o jogo já andando, atrasa os quadros em vez de poupar.
     const S = this.sol, F = this.farol, com = (sombra: boolean, farol: boolean) => { const a = S.castShadow, b = F.visible; S.castShadow = sombra && this.sombreia; F.visible = farol; const p = this.r.compileAsync(this.cena, this.cam); S.castShadow = a; F.visible = b; return p; };
@@ -202,12 +202,14 @@ export class Palco {
     for (const d of w.destrocos.values()) if (d.dano.total > 2.4 && Math.random() < dt * 13) this.fx.fumaca(d.p, d.pavio > 0 || d.dano.total > 5);
   }
 
-  acontece(ev: readonly Evento[], eu: number, foco: V3) {
+  /** `corDe`: a tinta do carro, para os cacos saírem na cor certa. */
+  acontece(ev: readonly Evento[], eu: number, foco: V3, corDe: (id: number) => { cor: number; v: V3 } | null = () => null) {
+    const voa = (id: number, p: V3, f: number) => { const c = f > 8 ? corDe(id) : null; if (c) this.fx.cacos(p, c.cor, f, c.v); };
     for (const e of ev) switch (e.t) {
       case 'faisca': this.fx.faisca(e.p, e.n); break;
       case 'vidro': this.fx.vidro(e.p); break;
-      case 'batida': this.fx.batida(e.p, e.f); if (e.id === eu) this.sacode(0.7 + e.f * 0.02); break;
-      case 'choque': if (e.c.f > 13) this.fx.batida(e.p, e.c.f * 0.5); if (e.id === eu) this.sacode(e.c.f * 0.016); break;
+      case 'batida': this.fx.batida(e.p, e.f); voa(e.id, e.p, e.f); if (e.id === eu) this.sacode(0.7 + e.f * 0.02); break;
+      case 'choque': if (e.c.f > 13) this.fx.batida(e.p, e.c.f * 0.5); voa(e.id, e.p, e.c.f * 0.7); if (e.id === eu) this.sacode(e.c.f * 0.016); break;
       case 'explosao': this.fx.explosao(e.p, e.r); this.sacode(1.5 / (1 + Math.hypot(e.p[0] - foco[0], e.p[2] - foco[2]) / 25)); break;
       case 'agua': this.fx.agua(e.p); break;
       case 'mureta': this.fx.objeto('conteiner', e.p, [0, 3, 0]); this.cidade.escondeMureta(e.id); break;
