@@ -6,7 +6,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 from baixa_mapa import CEL, KX, KZ, LAT, LON, PARTES, RAIZ, TNX, TNZ, TX0, TZ0
 # x de, x até, z de, z até. Bairro novo entra aqui. PREDIOS: os que não são só de casas.
-BAIRROS = {'Piratininga': (900, 5480, 6560, 8560), 'Icaraí e Santa Rosa': (-330, 2250, 1480, 3080)}; PREDIOS = {'Icaraí e Santa Rosa'}
+BAIRROS = {'Piratininga': (900, 5480, 6560, 8560), 'Icaraí e Santa Rosa': (-330, 2250, 1480, 3080), 'Centro e Ingá': (-2300, -10, -560, 2820)}; PREDIOS = {'Icaraí e Santa Rosa', 'Centro e Ingá'}
 MEIA, PASSO, RAMPA, CURTO, INGREME = 4.4, 9., .12, 22., .175   # meia largura, metros entre pontos, ladeira desejada, menor trecho, ladeira que não entra
 ARQ = pathlib.Path('src/city/niteroi.json'); m = json.loads(ARQ.read_text(encoding='utf8'))
 if any(t['tipo'] == 'local' for t in m['trechos']): sys.exit('Este mapa já tem ruas de bairro: rode prepara_mapa.py antes.')
@@ -148,9 +148,9 @@ def resolve(tr, no):
         return ido[n]
     for t in tr:
         a = reamostra(t[2], max(3, round(compr(t[2]) / PASSO) + 1))
-        for n in range(16):   # cotovelo vira curva: a calçada de dentro não pode cair na pista
+        for n in range(60):   # cotovelo vira curva: a calçada de dentro não pode cair na pista
             d = np.diff(a, axis=0); w = np.arctan2(d[:, 1], d[:, 0]); g = np.abs((np.diff(w) + np.pi) % (2 * np.pi) - np.pi)
-            if n > 1 and (not len(g) or g.max() < .5): break
+            if n > 1 and (not len(g) or g.max() < .36): break
             a[1:-1] = a[1:-1] * .5 + (a[:-2] + a[2:]) * .25
         ids = [indice(t[0])]
         for x, z in a[1:-1]: ids.append(len(X)); X.append(x); Z.append(z); Y0.append(None)

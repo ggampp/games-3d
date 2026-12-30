@@ -50,7 +50,7 @@ export class CidadeMalha {
     const junta = <T>(m: Map<string, T[]>, k: string, v: T) => { const l = m.get(k); if (l) l.push(v); else m.set(k, [v]); };
     for (const o of cid.objetos) junta(this.objDe, chaveBloco(o.x, o.z), o);
     for (const m of cid.modelos) if (m.placa && m.nome) junta(this.placaDe, chaveBloco(m.x, m.z), m);
-    for (const p of cid.paredes) if (p.quebra) junta(this.raiDe, chaveBloco((p.ax + p.bx) / 2, (p.az + p.bz) / 2), p);
+    for (const p of cid.gradePar.quebraveis()) junta(this.raiDe, chaveBloco((p.ax + p.bx) / 2, (p.az + p.bz) / 2), p);
     this.formas(); this.mar();
     this.agua.matrixAutoUpdate = false; this.raiz.matrixAutoUpdate = false;
     for (let j = Math.floor(cid.tz0 / BL); j * BL < cid.tz0 + cid.tnz * CEL; j++) for (let i = Math.floor(cid.tx0 / BL); i * BL < cid.tx0 + cid.tnx * CEL; i++) this.todas.push({ k: `${i},${j}`, x: (i + 0.5) * BL, z: (j + 0.5) * BL });

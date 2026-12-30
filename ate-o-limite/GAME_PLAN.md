@@ -779,6 +779,18 @@ Feito em 2026-12-30. O usuário pediu para testar o método do projeto `local-re
 - **Peso no PC** (1080p, mesma cena, alternando só árvores e postes antigos e novos): diferença de -0,5 a +0,3 ms por quadro, com 3% a 14% menos triângulos na cena.
 - **TV emulada:** comparada com a versão anterior na mesma sessão, reinstalando e conferindo qual estava rodando, em Icaraí e em Piratininga: as duas a 60 quadros por segundo com resolução cheia. Com a máquina ocupada as duas oscilam igual, por isso só vale comparar assim.
 
+## 15o. Centro, Ponta d'Areia, Ingá e Boa Viagem
+
+Feito em 2026-12-30, terceiro recorte da receita da seção 15l.
+
+- **Ruas:** 191 trechos e 23,5 km, com nome real. Mesma regra das vielas: ladeira acima de 17,5% fica de fora. Curva muito fechada agora é aberta até um giro de 0,36 rad por ponto (era 0,5): no cotovelo, os carros do trânsito viravam de uma vez.
+- **Prédios** (`lote` em `cidade.ts`, estimados onde o mapa aberto não traz o contorno): sobrados e prédios comerciais de 2 a 9 andares no Centro, casas na Ponta d'Areia, prédios de 4 a 12 andares no Ingá. O aterro ao lado das barcas ficou aberto.
+- **Atalho:** saiu outro, que virou a Rua Cristina Dutra. São 24.
+- **Mapa:** vista nova, "Centro e Ingá"; a antiga "Centro" passou a se chamar "Rio".
+- **Memória:** as paredes invisíveis das batidas (umas 300 mil) deixaram de ser objetos soltos e viraram vetores (`src/city/paredes.ts`); só as de perto do carro ganham objeto. A cidade pronta caiu de 193 para 123 MB no Node. O processo que desenha os quarteirões nem as cria.
+- **Peso no PC** (1080p, alta, contra a versão anterior, duas voltas): Centro +0,4 ms, Ingá +1,4, Rua Visconde de Sepetiba +1,1; o pior quadro ficou em 16,7 ms.
+- **TV emulada:** 60 quadros por segundo com resolução cheia, com a máquina folgada. A pilha da página caiu de cerca de 205 para 177 MB, mas a memória livre do aparelho ficou uns 60 MB menor que na versão anterior (470 contra 530 MB, três aberturas de cada). Vale vigiar antes de pôr outro bairro.
+
 ## 16. Medições
 
 Em 28/12/2026, Chrome sem janela, 1920 × 1080, Intel UHD 770, com o robô dirigindo. O tempo é do quadro inteiro, simulação mais desenho, esperando a placa terminar (`scripts/mede_missoes.mjs`):
