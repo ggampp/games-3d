@@ -6,6 +6,7 @@ import { TODOS } from '../drive/carros.ts';
 import { reais } from '../missions/motor.ts';
 import type { Palco } from '../render/palco.ts';
 import type { Som } from '../audio/som.ts';
+import { aparelho, noApp } from '../core/aparelho.ts';
 import { botao, el } from '../ui/tela.ts';
 import { choquesAte, leQuadro, type Fita, type Pose } from './fita.ts';
 
@@ -22,10 +23,10 @@ export class Cabine {
   private gravando: MediaRecorder | null = null; private bGrava!: HTMLButtonElement;
   private atingido: number; private teclas = new Set<string>(); private fim = new AbortController();
   private pistas: V3[] = [];
-  readonly f: Fita; private pal: Palco; private cid: Cidade; private som: Som;
+  readonly f: Fita; readonly sai: () => void; private pal: Palco; private cid: Cidade; private som: Som;
 
   constructor(pai: HTMLElement, f: Fita, pal: Palco, cid: Cidade, som: Som, sai: () => void, favorita: (() => void) | null) {
-    this.f = f; this.pal = pal; this.cid = cid; this.som = som;
+    this.f = f; this.sai = sai; this.pal = pal; this.cid = cid; this.som = som;
     // Quem levou o choque logo depois da batida.
     this.atingido = f.marcas.find((m) => m.q >= f.batida - 2 && m.e.t === 'choque' && (m.e.id & 0xffff) !== f.foco)?.e.t === 'choque' ? ((f.marcas.find((m) => m.q >= f.batida - 2 && m.e.t === 'choque' && (m.e.id & 0xffff) !== f.foco)!.e as { id: number }).id & 0xffff) : f.foco;
     for (let q = 0; q < f.quadros.length; q += 80) { const p = this.pose(q, f.foco); if (p) { const v = cid.viaPerto(p.p[0], p.p[2], p.p[1]); if (v) { const a = cid.ponto(v.via, Math.min(v.via.len, v.s + 14), (v.lado >= 0 ? -1 : 1) * (v.via.meia + 1.5)); this.pistas.push([a.x, a.y + 1.5, a.z]); } else this.pistas.push([p.p[0] + 9, p.p[1] + 2, p.p[2] + 9]); } }
@@ -40,19 +41,20 @@ export class Cabine {
     linha.append(el('span', 'gap'));
     for (const c of Object.keys(NOMES) as CamReplay[]) { const b = botao(NOMES[c], () => { this.cam = c; this.livre = null; this.marca(); }, 'mini'); this.bCams.set(c, b); linha.append(b); }
     linha.append(el('span', 'gap'));
-    this.bGrava = botao('Baixar vídeo', () => this.video(), 'mini'); linha.append(this.bGrava, botao('Foto', () => this.foto(), 'mini liso'));
+    // Dentro do aplicativo não há pasta de downloads; na TV, nem onde ver depois.
+    this.bGrava = botao('Baixar vídeo', () => this.video(), 'mini'); if (!noApp && aparelho !== 'tv') linha.append(this.bGrava, botao('Foto', () => this.foto(), 'mini liso'));
     if (favorita) { const b = botao(f.favorita ? '★ Favorita' : '☆ Favoritar', () => { favorita(); b.textContent = f.favorita ? '★ Favorita' : '☆ Favoritar'; }, 'mini liso'); linha.append(b); }
     linha.append(botao('Sair', sai, 'liso'));
     this.raiz.append(tr, linha);
     const i = f.info;
     this.placar.append(el('b', '', reais(i.prejuizo)), `${i.forca.toFixed(0)} km/h no choque`, el('br'), `${i.atingidos} carro${i.atingidos === 1 ? '' : 's'} · ${i.pecas} peça${i.pecas === 1 ? '' : 's'} · voo de ${i.voo.toFixed(1).replace('.', ',')} m`, el('br'), i.lugar);
-    pai.append(this.raiz, this.placar);
+    pai.append(this.raiz, this.placar); if (aparelho === 'tv') this.bToca.focus();
     const o = { signal: this.fim.signal }, cv = pal.r.domElement;
     cv.addEventListener('pointerdown', (e) => { this.arrasta = { x: e.clientX, y: e.clientY }; if (this.cam !== 'livre' && this.cam !== 'orbita') { this.cam = 'orbita'; this.marca(); } }, o);
     addEventListener('pointerup', () => { this.arrasta = null; }, o);
     addEventListener('pointermove', (e) => { if (!this.arrasta) return; this.ang -= (e.clientX - this.arrasta.x) * 0.006; this.elev = clamp(this.elev + (e.clientY - this.arrasta.y) * 0.004, -0.1, 1.4); this.arrasta = { x: e.clientX, y: e.clientY }; }, o);
     cv.addEventListener('wheel', (e) => { this.dist = clamp(this.dist * (1 + e.deltaY * 0.001), 3, 60); }, { ...o, passive: true });
-    addEventListener('keydown', (e) => { this.teclas.add(e.code); if (e.code === 'Space') { e.preventDefault(); this.toca(!this.tocando); } if (e.code === 'ArrowLeft') this.pula(this.q - 6); if (e.code === 'ArrowRight') this.pula(this.q + 6); }, o);
+    addEventListener('keydown', (e) => { this.teclas.add(e.code); if (e.code === 'Space') { e.preventDefault(); this.toca(!this.tocando); } if (aparelho === 'tv') return; if (e.code === 'ArrowLeft') this.pula(this.q - 6); if (e.code === 'ArrowRight') this.pula(this.q + 6); }, o);
     addEventListener('keyup', (e) => this.teclas.delete(e.code), o);
     this.pula(0); this.marca();
   }

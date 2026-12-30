@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { aparelho, perfil } from '../core/aparelho.ts';
 import { Blocos } from './blocos.ts';
 import { BATIDA, Cena, CHEGADA, DERRUBADA } from './cenas.ts';
 import { clamp, damp, dampAngle, lerp, rotate, wrap, type Quat, type V3 } from '../core/util.ts';
@@ -58,9 +59,13 @@ export class Palco {
   private cy = 0; private cd = 7; private treme = 0; tremor = 1; private fov = 62; modo = 0; private orb = 0; private alto = 0; private cp = new THREE.Vector3(); private olho = new THREE.Vector3(); private novo = true;
   // qualidade
   escalaRes = 1; private qualidade: 'auto' | 'alta' | 'baixa' = 'auto'; private lento = 0; private sombreia = true; private folga = 0;
+  /** Distância de visão, de 1 para menos: o último recurso de um aparelho fraco. */
+  private longe = perfil.longe;
 
   constructor(canvas: HTMLCanvasElement, cid: Cidade) {
-    this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.r = new THREE.WebGLRenderer({ canvas, antialias: perfil.liso, powerPreference: 'high-performance' });
+    // Celular e TV tomam a placa de volta quando o jogo sai da frente. O progresso já está guardado: começar de novo é o certo.
+    if (aparelho !== 'pc') canvas.addEventListener('webglcontextrestored', () => location.reload());
     this.r.debug.checkShaderErrors = import.meta.env.DEV; // conferir erro de desenho obriga a esperar a placa
     this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.info.autoReset = true;
     ajustaSombra(); void carregaTexturas(); this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap;
@@ -84,7 +89,7 @@ export class Palco {
     this.cena.add(this.ceu, this.horizonte.malha, this.sol, this.sol.target, this.amb, this.cidade.raiz, this.frota.raiz, this.fx.raiz, this.farol, this.alvoFarol, this.cam, this.setas);
     this.cena.fog = new THREE.Fog(0xffffff, 400, 2000);
     this.muda('tarde');
-    const cab = () => { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(Math.min(devicePixelRatio, 1.5) * this.escalaRes); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); };
+    const cab = () => { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(Math.min(devicePixelRatio, aparelho === 'pc' ? 1.5 : 3, Math.sqrt(perfil.pontos / Math.max(1, w * h))) * this.escalaRes); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); };
     addEventListener('resize', cab); this.ajusta = cab; cab();
   }
   private ajusta: () => void;
@@ -96,10 +101,10 @@ export class Palco {
     const q = CLIMAS[c], dir = this.pintaCeu(this.matCeu, c);
     this.sol.color.set(q.sol); this.sol.intensity = q.forca; this.dirSol.copy(dir); this.sol.castShadow = c !== 'neblina' && this.sombreia; this.sol.shadow.intensity = c === 'noite' ? 0.5 : 0.78;
     estilo(c, this.sol.color, q.forca); this.amb.color.set(q.ceu); this.amb.groundColor.set(q.chao); this.amb.intensity = q.amb;
-    const f = this.cena.fog as THREE.Fog; f.color.set(q.baixo); f.near = q.perto; f.far = q.longe;
+    const f = this.cena.fog as THREE.Fog; f.color.set(q.baixo); const L = c === 'neblina' ? 1 : this.longe; f.near = q.perto * L; f.far = q.longe * L;
     this.horizonte.ambiente(q.baixo, dir, c === 'noite' ? 0.22 : 1, c === 'neblina' ? 1 : 0);
-    this.r.toneMappingExposure = q.expo; this.cidade.alcance = Math.min(1700, q.longe);
-    this.cidade.ambiente(c === 'noite', new THREE.Color(q.baixo), q.perto, q.longe * 1.25, new THREE.Color(q.meio));
+    this.r.toneMappingExposure = q.expo; this.cidade.alcance = Math.min(1700, q.longe) * L;
+    this.cidade.ambiente(c === 'noite', new THREE.Color(q.baixo), q.perto * L, q.longe * 1.25 * L, new THREE.Color(q.meio));
     this.farol.intensity = c === 'noite' ? 260 : c === 'neblina' ? 60 : 0; this.farol.visible = this.farol.intensity > 0; // apagado, ainda custaria conta em cada ponto da tela
     this.fx.fumo.ilumina(({ tarde: 0xfff0dc, dia: 0xffffff, noite: 0x7480a8, neblina: 0xe4e8e6 } as const)[c]);
     // Reflexo barato na lataria: o próprio céu. Cada clima é feito uma vez só.
@@ -130,14 +135,15 @@ export class Palco {
     await Promise.all([com(true, false), com(true, true), com(false, true), com(false, false)]);
   }
 
-  define(q: 'auto' | 'alta' | 'baixa') { this.qualidade = q; this.escalaRes = q === 'baixa' ? 0.65 : 1; this.sombreia = q !== 'baixa'; this.sol.castShadow = this.sombreia && this.clima !== 'neblina'; this.fx.intenso = q === 'baixa' ? 0.6 : 1; this.ajusta(); }
+  define(q: 'auto' | 'alta' | 'baixa') { this.qualidade = q; this.escalaRes = q === 'baixa' ? 0.65 : 1; this.sombreia = q === 'alta' || (q === 'auto' && perfil.sombra); this.sol.castShadow = this.sombreia && this.clima !== 'neblina'; this.fx.intenso = q === 'baixa' ? 0.6 : 1; this.ajusta(); }
   /** Se os quadros caírem, a resolução cai antes dos efeitos. */
   mede(dt: number) {
     if (this.qualidade !== 'auto' || document.hidden || dt > 0.2) return;
-    this.lento = damp(this.lento, dt > 1 / 50 ? 1 : 0, 1.6, dt); this.folga = dt < 1 / 57 ? this.folga + dt : Math.max(0, this.folga - dt * 3);
+    this.lento = damp(this.lento, dt > 1.2 / perfil.qps ? 1 : 0, 1.6, dt); this.folga = dt < 1 / (perfil.qps * 0.95) ? this.folga + dt : Math.max(0, this.folga - dt * 3);
     // Resolução já no mínimo e ainda lento: a sombra do sol sai.
-    if (this.lento > 0.75 && this.escalaRes <= 0.55 && this.sombreia) { this.sombreia = this.sol.castShadow = false; this.lento = 0; }
-    if (this.lento > 0.75 && this.escalaRes > 0.55) { this.escalaRes = Math.max(0.55, this.escalaRes - 0.12); this.lento = 0; this.folga = 0; this.ajusta(); }
+    if (this.lento > 0.75 && this.escalaRes <= perfil.minimo && this.sombreia) { this.sombreia = this.sol.castShadow = false; this.lento = 0; }
+    else if (this.lento > 0.75 && this.escalaRes <= perfil.minimo && aparelho !== 'pc' && this.longe > 0.45) { this.longe = Math.max(0.45, this.longe - 0.1); this.lento = 0; this.muda(this.clima); }
+    if (this.lento > 0.75 && this.escalaRes > perfil.minimo) { this.escalaRes = Math.max(perfil.minimo, this.escalaRes - 0.12); this.lento = 0; this.folga = 0; this.ajusta(); }
     else if (this.folga > 14 && this.escalaRes < 1) { this.escalaRes = Math.min(1, this.escalaRes + 0.08); this.folga = 0; this.ajusta(); }
   }
 

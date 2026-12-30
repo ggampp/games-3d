@@ -1,3 +1,4 @@
+import './crash/modelosDireto.ts';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Dano } from './crash/dano.ts';

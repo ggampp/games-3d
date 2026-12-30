@@ -44,4 +44,7 @@ export interface Planta {
   epoca?: { credito: string; arvores: string; casas: string; favela: string; ponto: number[][]; banca: number[][] };
 }
 
+/** A cidade já foi montada: solta o que só servia para isso. */
+export function gasto(m: Planta) { m.trechos = []; m.predios = []; m.alturas = m.verde = ''; delete m.inventa; if (m.epoca) m.epoca = { ...m.epoca, arvores: '', casas: '', favela: '' }; }
+
 export interface No { x: number; z: number; y: number; r: Regiao }

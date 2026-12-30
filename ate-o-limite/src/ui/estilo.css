@@ -25,7 +25,7 @@ kbd { font: 400 .92em var(--titulo); background: var(--branco); color: var(--noi
 .kmh b { font-size: 4.9em; line-height: .84; font-family: var(--titulo); font-weight: 400; font-variant-numeric: tabular-nums; } .kmh small { font-family: var(--titulo); font-weight: 400; font-size: 1.1em; margin-left: .3em; }
 .conta-giros { display: flex; align-items: flex-end; gap: 1.3em; } .riscos { text-align: right; padding-bottom: .15em; font-size: 1.05em; line-height: 1.2; font-family: var(--titulo); font-weight: 400; } .riscos div { opacity: .75; transition: opacity .3s; white-space: nowrap; } .riscos .vivo { opacity: 1; color: var(--amarelo); } .riscos b { display: inline-block; min-width: 3.3em; font-weight: 400; font-variant-numeric: tabular-nums; }
 .risco { min-height: 1.35em; color: var(--amarelo); font-size: 1.1em; font-family: var(--titulo); font-weight: 400; }
-.barra { height: 20px; width: 234px; background: rgba(18, 19, 23, .8); border: 3px solid var(--branco); position: relative; overflow: hidden; transform: skewX(-11deg); transition: width .25s; }
+.barra { height: .95em; width: 11.1em; background: rgba(18, 19, 23, .8); border: 3px solid var(--branco); position: relative; overflow: hidden; transform: skewX(-11deg); transition: width .25s; }
 .barra > i { position: absolute; inset: 0; background: #7d95a0; transform-origin: left; } .barra.pronto > i { background: linear-gradient(90deg, #ff7a1a, var(--amarelo)); } .barra.ligado > i { background: linear-gradient(90deg, #35d6ff, #fff); }
 .marcas { position: absolute; inset: 0; display: flex; } .marcas i { flex: 1; border-right: 2px solid rgba(255, 255, 255, .7); } .marcas i:last-child { border: 0; }
 .canto { position: absolute; left: 1.8vw; bottom: 2.6vh; } .minimapa { width: clamp(130px, 13vw, 215px); aspect-ratio: 1; border-radius: 50%; border: 4px solid var(--branco); box-shadow: var(--sombra); display: block; }
@@ -77,7 +77,7 @@ kbd { font: 400 .92em var(--titulo); background: var(--branco); color: var(--noi
 .menu .conta { display: flex; align-items: center; gap: .9em; margin: 3.4vh 0 0 .3em; } .menu .conta .quem { font: 400 1em var(--titulo); } .credito { font-size: .85em; opacity: .85; margin: .6em 0 0; line-height: 1.25; }
 
 /* Pausa: a corrida congela em preto e amarelo. */
-#ui:has(> .pausa) .hud { visibility: hidden; }
+#ui.parado .hud { visibility: hidden; }
 .pausa { backdrop-filter: grayscale(1) contrast(1.5) brightness(.72); } .pausa::before { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, rgba(13, 14, 17, .95) 34%, rgba(255, 184, 0, .62) 34.2%, rgba(255, 120, 0, .34)); } .pausa .miolo { position: relative; padding: 12vh 0 0 4vw; } .pausa .faixas { margin-top: 1.9em; } .pausa .onde { position: absolute; right: 3vw; bottom: 4vh; text-align: right; font: 400 2.2em/1.1 var(--titulo); color: var(--noite); } .pausa .onde small { display: block; font-size: .5em; }
 
 .folha { width: min(70em, 94vw); margin: 3.6vh auto; } .cartaz .folha { margin-left: 4vw; width: min(52em, 92vw); } .cartaz .folha > header { max-width: 41em; } .folha > header { display: flex; justify-content: space-between; align-items: center; gap: 1em; margin: 0 0 1.5em .6em; } .folha h3 { margin: 1.3em 0 .5em; font-size: 1.35em; color: var(--amarelo); }
@@ -113,4 +113,47 @@ select { font: 400 .95em var(--titulo); color: var(--noite); padding: .35em .7em
 @keyframes passa { from { transform: translateX(6%) scaleX(-1); } to { transform: translateX(118%) scaleX(-1); } }
 @media (max-height: 720px) { .logo { width: clamp(13em, 23vw, 20em); } .faixas { gap: .45em; } .opcao { font-size: 1.4em; } }
 @media (max-width: 760px) { .menu .lado { width: 100%; } .mapao { grid-template-columns: 1fr; } .mapao .lista { display: none; } .opcoes { grid-template-columns: 1fr; } }
+
+/* ---------- celular e TV ----------
+   Telas baixas em pontos de página: tudo passa a crescer com a altura. O entalhe da câmera e o canto redondo ficam fora do que importa. */
+[data-aparelho] { --esq: max(1.8vw, env(safe-area-inset-left)); --dir: max(1.8vw, env(safe-area-inset-right)); --pe: max(2.4vh, env(safe-area-inset-bottom)); }
+[data-aparelho=celular] { overscroll-behavior: none; } [data-aparelho=celular] body { touch-action: manipulation; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+[data-aparelho=celular] canvas#jogo { touch-action: none; }
+[data-aparelho=celular] #ui { font-size: clamp(10.5px, 3.05vh, 20px); } [data-aparelho=tv] #ui { font-size: clamp(11px, 2.35vh, 42px); }
+[data-aparelho=celular] .hud, [data-aparelho=tv] .hud { text-rendering: optimizeSpeed; }
+:is([data-aparelho=celular], [data-aparelho=tv]) .minimapa { width: 25vh; border-width: .2em; }
+:is([data-aparelho=celular], [data-aparelho=tv]) .canto, :is([data-aparelho=celular], [data-aparelho=tv]) .objetivo { left: var(--esq); }
+:is([data-aparelho=celular], [data-aparelho=tv]) .painel, :is([data-aparelho=celular], [data-aparelho=tv]) .rivalvida { right: var(--dir); }
+/* TV: 5% de folga nas bordas, porque muita TV corta a imagem. */
+[data-aparelho=tv] .hud, [data-aparelho=tv] .replay .linha { margin: 0; } [data-aparelho=tv] .hud { inset: 2.6vh 2.6vw; } [data-aparelho=tv] .hud .borda, [data-aparelho=tv] .hud .flash { inset: -2.6vh -2.6vw; }
+:is([data-aparelho=celular], [data-aparelho=tv]) .menu .lado { padding: 2vh 0 2vh var(--esq); width: max(25em, 46vw); } [data-aparelho=tv] .menu .lado { padding-left: 4.4vw; }
+:is([data-aparelho=celular], [data-aparelho=tv]) .logo { width: 14.5em; } [data-aparelho=tv] .logo { width: 17em; }
+[data-aparelho=celular] .menu .logo { width: 10.6em; } [data-aparelho=celular] .menu .faixas { gap: .34em; } [data-aparelho=celular] .menu .opcao { font-size: 1.26em; } [data-aparelho=celular] .menu .conta { margin-top: .8em; } [data-aparelho=celular] .menu .licenca { margin-bottom: .55em; }
+:is([data-aparelho=celular], [data-aparelho=tv]) .mapao .lista > .joga:not(:empty) { position: sticky; top: -.3em; z-index: 2; background: var(--noite); padding: .5em 0 .7em; }
+:is([data-aparelho=celular], [data-aparelho=tv]) .carregando .logo { width: 13em; }
+:is([data-aparelho=celular], [data-aparelho=tv]) .faixas { gap: .5em; } :is([data-aparelho=celular], [data-aparelho=tv]) .opcao { font-size: 1.42em; } :is([data-aparelho=celular], [data-aparelho=tv]) .menu .conta { margin-top: 1.6vh; } :is([data-aparelho=celular], [data-aparelho=tv]) .menu .licenca { margin-bottom: .7em; }
+:is([data-aparelho=celular], [data-aparelho=tv]) .pausa .miolo { padding: 5vh 0 0 max(4vw, var(--esq)); } :is([data-aparelho=celular], [data-aparelho=tv]) .pausa .faixas { margin-top: 1.4em; }
+:is([data-aparelho=celular], [data-aparelho=tv]) .cartaz .folha { margin-left: max(4vw, var(--esq)); width: min(56em, 88vw); }
+:is([data-aparelho=celular], [data-aparelho=tv]) .cartaz .resultado { margin-top: 9vh; } :is([data-aparelho=celular], [data-aparelho=tv]) .fim { padding-left: max(3vw, var(--esq)); }
+/* No navegador da TV e no de 2021, desfocar e tirar a cor da imagem custa caro. */
+[data-aparelho=tv] .pausa { backdrop-filter: none; }
+[data-aparelho=tv] .legenda { max-width: 38vw; bottom: 10vh; } :is([data-aparelho=celular], [data-aparelho=tv]) .comcartao .legenda { display: none; }
+/* Navegador antigo: o contorno vira sombra em volta da letra. */
+.velho #ui * { -webkit-text-stroke: 0 !important; } .velho :is(.kmh, .risco, .riscos, .tempo, .aviso, .rivalvida, .dedos, .estrago, .destaque, .placar, .aro i) { text-shadow: .055em 0 var(--noite), -.055em 0 var(--noite), 0 .055em var(--noite), 0 -.055em var(--noite), .04em .04em var(--noite), -.04em .04em var(--noite), .04em -.04em var(--noite), -.04em -.04em var(--noite); } .velho .dedos kbd { text-shadow: none; }
+
+.toque { position: absolute; inset: 0; pointer-events: none; touch-action: none; }
+.toque .volante { position: absolute; left: 0; bottom: 0; width: 44vw; height: 72vh; pointer-events: auto; touch-action: none; }
+.aro { --gira: 0deg; position: absolute; left: calc(var(--esq) + 7vh); bottom: calc(var(--pe) + 3vh); width: 34vh; height: 34vh; opacity: .8; } .aro svg { width: 100%; height: 100%; transform: rotate(var(--gira)); fill: none; stroke: var(--branco); stroke-width: 8; stroke-linecap: round; filter: drop-shadow(0 0 2px #0b0c0f); } .aro i { position: absolute; top: 50%; left: -6.5vh; transform: translateY(-50%); font: 400 4.6vh var(--titulo); color: var(--amarelo); -webkit-text-stroke: .1em var(--noite); paint-order: stroke fill; } .aro i + i { left: auto; right: -6.5vh; }
+.tecla { pointer-events: auto; touch-action: none; display: grid; place-items: center; align-content: center; position: relative; isolation: isolate; color: var(--branco); font: 400 3.4vh/1 var(--titulo); } .tecla::before { content: ''; position: absolute; inset: 0; z-index: -1; transform: skewX(-11deg); background: rgba(18, 19, 23, .62); border: .42vh solid var(--branco); } .tecla svg { width: 48%; height: auto; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.tecla.on { color: var(--noite); } .tecla.on::before { background: var(--amarelo); border-color: var(--noite); }
+.pedais { position: absolute; right: calc(var(--dir) + 2vh); bottom: calc(var(--pe) + 1vh); display: grid; grid-template: 20vh 20vh / 21vh 21vh; gap: 2.6vh; direction: rtl; } .pedais .tecla { direction: ltr; }
+/* O que mais se usa fica no canto, onde o polegar descansa. */
+.pedais .t-turbo, .pedais .t-ok { grid-area: 2 / 1; } .pedais .t-freia { grid-area: 2 / 2; } .pedais .t-mao, .pedais .t-explode { grid-area: 1 / 1; } .pedais .t-acelera { grid-area: 1 / 2; } .t-turbo { color: var(--amarelo); } .t-explode { color: var(--coral); }
+.cima { position: absolute; right: calc(var(--dir) + 1vh); top: max(2vh, env(safe-area-inset-top)); display: flex; gap: 2vh; } .cima .tecla { width: 13vh; height: 12vh; font-size: 2.5vh; } .cima .tecla svg { width: 44%; }
+/* Com os comandos na tela, o que estava embaixo sobe: mapa no alto à esquerda, velocidade no meio. */
+[data-modo=toque] .canto { top: 2vh; bottom: auto; } [data-modo=toque] .objetivo { left: calc(var(--esq) + 28vh); font-size: .92em; } [data-modo=toque] .topo { left: 47%; } [data-modo=toque] .guia, [data-modo=toque] .ruas { font-size: .86em; }
+[data-modo=toque] .painel { right: auto; left: 50%; bottom: calc(var(--pe) - 1vh); transform: translateX(-50%); align-items: center; font-size: .74em; } [data-modo=toque] .riscos { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); }
+[data-modo=toque] .legenda { bottom: 23vh; max-width: 46vw; } [data-modo=toque] .legenda.on { pointer-events: auto; } [data-modo=toque] .cartao { bottom: 24vh; font-size: .92em; } [data-modo=toque] .cartao.on { pointer-events: auto; cursor: pointer; }
+[data-modo=toque] .estrago { left: 50%; bottom: 4vh; transform: translateX(-50%); text-align: center; } [data-modo=toque] .estrago .carga { margin-inline: auto; } [data-modo=toque] .rivalvida { top: 17vh; } [data-modo=toque] .dedos { display: none; }
+.vire { display: none; } @media (orientation: portrait) { [data-aparelho=celular] .vire { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; align-content: center; gap: 1.2em; text-align: center; pointer-events: auto; background: var(--noite); color: var(--amarelo); font: 400 6vw var(--titulo); } .vire svg { width: 32vw; fill: none; stroke: var(--branco); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; animation: deita 2s infinite; } } @keyframes deita { 0%, 25% { transform: none; } 60%, 100% { transform: rotate(-90deg); } }
 @media (prefers-reduced-motion: reduce) { .passada { display: none; } .opcao, .opcao::after { transition: none; } .destaque, .aviso, .tempo.alerta, .siga, .carteira, .carimbo, .cresce i, .abertura .texto, .abertura canvas, .roda { animation-duration: .01s; animation-delay: 0s; animation-iteration-count: 1; opacity: 1; } }

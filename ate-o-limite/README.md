@@ -30,6 +30,27 @@ W/S/A/D ou setas dirigem, **Shift** turbo, **Espaço** freio de mão, **T** Show
 
 Para começar uma missão, pare no facho de luz do cruzamento e segure W + S.
 
+## Celular e TV
+
+O jogo descobre sozinho em que aparelho está. No computador, `?aparelho=celular` ou `?aparelho=tv` no endereço mostra como fica nos outros.
+
+| Onde | Como abrir | Comandos |
+|---|---|---|
+| Celular e tablet, no navegador | O mesmo endereço do site; dá para pôr na tela inicial | Volante do lado esquerdo da tela, pedais do lado direito; acelera sozinho (desliga em Opções) |
+| Celular e tablet Android, aplicativo | APK, instalado à mão | Os mesmos |
+| Google TV e Android TV | O mesmo APK | Controle remoto: acelera sozinho, ◀ ▶ viram, ▲ turbo, ▼ freio e ré, OK freio de mão, Voltar pausa. Controle de videogame também funciona |
+| Fire TV com Fire OS | O mesmo APK | Os mesmos |
+
+O APK leva o jogo inteiro: não usa internet, não pede login e guarda o progresso no próprio aparelho.
+
+`bash android/monta.sh` compila o jogo e deixa o APK em `android/saida/`. Precisa do SDK do Android, Java 17 ou mais novo e Gradle 8.13. Sai com a chave de testes da máquina, que serve para instalar à mão; para loja, crie `android/assina.properties` (fora do Git) como explica `android/app/build.gradle`.
+
+Para instalar pelo computador, com a depuração ligada no aparelho: `adb install -r android/saida/ate-o-limite-0.1.0-release.apk`.
+
+**Os Fire TV Stick mais novos não aceitam APK.** O Stick HD de 2026, o Stick 4K Select e o Stick 4K de 3ª geração usam o Vega OS, que só instala pela loja da Amazon.
+
+`node scripts/prova-toque.mjs` e `node scripts/prova-tv.mjs` provam os comandos num celular e numa TV simulados.
+
 ## O mapa
 
 376 km de ruas de verdade, de Piratininga a Copacabana: Niterói, a ponte inteira, o Porto, o Centro do Rio, o Aterro, Botafogo, a Urca e Copacabana, com 40 missões.

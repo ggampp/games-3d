@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { hash } from '../core/util.ts';
 import { CEL, type Cidade, type Modelo, type Objeto, type Parede, type TipoObj } from '../city/cidade.ts';
+import type { Planta } from '../city/ruas.ts';
 import { quebradas } from '../drive/veiculo.ts';
 import { Blocos, geoDe } from './blocos.ts';
 import { BL, chaveBloco, Fabrica, type Pecas } from './fabrica.ts';
@@ -8,6 +9,11 @@ import { CARTAZ, CONTEINER, FOLHA, luzNoite, texturizaChao, texturizaPredio } fr
 
 const C = (h: number) => new THREE.Color(h);
 interface Bloco { g: THREE.Group; placas: THREE.Mesh[]; perto: THREE.Object3D[]; miudos: THREE.Object3D[]; x: number; z: number; objetos: number[]; railes: number[] }
+
+let adiantado: Worker | null = null;
+const contrata = () => new Worker(new URL('./fabrica.worker.ts', import.meta.url), { type: 'module' });
+/** Põe o segundo processo para trabalhar já, enquanto a página calcula a mesma cidade: juntos, a abertura leva quase metade do tempo. */
+export function adianta(mapa: Planta) { try { adiantado = contrata(); adiantado.postMessage({ mapa }); } catch { adiantado = null; } }
 
 /** Mostra a cidade. Na baía tudo é montado no começo; num mapa grande, só os quarteirões em volta da câmera existem. */
 export class CidadeMalha {
@@ -43,11 +49,11 @@ export class CidadeMalha {
     this.agua.matrixAutoUpdate = false; this.raiz.matrixAutoUpdate = false;
     for (let j = Math.floor(cid.tz0 / BL); j * BL < cid.tz0 + cid.tnz * CEL; j++) for (let i = Math.floor(cid.tx0 / BL); i * BL < cid.tx0 + cid.tnx * CEL; i++) this.todas.push({ k: `${i},${j}`, x: (i + 0.5) * BL, z: (j + 0.5) * BL });
     try {
-      this.operario = new Worker(new URL('./fabrica.worker.ts', import.meta.url), { type: 'module' });
+      const cedo = adiantado; adiantado = null; this.operario = cedo ?? contrata();
       this.operario.onmessage = (e: MessageEvent<{ k: string; p: Pecas }>) => this.chegou.push(e.data);
       // Sem o segundo processo, a página monta sozinha, um quarteirão por quadro.
       this.operario.onerror = () => { this.operario = null; this.pedidos.clear(); void this.sozinha(); };
-      this.operario.postMessage({ mapa: cid.mapa });
+      if (!cedo) this.operario.postMessage({ mapa: cid.mapa });
     } catch { void this.sozinha(); }
   }
   private async sozinha() { const m = await import('./edificios.json'); this.fab ??= new Fabrica(this.cid, m.default); }
