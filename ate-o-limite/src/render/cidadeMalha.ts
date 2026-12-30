@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { hash } from '../core/util.ts';
-import { CEL, type Cidade, type Modelo, type Objeto, type Parede, type TipoObj } from '../city/cidade.ts';
+import { CEL, EXPRESSA, type Cidade, type Modelo, type Objeto, type Parede, type TipoObj } from '../city/cidade.ts';
 import type { Planta } from '../city/ruas.ts';
 import { quebradas } from '../drive/veiculo.ts';
 import { Blocos, geoDe } from './blocos.ts';
 import { BL, chaveBloco, Fabrica, type Pecas } from './fabrica.ts';
-import { CARTAZ, CONTEINER, FOLHA, luzNoite, texturizaChao, texturizaPredio } from './texturas.ts';
+import { amendoeira, banca, coqueiro, ipe, oiti, orelhao, ponto, poste, quiosque } from './rua.ts';
+import { CARTAZ, CONTEINER, luzNoite, materialFolhagem, texturizaChao, texturizaPredio } from './texturas.ts';
 
 const C = (h: number) => new THREE.Color(h);
 interface Bloco { g: THREE.Group; placas: THREE.Mesh[]; perto: THREE.Object3D[]; miudos: THREE.Object3D[]; x: number; z: number; objetos: number[]; railes: number[] }
@@ -20,6 +21,7 @@ export class CidadeMalha {
   raiz = new THREE.Group();
   private blocos = new Map<string, Bloco>();
   private mat = texturizaChao(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  private matFolha = materialFolhagem();
   private matPredio = texturizaPredio(new THREE.MeshLambertMaterial({ vertexColors: true }));
   private matLuz = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
   /** Placas de atalho e de rampa: acesas e piscando, de dia e de noite. */
@@ -29,6 +31,10 @@ export class CidadeMalha {
   /** O que está quebrado agora, para o quarteirão que voltar a ser montado já aparecer assim. */
   private sumidos = new Set<number>();
   private G = {} as Record<TipoObj, THREE.BufferGeometry>; private gRaile!: THREE.BufferGeometry;
+  /** Versão leve das árvores e do poste, para quem está a mais de 150 m do quarteirão: mesma silhueta, metade das faces. */
+  private leve: Partial<Record<TipoObj, THREE.BufferGeometry>> = {};
+  /** Poste de via expressa e ponte: sem cruzeta. */
+  private gLuz!: THREE.BufferGeometry;
   private placaDe = new Map<string, Modelo[]>(); private objDe = new Map<string, Objeto[]>(); private raiDe = new Map<string, Parede[]>();
   agua!: THREE.Mesh;
   private matAgua!: THREE.ShaderMaterial;
@@ -108,30 +114,22 @@ export class CidadeMalha {
   private formas() {
     const G = this.G;
     const faz = (t: TipoObj, f: (b: Blocos) => void) => { const b = new Blocos(); f(b); G[t] = b.geo(); };
-    faz('poste', (b) => { b.cilindro(0, 0, 0, 0.16, 0.1, 8.4, 0x5d6b78, 6); b.caixa(1.3, 8.1, 0, 2.8, 0.14, 0.16, 0x5d6b78); b.caixa(2.5, 7.95, 0, 0.9, 0.18, 0.4, 0xfff1c4); });
-// Oiti e mangueira: copa fechada e redonda.
-    faz('arvore', (b) => { b.cilindro(0, 0, 0, 0.24, 0.16, 2.5, 0x7d5a40, 5, false); b.camada = FOLHA; b.bola(0, 4.1, 0, 2.1, 0x4f9448, 1.75, 7, 4); b.bola(0.7, 5.2, 0.5, 1.4, 0x64a94f, 1.1, 6, 3); b.camada = 0; });
-    // Amendoeira e sibipiruna: copa larga, em andares.
-    faz('sombreiro', (b) => { b.cilindro(0, 0, 0, 0.26, 0.15, 5.2, 0x7a5c46, 5, false); b.camada = FOLHA; b.bola(0, 4.2, 0, 3.1, 0x4c8f44, 1.15, 8, 4); b.bola(0.4, 5.5, -0.3, 2, 0x67a94c, 1, 7, 4); b.camada = 0; });
-    // Ipês e flamboyants floridos: a cor vem de cada árvore.
-    faz('ipe', (b) => { b.cilindro(0, 0, 0, 0.2, 0.12, 3, 0x7a6a60, 5, false); b.camada = FOLHA; b.bola(0, 4.2, 0, 2.1, 0xffffff, 1.4, 7, 4); b.bola(-0.9, 5.1, 0.6, 1.2, 0xffffff, 0.9, 6, 3); b.camada = 0; });
-    faz('orelhao', (b) => {
-      b.cilindro(0, 0, 0, 0.06, 0.05, 1.3, 0x9aa2a8, 5, false); b.caixa(-0.02, 1.15, 0, 0.16, 0.5, 0.26, 0x2c333a); const n = 8, m = 4, P = (i: number, j: number) => { const a = (i / n) * 4.6 - 2.3 - Math.PI / 2, h = (j / m) * Math.PI * 0.5; return [Math.sin(a) * 0.58 * Math.cos(h) - 0.02, 1.35 + Math.sin(h) * 0.72, Math.cos(a) * 0.58 * Math.cos(h)]; };
-      for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) b.quad(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1), 0xffffff);
-      for (let i = 0; i < n; i++) { const a = P(i, 0), c = P(i + 1, 0); b.quad([a[0], 0.95, a[2]], [c[0], 0.95, c[2]], c, a, 0xe8e8e8); }
-    });
-    // Banca de jornal: caixa de chapa com a frente aberta e as capas penduradas. A frente é +x, o lado da rua.
-    faz('banca', (b) => {
-      b.caixa(-0.35, 0, 0, 1.7, 2.5, 3.3, 0x6d8a7c); b.caixa(0, 2.5, 0, 2.7, 0.14, 3.6, 0x4d6a5e); b.caixa(0.54, 0.75, 0, 0.1, 1.45, 2.9, 0x2b3136); b.caixa(0.75, 0, 0, 0.5, 0.75, 2.9, 0x8aa396);
-      const K = [0xe63946, 0xf4c430, 0x2f6fb0, 0xf2efe6, 0x2a9d8f, 0xf08a24, 0xd9628f]; for (let j = 0; j < 3; j++) for (let i = 0; i < 7; i++) { const z = -1.23 + i * 0.41, y = 0.86 + j * 0.45; b.quad([0.61, y, z + 0.15], [0.61, y, z - 0.15], [0.61, y + 0.38, z - 0.15], [0.61, y + 0.38, z + 0.15], K[(i * 3 + j * 5) % 7]); }
-    });
-    faz('ponto', (b) => {
-      for (const z of [-1.9, 1.9]) b.caixa(-0.7, 0, z, 0.12, 2.5, 0.12, 0x7b858c); b.caixa(-0.1, 2.45, 0, 1.8, 0.22, 4.7, 0x46606e, 0, 0, 0x5d7683); b.caixa(-0.5, 0.42, 0, 0.42, 0.09, 3, 0xb98a5a); for (const z of [-1.1, 1.1]) b.caixa(-0.5, 0, z, 0.1, 0.42, 0.3, 0x7b858c);
-      b.caixa(-0.72, 0.55, -1.1, 0.05, 1.5, 1.4, 0xf08a24); b.caixa(0.75, 0, 2.6, 0.09, 2.7, 0.09, 0x4b5560); b.caixa(0.75, 2.15, 2.6, 0.06, 0.75, 0.6, 0x1f5fa8);
-    });
+    // Árvores e mobiliário vêm das fichas (rua.ts).
+    faz('poste', (b) => poste(b, true)); { const b = new Blocos(); poste(b, false); this.gLuz = b.geo(); }
+    faz('arvore', (b) => oiti(b, false));
+    faz('sombreiro', (b) => amendoeira(b, false));
+    faz('ipe', (b) => ipe(b, false));
+    const longe = (t: TipoObj, f: (b: Blocos) => void) => { const b = new Blocos(); f(b); this.leve[t] = b.geo(); };
+    longe('poste', (b) => { b.cilindro(0, 0, 0, 0.16, 0.1, 8.4, 0x5d6b78, 3, false); b.caixa(1.5, 8.05, 0, 3, 0.2, 0.2, 0x5d6b78); });
+    longe('arvore', (b) => oiti(b, true));
+    longe('sombreiro', (b) => amendoeira(b, true));
+    longe('ipe', (b) => ipe(b, true)); longe('palmeira', (b) => coqueiro(b, true));
+    faz('orelhao', orelhao);
+    faz('banca', banca);
+    faz('ponto', ponto);
     faz('barraca', (b) => { b.cilindro(0, 0, 0, 0.04, 0.03, 2.1, 0xe9e4d8, 4, false); for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.2832, c = ((i + 1) / 8) * 6.2832; b.tri([Math.sin(a) * 1.25, 1.75, Math.cos(a) * 1.25], [Math.sin(c) * 1.25, 1.75, Math.cos(c) * 1.25], [0, 2.3, 0], C(i % 2 ? 0xffffff : 0xb8b8b8)); } b.caixa(1.1, 0.02, 0.5, 0.7, 0.28, 1.5, 0xf6f1e4); });
-    faz('palmeira', (b) => { b.cilindro(0, 0, 0, 0.24, 0.13, 8, 0xb08a5e, 6, false); for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.2832, s = Math.sin(a), c = Math.cos(a), P = (r: number, l: number, y: number) => [s * r + c * l, y, c * r - s * l]; for (const [r0, r1, y0, y1, w0, w1] of [[0, 1.6, 8, 8.5, 0.12, 0.42], [1.6, 3.2, 8.5, 7.3, 0.42, 0.05]]) { b.quad(P(r0, -w0, y0), P(r0, w0, y0), P(r1, w1, y1), P(r1, -w1, y1), 0x4fa65a); b.quad(P(r1, -w1, y1), P(r1, w1, y1), P(r0, w0, y0), P(r0, -w0, y0), 0x3f8f4d); } } b.bola(0, 7.9, 0, 0.34, 0x7a5230, 0.3, 5, 3); });
-    faz('quiosque', (b) => { b.caixa(0, 0, 0, 2.6, 1.1, 2.6, 0xffffff); b.caixa(0, 1.1, 0, 2.8, 0.12, 2.8, 0xe9c46a); for (const x of [-1.1, 1.1]) for (const z of [-1.1, 1.1]) b.caixa(x, 1.2, z, 0.1, 1.2, 0.1, 0xffffff); for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.2832, c = ((i + 1) / 8) * 6.2832; b.tri([Math.sin(a) * 2.3, 2.3, Math.cos(a) * 2.3], [Math.sin(c) * 2.3, 2.3, Math.cos(c) * 2.3], [0, 3.3, 0], C(i % 2 ? 0xffffff : 0xe63946)); } });
+    faz('palmeira', (b) => coqueiro(b, false));
+    faz('quiosque', quiosque);
     faz('cone', (b) => { b.caixa(0, 0, 0, 0.5, 0.06, 0.5, 0xff7a1a); b.cilindro(0, 0.06, 0, 0.18, 0.04, 0.7, 0xff7a1a, 8); });
     faz('lixeira', (b) => { b.caixa(0, 0, 0, 0.8, 1.1, 0.8, 0xf28f3b); b.caixa(0, 1.1, 0, 0.9, 0.14, 0.9, 0x5b6770); });
     faz('barril', (b) => b.cilindro(0, 0, 0, 0.35, 0.35, 1, 0xe63946, 9));
@@ -161,11 +159,13 @@ export class CidadeMalha {
   private objetos(b: Bloco, todos: Objeto[]) {
     const por = new Map<TipoObj, Objeto[]>(), M = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), cor = new THREE.Color();
     for (const o of todos) { const l = por.get(o.tipo); if (l) l.push(o); else por.set(o.tipo, [o]); }
-    for (const [t, l] of por) {
-      const sinal = t === 'seta' || t === 'salto', m = new THREE.InstancedMesh(this.G[t], sinal ? this.matSinal : this.mat, l.length);
+    const luzes = por.get('poste')?.filter((o) => o.var === EXPRESSA) ?? [], grupos: [TipoObj, Objeto[], boolean][] = [...por].map(([t, l]) => [t, t === 'poste' ? l.filter((o) => o.var !== EXPRESSA) : l, false]); grupos.push(['poste', luzes, true]);
+    for (const [t, l, luz] of grupos) {
+      if (!l.length) continue;
+      const sinal = t === 'seta' || t === 'salto', m = new THREE.InstancedMesh(luz ? this.gLuz : this.G[t], sinal ? this.matSinal : PINTADOS.has(t) ? this.matFolha : this.mat, l.length);
       const K = CORES[t];
       l.forEach((o, i) => { const e = o.esc ?? (t === 'arvore' || t === 'palmeira' || t === 'sombreiro' ? 0.85 + hash(o.id, 3) * 0.4 : 1); if (K) m.setColorAt(i, cor.set(K[(o.var ?? o.id) % K.length])); M.compose(new THREE.Vector3(o.x, o.y - 0.05, o.z), q.setFromAxisAngle(Y, o.yaw), new THREE.Vector3(e, e, e)); m.setMatrixAt(i, this.sumidos.has(o.id) ? ZERO : M); this.inst.set(o.id, { m, i, base: M.clone() }); b.objetos.push(o.id); });
-      m.computeBoundingSphere(); m.receiveShadow = true; m.castShadow = !MIUDOS.has(t) && !sinal;
+      m.name = luz ? 'luz' : t; m.computeBoundingSphere(); m.receiveShadow = !COPAS.has(t); m.castShadow = !MIUDOS.has(t) && !sinal;
       b.g.add(m); if (MIUDOS.has(t)) b.miudos.push(m); else if (t !== 'placa' && t !== 'conteiner' && t !== 'cabine') b.perto.push(m);
     }
   }
@@ -236,11 +236,17 @@ export class CidadeMalha {
       const d = Math.hypot(b.x - cam.x, b.z - cam.z);
       b.g.visible = d < this.alcance + BL * 0.7;
       const p = d < 430 + BL * 0.5;
-      for (const o of b.perto) o.visible = p; for (const o of b.miudos) o.visible = d < 150 + BL * 0.5;
+      const leve = d > 150 + BL * 0.5;
+      for (const o of b.perto) { o.visible = p; const m = o as THREE.InstancedMesh, t = m.name as TipoObj, g = (leve && this.leve[t]) || this.G[t]; if (g && m.geometry !== g) m.geometry = g; }
+      for (const o of b.miudos) o.visible = d < 150 + BL * 0.5;
       for (const o of b.placas) o.visible = p && Math.hypot(o.position.x - cam.x, o.position.z - cam.z) < 190;
     }
   }
 }
+/** Não recebem sombra: a da própria copa cairia em manchas sobre as folhas. */
+const COPAS = new Set<TipoObj>(['arvore', 'sombreiro', 'ipe', 'palmeira']);
+/** Usam a pintura das fichas (folhagem.webp). */
+const PINTADOS = new Set<TipoObj>(['arvore', 'sombreiro', 'ipe', 'palmeira', 'quiosque', 'banca', 'orelhao', 'ponto']);
 /** Some de vista a 150 m da borda do quarteirão e não faz sombra. */
 const MIUDOS = new Set<TipoObj>(['cone', 'lixeira', 'orelhao', 'barraca', 'banca', 'ponto']);
 /** Cor de cada exemplar, por cima da cor do modelo. */

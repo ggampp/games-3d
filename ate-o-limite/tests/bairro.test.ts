@@ -27,6 +27,14 @@ describe('Piratininga com todas as ruas', () => {
     const l = cid.vias.filter((q) => /Tamandaré/.test(q.nome) && q.tipo !== 'local' && q.px[0] > 1700 && q.px[0] < 4000); expect(l.length).toBeGreaterThan(25);
     for (const v of l) { const p = [-1, 1].map((k) => cid.ponto(v, v.len / 2, k * (v.meia + 25))).sort((a, b) => b.z - a.z)[0]; expect(cid.ehAreia(p.x, p.z), `${p.x},${p.z}`).toBe(true); }
   });
+  it('Icaraí e Santa Rosa: ruas pequenas com prédios e casas, e a praia aberta para o mar', () => {
+    const ruas = locais.filter((v) => cid.qualBairro(v.px[0], v.pz[0]) === 1); expect(ruas.length).toBeGreaterThan(190);
+    for (const n of ['Rua Ator Paulo Gustavo', 'Rua Doutor Tavares de Macedo', 'Rua Nóbrega', 'Rua Vital Brasil Filho']) expect(ruas.some((v) => v.nome === n), n).toBe(true);
+    const p = cid.predios.filter((q) => cid.qualBairro(q.x, q.z) === 1 && cid.denso(q.x, q.z)); expect(p.filter((q) => q.casa).length).toBeGreaterThan(300); expect(p.filter((q) => !q.casa).length).toBeGreaterThan(600);
+    // Entre a avenida e o mar não sobra prédio nenhum.
+    const orla = cid.vias.filter((v) => v.nome === 'Avenida Jornalista Alberto Francisco Torres' && v.tipo !== 'local' && cid.orlaIcarai(v.px[v.px.length >> 1], v.pz[v.pz.length >> 1])); expect(orla.length).toBeGreaterThan(5);
+    expect(p.filter((q) => q.h > 5 && cid.areia(q.x, q.z)).map((q) => `${q.x.toFixed(0)},${q.z.toFixed(0)}`)).toEqual([]);
+  });
   it('muros não fecham a rua, e nenhum fica dentro da pista', () => {
     expect(cid.muros.length).toBeGreaterThan(3000);
     for (const m of cid.muros) for (const f of [0, 0.25, 0.5, 0.75, 1]) expect(cid.livre(m.ax + (m.bx - m.ax) * f, m.az + (m.bz - m.az) * f, 1), `${m.ax.toFixed(0)},${m.az.toFixed(0)}`).toBe(true);

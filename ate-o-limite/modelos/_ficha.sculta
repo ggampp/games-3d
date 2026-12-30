@@ -1,0 +1,19 @@
+# Acabamento comum dos carros refeitos pela ficha (rio-80-90/pranchas): entra depois de _cara e antes do _extra de cada um.
+# Borracha preta em volta dos vidros da frente e de trás.
+_bfora = extrude2d(tr(W * 0.8 + 0.022, W * topo * 0.86 + 0.022, cinto + 0.012, H - 0.066), 0 - 3, 0 - tetoF + 0.03, plane="xz")
+_btras = extrude2d(tr(W * 0.74 + 0.022, W * topo * 0.8 + 0.022, cinto + 0.042, H - 0.081), 0 - tetoT - 0.03, 3, plane="xz")
+_bcasca = cab(0.017) | cut(cab(0.004))
+teto_borracha = _bcasca | intersect(_bfora) | cut(_vfrente) | preto()
+malas_borracha = _bcasca | intersect(_btras) | cut(_vtras) | preto()
+# Limpadores, deitados no pé do para-brisa.
+parabrisa_limpador = cab(0.026) | cut(cab(0.012)) | intersect(union([box(0.42, 3, 0.014, at=(0, 0, 0)) | rot(0, 10, 0) | move(x, 0 - 1.6, cinto + 0.07) for x in [0 - 0.29, 0.21]])) | preto()
+# Fila de respiros no pé do capô. n = quantos de cada lado.
+def respiroCapo(n) = _corpo | scale(1, 1, 1.004) | intersect(union([box(0.018, 0.05, 0.4, at=(0.05 + i * 0.045, 0 - sPara - 0.1, altF + 0.05)) for i in range(n)]) | mirror(x)) | preto()
+# Riscos inclinados na coluna de trás, entre y0 e y1 (y cresce para trás).
+def respiroColuna(y0, y1, z, n) = _casca | scale(1.006, 1, 1) | cut(cab(0.0)) | intersect(union([box(3, 0.016, 0.075, at=(0, 0, 0)) | rot(0 - 24, 0, 0) | move(0, le(y0, y1, i / (n - 1)), z) for i in range(n)])) | preto()
+# Espelho pequeno e maçaneta cromados, dos carros até 1982.
+_espC = add(box(0.03, 0.055, 0.1, at=(W * 0.94 + 0.035, 0 - sPara + 0.36, cinto + 0.09)) | bevel(sharp, 0.012), box(0.06, 0.02, 0.02, at=(W * 0.93, 0 - sPara + 0.36, cinto + 0.03)))
+# Borracha no meio do para-choque cromado.
+_borr = union([reg(M + 0.06, M + 0.08, 0 - W * 0.96, W * 0.96, pcB + 0.034, pcA - 0.034), reg(M - 0.35, M - 0.02, 0 - W * 1.017, W * 1.017, pcB + 0.034, pcA - 0.034)]) | cut(reg(M - 0.5, M + 0.02, 0 - W * 1.005, W * 1.005, 0, 3))
+# Saia de plástico preto embaixo do para-choque.
+def saia() = _corpo | scale(1.006, 1.004, 1) | intersect(reg(M - 0.34, 9, 0 - 3, 3, sol - 0.01, pcB + 0.01)) | cut(_arcos) | preto()

@@ -1,52 +1,56 @@
-# Fiat 147 L 1980: hatch compacto quadrado, capô curto e para-choques cromados.
-# Referência: rio-80-90 (prancha 02 e cotas). Largura ~8% maior que a real, como o resto da frota.
+# Fiat 147 L 1980: medidas tiradas da ficha (local-render/02.png), com régua sobre as vistas.
+# Largura ~8% maior que a real, como o resto da frota.
 musculo = 0
 cintura = 0
 fxL = 0.02
 L = 3.63
 W = 0.84
-H = 1.35
+H = 1.39
 rr = 0.285
-ra = 0.34
-eixo = 1.11
-sol = 0.2
-cinto = 0.85
-altF = 0.74
-altT = 0.84
-bicoF = 0.04
-bicoT = 0.03
-sPara = 0.88
-tetoF = 0.46
-tetoT = 0 - 1.06
-sTras = 0 - 1.62
-topo = 0.79
-porF = 0.74
-porT = 0 - 0.34
-colB = 0 - 0.26
+ra = 0.335
+eixo = 1.13
+sol = 0.21
+cinto = 0.9
+altF = 0.77
+altT = 0.79
+bicoF = 0.05
+bicoT = 0.05
+sPara = 0.83
+tetoF = 0.3
+tetoT = 0 - 1.08
+sTras = 0 - 1.6
+topo = 0.75
+porF = 0.68
+porT = 0 - 0.5
+colB = 0 - 0.4
+jan2T = 0.33
 narizL = 0.5
 popaL = 0.54
-gradeL = 0.46
-gradeB = 0.56
-gradeA = 0.69
+# Grade e faróis num painel preto só, de lado a lado.
+gradeL = 0.47
+gradeB = 0.535
+gradeA = 0.71
 quadroL = 0.56
-painelL = 0.36
-painelB = 0.64
-painelA = 0.68
-farol = [(0.48, 0.56), (0.76, 0.56), (0.76, 0.69), (0.48, 0.69)]
-lant = [(0.52, 0.56), (0.81, 0.56), (0.81, 0.68), (0.52, 0.68)]
-pisca0 = 0.77
-piscaB = 0.56
-piscaA = 0.69
-pcB = 0.36
-pcA = 0.46
-placaT = 0.48
-frisoB = 0.5
+painelL = 0.3
+painelB = 0.7
+painelA = 0.715
+farol = [(0.475, 0.535), (0.765, 0.535), (0.765, 0.71), (0.475, 0.71)]
+lant = [(0.46, 0.53), (0.8, 0.53), (0.8, 0.67), (0.46, 0.67)]
+# Repetidor laranja na lateral do para-lama.
+pisca0 = 0.8
+piscaB = 0.62
+piscaA = 0.655
+pcB = 0.355
+pcA = 0.455
+placaT = 0.5
+# Sem friso: a soleira escura fecha embaixo.
+frisoB = 0.235
 cromado = 1
 taxi = 0
 # Cara
-nf = 5
+nf = 6
+gfino = 0.007
 gcor = 2
-gmold = 1
 emb = 3
-embR = 0.03
+embR = 0.036
 lt = 1

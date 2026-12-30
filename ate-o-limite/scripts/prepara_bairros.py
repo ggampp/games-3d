@@ -5,9 +5,9 @@ import base64, collections, json, math, pathlib, sys
 import numpy as np
 from scipy.spatial import cKDTree
 from baixa_mapa import CEL, KX, KZ, LAT, LON, PARTES, RAIZ, TNX, TNZ, TX0, TZ0
-# x de, x até, z de, z até. Bairro novo entra aqui.
-BAIRROS = {'Piratininga': (900, 5480, 6560, 8560)}
-MEIA, PASSO, RAMPA, CURTO = 4.4, 9., .12, 22.   # meia largura, metros entre pontos, ladeira máxima, menor trecho
+# x de, x até, z de, z até. Bairro novo entra aqui. PREDIOS: os que não são só de casas.
+BAIRROS = {'Piratininga': (900, 5480, 6560, 8560), 'Icaraí e Santa Rosa': (-330, 2250, 1480, 3080)}; PREDIOS = {'Icaraí e Santa Rosa'}
+MEIA, PASSO, RAMPA, CURTO, INGREME = 4.4, 9., .12, 22., .175   # meia largura, metros entre pontos, ladeira desejada, menor trecho, ladeira que não entra
 ARQ = pathlib.Path('src/city/niteroi.json'); m = json.loads(ARQ.read_text(encoding='utf8'))
 if any(t['tipo'] == 'local' for t in m['trechos']): sys.exit('Este mapa já tem ruas de bairro: rode prepara_mapa.py antes.')
 xz = lambda p: ((p['lon'] - LON) * KX, -(p['lat'] - LAT) * KZ)
@@ -128,12 +128,50 @@ while True:
     v = vizinhos(); r = [t for t in tr if compr(t[2]) > 34 or all(fixo(n) or len(v[n]) > 1 for n in t[:2])]
     if len(r) == len(tr): break
     tr = r; junta()
-v = vizinhos(); visto = {n for n in v if fixo(n)}; f = list(visto)
-while f:
-    for i in v[f.pop()]:
-        for n in tr[i][:2]:
-            if n not in visto: visto.add(n); f.append(n)
-sobra = [t for t in tr if t[0] not in visto]; tr = [t for t in tr if t[0] in visto]
+def alcanca():
+    v = vizinhos(); visto = {n for n in v if fixo(n)}; f = list(visto)
+    while f:
+        for i in v[f.pop()]:
+            for n in tr[i][:2]:
+                if n not in visto: visto.add(n); f.append(n)
+    return [t for t in tr if t[0] in visto], [t for t in tr if t[0] not in visto]
+tr, sobra = alcanca()
+
+# ---------------------------------------------------------------- pontos e altura das ruas novas
+def reamostra(p, n): s = np.r_[0, np.cumsum([math.dist(a, b) for a, b in zip(p, p[1:])])]; q = np.linspace(0, s[-1], n); a = np.array(p); return np.c_[np.interp(q, s, a[:, 0]), np.interp(q, s, a[:, 1])]
+TUN = np.array([p for t in m['trechos'] if t['tipo'] == 'tunel' for p in t['pts']]).reshape(-1, 3)
+def resolve(tr, no):
+    """Pontos de cada rua e a altura deles: perto do chão, presa nas avenidas e sem passar da ladeira máxima, quando dá."""
+    X, Z, Y0, ido, cam, viz = [], [], [], {}, [], []
+    def indice(n):
+        if n not in ido: ido[n] = len(X); q = no(n); X.append(q[0]); Z.append(q[1]); Y0.append(q[2])
+        return ido[n]
+    for t in tr:
+        a = reamostra(t[2], max(3, round(compr(t[2]) / PASSO) + 1))
+        for n in range(16):   # cotovelo vira curva: a calçada de dentro não pode cair na pista
+            d = np.diff(a, axis=0); w = np.arctan2(d[:, 1], d[:, 0]); g = np.abs((np.diff(w) + np.pi) % (2 * np.pi) - np.pi)
+            if n > 1 and (not len(g) or g.max() < .5): break
+            a[1:-1] = a[1:-1] * .5 + (a[:-2] + a[2:]) * .25
+        ids = [indice(t[0])]
+        for x, z in a[1:-1]: ids.append(len(X)); X.append(x); Z.append(z); Y0.append(None)
+        ids.append(indice(t[1])); cam.append(ids); viz += list(zip(ids, ids[1:]))
+    X, Z = np.array(X), np.array(Z); I, J = np.array(viz).T; preso = np.array([v is not None for v in Y0]); piso = np.full(len(X), 3.4)
+    if len(TUN): d, i = cKDTree(TUN[:, :2]).query(np.c_[X, Z]); piso = np.where(d < 18, np.maximum(piso, TUN[i, 2] + 7), piso)   # por cima da boca do túnel
+    alvo = np.maximum(solo(X, Z) + .35, piso + .1)
+    alvo = np.where(preso, np.array([v or 0 for v in Y0]), alvo); y = alvo.copy(); DL = np.maximum(np.hypot(X[I] - X[J], Z[I] - Z[J]), 1); gr = np.bincount(np.r_[I, J], minlength=len(X))
+    for _ in range(1500):
+        s = np.bincount(I, y[J], len(X)) + np.bincount(J, y[I], len(X)); y = np.where(preso, alvo, y + (s / gr - y) * .5 + (alvo - y) * .05)
+        dy = y[J] - y[I]; e = np.sign(dy) * np.maximum(0, np.abs(dy) - RAMPA * DL) * .3; y = y + np.where(preso, 0, np.bincount(I, e, len(X)) - np.bincount(J, e, len(X))); y = np.where(preso, alvo, np.maximum(y, piso))
+    return X, Z, y, ido, cam, I, J, DL
+
+# Ladeira que nem assim cabe num carro é escada ou viela de morro: sai a pior, e a conta é refeita.
+ingreme = []
+while True:
+    _, _, y, _, cam, *_ = q = resolve(tr, lambda n: (m['nos'][n[1]] if n[0] == 'no' else ponto(*cruz[n])) if fixo(n) else (*P[n], None)); X, Z = q[:2]
+    pior = [max(abs(y[b] - y[a]) / max(1, math.hypot(X[a] - X[b], Z[a] - Z[b])) for a, b in zip(c, c[1:])) for c in cam]; k = int(np.argmax(pior))
+    if pior[k] <= INGREME: break
+    ingreme.append((tr[k][3]['nome'], round(pior[k], 2))); del tr[k]; tr, s = alcanca(); sobra += s; junta()
+print('íngremes demais:', ingreme)
 print('trechos', len(tr), 'km', round(sum(compr(t[2]) for t in tr) / 1000, 1), 'sem ligação com o resto:', len(sobra), collections.Counter(t[3]['nome'] for t in sobra).most_common(6))
 
 # ---------------------------------------------------------------- parte as avenidas nos cruzamentos novos
@@ -162,25 +200,10 @@ for t in m['trechos']:
     if t.get('corte'): t['nome'] = nome_real(t)
 print('nomes das avenidas partidas:', collections.Counter(t['nome'] for t in m['trechos'] if t.get('corte')))
 
-# ---------------------------------------------------------------- pontos e altura das ruas novas
-def reamostra(p, n): s = np.r_[0, np.cumsum([math.dist(a, b) for a, b in zip(p, p[1:])])]; q = np.linspace(0, s[-1], n); a = np.array(p); return np.c_[np.interp(q, s, a[:, 0]), np.interp(q, s, a[:, 1])]
+# ---------------------------------------------------------------- ruas novas no mapa
 for n in usados:
     if n not in idn: idn[n] = len(m['nos']); m['nos'].append([round(P[n][0], 1), round(P[n][1], 1), None])
-X, Z, Y0, ido, cam, viz = [], [], [], {}, [], []
-def indice(n):
-    if n not in ido: ido[n] = len(X); q = m['nos'][idn[n]]; X.append(q[0]); Z.append(q[1]); Y0.append(q[2])
-    return ido[n]
-for t in tr:
-    a = reamostra(t[2], max(3, round(compr(t[2]) / PASSO) + 1))
-    for _ in range(2): a[1:-1] = a[1:-1] * .5 + (a[:-2] + a[2:]) * .25
-    ids = [indice(t[0])]
-    for x, z in a[1:-1]: ids.append(len(X)); X.append(x); Z.append(z); Y0.append(None)
-    ids.append(indice(t[1])); cam.append(ids); viz += list(zip(ids, ids[1:]))
-X, Z = np.array(X), np.array(Z); I, J = np.array(viz).T; preso = np.array([v is not None for v in Y0]); alvo = np.maximum(solo(X, Z) + .35, 3.5)
-alvo = np.where(preso, np.array([v or 0 for v in Y0]), alvo); y = alvo.copy(); DL = np.maximum(np.hypot(X[I] - X[J], Z[I] - Z[J]), 1); gr = np.bincount(np.r_[I, J], minlength=len(X))
-for _ in range(1500):
-    s = np.bincount(I, y[J], len(X)) + np.bincount(J, y[I], len(X)); y = np.where(preso, alvo, y + (s / gr - y) * .5 + (alvo - y) * .05)
-    dy = y[J] - y[I]; e = np.sign(dy) * np.maximum(0, np.abs(dy) - RAMPA * DL) * .3; y = y + np.where(preso, 0, np.bincount(I, e, len(X)) - np.bincount(J, e, len(X))); y = np.maximum(y, 3.4)
+X, Z, y, ido, cam, I, J, DL = resolve(tr, lambda n: m['nos'][idn[n]])
 inc = np.abs(y[J] - y[I]) / DL; print('ladeira máxima %.0f%%, acima de 14%%: %d de %d' % (inc.max() * 100, (inc > .14).sum(), len(inc)))
 for n, i in ido.items():
     if m['nos'][idn[n]][2] is None: m['nos'][idn[n]][2] = round(float(y[i]), 2)
@@ -206,6 +229,6 @@ for _ in range(60):
     if not r.any(): break
     for dj, di in ((0, 0), (0, 1), (1, 0), (1, 1)): q = np.zeros_like(T); np.maximum.at(q, (j_[r] + dj, i_[r] + di), f[r]); T = T - q * .7
 print('terreno: quadrados mexidos', int((np.abs(T - antes) > .05).sum()), 'pontos ainda acima do asfalto', int(r.sum()))
-m['alturas'] = base64.b64encode(np.round(T * 20).astype('<i2').tobytes()).decode(); m['bairros'] = [list(q) for q in BAIRROS.values()]
+m['alturas'] = base64.b64encode(np.round(T * 20).astype('<i2').tobytes()).decode(); m['bairros'] = [[*q, int(n in PREDIOS)] for n, q in BAIRROS.items()]
 ARQ.write_text(json.dumps(m, ensure_ascii=False, separators=(',', ':')), encoding='utf8', newline='\n')
 print('nós', len(m['nos']), 'trechos', len(m['trechos']), 'MB', round(ARQ.stat().st_size / 1e6, 2))

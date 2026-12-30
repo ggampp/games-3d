@@ -40,10 +40,10 @@ describe('caminho marcado no mapa', () => {
   it('em Niterói liga dois pontos quaisquer, inteiro, na pista e na mão certa', () => {
     // Metros na contramão na largada e na chegada: até uns 60 m é só a esquina errada, e a volta certa passaria de 2 km.
     const metros = (r: Caminho, s: number, a: { x: number; y: number; z: number }) => r.trechos.reduce((t, q, k) => { const v = cid.vias[q.via]; return t + (!v.mao || q.direto ? 0 : k === r.trechos.length - 1 ? v.len - s : k ? v.len : cid.viaPerto(a.x, a.z, a.y)!.s); }, 0);
-    const R = new Rng(5), fora: string[] = []; let errado = 0, atalho = 0, n = 0, pior = 0;
+    const R = new Rng(5), fora: string[] = [], naRua: string[] = []; let errado = 0, atalho = 0, n = 0, pior = 0;
     for (let i = 0; i < 300; i++) {
       const a = sorteia(R), b = sorteia(R), d = destinoClicado(cid, a, b.x, b.z)!, t0 = performance.now(), r = caminho(cid, a, d)!; pior = Math.max(pior, performance.now() - t0);
-      expect(r, `${a.via.nome} a ${d.nome}`).not.toBeNull(); n++; const c = contra(cid, r); if (c.filter((q) => !q.ponta).reduce((t, q) => t + q.v.len, 0) > 60) atalho++; else if (c.length && metros(r, d.s, a) > 60) errado++;
+      expect(r, `${a.via.nome} a ${d.nome}`).not.toBeNull(); n++; const c = contra(cid, r); if (c.filter((q) => !q.ponta).reduce((t, q) => t + q.v.len, 0) > 60) { atalho++; for (const q of c) if (!['alca', 'rodovia', 'ponte'].includes(q.v.tipo)) naRua.push(`${q.v.nome} de ${a.via.nome} a ${d.nome}`); } else if (c.length && metros(r, d.s, a) > 60) errado++;
       for (let k = 1; k < r.p.length; k++) {
         const [x, y, z] = r.p[k], q = r.p[k - 1], salto = Math.hypot(x - q[0], z - q[2]); if (salto > 26) fora.push(`salto de ${salto.toFixed(0)} m em ${x.toFixed(0)},${z.toFixed(0)}`);
         const c = cid.chao(x, z, y + 1); if (c.tipo === 'agua' || Math.abs(c.y - y) > 1.6) fora.push(`${c.tipo} ${(c.y - y).toFixed(1)} m em ${x.toFixed(0)},${z.toFixed(0)}`);
@@ -53,7 +53,7 @@ describe('caminho marcado no mapa', () => {
     console.log(`${n} caminhos, ${errado} com mais de 60 m de contramão na ponta, ${atalho} no meio, ${fora.length} pontos fora da pista, o mais demorado ${pior.toFixed(1)} ms`);
     expect(errado, 'contramão na ponta').toBeLessThan(6);
     // No meio, só onde a mão certa obrigaria a atravessar a baía e voltar.
-    expect(atalho, 'contramão no meio').toBeLessThan(5); expect(fora.length, [...new Set(fora)].slice(0, 30).join('\n')).toBeLessThan(12);
+    expect(naRua, 'contramão em rua comum').toEqual([]); expect(atalho, 'contramão no meio').toBeLessThan(7); expect(fora.length, [...new Set(fora)].slice(0, 30).join('\n')).toBeLessThan(12);
   });
 
   it('na ponte, o clique vale para a pista do sentido em que se vai', () => {

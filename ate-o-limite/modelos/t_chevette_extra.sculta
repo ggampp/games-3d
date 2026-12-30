@@ -1,0 +1,10 @@
+# Detalhes da ficha do Chevette: grade dividida em duas, garras no para-choque, espelho e maçaneta cromados.
+parachoqueF_meio = reg(M - 0.05, M + 0.003, 0 - 0.022, 0.022, gradeB - 0.01, gradeA + 0.01) | tinta()
+capo_respiro = respiroCapo(7)
+_garra = box(0.03, 0.05, 0.13, at=[(0.5, 0 - M - 0.08, (pcB + pcA) / 2), (0 - 0.5, 0 - M - 0.08, (pcB + pcA) / 2)])
+parachoqueF_garra = _garra | preto()
+parachoqueT_garra = _garra | scale(1, 0 - 1, 1) | preto()
+portaE_retrovisor = _espC | cromo()
+portaD_retrovisor = _espC | scale(0 - 1, 1, 1) | cromo()
+portaE_macaneta = macaneta(porT + 0.05) | cromo()
+portaD_macaneta = portaE_macaneta | scale(0 - 1, 1, 1) | cromo()

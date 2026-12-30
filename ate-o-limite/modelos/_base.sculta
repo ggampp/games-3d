@@ -61,3 +61,5 @@ def re(m) = m | mat("re", color=(0.8, 0.8, 0.78), roughness=0.2)
 def branco(m) = m | mat("branco", color=(0.86, 0.86, 0.83), metallic=0.1, roughness=0.32)
 # jan2: segunda janela da cabine.
 jan2 = 1
+# jan2T: quanto a segunda janela para antes da coluna de trás.
+jan2T = 0.16

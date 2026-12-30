@@ -1,0 +1,4 @@
+# Detalhes da ficha do Gol: saia preta, respiro na coluna.
+parachoqueF_saia = saia()
+parachoqueT_saia = saia() | scale(1, 0 - 1, 1) | preto()
+teto_respiro = respiroColuna(1.33, 1.5, 1.08, 5)

@@ -16,6 +16,7 @@ npm run dev        # http://127.0.0.1:5190
 | `npm run texturas` | Refaz `public/texturas/` a partir de `originais/texturas/` (fora do Git) |
 | `npm run sons` | Refaz `public/audio/` a partir de `originais/sons/` (fora do Git); `SO=menu` refaz só um grupo |
 | `PYTHONUTF8=1 python scripts/faz_fonte.py` | Desenha a fonte própria (`src/ui/limite.woff2` e a cópia do login); `FOLHA=1` grava uma amostra em `artifacts/` |
+| `python scripts/prepara_folhagem.py` | Recorta folhas e painéis das fichas e monta `public/texturas/folhagem.webp`, a partir de `originais/fichas/` (fora do Git) |
 | `python scripts/prepara_menu.py` | Recorta a logo e pinta as pinceladas do menu (`public/ui`), a partir de `originais/menu/` (fora do Git) |
 | `node scripts/olha.mjs scripts/prova-navegador.mjs` | Com o `npm run dev` ligado, passa por cada recurso no Chrome, sem som e sem janela. Com `VSYNC=1`, no ritmo da tela, como quem joga; `SO=menu,cenas` roda só essas partes |
 | `node scripts/olha.mjs scripts/fotos_frota.mjs` | Folha com fotos dos carros; `BATE=1` mostra a frota amassada. `fotos_cidade.mjs` faz o mesmo com as ruas e `fotos_efeitos.mjs` com fumaça, batida e explosão |
@@ -59,7 +60,7 @@ Para instalar pelo computador, com a depuração ligada no aparelho: `adb instal
 
 - `python scripts/baixa_mapa.py` baixa os dados abertos para `originais/mapas/` (fora do Git). Só é preciso uma vez.
 - `python scripts/prepara_mapa.py` gera `src/city/niteroi.json` e uma planta em `artifacts/mapa.png`. Leva cerca de um minuto e precisa de numpy, scipy, numba e Pillow.
-- `PYTHONUTF8=1 python scripts/prepara_bairros.py` põe todas as ruas residenciais dos bairros da lista `BAIRROS` (hoje, Piratininga) em `src/city/niteroi.json`. Rodar logo depois de `prepara_mapa.py`; recusa rodar duas vezes no mesmo arquivo.
+- `PYTHONUTF8=1 python scripts/prepara_bairros.py` põe todas as ruas residenciais dos bairros da lista `BAIRROS` (hoje, Piratininga e Icaraí com Santa Rosa) em `src/city/niteroi.json`. Rodar logo depois de `prepara_mapa.py`; recusa rodar duas vezes no mesmo arquivo.
 - `PYTHONUTF8=1 python scripts/prepara_predios.py` corta os prédios reais pelas ruas do jogo e grava `src/city/predios.json`. Leva 10 segundos e precisa de shapely. Rodar depois de `prepara_mapa.py`.
 - `PYTHONUTF8=1 python scripts/baixa_prefeituras.py` baixa favelas do Rio, árvores e comunidades de Niterói. Só é preciso uma vez, e leva alguns minutos.
 - `PYTHONUTF8=1 python scripts/prepara_epoca.py` põe árvores, casas de favela, pontos de ônibus e bancas no lugar e grava `src/city/epoca.json`. Leva 50 segundos. Rodar depois de `prepara_predios.py` e `acha_atalhos.mjs`.

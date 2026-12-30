@@ -43,17 +43,17 @@ export const EXTRAS: Ficha[] = [
 ];
 /** Carros do tráfego: a rua brasileira dos anos 80 e 90, do catálogo em rio-80-90. A ordem é guardada nas fitas do álbum: novos entram no fim. */
 export const TRAFEGO: Ficha[] = [
-  V({ id: 't_gol', nome: 'Gol', forma: 'hatch', classe: 'manobra', comp: 3.85, larg: 1.72, alt: 1.38, roda: 0.31, eixo: 1.18, massa: 950, cores: [0x9c2027, 0xeceae2, 0xaeb4b8, 0x2b4a78, 0x4a4d50], frase: '', como: '' }),
-  V({ id: 't_chevette', nome: 'Chevette', forma: 'sedan', classe: 'velocidade', comp: 4.19, larg: 1.7, alt: 1.35, roda: 0.31, eixo: 1.2, massa: 960, cores: [0xe8dcc0, 0x7d4a28, 0xc2571f, 0x5d7a4e, 0xf0eee6], frase: '', como: '' }),
+  V({ id: 't_gol', nome: 'Gol', forma: 'hatch', classe: 'manobra', comp: 3.85, larg: 1.72, alt: 1.38, roda: 0.31, eixo: 1.2, massa: 950, cores: [0x9c2027, 0xeceae2, 0xaeb4b8, 0x2b4a78, 0x4a4d50], frase: '', como: '' }),
+  V({ id: 't_chevette', nome: 'Chevette', forma: 'sedan', classe: 'velocidade', comp: 4.19, larg: 1.7, alt: 1.37, roda: 0.31, eixo: 1.24, massa: 960, cores: [0xe8dcc0, 0x7d4a28, 0xc2571f, 0x5d7a4e, 0xf0eee6], frase: '', como: '' }),
   V({ id: 't_kombi', nome: 'Kombi', forma: 'van', classe: 'agressao', comp: 4.5, larg: 1.84, alt: 1.97, roda: 0.335, eixo: 1.2, massa: 1500, cores: [0xe6e6db, 0x4f86a8, 0x7fa08a, 0xd98a3d, 0xc9b48c], frase: '', como: '' }),
   V({ id: 't_onibus', nome: 'Ônibus', forma: 'onibus', classe: 'agressao', comp: 11, larg: 2.55, alt: 3.1, roda: 0.52, eixo: 3.2, massa: 11000, pele: { faixa: 0xf2eee0, saia: 0x3b4046, alto: 0xeeeae0 }, cores: [0x2f6fa8, 0xd9822b, 0x3f8a4a], frase: '', como: '' }),
   V({ id: 't_caminhao', nome: 'Caminhão', forma: 'caminhao', classe: 'agressao', comp: 8.6, larg: 2.5, alt: 3.2, roda: 0.52, eixo: 2.7, massa: 9000, cores: [0xd9dde1, 0xe07a5f, 0x81b29a], frase: '', como: '' }),
   V({ id: 't_tanque', nome: 'Caminhão-tanque', forma: 'tanque', classe: 'agressao', comp: 9.2, larg: 2.5, alt: 3.0, roda: 0.52, eixo: 2.9, massa: 10000, cores: [0xffd166], frase: '', como: '' }),
-  V({ id: 't_uno', nome: 'Uno', forma: 'hatch', classe: 'manobra', comp: 3.64, larg: 1.68, alt: 1.45, roda: 0.3, eixo: 1.18, massa: 880, cores: [0x1f4f94, 0xb3262b, 0xf0eee6, 0x8d9296, 0x2f6b4a], frase: '', como: '' }),
+  V({ id: 't_uno', nome: 'Uno', forma: 'hatch', classe: 'manobra', comp: 3.64, larg: 1.68, alt: 1.45, roda: 0.3, eixo: 1.19, massa: 880, cores: [0x1f4f94, 0xb3262b, 0xf0eee6, 0x8d9296, 0x2f6b4a], frase: '', como: '' }),
   V({ id: 't_opala', aros: 'raiada', nome: 'Opala', forma: 'sedan', classe: 'velocidade', comp: 4.84, larg: 1.88, alt: 1.4, roda: 0.34, eixo: 1.335, massa: 1300, cores: [0x54202c, 0x1d1f22, 0xb9b2a0, 0x24344f, 0x8a8f93], frase: '', como: '' }),
   V({ id: 't_santana', aros: 'calota', nome: 'Santana', forma: 'sedan', classe: 'velocidade', comp: 4.57, larg: 1.82, alt: 1.42, roda: 0.325, eixo: 1.275, massa: 1150, cores: [0x9ba1a6, 0x26375a, 0xeceae2, 0x5b1f28, 0x2e3a35], frase: '', como: '' }),
   V({ id: 't_taxi', aros: 'calota', nome: 'Táxi', forma: 'sedan', classe: 'velocidade', comp: 4.57, larg: 1.82, alt: 1.42, roda: 0.325, eixo: 1.275, massa: 1150, cores: [0xf5c400], frase: '', como: '' }),
-  V({ id: 't_147', nome: 'Fiat 147', forma: 'hatch', classe: 'manobra', comp: 3.63, larg: 1.68, alt: 1.35, roda: 0.285, eixo: 1.11, massa: 800, cores: [0xd9a52d, 0xf0ead8, 0x9b2d26, 0x566c3e, 0x3b698a], frase: '', como: '' }),
+  V({ id: 't_147', nome: 'Fiat 147', forma: 'hatch', classe: 'manobra', comp: 3.63, larg: 1.68, alt: 1.39, roda: 0.285, eixo: 1.13, massa: 800, cores: [0xd9a52d, 0xf0ead8, 0x9b2d26, 0x566c3e, 0x3b698a], frase: '', como: '' }),
   V({ id: 't_passat', nome: 'Passat', forma: 'sedan', classe: 'velocidade', comp: 4.28, larg: 1.74, alt: 1.36, roda: 0.31, eixo: 1.24, massa: 950, cores: [0x285668, 0x9c2424, 0xd9cfb8, 0xa8acad, 0x3a4349], frase: '', como: '' }),
   V({ id: 't_brasilia', nome: 'Brasília', forma: 'hatch', classe: 'manobra', comp: 4.04, larg: 1.74, alt: 1.44, roda: 0.305, eixo: 1.2, massa: 890, cores: [0xd87029, 0xebe5d5, 0x356982, 0x7b9646, 0xb8382c], frase: '', como: '' }),
   V({ id: 't_corcel', nome: 'Corcel II', forma: 'cupe', classe: 'velocidade', comp: 4.47, larg: 1.8, alt: 1.35, roda: 0.31, eixo: 1.22, massa: 980, cores: [0x674337, 0xd7c7a5, 0x2f4d63, 0x872926, 0xa6a9a8], frase: '', como: '' }),
