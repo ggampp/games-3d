@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { Som } from './audio/som.ts';
-import { acordado, perfil, telaCheia } from './core/aparelho.ts';
+import { acordado, aparelho, perfil, telaCheia } from './core/aparelho.ts';
 import { ATALHO, type Cidade } from './city/cidade.ts';
 import type { Regiao } from './city/ruas.ts';
 import { Rng, clamp, type V3 } from './core/util.ts';
@@ -69,7 +69,7 @@ export class Jogo {
   }
   private cor() { return this.p.cores[this.p.carro] ?? ficha(this.p.carro).cores[0]; }
   salva() { guarda(this.p); }
-  aplica() { const o = this.p.opcoes; this.som.volumes(o.som); this.pal.tremor = o.tremor; this.pal.define(o.qualidade); this.ent.teclas(o.teclas); this.ent.acelSozinho = o.sozinho; }
+  aplica() { const o = this.p.opcoes; this.som.volumes(o.som); this.pal.tremor = o.tremor; this.pal.define(o.qualidade); this.ent.teclas(o.teclas); this.ent.acelSozinho = o.sozinho; this.ent.sensivel = o.sensivel; this.ent.usaInclinacao(aparelho === 'celular' && o.inclina); }
   /** Como se chama o comando no que a pessoa tem na mão. Vazio quando não há botão para ele. */
   private tc(a: Acao) {
     const N: Partial<Record<Modo, Partial<Record<Acao, string>>>> = { pad: { turbo: 'A', explode: 'B', mao: 'X', show: 'LB+RB', replay: '↑', gps: '↓', ok: 'A' }, remoto: { turbo: '▲', explode: '▲', mao: 'OK', ok: 'OK' }, toque: { turbo: 'Turbo', explode: 'Explode', ok: 'Pista', gps: 'Toque aqui' } }, n = N[this.ent.modo];
@@ -77,7 +77,7 @@ export class Jogo {
   }
   /** Botão Voltar do celular ou do controle remoto. Devolve falso só no menu, onde voltar é sair do jogo. */
   volta(): boolean {
-    if (this.cortina) return true;
+    if (this.cortina && !this.pag.aberta) return true;
     if (this.abre) { this.abre.pula = true; return true; }
     if (this.estado === 'replay') { this.cabine?.sai(); return true; }
     if (this.pag.aberta) return this.pag.volta();
@@ -231,7 +231,7 @@ export class Jogo {
   passo(real: number) {
     this.t += real; this.ent.le();
     if (this.ent.usandoPad && (this.pag.aberta || this.estado === 'replay')) { if (this.ent.menu) this.pag.anda(...this.ent.menu); if (this.ent.apertou('ok')) this.pag.aciona(); if (this.ent.apertou('volta')) this.volta(); this.ent.apertou('replay'); this.ent.apertou('gps'); }
-    const bt = this.w.jogador.batido; this.dedos.mostra(this.ent.modo === 'toque' && (this.estado === 'livre' || this.estado === 'missao') && !this.pag.aberta && !this.abre && !this.cortina && this.contagem <= 0 && !this.corte && !this.fimEm ? { batido: bt, explode: this.w.carga >= 100, livre: this.estado === 'livre', sozinho: this.ent.sozinho, fita: !!this.ultimaFita, show: bt && this.w.modo !== 'normal' } : null);
+    const bt = this.w.jogador.batido; this.dedos.mostra(this.ent.modo === 'toque' && (this.estado === 'livre' || this.estado === 'missao') && !this.pag.aberta && !this.abre && !this.cortina && this.contagem <= 0 && !this.corte && !this.fimEm ? { batido: bt, explode: this.w.carga >= 100, livre: this.estado === 'livre', sozinho: this.ent.sozinho, inclina: this.ent.inclinando, fita: !!this.ultimaFita, show: bt && this.w.modo !== 'normal' } : null);
     if (this.modoAntes !== this.ent.modo) { this.modoAntes = this.ent.modo; this.ui.dataset.modo = this.ent.modo; this.cartao = 0; }
     const carregando = this.abrindoRuas();
     if (this.abre && this.abertura(real, carregando)) { this.som.passo(real, 1); return; }
@@ -421,7 +421,7 @@ export class Jogo {
     if (!j.batido) { this.hud.batida(null, 0, ''); return; }
     if (this.ent.apertou('explode') && w.explode()) this.narra('explosao', true);
     const livre = w.modo === 'normal';
-    this.hud.batida(reais(w.prejuizo), w.modo === 'show' ? w.energia : w.carga, w.modo === 'show' ? `${this.tc('turbo')} quica · ${{ teclado: 'setas conduzem', pad: 'a alavanca conduz', toque: 'o volante conduz', remoto: '◀ ▶ conduzem' }[this.ent.modo]}` : w.carga >= 100 ? `${this.tc('explode')}: Explosão!` : livre ? `Conduza os destroços · ${this.tc('ok')} volta à pista` : 'Conduza os destroços contra os carros');
+    this.hud.batida(reais(w.prejuizo), w.modo === 'show' ? w.energia : w.carga, w.modo === 'show' ? `${this.tc('turbo')} quica · ${{ teclado: 'setas conduzem', pad: 'a alavanca conduz', toque: this.ent.inclinando ? 'incline para conduzir' : 'o volante conduz', remoto: '◀ ▶ conduzem' }[this.ent.modo]}` : w.carga >= 100 ? `${this.tc('explode')}: Explosão!` : livre ? `Conduza os destroços · ${this.tc('ok')} volta à pista` : 'Conduza os destroços contra os carros');
     if (livre && (w.acabouBatida || (w.tReal > 0.7 && this.ent.apertou('ok')))) { this.fechaFita(); w.volta(false); this.trata(w.ev.splice(0)); }
     else if (w.modo === 'show' && w.acabouBatida) {
       const v = w.prejuizo, r = this.showRua; this.fechaFita(); w.modo = 'normal'; w.traf.densidade = 1; w.volta(false); w.ev.length = 0; this.pal.corta();
