@@ -19,7 +19,7 @@ export class Atlas {
   /** O que cobre um quadrado do terreno: 1 areia, 2 mato, 3 casas. Só é calculado quando aparece. */
   private tipo(i: number, j: number) {
     const c = this.cid, k = j * c.tnx + i; if (this.chao[k]) return this.chao[k];
-    if (!this.cheio) { const m = (this.cheio = new Uint8Array(c.tnx * c.tnz)); for (const p of c.predios) { const a = Math.floor((p.x - c.tx0) / CEL), b = Math.floor((p.z - c.tz0) / CEL); for (let e = -1; e <= 1; e++) for (let f = -1; f <= 1; f++) if (a + e >= 0 && b + f >= 0 && a + e < c.tnx && b + f < c.tnz) m[(b + f) * c.tnx + a + e] = 1; } }
+    if (!this.cheio) { const m = (this.cheio = new Uint8Array(c.tnx * c.tnz)); for (let q = 0; q < c.predios.length; q++) { const a = Math.floor((c.predios.x(q) - c.tx0) / CEL), b = Math.floor((c.predios.z(q) - c.tz0) / CEL); for (let e = -1; e <= 1; e++) for (let f = -1; f <= 1; f++) if (a + e >= 0 && b + f >= 0 && a + e < c.tnx && b + f < c.tnz) m[(b + f) * c.tnx + a + e] = 1; } }
     const x = c.tx0 + (i + 0.5) * CEL, z = c.tz0 + (j + 0.5) * CEL; return (this.chao[k] = c.areia(x, z) ? 1 : c.ehVerde(i, j) ? 2 : this.cheio[k] ? 3 : c.ehAreia(x, z) ? 1 : 2);
   }
   /** Luz (0,5 a 1,45) e pedra à vista (0 a 1) em cada canto do terreno, para o morro não sair quadriculado. */
@@ -66,11 +66,10 @@ export class Atlas {
   }
   private telhados(g: CanvasRenderingContext2D, X: (v: number) => number, Z: (v: number) => number, k: number, x0: number, x1: number, z0: number, z1: number) {
     const c = this.cid; g.fillStyle = 'rgba(30,54,28,.85)';
-    if (k > 0.42) for (const o of c.objetos) if (o.x > x0 && o.x < x1 && o.z > z0 && o.z < z1 && (o.tipo === 'arvore' || o.tipo === 'sombreiro' || o.tipo === 'palmeira' || o.tipo === 'ipe')) { g.beginPath(); g.arc(X(o.x), Z(o.z), Math.max(1.1, (o.tipo === 'sombreiro' ? 3 : 2.1) * k * (o.esc ?? 1)), 0, 7); g.fill(); }
+    if (k > 0.42) for (const o of c.objetos.dentro(x0, x1, z0, z1)) if ((o.tipo === 'arvore' || o.tipo === 'sombreiro' || o.tipo === 'palmeira' || o.tipo === 'ipe')) { g.beginPath(); g.arc(X(o.x), Z(o.z), Math.max(1.1, (o.tipo === 'sombreiro' ? 3 : 2.1) * k * (o.esc ?? 1)), 0, 7); g.fill(); }
     // Um caminho por cor: dezenas de milhares de telhados em poucas pinturas.
     const cores = ['#c96f4c', '#b9603f', '#d8835c', '#cfc8b8', '#b3aca0'], cam = cores.map(() => new Path2D()), sombra = new Path2D();
-    for (const p of c.predios) {
-      if (p.x < x0 - 30 || p.x > x1 + 30 || p.z < z0 - 30 || p.z > z1 + 30) continue;
+    for (const p of c.predios.dentro(x0 - 30, x1 + 30, z0 - 30, z1 + 30)) {
       const q = cam[p.casa && p.estilo !== 7 ? (p.cor % 5 ? p.cor % 3 : 4) : 3 + (p.cor & 1)], s = Math.sin(p.yaw), e = Math.cos(p.yaw), F = p.forma ?? [-1, -1, 1, -1, 1, 1, -1, 1].map((u, i, l) => (i % 2 ? (-l[i - 1] * p.w * s + u * p.d * e) / 2 : (u * p.w * e + l[i + 1] * p.d * s) / 2)), D = Math.min(5, p.h * 0.28) * k;
       for (const [cx, d] of k > 0.42 ? ([[sombra, D], [q, 0]] as const) : ([[q, 0]] as const)) { for (let i = 0; i < F.length; i += 2) { const a = X(p.x + F[i]) + d, b = Z(p.z + F[i + 1]) + d; if (i) cx.lineTo(a, b); else cx.moveTo(a, b); } cx.closePath(); }
     }

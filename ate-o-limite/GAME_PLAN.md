@@ -791,6 +791,19 @@ Feito em 2026-12-30, terceiro recorte da receita da seção 15l.
 - **Peso no PC** (1080p, alta, contra a versão anterior, duas voltas): Centro +0,4 ms, Ingá +1,4, Rua Visconde de Sepetiba +1,1; o pior quadro ficou em 16,7 ms.
 - **TV emulada:** 60 quadros por segundo com resolução cheia, com a máquina folgada. A pilha da página caiu de cerca de 205 para 177 MB, mas a memória livre do aparelho ficou uns 60 MB menor que na versão anterior (470 contra 530 MB, três aberturas de cada). Vale vigiar antes de pôr outro bairro.
 
+## 15p. Memória, São Francisco e Charitas, mais quatro carros
+
+Feito em 2026-12-30. O usuário mandou fazer os cinco passos sugeridos e publicar no fim; do online, só o plano, em `PLANO_ONLINE.md`, à espera da aprovação dele.
+
+- **Memória:** a cidade pronta virou vetores (`src/city/compacta.ts`): `GradeCompacta` para a busca por perto e `Fichas` para prédios e objetos. O objeto nasce quando alguém passa perto. Um trecho de rua guarda só a rua e a posição nela. No Node, a página caiu de 123 para 46 MB e o processo que desenha, de 76 para 26 MB. Paredes, trechos, objetos, chão e calçadas foram comparados com a versão anterior em 60 mil pontos: iguais. Nos desenhos só muda arredondamento.
+- **TV emulada** (quatro aberturas alternadas, 40 s depois de abrir, ainda sem o bairro novo): processo da página de 482 para 395 MB, e de 64 a 105 MB livres a mais no aparelho.
+- **São Francisco e Charitas:** quarto recorte da seção 15l, só de casas, com 239 trechos e 24,7 km. Entre a avenida e o mar não se constrói (`montaLotes`), e a praia de São Francisco é de areia até a avenida (`orlaFrancisco`). O Preventório já vinha do cadastro de comunidades. Vista nova no mapa.
+- **Carros por ficha:** Passat, Monza, Escort e Opala, com a régua sobre as pranchas 03, 11, 12 e 07. Lanternas na ordem de cores da prancha, filetes de metal, respiros e garras (`_ficha2.sculta` e o `_extra` de cada um). Nenhum logotipo de marca.
+- **Peso no PC** (1080p, alta, contra a versão do Centro e Ingá): São Francisco igual (12,4 ms), orla +0,3, Charitas +0,5, Centro +0,6. Montar um quarteirão custa o mesmo.
+- **Testes:** 125 passaram; provas de toque (29), TV (28), caminho marcado (17) e navegador (50) sem falha.
+- **TV emulada, já com o bairro novo** (parado na orla de São Francisco, duas aberturas de cada, alternadas): 60 quadros por segundo no quadro típico e resolução cheia nas duas versões; processo da página com 344 e 364 MB contra 451 e 569 MB, e 527 e 574 MB livres contra 459 e 409 MB.
+- **O aplicativo que sumia na TV emulada:** era o Android. Ao ligar, o emulador atualiza o WebView pela loja e fecha quem o usa ("Killing com.ateolimite.jogo: stop com.google.android.webview due to installPackageLI"). Antes de medir, esperar a atualização terminar: `dumpsys package com.google.android.webview`. Num aparelho de verdade pode acontecer uma vez, durante uma atualização; é só abrir de novo.
+
 ## 16. Medições
 
 Em 28/12/2026, Chrome sem janela, 1920 × 1080, Intel UHD 770, com o robô dirigindo. O tempo é do quadro inteiro, simulação mais desenho, esperando a placa terminar (`scripts/mede_missoes.mjs`):

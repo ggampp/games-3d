@@ -1,0 +1,12 @@
+# Segunda leva da ficha (Passat, Monza, Escort e Opala): filetes de metal. Entra depois de _ficha.
+# Filete de metal no alto do para-choque preto.
+def filete(b, c) = union([reg(M + 0.06, M + 0.079, 0 - W * 0.965, W * 0.965, c - 0.02, c - 0.008), reg(M - 0.35, M - 0.02, 0 - W * 1.0155, W * 1.0155, c - 0.02, c - 0.008)]) | cut(reg(M - 0.5, M + 0.02, 0 - W * 1.004, W * 1.004, 0, 3)) | cromo()
+# Filete no friso da lateral.
+_rfil = reg(0 - M + 0.36, M - 0.36, 0 - 3, 3, frisoB + 0.034, frisoB + 0.045) | cut(_arcos)
+_fil = _corpo | scale(1.0105, 1, 1) | intersect(_rfil)
+paralamaE_filete = lado(_fil, porF + fg, 9) | cromo()
+paralamaD_filete = paralamaE_filete | scale(0 - 1, 1, 1) | cromo()
+portaE_filete = lado(_fil, porT, porF) | cromo()
+portaD_filete = portaE_filete | scale(0 - 1, 1, 1) | cromo()
+lateralE_filete = lado(_fil, 0 - 9, porT - fg) | cromo()
+lateralD_filete = lateralE_filete | scale(0 - 1, 1, 1) | cromo()

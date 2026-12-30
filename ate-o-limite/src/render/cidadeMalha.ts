@@ -35,7 +35,7 @@ export class CidadeMalha {
   private leve: Partial<Record<TipoObj, THREE.BufferGeometry>> = {};
   /** Poste de via expressa e ponte: sem cruzeta. */
   private gLuz!: THREE.BufferGeometry;
-  private placaDe = new Map<string, Modelo[]>(); private objDe = new Map<string, Objeto[]>(); private raiDe = new Map<string, Parede[]>();
+  private placaDe = new Map<string, Modelo[]>(); private objDe = new Map<string, number[]>(); private raiDe = new Map<string, Parede[]>();
   agua!: THREE.Mesh;
   private matAgua!: THREE.ShaderMaterial;
   private cid: Cidade;
@@ -48,7 +48,7 @@ export class CidadeMalha {
   constructor(cid: Cidade) {
     this.cid = cid;
     const junta = <T>(m: Map<string, T[]>, k: string, v: T) => { const l = m.get(k); if (l) l.push(v); else m.set(k, [v]); };
-    for (const o of cid.objetos) junta(this.objDe, chaveBloco(o.x, o.z), o);
+    for (let i = 0; i < cid.objetos.length; i++) junta(this.objDe, chaveBloco(cid.objetos.x(i), cid.objetos.z(i)), i);
     for (const m of cid.modelos) if (m.placa && m.nome) junta(this.placaDe, chaveBloco(m.x, m.z), m);
     for (const p of cid.gradePar.quebraveis()) junta(this.raiDe, chaveBloco((p.ax + p.bx) / 2, (p.az + p.bz) / 2), p);
     this.formas(); this.mar();
@@ -70,7 +70,7 @@ export class CidadeMalha {
     if (p.solo) { const m = new THREE.Mesh(geoDe(p.solo), this.mat); m.receiveShadow = true; b.g.add(m); }
     if (p.pred) { const m = new THREE.Mesh(geoDe(p.pred), this.matPredio); m.castShadow = m.receiveShadow = true; b.g.add(m); }
     if (p.luz) b.g.add(new THREE.Mesh(geoDe(p.luz), this.matLuz));
-    this.objetos(b, this.objDe.get(k) ?? []); this.railes(b, this.raiDe.get(k) ?? []);
+    this.objetos(b, (this.objDe.get(k) ?? []).map((n) => this.cid.objetos.de(n))); this.railes(b, this.raiDe.get(k) ?? []);
     this.letreiros(b, this.placaDe.get(k) ?? []);
     b.g.traverse((o) => { o.matrixAutoUpdate = false; });
     this.blocos.set(k, b); this.raiz.add(b.g);
