@@ -53,7 +53,8 @@ describe('caminho marcado no mapa', () => {
     console.log(`${n} caminhos, ${errado} com mais de 60 m de contramão na ponta, ${atalho} no meio, ${fora.length} pontos fora da pista, o mais demorado ${pior.toFixed(1)} ms`);
     expect(errado, 'contramão na ponta').toBeLessThan(6);
     // No meio, só onde a mão certa obrigaria a atravessar a baía e voltar.
-    expect(naRua, 'contramão em rua comum').toEqual([]); expect(atalho, 'contramão no meio').toBeLessThan(7); expect(fora.length, [...new Set(fora)].slice(0, 30).join('\n')).toBeLessThan(12);
+    expect(naRua, 'contramão em rua comum').toEqual([]); expect(atalho, 'contramão no meio').toBeLessThan(7); // Conta lugares, e não passagens: com mais ruas, mais caminhos cruzam os mesmos viadutos e rampas.
+    expect(new Set(fora).size, [...new Set(fora)].slice(0, 30).join('\n')).toBeLessThan(8);
   });
 
   it('na ponte, o clique vale para a pista do sentido em que se vai', () => {

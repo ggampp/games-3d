@@ -60,7 +60,7 @@ Para instalar pelo computador, com a depuração ligada no aparelho: `adb instal
 
 - `python scripts/baixa_mapa.py` baixa os dados abertos para `originais/mapas/` (fora do Git). Só é preciso uma vez.
 - `python scripts/prepara_mapa.py` gera `src/city/niteroi.json` e uma planta em `artifacts/mapa.png`. Leva cerca de um minuto e precisa de numpy, scipy, numba e Pillow.
-- `PYTHONUTF8=1 python scripts/prepara_bairros.py` põe todas as ruas residenciais dos bairros da lista `BAIRROS` (hoje, Piratininga e Icaraí com Santa Rosa) em `src/city/niteroi.json`. Rodar logo depois de `prepara_mapa.py`; recusa rodar duas vezes no mesmo arquivo.
+- `PYTHONUTF8=1 python scripts/prepara_bairros.py` põe todas as ruas residenciais dos bairros da lista `BAIRROS` (hoje, Piratininga, Icaraí com Santa Rosa e Centro com Ingá) em `src/city/niteroi.json`. Rodar logo depois de `prepara_mapa.py`; recusa rodar duas vezes no mesmo arquivo.
 - `PYTHONUTF8=1 python scripts/prepara_predios.py` corta os prédios reais pelas ruas do jogo e grava `src/city/predios.json`. Leva 10 segundos e precisa de shapely. Rodar depois de `prepara_mapa.py`.
 - `PYTHONUTF8=1 python scripts/baixa_prefeituras.py` baixa favelas do Rio, árvores e comunidades de Niterói. Só é preciso uma vez, e leva alguns minutos.
 - `PYTHONUTF8=1 python scripts/prepara_epoca.py` põe árvores, casas de favela, pontos de ônibus e bancas no lugar e grava `src/city/epoca.json`. Leva 50 segundos. Rodar depois de `prepara_predios.py` e `acha_atalhos.mjs`.
