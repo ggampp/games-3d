@@ -731,6 +731,20 @@ Feito em 2026-12-30, a pedido: o mesmo jogo no navegador do computador e do celu
 - **Vega OS:** os Fire TV Stick mais novos não rodam Android. Para eles, só um aplicativo próprio na loja da Amazon; não foi feito.
 - **Provado:** emuladores de Google TV (Android 12, navegador interno de 2021) e de celular (Android 16). Falta provar num celular, num Fire TV e numa TV de verdade, onde a placa de vídeo é muito mais fraca que a deste computador.
 
+## 15k. Estrago mais convincente
+
+Feito em 2026-12-30. O usuário mostrou o Late Apex, de ray-li, no patch.gg, como exemplo de carro destruído, e pediu as seis melhorias propostas. Só a ideia veio de lá: desenho e código são nossos.
+
+- **Amassado:** a chapa cede e enruga em sanfona, em vez de virar pontas. A luz é refeita só onde mudou. Tudo depende da posição original e do sorteio da batida, e por isso o replay repete igual.
+- **Lata:** a tinta sai em riscos e placas até o metal, com um fio de fundo cinza em volta. Encostão risca pouco; pancada descasca.
+- **Vidro:** o tranco corre pela estrutura e trinca em teia, a partir do lado que bateu. Só depois o vidro quebra.
+- **Por baixo** (`entranhas.ts`): motor na frente e bagageiro atrás; no Fusca, na Brasília, na Kombi e no buggy, motor boxer atrás e estepe na frente; chassi em picape e caminhão; soleira, colunas e banco no vão da porta; disco e amortecedor onde a roda caiu. As medidas saem da malha de cada carro.
+- **Rodas:** entortam antes de cair. Uma roda da frente torta puxa o carro do jogador para o lado dela, pouco, e dá para corrigir.
+- **Cacos:** lascas na cor do carro, de metal e de plástico. As peças que se soltam já saem amassadas e raspadas.
+- **Custo:** com oito carros destruídos na tela, o quadro ficou igual ou menor que antes (22,4 contra 23,8 ms, sem limite de quadros, na mesma medição). A conta de uma batida forte caiu de 0,80 para 0,49 ms.
+- **Primeira batida:** a física e as peças se preparam atrás da tela de espera. O pior quadro caiu de 120 para 55 ms.
+- **Fica de fora:** o miolo do carro, atrás das portas, segue uma caixa escura com o banco à frente; caminhão e ônibus têm menos detalhe que os carros.
+
 ## 16. Medições
 
 Em 28/12/2026, Chrome sem janela, 1920 × 1080, Intel UHD 770, com o robô dirigindo. O tempo é do quadro inteiro, simulação mais desenho, esperando a placa terminar (`scripts/mede_missoes.mjs`):

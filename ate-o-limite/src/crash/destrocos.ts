@@ -5,6 +5,13 @@ import { quebradas } from '../drive/veiculo.ts';
 import { quatYPR, type Quat, type V3 } from '../core/util.ts';
 
 export const iniciaFisica = () => RAPIER.init();
+/** Num mundo à parte, bate duas caixas no chão e uma na outra: a física só se prepara quando é usada, e isso parava a primeira batida. */
+export function aquece() {
+  const w = new RAPIER.World({ x: 0, y: -24, z: 0 }), fila = new RAPIER.EventQueue(true); w.timestep = 1 / 60;
+  w.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array([-20, 0, -20, 20, 0, -20, 20, 0.5, 20, -20, 0, 20]), new Uint32Array([0, 2, 1, 0, 3, 2])).setFriction(0.6));
+  for (const s of [1, -1]) { const rb = w.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(s * 2.6, 1.2, 0).setLinvel(-s * 24, -4, 1).setAngvel({ x: 1, y: 2, z: s }).setCcdEnabled(true)); w.createCollider(RAPIER.ColliderDesc.cuboid(0.8, 0.4, 2).setDensity(0.2).setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(1), rb); w.createCollider(RAPIER.ColliderDesc.cuboid(0.6, 0.3, 1).setTranslation(0, 0.7, 0).setDensity(0.1), rb); }
+  for (let i = 0; i < 40; i++) { w.step(fila); fila.drainContactForceEvents((e) => { e.totalForceMagnitude(); }); } fila.free(); w.free();
+}
 const BLOCO = 48;
 
 export interface Corpo {

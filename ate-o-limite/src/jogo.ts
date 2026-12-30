@@ -5,6 +5,7 @@ import { ATALHO, type Cidade } from './city/cidade.ts';
 import type { Regiao } from './city/ruas.ts';
 import { Rng, clamp, type V3 } from './core/util.ts';
 import { Dano } from './crash/dano.ts';
+import { aquece } from './crash/destrocos.ts';
 import { molde } from './crash/forma.ts';
 import { ficha, indice, TODOS } from './drive/carros.ts';
 import { PARADO } from './drive/veiculo.ts';
@@ -297,7 +298,7 @@ export class Jogo {
   private ensaio(p: number[]) {
     if (this.ensaiado === 'nada') {
       this.ensaiado = 'indo'; if (this.estado === 'menu') this.cena!.passo(0, this.pal); this.pal.cidade.atualiza(this.foco.set(p[0], p[1], p[2]), this.t);
-      const fim = () => { this.ensaiado = 'pronto'; }; setTimeout(fim, 4000); void this.pal.ensaia().then(fim, fim);
+      const fim = () => { this.ensaiado = 'pronto'; }; setTimeout(fim, 4000); aquece(); void this.pal.ensaia(indice(this.p.carro), this.cor()).then(fim, fim);
     }
     return this.ensaiado === 'pronto';
   }
@@ -359,7 +360,7 @@ export class Jogo {
   // ------------------------------------------------------------ acontecimentos
   private trata(ev: Evento[]) {
     const w = this.w, j = w.jogador, menu = this.estado === 'resultado', C = this.pal.cam.position, dist = (p: V3) => Math.hypot(p[0] - C.x, p[1] - C.y, p[2] - C.z);
-    this.pal.acontece(ev, j.id, [j.v.x, j.v.y, j.v.z]);
+    this.pal.acontece(ev, j.id, [j.v.x, j.v.y, j.v.z], (id) => { const d = w.destrocos.get(id), c = id === j.id ? j : w.rivais.find((q) => q.id === id); return d ? { cor: d.cor, v: c ? c.v.velocidade() : [0, 0, 0] } : c ? { cor: c.cor, v: c.v.velocidade() } : null; });
     if (menu) return;
     const S = this.som, o = this.p.opcoes;
     for (const e of ev) switch (e.t) {

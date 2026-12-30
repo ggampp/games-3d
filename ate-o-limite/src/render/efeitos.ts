@@ -4,7 +4,7 @@ import type { TipoObj } from '../city/cidade.ts';
 import { Fumaca, type Tufo } from './fumaca.ts';
 
 interface Part { x: number; y: number; z: number; vx: number; vy: number; vz: number; g: number; t: number; vida: number; r0: number; r1: number; c0: THREE.Color; c1: THREE.Color; giro: number; estica: number; chao: number }
-const cor = (h: number) => new THREE.Color(h), FUMO = cor(0xe9e6e0), FUMO2 = cor(0x9d9a98), PRETO = cor(0x3a3634), FOGO = cor(0xffd447), LARANJA = cor(0xff6a13), POEIRA = cor(0xd8bd8e), AGUA = cor(0xd6f4f7), FAISCA = cor(0xffe08a), VIDRO = cor(0xbfe9f5), CLARAO = cor(0xfff3c4), BRASA = cor(0xa8602c), FULIGEM = cor(0x34302e);
+const cor = (h: number) => new THREE.Color(h), FUMO = cor(0xe9e6e0), FUMO2 = cor(0x9d9a98), PRETO = cor(0x3a3634), FOGO = cor(0xffd447), LARANJA = cor(0xff6a13), POEIRA = cor(0xd8bd8e), AGUA = cor(0xd6f4f7), FAISCA = cor(0xffe08a), VIDRO = cor(0xbfe9f5), CLARAO = cor(0xfff3c4), BRASA = cor(0xa8602c), FULIGEM = cor(0x34302e), ACO = cor(0xb4b9c0);
 
 class Lote {
   m: THREE.InstancedMesh; l: Part[] = [];
@@ -32,6 +32,8 @@ class Lote {
   }
 }
 
+function lasca() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, -0.35, 0.45, 0.09, -0.5, 0.6, 0, 0.2, 0.05, -0.12, 0.5, -0.6, 0.06, 0.25], 3)); g.setIndex([0, 2, 1, 0, 3, 2, 0, 4, 3]); g.computeVertexNormals(); return g; }
+
 /** Fumaça, faíscas, vidro em cubinhos, explosões e marcas de pneu. */
 export class Efeitos {
   raiz = new THREE.Group();
@@ -39,12 +41,14 @@ export class Efeitos {
   readonly fumo = new Fumaca();
   private brilho = new Lote(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ toneMapped: false }), 460);
   private cubo = new Lote(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), 420);
+  /** Lascas de lataria: chapinhas tortas, na cor do carro. */
+  private caco = new Lote(lasca(), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 240);
   private marcas: THREE.Mesh; private mPos: Float32Array; private mi = 0; private antes = new Map<number, number[]>();
   private riscos: THREE.InstancedMesh; private R = Array.from({ length: 46 }, () => ({ a: Math.random() * 6.28, r: 3 + Math.random() * 7, z: Math.random() }));
   intenso = 1;
 
   constructor() {
-    this.raiz.add(this.fumo.m, this.bola.m, this.brilho.m, this.cubo.m);
+    this.raiz.add(this.fumo.m, this.bola.m, this.brilho.m, this.cubo.m, this.caco.m);
     this.mPos = new Float32Array(900 * 18);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.mPos, 3).setUsage(THREE.DynamicDrawUsage));
     this.marcas = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x17181c, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide }));
@@ -67,6 +71,11 @@ export class Efeitos {
     this.faisca(p, n * 2.2);
     for (let i = 0; i < n * 0.9 * k; i++) this.tufo(p[0], p[1] - 0.2, p[2], 4.5 + f * 0.05, { vida: 0.5 + Math.random() * 0.6, r0: 0.35, r1: 1.0 + f * 0.012 + Math.random() * 0.6, c0: FUMO2, c1: FUMO, a: 0.55, arrasto: 4.5, g: 0.8, chao });
     for (let i = 0; i < n * 1.3 * k; i++) this.cubo.poe(this.p(p[0], p[1], p[2], 9, { g: -22, vida: 1.6, r0: 0.05 + Math.random() * 0.09, r1: 0.05, c0: PRETO, c1: FUMO2, giro: 10, chao: p[1] - 0.6 }));
+  }
+  /** Pedaços da lataria voando: quase todos na cor do carro, uns de metal e uns de plástico preto. `v`: velocidade do carro. */
+  cacos(p: V3, tinta: number, f: number, v: V3 = [0, 0, 0]) {
+    const c = cor(tinta), n = Math.min(34, (f - 6) * 1.1) * this.intenso, abre = 4 + Math.min(8, f * 0.2);
+    for (let i = 0; i < n; i++) { const q = Math.random(), k = q < 0.72 ? c : q < 0.88 ? ACO : PRETO, g = Math.random() ** 2, a = this.p(p[0], p[1] + Math.random() * 0.4, p[2], abre, { g: -17, vida: 1.5 + Math.random() * 1.6, r0: 0.07 + g * 0.27, r1: 0.07 + g * 0.27, c0: k, c1: k, giro: 5 + Math.random() * 12, chao: p[1] - 0.52 }); a.vy = 1.5 + Math.random() * abre * 0.9; a.vx += v[0] * 0.55; a.vz += v[2] * 0.55; this.caco.poe(a); }
   }
   explosao(p: V3, r: number) {
     const k = this.intenso, y = p[1] + 0.8, chao = p[1] - 0.8;
@@ -110,7 +119,7 @@ export class Efeitos {
   semMarca(id: number) { this.antes.delete(id); }
 
   passo(dt: number, cam: THREE.PerspectiveCamera, vento: number) {
-    this.fumo.passo(dt, cam); this.bola.passo(dt); this.brilho.passo(dt); this.cubo.passo(dt);
+    this.fumo.passo(dt, cam); this.bola.passo(dt); this.brilho.passo(dt); this.cubo.passo(dt); this.caco.passo(dt);
     this.riscos.visible = vento > 0.05;
     if (this.riscos.visible) {
       const M = new THREE.Matrix4(), P = new THREE.Vector3(), S = new THREE.Vector3();
@@ -119,5 +128,5 @@ export class Efeitos {
       this.riscos.instanceMatrix.needsUpdate = true;
     }
   }
-  limpa() { this.fumo.l.length = this.bola.l.length = this.brilho.l.length = this.cubo.l.length = 0; this.mPos.fill(0); this.antes.clear(); this.marcas.geometry.attributes.position.needsUpdate = true; }
+  limpa() { this.fumo.l.length = this.bola.l.length = this.brilho.l.length = this.cubo.l.length = this.caco.l.length = 0; this.mPos.fill(0); this.antes.clear(); this.marcas.geometry.attributes.position.needsUpdate = true; }
 }
