@@ -42,6 +42,7 @@ var boarding := false ## no chão, esperando a equipe embarcar
 var skip := false ## Enter pula a cena de voo
 var flying := false ## cena de voo: ninguém comanda nada
 var left_behind := 0.0 ## há quanto tempo o jogador espera sentado
+const BURN := ["combustivel", "maquinas", "laboratorio"] ## objetivos que são três coisas a queimar
 var depots: Array[Dictionary] = [] ## tambores de combustível do garimpo
 var tasks: Array[Dictionary] = [] ## cargas a marcar ou amostras a recolher
 var stage := 0 ## qual dos objetivos da missão, quando há mais de um
@@ -333,7 +334,7 @@ func objective_text() -> String:
 				return _wave_text()
 			if goal() == "escavadeira" and machine and machine.found:
 				return Missions.say("escavadeira", ["uncover", "charge", "away", "away"][machine.state])
-			return Missions.goal_text(goal(), depots_left() if goal() == "combustivel" else tasks_left())
+			return Missions.goal_text(goal(), depots_left() if goal() in BURN else tasks_left())
 		Phase.EXTRACT: return "Embarque no helicóptero" if boarding else ("Fuja para a clareira de extração" if World.mission.get("escape", false) else "Chegue à clareira de extração")
 		Phase.RANGE: return "Campo de tiro"
 		Phase.BASE: return Themes.home()
@@ -344,19 +345,19 @@ func objective_pos() -> Vector3:
 	match phase:
 		Phase.DATA:
 			match goal():
-				"combustivel": # o mais perto que ainda está de pé
+				"combustivel", "maquinas", "laboratorio": # o mais perto que ainda está de pé
 					var near := World.CAMP
 					var gap := INF
 					for d in depots:
-						if not d.burnt and not d.armed and flat_dist(d.pos, player.global_position) < gap:
+						if d.goal == goal() and not d.burnt and not d.armed and flat_dist(d.pos, player.global_position) < gap:
 							gap = flat_dist(d.pos, player.global_position)
 							near = d.pos
 					return near
-				"cargas", "amostras":
+				"cargas", "amostras", "animais":
 					var near_ := World.CAMP
 					var gap_ := INF
 					for k in tasks:
-						if not k.done and flat_dist(k.pos, player.global_position) < gap_:
+						if k.goal == goal() and not k.done and flat_dist(k.pos, player.global_position) < gap_:
 							gap_ = flat_dist(k.pos, player.global_position)
 							near_ = k.pos
 					return near_
@@ -398,8 +399,8 @@ func locate_camp() -> void:
 func _settled() -> bool:
 	match goal():
 		"chefe": return boss == null or boss.dead
-		"combustivel": return depots_left() == 0
-		"cargas", "amostras": return tasks_left() == 0
+		"combustivel", "maquinas", "laboratorio": return depots_left() == 0
+		"cargas", "amostras", "animais": return tasks_left() == 0
 		"escavadeira": return machine == null or machine.state == Machine.State.BURNT
 	return false
 
@@ -410,11 +411,11 @@ func goal() -> String:
 
 
 func depots_left() -> int:
-	return depots.filter(func(d: Dictionary) -> bool: return not d.burnt).size()
+	return depots.filter(func(d: Dictionary) -> bool: return not d.burnt and d.goal == goal()).size()
 
 
 func tasks_left() -> int:
-	return tasks.filter(func(t: Dictionary) -> bool: return not t.done).size()
+	return tasks.filter(func(t: Dictionary) -> bool: return not t.done and t.goal == goal()).size()
 
 
 ## Etapa cumprida: vem a próxima ou, se era a última, falta sair dali.
@@ -438,6 +439,10 @@ func task_done(t: Dictionary) -> void:
 		return
 	t.done = true
 	Sfx.play("radio", -6.0)
+	if t.has("on_done"):
+		t.on_done.call()
+	if t.goal != goal(): # de uma etapa que ainda não chegou: fica adiantado
+		return
 	if phase == Phase.LOCATE:
 		phase = Phase.DATA
 	if tasks_left() == 0:
@@ -523,16 +528,16 @@ func take_data() -> void:
 	raise_alarm()
 
 
-func depot_burnt() -> void:
+func depot_burnt(what: String) -> void:
 	if phase == Phase.ENDED:
 		return
 	var left := depots_left()
-	if goal() != "combustivel":
+	if goal() != what:
 		pass # em missão de várias etapas, já fica adiantado
 	elif left == 0:
-		leave(Missions.say("combustivel", "done"))
+		leave(Missions.say(what, "done"))
 	else:
-		say(Missions.say("combustivel", "step") + ". %s." % ("Falta 1" if left == 1 else "Faltam %d" % left), 3.5)
+		say(Missions.say(what, "step") + ". %s." % ("Falta 1" if left == 1 else "Faltam %d" % left), 3.5)
 	raise_alarm()
 
 

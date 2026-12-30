@@ -56,6 +56,7 @@ func build() -> void:
 	fauna = Fauna.new()
 	add_child(fauna)
 	fauna.setup(forest)
+	_fill_cages()
 
 
 func _gear(id: String, at: Vector3, yaw: float) -> void:
@@ -84,6 +85,49 @@ func _gear(id: String, at: Vector3, yaw: float) -> void:
 	if id not in FLAT_TOP:
 		body.set_meta("frouxo", true)
 	breaks.add("material", body, at, maxf(size.x, size.z) * 0.5, extra)
+
+
+## Qualquer coisa de uma planta de acampamento, pelo nome do modelo.
+func _place(id: String, at: Vector3, yaw: float) -> void:
+	if Campo.has(id):
+		_campo(id, at, yaw)
+	elif TENTS.has(id):
+		_shelter(id, at, yaw, [[TENTS[id], Vector3(0, 1, 0)]], {"cover": at + Vector3.UP * 2.6})
+		Game.covers.append(at + Vector3.UP * 2.6)
+	else:
+		_gear(id, at, yaw)
+
+
+## Objeto de campo.gd: as caixas de colisão são as da ficha dele, e o material diz como quebra.
+func _campo(id: String, at: Vector3, yaw: float) -> Dictionary:
+	var size := Campo.reach(id)
+	var extra := {"node": _prop(id, at, yaw), "model": id, "tall": size.y, "rest": 0.2 if id == "torre_vigia" else 0.03}
+	for part: Array in [["caminho", Game.L_NAV], ["tiro", Game.L_PROP]]:
+		var other := Campo.body(id, part[0])
+		if other.get_child_count() == 0:
+			other.free()
+			continue
+		other.collision_layer = part[1]
+		other.position = at
+		other.rotation.y = yaw
+		nav.add_child(other)
+	var body := Campo.body(id, "solido")
+	if body.get_child_count() == 0: # só enfeite
+		body.free()
+		return {}
+	body.collision_layer = Game.L_WORLD
+	body.position = at
+	body.rotation.y = yaw
+	nav.add_child(body)
+	if id not in Campo.FIRM:
+		body.set_meta("frouxo", true)
+	var kind: String = Campo.KIND.get(id, "terra")
+	if size.y > 0.75:
+		extra.cover = Vector3(at.x, clampf(Campo.girth(id), 0.5, 3.2), at.z)
+		Game.covers.append(extra.cover)
+	for m in (extra.node as Node3D).find_children("miudo*", "MeshInstance3D", true, false): # some com o corpo quando ele quebra
+		extra.get_or_add("extras", []).append(m)
+	return breaks.add(kind, body, at, size.x if kind in ["lona", "palhoca"] else clampf(Campo.girth(id), 0.4, 2.5), extra)
 
 
 ## Barraca ou tenda: a colisão segue a lona, com portas e janelas de verdade.
@@ -123,7 +167,71 @@ func _shelter(id: String, pos: Vector3, yaw: float, walls: Array, extra := {}) -
 
 func _camp() -> void:
 	var metal := mat(Color(0.16, 0.17, 0.16), 0.5, 0.5)
-	# tenda de comando, com a porta para o sul
+	for o: Array in site.get("objetos", []):
+		_place(o[0], in_camp(Vector2(o[1], o[2])), turned(o[3]))
+	for c: Array in site.get("gaiolas", []): # os bichos entram depois, em _fill_cages
+		_campo(c[0], in_camp(Vector2(c[1], c[2])), turned(c[3]))
+	_clutter()
+	for l: Array in site.get("lamps", []): # lampião ou lâmpada de gerador
+		_lamp(in_camp(Vector2(l[0], l[1]), l[2]), l[3])
+	for s: Array in site.get("smoke", []): # forno de carvão aceso
+		var plume := _rising(9, 6.5, 1.5, Color(0.52, 0.50, 0.46, 0.30), 0.9, 0.9)
+		plume.position = in_camp(Vector2(s[0], s[1]), 2.0)
+		add_child(plume)
+	if site.has("command"):
+		_command()
+	_goal()
+	for b: Array in mission.get("barcos", []): # no rio ou na beira dele, no traçado original
+		var spot_ := warp(b[1], b[2])
+		_campo(b[0], Vector3(spot_.x, maxf(Relief.WATER, Relief.at(spot_.x, spot_.z)), spot_.z), b[3] * float(lay.flip))
+	if site.has("mast"):
+		_mast(metal)
+	_tents_and_stores()
+
+
+## O que se larga pelo chão de um acampamento: enfeite, sem colisão, fora de rondas, portas e objetivos. Cada fase
+## sorteia o seu, então duas com a mesma planta não ficam iguais. Os bancos ficam em volta do fogo.
+func _clutter() -> void:
+	if not site.has("objetos"):
+		return
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 41 + _seed()
+	var fire: Vector2 = site.fire
+	var turn_ := dice.randf() * TAU
+	for k in 3:
+		var a := turn_ + k * TAU / 3.0 + dice.randf_range(-0.3, 0.3)
+		_loose("banco", fire + Vector2(cos(a), sin(a)) * dice.randf_range(1.9, 2.3), PI / 2 - a, 60.0)
+	var busy: Array[Vector3] = [Vector3(fire.x, 2.9, fire.y), Vector3(site.data.x, 1.5, site.data.y)]
+	for o: Array in site.objetos + site.get("alvos", []) + site.get("gaiolas", []):
+		if o[0] not in ["poca", "rede_camuflada"]:
+			busy.append(Vector3(o[1], Campo.girth(o[0]) if Campo.has(o[0]) else 2.6 if TENTS.has(o[0]) else 1.0, o[2]))
+	for p: Vector2 in site.depots + site.ammo + site.guards.map(func(g: Array) -> Vector2: return g[0]):
+		busy.append(Vector3(p.x, 1.3, p.y))
+	for s: Array in site.samples + site.get("crates", []):
+		busy.append(Vector3(s[0], 0.9, s[1]))
+	for s: Array in site.get("sandbags", []):
+		busy.append(Vector3(s[0], 2.0, s[1]))
+	var left := 26
+	for i in 300:
+		if left == 0:
+			break
+		var a := dice.randf() * TAU
+		var p := Vector2(cos(a), sin(a)) * 20.0 * sqrt(dice.randf_range(0.04, 1.0))
+		if absf(p.x) < 1.5 and p.y > 0.0 or busy.any(func(b: Vector3) -> bool: return Vector2(b.x - p.x, b.z - p.y).length() < b.y + 0.75):
+			continue
+		_loose(["toco", "toco", "lixo", "lenha", "trouxas", "lixo", "toco"][left % 7], p, dice.randf() * TAU, 42.0)
+		busy.append(Vector3(p.x, 1.6, p.y))
+		left -= 1
+
+
+func _loose(id: String, p: Vector2, yaw: float, far: float) -> void:
+	for m: MeshInstance3D in _prop(id, in_camp(p), turned(yaw)).find_children("*", "MeshInstance3D", true, false):
+		m.visibility_range_end = minf(far, m.visibility_range_end) if m.visibility_range_end > 0.0 else far
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## A tenda de comando, com a porta para o sul, e a mesa do rádio.
+func _command() -> void:
 	var lamp := _lamp(in_camp(site.command, 2.2), 7.0)
 	_shelter("tenda", in_camp(site.command), turned(0.0), [
 		[Vector3(6.8, 2, 0.3), Vector3(0, 1, -3.3)], [Vector3(0.3, 2, 6.8), Vector3(-3.35, 1, 0)], [Vector3(0.3, 2, 6.8), Vector3(3.35, 1, 0)],
@@ -132,8 +240,10 @@ func _camp() -> void:
 	var table := BoxShape3D.new()
 	table.size = Vector3(1.5, 1.2, 0.95)
 	breaks.add("mesa", _collider(table, in_camp(site.radio + Vector2(0, -0.3), 0.6), turned(0.0)), in_camp(site.radio), 0.7, {"node": radio, "model": "mesa_radio"})
-	_goal()
-	# antena de rádio
+
+
+## Antena de rádio.
+func _mast(metal: Material) -> void:
 	var mast := BoxShape3D.new()
 	mast.size = Vector3(0.5, 9, 0.5)
 	var parts := [_mesh(_box_mesh(mast.size), metal, in_camp(site.mast, 4.5))]
@@ -142,22 +252,26 @@ func _camp() -> void:
 	var mast_cover := in_camp(site.mast, 0.25)
 	Game.covers.append(mast_cover)
 	breaks.add("mastro", _collider(mast, in_camp(site.mast, 4.5)), in_camp(site.mast), 0.25, {"nodes": parts, "cover": mast_cover})
+
+
+func _tents_and_stores() -> void:
 	# barracas
 	var kinds: Array = mission.get("tents", ["barraca", "barraca", "barraca", "barraca"])
 	var n := 0
-	for t: Array in site.tents:
+	for t: Array in site.get("tents", []):
 		var spot := in_camp(Vector2(t[0], t[1]), 2.6)
 		var kind: String = kinds[n % kinds.size()]
 		n += 1
 		_shelter(kind, Vector3(spot.x, 0, spot.z), turned(t[2]), [[TENTS[kind], Vector3(0, 1, 0)]], {"cover": spot})
 		Game.covers.append(spot)
-	for g: Array in mission.get("gear", []):
+	for g: Array in mission.get("gear", []) if site.has("tents") else []: # as outras plantas já dizem tudo o que têm
 		_gear(g[0], in_camp(Vector2(g[1], g[2])), turned(g[3]))
 	# caixas e sacos de areia
-	for c: Array in site.crates:
+	for c: Array in site.get("crates", []):
 		_block("caixa", Vector3(1.08, 1.1, 1.08), in_camp(Vector2(c[0], c[1])), turned(c[2]))
-	_block("caixa", Vector3(1.08, 1.1, 1.08), in_camp(Vector2(site.stacked[0], site.stacked[1]), 1.08), site.stacked[2], false)
-	for b: Array in site.sandbags:
+	if site.has("stacked"):
+		_block("caixa", Vector3(1.08, 1.1, 1.08), in_camp(Vector2(site.stacked[0], site.stacked[1]), 1.08), site.stacked[2], false)
+	for b: Array in site.get("sandbags", []):
 		_block("sacos", Vector3(3.9, 1.0, 0.8), in_camp(Vector2(b[0], b[1])), turned(b[2]))
 	if "defesa" in Missions.goals(mission):
 		for b: Array in site.more_bags:
@@ -198,16 +312,16 @@ func _palisades() -> void:
 		for q: Vector2 in g:
 			var at := in_camp(q)
 			busy.append(Vector3(at.x, 0.6, at.z))
-	for list: Array in [site.depots, site.ammo, [site.data, site.fire, site.flag, site.mast]]:
+	for list: Array in [site.depots, site.ammo, ["data", "fire", "flag", "mast"].filter(func(k: String) -> bool: return site.has(k)).map(func(k: String) -> Vector2: return site[k])]:
 		for q: Vector2 in list:
 			var at := in_camp(q)
 			busy.append(Vector3(at.x, 1.6, at.z))
-	for list: Array in [site.samples, site.posts, site.more_bags]:
+	for list: Array in [site.samples, site.get("posts", []), site.get("more_bags", [])]:
 		for q: Array in list:
 			var at := in_camp(Vector2(q[0], q[1]))
 			busy.append(Vector3(at.x, 1.4, at.z))
 	var left := 4
-	for w: Array in WALLS:
+	for w: Array in WALLS if site.get("palisades", true) else []:
 		var at := in_camp(Vector2(w[0], w[1]))
 		var yaw := turned(w[2])
 		var along := Vector3(cos(yaw), 0, -sin(yaw)) * 1.3
@@ -221,9 +335,12 @@ func _palisades() -> void:
 			_slant(PALISADE.x)
 
 
+var _now := "" ## objetivo que _goal está montando
+
 ## O que a missão pede; com mais de um objetivo, tudo já está no lugar desde o começo.
 func _goal() -> void:
 	for g: String in Missions.goals(mission):
+		_now = g
 		match g:
 			"dados":
 				Game.interactables.append({
@@ -233,6 +350,13 @@ func _goal() -> void:
 			"combustivel":
 				for d: Vector2 in site.depots:
 					_depot(in_camp(d))
+			"maquinas", "laboratorio":
+				for d: Array in site.alvos:
+					_target(g, d[0], in_camp(Vector2(d[1], d[2])), turned(d[3]))
+			"animais":
+				for i in site.gaiolas.size():
+					_task(in_camp(Vector2(site.gaiolas[i][1], site.gaiolas[i][2])), 3.2, Missions.say(g, "label"), 1.8)
+					Game.tasks[-1].cage = i
 			"refem":
 				hostage = Hostage.new()
 				hostage.position = DATA_POS + Vector3(0, 0.02, -0.2)
@@ -255,6 +379,81 @@ func _goal() -> void:
 					_gear("estante_lab", at, turned(d[2]))
 					_task(at, 2.3, Missions.say(g, "label"), 2.5)
 				_prop("caixa_metal", DATA_POS + Vector3(1.4, 0, 0.2), 0.4)
+
+
+# --- gaiolas do tráfico de animais ---------------------------------------------------------
+
+var _cages: Array[Dictionary] = [] ## {who, door, model, at, yaw, task}
+
+
+## Põe cada bicho no lugar. Quem não veio pela missão também pode abrir: soltar bicho nunca é demais.
+func _fill_cages() -> void:
+	for i in site.get("gaiolas", []).size():
+		var c: Array = site.gaiolas[i]
+		var at := in_camp(Vector2(c[1], c[2]))
+		var yaw := turned(c[3])
+		var how: Dictionary = Campo.CAGES[c[0]]
+		var xf := Transform3D(Basis(Vector3.UP, yaw), at)
+		var cage := {"who": [] as Array[Bicho], "model": c[0], "at": at, "yaw": yaw, "open": false}
+		var wings: bool = Bicho.SPECIES[c[4]].brain == "ave"
+		var spots: Array = how.spots if wings else how.floor
+		for k in mini(c[5], spots.size()):
+			var b := Bicho.new()
+			fauna.add_child(b)
+			b.setup(c[4], fauna, 300 + i * 10 + k)
+			b.lock(xf * (spots[k] as Vector3), yaw + k * 1.9 + 0.6)
+			cage.who.append(b)
+			fauna.all.append(b)
+		for b: Bicho in cage.who:
+			b.group = cage.who
+		if how.has("door"):
+			cage.door = _prop(how.door, xf * (how.hinge as Vector3), yaw)
+		_cages.append(cage)
+		if "animais" in Missions.goals(mission):
+			for t in Game.tasks:
+				if t.get("cage", -1) == i:
+					t.on_done = open_cage.bind(i)
+		else:
+			cage.offer = {"pos": at, "radius": 3.2, "time": 1.8, "only": "", "label": Missions.say("animais", "label"), "action": open_cage.bind(i)}
+			Game.interactables.append(cage.offer)
+	for rec: Dictionary in breaks.recs: # gaiola destruída também solta
+		for i in _cages.size():
+			if rec.get("model", "") == _cages[i].model and Game.flat_dist(rec.pos, _cages[i].at) < 0.1:
+				rec.on_break = _cage_broken.bind(i)
+
+
+func _cage_broken(i: int) -> void:
+	if _cages[i].has("door") and is_instance_valid(_cages[i].door):
+		_cages[i].door.visible = false
+	if _cages[i].open:
+		return
+	for t in Game.tasks:
+		if t.get("cage", -1) == i:
+			Game.task_done.call_deferred(t)
+			return
+	open_cage(i)
+
+
+func open_cage(i: int) -> void:
+	var cage := _cages[i]
+	if cage.open:
+		return
+	cage.open = true
+	if cage.has("offer"):
+		Game.interactables.erase(cage.offer)
+	var how: Dictionary = Campo.CAGES[cage.model]
+	Sfx.play_at("metal" if cage.model == "jaula" else "madeira", cage.at + Vector3.UP, -2.0)
+	if cage.has("door"):
+		var tw := create_tween()
+		if how.has("lift"):
+			tw.tween_property(cage.door, "position:y", cage.door.position.y + float(how.lift), 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		else:
+			tw.tween_property(cage.door, "rotation:y", cage.yaw + float(how.swing), 0.8).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	for k: int in cage.who.size():
+		var b: Bicho = cage.who[k]
+		get_tree().create_timer(0.7 + 0.45 * k, false).timeout.connect(func() -> void:
+			if is_instance_valid(b):
+				b.release(cage.at))
 
 
 ## A marca da esteira no chão, os galhos que a máquina deitou e ela mesma, escondida no fim.
@@ -303,15 +502,14 @@ func _treads() -> void:
 
 
 func _task(at: Vector3, radius: float, label: String, secs: float) -> void:
-	var t := {"pos": at, "done": false}
+	var t := {"pos": at, "done": false, "goal": _now}
 	Game.tasks.append(t)
 	Game.interactables.append({"pos": at, "radius": radius, "time": secs, "only": "", "label": label, "action": Game.task_done.bind(t)})
 
 
 ## Tambores ou contêineres (chave `tanks`) de combustível: explodem todos juntos, com a carga ou com tiro.
 func _depot(pos: Vector3) -> void:
-	var depot := {"pos": pos, "burnt": false, "armed": false, "recs": []}
-	Game.depots.append(depot)
+	var depot := _bomb("combustivel", pos)
 	var totes: bool = mission.get("tanks", "") == "conteiner" # contêineres de mil litros, como na beira dos garimpos grandes
 	for i in 2 if totes else 5:
 		var at := pos + (Vector3(-0.68 + i * 1.36, 0, 0.06 * i) if totes else Vector3(cos(i * 1.257), 0, sin(i * 1.257)) * (0.72 if i else 0.0))
@@ -322,7 +520,39 @@ func _depot(pos: Vector3) -> void:
 		rec.on_break = func() -> void: _blow.call_deferred(depot)
 		depot.recs.append(rec)
 	Game.covers.append(Vector3(pos.x, 1.1, pos.z))
-	depot.offer = {"pos": pos, "radius": 2.6, "time": 2.0, "only": "", "label": Missions.say("combustivel", "label"), "action": func() -> void:
+
+
+## Máquina do garimpo ou fornalha do laboratório: queima com a carga ou com tiro.
+func _target(goal: String, id: String, pos: Vector3, yaw: float) -> void:
+	var depot := _bomb(goal, pos)
+	var rec := _campo(id, pos, yaw)
+	rec.on_break = func() -> void: _blow.call_deferred(depot)
+	depot.recs.append(rec)
+	if id == "motobomba": # ouve-se de longe, e para quando ela queima
+		rec.get_or_add("extras", []).append(_engine(pos))
+	depot.offer.radius = maxf(2.6, Campo.girth(id) + 1.3)
+
+
+## Motor a diesel trabalhando parado.
+func _engine(pos: Vector3) -> AudioStreamPlayer3D:
+	var p := AudioStreamPlayer3D.new()
+	p.stream = load("res://sons/jipe_lenta_1.ogg").duplicate()
+	p.stream.loop = true
+	p.pitch_scale = 0.82 + fposmod(pos.x * 0.37, 0.14) # cada uma no seu giro
+	p.unit_size = 9.0
+	p.max_distance = 75.0
+	p.volume_db = -3.0
+	p.position = pos + Vector3.UP * 0.8
+	p.autoplay = true
+	add_child(p)
+	return p
+
+
+## Algo em que se arma uma carga de oito segundos.
+func _bomb(goal: String, pos: Vector3) -> Dictionary:
+	var depot := {"pos": pos, "burnt": false, "armed": false, "recs": [], "goal": goal}
+	Game.depots.append(depot)
+	depot.offer = {"pos": pos, "radius": 2.6, "time": 2.0, "only": "", "label": Missions.say(goal, "label"), "action": func() -> void:
 		depot.armed = true
 		Game.say("Carga armada: 8 segundos. Afastem-se!", 4.0)
 		for t in 8: # apita cada vez mais perto
@@ -331,6 +561,7 @@ func _depot(pos: Vector3) -> void:
 					Sfx.play_at("click", pos, 2.0 + t))
 		get_tree().create_timer(8.0, false).timeout.connect(_blow.bind(depot))}
 	Game.interactables.append(depot.offer)
+	return depot
 
 
 func _blow(depot: Dictionary) -> void:
@@ -343,7 +574,7 @@ func _blow(depot: Dictionary) -> void:
 		if not rec.get("broken", false):
 			breaks.hurt(rec, 99999.0, Vector3.UP, rec.pos + Vector3.UP * 0.4)
 	_campfire(depot.pos + Vector3.UP * 0.05).scale = Vector3.ONE * 2.2 # o combustível continua queimando
-	Game.depot_burnt()
+	Game.depot_burnt(depot.goal)
 
 
 ## Chamas, brasas, fumaça e a luz que treme; some tudo junto se a fogueira for destruída.

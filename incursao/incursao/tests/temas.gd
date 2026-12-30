@@ -8,7 +8,7 @@ const NEED := ["name", "tagline", "bases", "trees", "camp_trees", "trail_tree"]
 const BASE_NEED := ["id", "name", "state", "region", "at", "clima", "mata", "captain", "medic"]
 const MAP_NEED := ["west", "north", "scale", "grid", "rivers", "coast", "border", "country", "sea", "states", "towns", "lands", "foreign"]
 const PHASE_NEED := ["id", "name", "place", "at", "goal", "clima", "when", "level", "foes", "seed", "task", "brief"]
-const PHASE_MAY := ["tents", "tag", "gear", "rides", "lay", "mix", "posts", "waves", "say", "hostage", "boss", "tracado", "acampamento", "convoy", "base", "mata", "water", "treads", "after", "escape", "friends", "region", "flood", "tanks"]
+const PHASE_MAY := ["tents", "tag", "gear", "rides", "lay", "mix", "posts", "waves", "say", "hostage", "boss", "tracado", "acampamento", "convoy", "base", "mata", "water", "treads", "after", "escape", "friends", "region", "flood", "tanks", "barcos"]
 const PLOT_NEED := ["start", "camp", "extraction", "bridge", "rope", "camp_id", "turn", "trails", "parked", "cargoes", "ammo", "sandbags", "routes", "extra", "thin", "elite", "defense", "hiding", "backup", "gates"]
 
 var fails := 0
@@ -110,6 +110,18 @@ func _theme(t: String, ids: Dictionary) -> void:
 			for k: String in ["task", "won"]:
 				if Missions.say(g, k, m) == "":
 					bad.append("texto %s de %s" % [k, g])
+		var camp: Dictionary = Themes.part("acampamentos", m.get("acampamento", "comando"), "ACAMPAMENTO")
+		for need: Array in [["maquinas", "alvos"], ["laboratorio", "alvos"], ["animais", "gaiolas"], ["defesa", "posts"], ["dados", "data"], ["refem", "data"], ["combustivel", "depots"], ["amostras", "samples"]]:
+			if need[0] in Missions.goals(m) and not camp.has(need[1]):
+				bad.append("a planta não serve para " + need[0])
+		for o: Array in camp.get("objetos", []) + camp.get("alvos", []) + camp.get("gaiolas", []) + m.get("barcos", []):
+			if not Campo.has(o[0]) and not ResourceLoader.exists("res://models/%s.glb" % o[0]):
+				bad.append("objeto " + o[0])
+		for c: Array in camp.get("gaiolas", []):
+			if not Campo.CAGES.has(c[0]) or not Bicho.SPECIES.has(c[4]):
+				bad.append("gaiola %s com %s" % [c[0], c[4]])
+		if camp.has("objetos") and (m.has("tents") or m.has("gear")):
+			bad.append("tents e gear só valem na planta comando")
 		if "defesa" in Missions.goals(m) and not m.has("waves"):
 			bad.append("defesa sem waves")
 		for k: String in m.get("tents", []):

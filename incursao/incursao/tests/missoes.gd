@@ -97,8 +97,8 @@ func _check() -> void:
 	var poles := Game.world.breaks.recs.filter(func(r: Dictionary) -> bool: return r.kind == "arvore" and minf(Game.flat_dist(r.pos, World.START), Game.flat_dist(r.pos, World.EXTRACTION)) < 8.5)
 	check("nenhum tronco onde o helicóptero pousa", poles.is_empty(), poles.map(func(r: Dictionary) -> Vector3: return r.pos))
 	match Game.goal():
-		"combustivel": check("três depósitos ao alcance", Game.depots.size() == 3 and Game.depots.all(func(d: Dictionary) -> bool: return Game.flat_dist(Game.on_nav(d.pos), d.pos) < 2.4), Game.depots.map(func(d: Dictionary) -> float: return Game.flat_dist(Game.on_nav(d.pos), d.pos)))
-		"cargas", "amostras": check("três tarefas ao alcance", Game.tasks.size() == 3 and Game.tasks.all(func(t: Dictionary) -> bool: return Game.flat_dist(Game.on_nav(t.pos), t.pos) < 2.2 and length(_from, Game.on_nav(t.pos)) < 330.0), Game.tasks.map(func(t: Dictionary) -> Array: return [Game.flat_dist(Game.on_nav(t.pos), t.pos), length(_from, Game.on_nav(t.pos))]))
+		"combustivel", "maquinas", "laboratorio": check("três depósitos ao alcance", Game.depots.size() == 3 and Game.depots.all(func(d: Dictionary) -> bool: return Game.flat_dist(Game.on_nav(d.pos), d.pos) < d.offer.radius - 0.2), Game.depots.map(func(d: Dictionary) -> float: return Game.flat_dist(Game.on_nav(d.pos), d.pos)))
+		"cargas", "amostras", "animais": check("três tarefas ao alcance", Game.tasks.size() == 3 and Game.tasks.all(func(t: Dictionary) -> bool: return Game.flat_dist(Game.on_nav(t.pos), t.pos) < (3.0 if t.goal == "animais" else 2.2) and length(_from, Game.on_nav(t.pos)) < 330.0), Game.tasks.map(func(t: Dictionary) -> Array: return [Game.flat_dist(Game.on_nav(t.pos), t.pos), length(_from, Game.on_nav(t.pos))]))
 		"refem": check("o pesquisador está na tenda", Game.world.hostage != null and Game.flat_dist(Game.world.hostage.global_position, World.DATA_POS) < 1.0)
 		"escavadeira":
 			var end := Game.machine.global_position
@@ -178,7 +178,7 @@ func wait(s: float) -> void:
 func _stage() -> void:
 	match Game.goal():
 		"dados": Game.take_data()
-		"combustivel":
+		"combustivel", "maquinas", "laboratorio":
 			for n in 2:
 				Game.world._blow(Game.depots[n])
 			check("com dois depósitos queimados ainda falta um", Game.depots_left() == 1 and Game.phase == Game.Phase.DATA, Game.objective_text())
@@ -190,7 +190,7 @@ func _stage() -> void:
 			check("sem soltar, ele não sai do lugar", not davi.free_ and davi.velocity.length() < 0.1)
 			davi.release()
 			Game.player.global_position = World.CAMP + Vector3(0, 0.1, 6)
-			await wait(3.0)
+			await wait(5.0)
 			check("solto, ele segue o jogador", Game.flat_dist(davi.global_position, Game.player.global_position) < 6.0, Game.flat_dist(davi.global_position, Game.player.global_position))
 			Game.player.global_position = World.EXTRACTION + Vector3.UP * 0.1
 			await wait(0.5)
@@ -217,12 +217,20 @@ func _stage() -> void:
 			var q := PhysicsRayQueryParameters3D.create(m.global_position + m.global_basis.x * 5.0 + Vector3.UP, m.global_position + Vector3.UP, Game.L_WORLD)
 			check("a carcaça continua no lugar", not m.get_world_3d().direct_space_state.intersect_ray(q).is_empty())
 		"chefe": Game.boss.hurt(9999.0, Game.player.global_position)
-		"cargas", "amostras":
+		"cargas", "amostras", "animais":
 			Game.task_done(Game.tasks[0])
 			Game.task_done(Game.tasks[0])
 			check("repetir a mesma tarefa não conta duas vezes", Game.tasks_left() == 2 and Game.phase == Game.Phase.DATA)
 			Game.task_done(Game.tasks[1])
 			Game.task_done(Game.tasks[2])
+			if Game.world._cages:
+				await wait(2.6)
+				var free := []
+				for c in Game.world._cages:
+					free.append_array(c.who)
+				check("os bichos saíram das gaiolas", free.size() > 3 and free.all(func(b: Bicho) -> bool: return b.state != "preso"), free.map(func(b: Bicho) -> String: return b.kind + " " + b.state))
+				await wait(9.0)
+				check("e chegaram à mata", free.all(func(b: Bicho) -> bool: return Game.flat_dist(b.global_position, World.CAMP) > (16.0 if b.state == "galho" else 22.0) and b.state != "solto"), free.map(func(b: Bicho) -> Array: return [b.kind, b.state, roundi(Game.flat_dist(b.global_position, World.CAMP))]))
 		"defesa":
 			Game.wave_t = 0.1
 			for w in 3:

@@ -47,6 +47,13 @@ const KINDS := {
 	"utilitario": {"hp": 2600.0, "chip": Color(1.0, 0.75, 0.35), "core": Color(0.2, 0.2, 0.18), "snd": "metal", "end": "metal", "dust": Color(0.4, 0.4, 0.35, 0.4)},
 	"escavadeira": {"hp": 4400.0, "chip": Color(1.0, 0.75, 0.35), "core": Color(0.2, 0.2, 0.18), "snd": "aco", "end": "metal", "dust": Color(0.45, 0.36, 0.22, 0.4)},
 	"jipe": {"hp": 2600.0, "chip": Color(1.0, 0.75, 0.35), "core": Color(0.2, 0.2, 0.18), "snd": "metal", "end": "metal", "dust": Color(0.4, 0.4, 0.35, 0.4)},
+	# acampamentos inimigos (campo.gd): palha e tábua desabam, máquina e madeirame ficam queimados, torre e mastro tombam
+	"palhoca": {"hp": 900.0, "chip": Color(0.50, 0.40, 0.24), "core": Color(0.30, 0.23, 0.14), "snd": "madeira", "dust": Color(0.48, 0.40, 0.28, 0.5)},
+	"maquina": {"hp": 1500.0, "chip": Color(1.0, 0.75, 0.35), "core": Color(0.2, 0.2, 0.18), "snd": "metal", "end": "metal", "dust": Color(0.4, 0.36, 0.3, 0.4)},
+	"madeirame": {"hp": 1000.0, "chip": Color(0.48, 0.36, 0.23), "core": Color(0.38, 0.28, 0.18), "snd": "madeira", "dust": Color(0.42, 0.34, 0.24, 0.5)},
+	"torre": {"hp": 1500.0, "chip": Color(0.50, 0.37, 0.23), "core": Color(0.42, 0.31, 0.20), "snd": "madeira", "dust": Color(0.42, 0.34, 0.24, 0.5)},
+	"terra": {"chip": Color(0.46, 0.34, 0.20), "core": Color(0.4, 0.3, 0.18), "snd": "terra", "dust": Color(0.56, 0.44, 0.28, 0.7)},
+	"pilha": {"chip": Color(0.50, 0.37, 0.23), "core": Color(0.42, 0.31, 0.20), "snd": "madeira", "dust": Color(0.42, 0.34, 0.24, 0.5)},
 	"lona": {"hp": 700.0, "chip": Color(0.30, 0.31, 0.20), "core": Color(0.07, 0.07, 0.05), "snd": "terra", "dust": Color(0.45, 0.42, 0.32, 0.4)},
 }
 ## Em quantos pedaços cada modelo se parte, a espessura da casca (0 = maciço) e o jeito do corte: "tabua" separa
@@ -54,7 +61,9 @@ const KINDS := {
 const PIECES := {"caixa": [16, 0.05, "tabua"], "sacos": [30, 0.0], "pedra": [26, 0.0], "tronco": [18, 0.12, "fibra"], "palicada": [15, 0.0, "estacas"], "fogueira": [14, 0.07], "mesa_radio": [10, 0.03], "caixa_municao": [10, 0.03, "tabua"],
 	"garrafa": [16, 0.006], "melancia": [14, 0.0], "vaso": [13, 0.025], "manequim": [14, 0.0], "barril": [9, 0.012], "conteiner": [14, 0.02], "botijao": [8, 0.02], "geladeira": [12, 0.035], "pneus": [12, 0.07], "tijolos": [28, 0.0],
 	"suprimentos": [20, 0.05], "estante": [16, 0.03], "bau_municao": [16, 0.04, "tabua"], "caixa_reforcada": [16, 0.04, "tabua"], "caixa_metal": [10, 0.02, "tabua"], "beliche": [14, 0.04], "beliche_velho": [14, 0.04],
-	"cama_ferro": [9, 0.03], "cama_rustica": [9, 0.04], "cama_velha": [9, 0.04]}
+	"cama_ferro": [9, 0.03], "cama_rustica": [9, 0.04], "cama_velha": [9, 0.04],
+	"caixotes_bicho": [18, 0.03, "tabua"], "gaiolas": [14, 0.02], "fardos": [18, 0.0], "sacos_carvao": [18, 0.0], "carotes": [9, 0.012], "mesa_ouro": [10, 0.03], "mesa_caca": [10, 0.03],
+	"bancada_lab": [10, 0.02], "terrarios": [14, 0.012], "tabuas": [16, 0.0, "fibra"], "tambores": [12, 0.015]}
 ## Como cada material se comporta, pelo som dele em KINDS. `grip`: quanto os pedaços se seguram, sobre a
 ## parte de cada um na resistência total; `spread`: quanto do tiro passa aos vizinhos; `keep`: com menos que
 ## isto de pé, o resto desaba; `mass` em kg por metro cúbico; `bounce`; `chip`, o tamanho da lasca.
@@ -232,11 +241,11 @@ func hurt(rec: Dictionary, damage: float, dir: Vector3, at: Vector3, power := 1.
 	_remove(rec)
 	match rec.kind:
 		"arvore", "bambu": _fell(rec, flat)
-		"mastro": _topple(rec, flat)
-		"lona": _collapse(rec, flat)
+		"mastro", "torre": _topple(rec, flat)
+		"lona", "palhoca": _collapse(rec, flat)
 		"tora": _split_log(rec, flat, power)
 		"lata": _fling(rec, flat, power)
-		"jipe", "utilitario", "escavadeira": _burn(rec)
+		"jipe", "utilitario", "escavadeira", "maquina", "madeirame": _burn(rec)
 		"material" when not PIECES.has(rec.get("model", "")): _burn(rec)
 		_: _shatter(rec, flat, power)
 
@@ -459,12 +468,12 @@ func _topple(rec: Dictionary, dir: Vector3) -> void:
 	var pivot := Node3D.new()
 	add_child(pivot)
 	pivot.global_position = rec.pos
-	for n: Node3D in rec.nodes:
+	for n: Node3D in rec.get("nodes", [rec.get("node")]):
 		n.reparent(pivot)
-	falling.append({"pivot": pivot, "axis": Vector3.UP.cross(dir).normalized(), "dir": dir, "angle": 0.02, "speed": 0.15, "len": 9.0, "cut": 0.0,
-		"end": PI / 2 - 0.03, "kind": "", "r": 0.25, "h": 9.0, "leaf": 0.0, "bounces": 0})
-	_spray(rec.pos + Vector3.UP * 0.5, Vector3.UP, KINDS.mastro.chip, 12, 4.0)
-	_sound("metal", rec.pos)
+	falling.append({"pivot": pivot, "axis": Vector3.UP.cross(dir).normalized(), "dir": dir, "angle": 0.02, "speed": 0.15, "len": rec.get("tall", 9.0), "cut": 0.0,
+		"end": PI / 2 - float(rec.get("rest", 0.03)), "kind": "", "r": 0.25, "h": rec.get("tall", 9.0), "leaf": 0.0, "bounces": 0})
+	_spray(rec.pos + Vector3.UP * 0.5, Vector3.UP, KINDS[rec.kind].chip, 12, 4.0)
+	_sound("metal" if rec.kind == "mastro" else "estalo", rec.pos)
 
 
 func _swing(f: Dictionary, delta: float) -> bool:
@@ -505,7 +514,7 @@ func _crash(f: Dictionary) -> void:
 			s._jolt(force, near - f.dir)
 			s.hurt(force, a)
 	for rec: Dictionary in recs.duplicate():
-		if rec.kind in ["caixa", "lona", "mesa", "mastro", "municao", "fogueira"]:
+		if rec.kind in ["caixa", "lona", "palhoca", "mesa", "mastro", "municao", "fogueira"]:
 			var near := Geometry3D.get_closest_point_to_segment(rec.pos, a, b)
 			if near.distance_to(rec.pos) < f.r + rec.r:
 				hurt(rec, 1500.0 * f.r, f.dir, near + Vector3.UP * 0.6)
@@ -918,6 +927,11 @@ func _to_mesh(p: Dictionary, skin: Material, core: Color) -> void:
 	a[Mesh.ARRAY_VERTEX] = p.v
 	a[Mesh.ARRAY_NORMAL] = p.n
 	a[Mesh.ARRAY_TEX_UV] = p.u
+	if skin is BaseMaterial3D and skin.vertex_color_use_as_albedo: # a sombra dos cantos não vai para os pedaços: fica o tom médio dela
+		var tone := PackedColorArray()
+		tone.resize(p.v.size())
+		tone.fill(Color(0.72, 0.70, 0.67))
+		a[Mesh.ARRAY_COLOR] = tone
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	if not p.cv.is_empty():
 		a = []

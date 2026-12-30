@@ -1,0 +1,13 @@
+# TANQUE DE TARTARUGA (fichas/caixotes_peles.webp): caixa de tábua forrada de lona preta, com água e tartarugas. 2,6 x 1,8 m, 0,65 m.
+tabuas_ = [tab(2.64, 0.035, 0.19, 0, s * 0.92, 0.11 + 0.2 * k) for s in [-1, 1] for k in range(3)] + [tab(0.035, 1.8, 0.19, s * 1.31, 0, 0.11 + 0.2 * k) for s in [-1, 1] for k in range(3)] | velha()
+cantoneiras = [box(0.09, 0.09, 0.74, at=(sx * 1.32, sy * 0.93, 0.36)) for sx in [-1, 1] for sy in [-1, 1]] + [box(0.08, 0.04, 0.66, at=(x, s * 0.955, 0.33)) for x in [-0.45, 0.45] for s in [-1, 1]] | bevel(all, 0.006) | madeira()
+borda_ = [sheet([[(-1.36 + 2.72 * i / 20, s * (0.99 - 0.055 * j), (0.50 + 0.03 * r(i, s) if j == 0 else 0.655 + 0.012 * sin(i * 1.7) if j < 3 else 0.34)) for i in range(21)] for j in range(4)], t=0.010) for s in [-1, 1]] | preta()
+borda_b = [sheet([[(s * (1.38 - 0.055 * j), -0.96 + 1.92 * i / 16, (0.50 + 0.03 * r(i, s) if j == 0 else 0.650 + 0.012 * sin(i * 1.7) if j < 3 else 0.34)) for i in range(17)] for j in range(4)], t=0.010) for s in [-1, 1]] | preta()
+agua_ = box(2.5, 1.72, 0.02, at=(0, 0, 0.40)) | caldo()
+_casco = [sphere(1.0, segs=14, rings=9) | scale(0.27, 0.215, 0.115) | cut(box(2, 2, 0.4, at=(0, 0, -0.235))), extrude2d(ellipse2d(0.295, 0.235, segs=16), -0.045, -0.015)]
+def tarta(i) = _casco | rot(0, 0, 57 * i) | move(-0.92 + 0.46 * (i % 5) + 0.05 * r(i, 4), -0.48 + 0.48 * (i // 5) + 0.07 * r(i, 5), 0.43 + 0.015 * (i % 3))
+cascos = [tarta(i) for i in range(0, 13, 2)] | mverde()
+cascos_b = [tarta(i) for i in range(1, 13, 2)] | mverde()
+cabecas = [sphere(0.05, segs=8, rings=6) | scale(1.5, 0.9, 0.8) | rot(0, 0, 57 * i) | move(-0.92 + 0.46 * (i % 5) + 0.05 * r(i, 4) + 0.33 * cos(57 * i * pi / 180), -0.48 + 0.48 * (i // 5) + 0.07 * r(i, 5) + 0.33 * sin(57 * i * pi / 180), 0.42) for i in range(13)] | couro()
+balde = revolve([(0, 0), (0.12, 0), (0.165, 0.29), (0.175, 0.30), (0.175, 0.31), (0.155, 0.31), (0.11, 0.015), (0, 0.015)], segs=16) | move(1.65, -0.6, 0) | metal()
+solido_t = box(2.7, 1.98, 0.68, at=(0, 0, 0.34))

@@ -32,6 +32,7 @@ window/vsync/vsync_mode=0
 
 [physics]
 
+jolt_physics_3d/limits/max_bodies=20480
 3d/physics_engine="Jolt Physics"
 
 [shader_globals]

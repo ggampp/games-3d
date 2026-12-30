@@ -1,0 +1,18 @@
+# FORNO DE CARVÃO (fichas/forno_carvao.webp): iglu de barro trincado, boca em arco de tijolo, porta de tábua encostada, respiros com fuligem,
+# monte de carvão, sacos e lenha. 3,2 m de diâmetro, 2,1 m.
+_perfil = [(0.16, 2.06), (0.45, 2.02), (0.85, 1.86), (1.20, 1.58), (1.44, 1.18), (1.56, 0.70), (1.60, 0.20), (1.68, 0.0), (1.30, 0.0), (1.28, 0.6), (1.18, 1.05), (0.95, 1.42), (0.62, 1.70), (0.3, 1.84), (0.16, 1.88)]
+def resp(a, z, d) = cyl(0.075, 0.9, segs=10, axis="x") | move(d, 0, z) | rot(0, 0, a)
+casca_f = revolve(_perfil, segs=34) | deform("noise", amount=0.045, scale=2.6, octaves=4, seed=6) | cut(box(0.80, 1.2, 0.95, at=(0, -1.45, 0.42))) | cut(cyl(0.40, 1.2, segs=20, axis="y", at=(0, -1.45, 0.90))) | cut(resp(-38, 1.42, 1.25)) | cut(resp(-142, 1.42, 1.25)) | cut(resp(20, 1.42, 1.25)) | cut(resp(90, 1.42, 1.25)) | cut(resp(160, 1.42, 1.25)) | barro()
+def fu(a, z, d) = torus(0.105, 0.032, segs=12, rings=5) | rot(0, 90, 0) | move(d, 0, z) | rot(0, 0, a)
+fuligem = [fu(-38, 1.42, 1.29), fu(-142, 1.42, 1.29), fu(20, 1.42, 1.29), fu(90, 1.42, 1.29), fu(160, 1.42, 1.29), torus(0.18, 0.05, segs=14, rings=5) | move(0, 0, 2.05)] | carvao()
+arco_ = [box(0.115, 0.34, 0.20, rot=(0, 0 - a, 0), at=(0.48 * sin(a * pi / 180), -1.53, 0.90 + 0.48 * cos(a * pi / 180))) | bevel(all, 0.01) for a in range(-84, 85, 14)] + [box(0.19, 0.34, 0.105, at=(s * 0.48, -1.57, 0.06 + 0.118 * k)) | bevel(all, 0.01) for s in [-1, 1] for k in range(8)] | tijolo()
+dentro = box(1.0, 0.05, 1.5, at=(0, -0.88, 0.70)) | carvao()
+porta_ = [box(0.17, 0.035, 1.20, rot=(-14, 0, 6), at=(-0.70 + 0.18 * i, -1.93, 0.60)) for i in range(3)] + [box(0.56, 0.03, 0.09, rot=(-14, 0, 6), at=(-0.52, -1.97 + 0.248 * (z - 0.6), z)) for z in [0.28, 0.92]] | velha()
+carvao_ = [icosphere(1.0, subdiv=3) | deform("noise", amount=0.22, scale=3.2, octaves=4, seed=5) | scale(0.85, 0.62, 0.45) | cut(box(9, 9, 3, at=(0, 0, -1.5))) | move(1.15, -2.05, 0)] + [box(0.09 + 0.03 * r(i), 0.07, 0.07, rot=(80 * r(i), 70 * r(i, 2), 77 * i), at=(1.15 + 0.95 * cos(i * 2.4) * (0.6 + 0.4 * abs(r(i, 4))), -2.05 + 0.72 * sin(i * 2.4) * (0.6 + 0.4 * abs(r(i, 4))), 0.05 + 0.16 * abs(r(i, 5)))) for i in range(34)] | carvao()
+sacos_ = [sacola(0.10, -2.35, 1.1), sphere(1.0, segs=12, rings=8) | scale(0.36, 0.24, 0.17) | rot(0, 0, 35) | move(0.42, -2.75, 0.16)] | saco()
+lenha = [tora_y(1.95 + 0.155 * (i % 5) + 0.077 * ((i // 5) % 2), -0.45 + 0.05 * r(i, 2), 0.08 + 0.135 * (i // 5), 0.072 + 0.008 * r(i), 1.05) for i in range(24)] | casca()
+lenha_t = [topo_y(1.95 + 0.155 * (i % 5) + 0.077 * ((i // 5) % 2), -0.45 + 0.05 * r(i, 2), 0.08 + 0.135 * (i // 5), 0.072 + 0.008 * r(i), 1.05) for i in range(24)] | anel()
+solido_a = box(2.4, 2.4, 1.95, at=(0, 0, 0.97))
+solido_b = box(3.1, 1.5, 1.5, at=(0, 0, 0.75))
+solido_c = box(1.5, 3.1, 1.5, at=(0, 0, 0.75))
+solido_l = box(0.95, 1.1, 0.75, at=(2.32, -0.45, 0.37))

@@ -1,0 +1,10 @@
+# TAMBORES (fichas/tacho_tambores.webp): bombonas azuis e uma preta num palete, galões amarelados na frente. 2,2 x 1,7 m, 1,1 m.
+azuis = bombona(-0.62, 0.22, 0.14) + bombona(0.0, 0.26, 0.14) + bombona(-0.32, -0.34, 0.14) | pazul()
+preto = bombona(0.62, 0.22, 0.14) | mpreto()
+tampas_ = [tampa(x, y, z, g) for (x, y, z, g) in [(0.32, -0.42, 0.14, 8), (0.74, -0.40, 0.14, -14), (-1.30, -0.30, 0, 30)]] | mpreto()
+galoes = [galao(0.32, -0.42, 0.14, 8), galao(0.74, -0.40, 0.14, -14), galao(-1.30, -0.30, 0, 30)] | pbranco()
+palete = [tab(2.0, 0.14, 0.024, 0, -0.62 + 0.206 * i, 0.128) for i in range(7)] + [box(0.09, 1.38, 0.10, at=(x, 0, 0.066)) for x in [-0.92, 0, 0.92]] + [tab(2.0, 0.12, 0.018, 0, y, 0.009) for y in [-0.6, 0, 0.6]] | velha()
+mang = tube(bezier([(0.13, 0.31, 1.08), (0.25, -0.1, 1.45), (0.3, -1.1, 0.4), (-0.6, -1.15, 0.03)], segs=18), r=0.018) | borracha()
+braca = pipe(0.030, 0.016, 0.03) | move(0.13, 0.31, 1.10) | metal()
+saco_ = [sacola(1.35, -0.05 + 0.5 * i, 0.95) for i in range(2)] | saco()
+solido_b = box(2.0, 1.4, 1.08, at=(0, 0, 0.54))

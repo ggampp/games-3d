@@ -24,6 +24,6 @@ void fragment() {
 	vec3 flat_n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	if (dot(flat_n, VIEW) < 0.0) { flat_n = -flat_n; }
 	NORMAL = normalize(mix(FRONT_FACING ? NORMAL : -NORMAL, flat_n, smoothstep(0.05, 0.4, fall)));
-	ALBEDO = texture(skin, UV).rgb;
+	ALBEDO = texture(skin, UV).rgb * COLOR.rgb; // a cor do vértice é a sombra dos cantos nos objetos de campo.gd; nos outros é branca
 	ROUGHNESS = 0.95;
 }

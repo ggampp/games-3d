@@ -133,6 +133,11 @@ func _trail(line: Array) -> void:
 			draw_line(_px(Vector3(p.x, 0, p.y)), _px(Vector3(p.x, 0, p.y) + Vector3(to.x - from.x, 0, to.y - from.y).normalized() * 0.6), Color(0.86, 0.74, 0.50, 0.75), 5.0)
 
 
+## Cor do telhado de cada construção, na carta.
+const ROOFS := {"barraco_lona": Color(0.22, 0.38, 0.62), "cantina": Color(0.72, 0.42, 0.20), "tenda_lab": Color(0.82, 0.82, 0.76), "barraco_tabua": Color(0.56, 0.48, 0.42), "serraria": Color(0.56, 0.48, 0.42),
+	"rede_camuflada": Color(0.34, 0.42, 0.24), "secador": Color(0.34, 0.42, 0.24), "estrado": Color(0.34, 0.42, 0.24), "mudas": Color(0.34, 0.42, 0.24), "poca": Color(0.66, 0.50, 0.28), "monomotor": Color(0.86, 0.86, 0.82), "poco": Color(0.2, 0.2, 0.2)}
+
+
 func _camp() -> void:
 	var cloth := Color(0.70, 0.64, 0.46)
 	var block := func(at: Vector3, size_: Vector2, yaw: float, c: Color) -> void:
@@ -142,10 +147,16 @@ func _camp() -> void:
 		draw_line(Vector2(0, -size_.y * M * 0.5), Vector2(0, size_.y * M * 0.5), c.darkened(0.3), 1.5)
 		draw_set_transform(Vector2.ZERO)
 	var site: Dictionary = World.site
-	for t: Array in site.tents:
+	for o: Array in site.get("objetos", []) + site.get("alvos", []): # só o que é grande o bastante para se ver do alto
+		var half := Campo.reach(o[0]) if Campo.has(o[0]) else Vector3(2.2, 2, 2.4)
+		if half.x * half.z > 1.6:
+			var tint: Color = ROOFS.get(o[0], cloth.darkened(0.25))
+			block.call(World.in_camp(Vector2(o[1], o[2])), Vector2(half.x, half.z) * 1.7, World.turned(o[3]), tint)
+	for t: Array in site.get("tents", []):
 		block.call(World.in_camp(Vector2(t[0], t[1])), Vector2(4.6, 5.2), World.turned(t[2]), cloth.darkened(0.15))
-	block.call(World.in_camp(site.command), Vector2(6.6, 6.6), World.turned(0.0), cloth.lightened(0.15))
-	for s: Array in site.sandbags:
+	if site.has("command"):
+		block.call(World.in_camp(site.command), Vector2(6.6, 6.6), World.turned(0.0), cloth.lightened(0.15))
+	for s: Array in site.get("sandbags", []):
 		block.call(World.in_camp(Vector2(s[0], s[1])), Vector2(3.9, 0.9), World.turned(s[2]), Color(0.52, 0.47, 0.34))
 	draw_circle(_px(World.in_camp(site.fire)), 5.0, Color(0.95, 0.55, 0.18))
 

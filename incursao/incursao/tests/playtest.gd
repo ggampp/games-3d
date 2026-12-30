@@ -914,6 +914,8 @@ func _bot() -> void:
 		var p := Game.player
 		if Game.elapsed - last_log > 30.0:
 			last_log = Game.elapsed
+			if Game.world.hostage:
+				print("   refém em %s, solto %s, a %.0f m" % [Game.world.hostage.global_position.round(), Game.world.hostage.free_, Game.flat_dist(Game.world.hostage.global_position, p.global_position)])
 			print("   t=%ds etapa %d pos %s fase %d abates %d alarme %s | %s vida %d munição %d+%d mirando %s, caídos %s" % [Game.elapsed, at, p.global_position.round(), Game.phase, Game.kills, Game.alarm,
 				p.id, p.hp, p.ammo, p.reserve, seen, Game.squad.filter(func(o: Operative) -> bool: return not o.active()).map(func(o: Operative) -> String: return o.id)])
 		var foe: Enemy = null
@@ -954,7 +956,7 @@ func _bot() -> void:
 			Input.action_release("forward")
 			Input.action_press("interact")
 			continue
-		if fallen == null and p.hp < p.max_hp * 0.55 and at < 6:
+		if fallen == null and p.hp < p.max_hp * 0.54 and at < 6:
 			Input.action_release("forward")
 			continue
 		if at == 5 and Game.phase != Game.Phase.EXTRACT:
@@ -1007,7 +1009,7 @@ func _bot() -> void:
 
 ## Os rótulos do que se faz para cumprir a missão.
 func _asks() -> Array:
-	return Missions.goals(World.mission).map(func(g: String) -> String: return Missions.say(g, "label")) + [Missions.say("escavadeira", "arm")]
+	return Missions.goals(World.mission).map(func(g: String) -> String: return Missions.say(g, "label")).filter(func(l: String) -> bool: return l != "") + [Missions.say("escavadeira", "arm")]
 
 
 ## Poses, recarga, troca e quedas de todo o elenco: não depende do mapa.

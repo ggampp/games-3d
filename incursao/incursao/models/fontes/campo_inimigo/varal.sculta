@@ -1,0 +1,15 @@
+# VARAL (fichas/acampamento_pecas.webp): camiseta, camisa camuflada, calça e toalha com pregador, bacia e caixote. 4,2 x 1 m, 2 m.
+paus = [vara((s * 2.0, 0, 0), (s * 2.05, 0, 1.98), 0.045) for s in [-1, 1]] | casca()
+nos = [amarra(s * 2.05, 0, 1.88, 0.05)[k] for s in [-1, 1] for k in range(3)] | corda()
+fio = tube([(-2.04, 0, 1.88), (-1.0, 0, 1.78), (0, 0, 1.75), (1.0, 0, 1.78), (2.04, 0, 1.88)], r=0.006) | corda()
+def ond(i, j, s) = 0.024 * sin(i * 1.1 + s) * (j + 1) / 8 + 0.006 * sin(i * 1.9 + j * 0.6 + s)
+def camisa(x, s) = sheet([[(x + (0.44 if j < 3 else 0.26) * (-1 + 2 * i / 12), ond(i, j, s), 1.77 - 0.085 * j - (0.05 * abs(-1 + 2 * i / 12) if j < 3 else 0)) for i in range(13)] for j in range(9)], t=0.006)
+def calca(x, s) = [sheet([[(x + d * (0.115 + 0.012 * j / 8) + 0.095 * (-1 + 2 * i / 6), ond(i, j, s + d), 1.62 - 0.105 * j) for i in range(7)] for j in range(9)], t=0.006) for d in [-1, 1]] + [sheet([[(x + 0.21 * (-1 + 2 * i / 10), ond(i, j, s), 1.77 - 0.085 * j) for i in range(11)] for j in range(3)], t=0.006)]
+a = [camisa(-1.40, 1)] | lverde()
+b = [camisa(1.30, 4)] | camo()
+c = calca(-0.55, 2) | lverde()
+d = [sheet([[(0.35 + 0.28 * (-1 + 2 * i / 8), ond(i, j, 6), 1.76 - 0.10 * j) for i in range(9)] for j in range(8)], t=0.006)] | saco()
+preg = [box(0.012, 0.022, 0.07, at=(x, 0, 1.79)) for x in [-1.70, -1.10, -0.72, -0.38, 0.12, 0.58, 1.0, 1.6]] | madeira()
+bacia = [revolve([(0, 0), (0.19, 0), (0.27, 0.13), (0.29, 0.135), (0.29, 0.145), (0.255, 0.145), (0.18, 0.015), (0, 0.015)], segs=20) | move(0.9, -0.60, 0.44), revolve([(0, 0), (0.19, 0), (0.27, 0.13), (0.29, 0.135), (0.29, 0.145), (0.255, 0.145), (0.18, 0.015), (0, 0.015)], segs=20) | rot(0, 0, 0) | move(1.55, -0.55, 0)] | metal()
+caixote_ = [box(0.56, 0.025, 0.13, at=(0.9, -0.60 + s * 0.20, 0.075 + 0.14 * k)) for s in [-1, 1] for k in range(3)] + [box(0.025, 0.40, 0.13, at=(0.9 + s * 0.27, -0.60, 0.075 + 0.14 * k)) for s in [-1, 1] for k in range(3)] + [box(0.57, 0.13, 0.02, at=(0.9, -0.73 + 0.135 * k, 0.43)) for k in range(3)] | madeira()
+solido_c = box(0.65, 0.55, 0.6, at=(0.9, -0.60, 0.3))
