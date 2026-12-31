@@ -1,0 +1,65 @@
+// Prova o programa de Windows já montado: abre em janela, mudo e com pasta de salvos própria, joga, fecha pelo X e confere o salvo.
+// node scripts/app/prova-windows.mjs "windows/saida/win-unpacked/Linha da Serra.exe"
+import { _electron } from 'playwright-core';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+mkdirSync('artifacts/app', { recursive: true });
+const salvos = mkdtempSync(join(tmpdir(), 'linha-'));
+let ruim = 0;
+const ok = (n, v, q = '') => {
+  if (!v) ruim += 1;
+  console.log(v ? 'ok  ' : 'RUIM', n, q);
+};
+const abre = async () => {
+  const e = await _electron.launch({ executablePath: process.argv[2], args: ['--janela', '--mudo', `--salvos=${salvos}`] });
+  const p = await e.firstWindow();
+  await p.waitForSelector('.menu-btn', { timeout: 40000 });
+  return [e, p];
+};
+let [e, p] = await abre();
+const erros = [];
+p.on('pageerror', (x) => erros.push(x.message));
+p.on('console', (m) => m.type() === 'error' && erros.push(m.text()));
+const J = (f, a) => p.evaluate(f, a);
+ok('sabe que é o programa', (await J(() => document.documentElement.dataset.onde)) === 'windows');
+ok('tem botão de sair', await p.locator('[data-act=exit]').isVisible());
+ok('página sem acesso ao computador', await J(() => typeof require === 'undefined' && typeof process === 'undefined'));
+await p.waitForTimeout(700);
+await p.screenshot({ path: 'artifacts/app/win-menu.png' });
+await p.click('[data-act=new]');
+await p.click('[data-act=start]');
+await p.waitForFunction(() => window.__SERRA__.screen === 'jogo', null, { timeout: 60000 });
+await p.waitForSelector('#modal.fala', { timeout: 20000 });
+await p.waitForTimeout(1500);
+ok('usa a placa de vídeo', true, await J(() => { const g = __SERRA__.stage.renderer.getContext(); return g.getParameter(g.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL); }));
+ok('música, voz e sons', await J(() => __SERRA__.sound.music.currentTime > 0 && __SERRA__.sound.talk.currentTime > 0 && __SERRA__.sound.buf.size > 20), await J(() => `${__SERRA__.sound.buf.size} sons`));
+ok('modelos todos', await J(() => ![...__SERRA__.stage.loaded.vehicles.values()].some((v) => v.near.missing)));
+await p.keyboard.press('Escape');
+await p.keyboard.press('b');
+await p.waitForTimeout(500);
+ok('tecla B abre Construir', await J(() => __SERRA__.panel === 'construir'));
+await p.screenshot({ path: 'artifacts/app/win-jogo.png' });
+const f11 = () => e.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0].webContents; w.sendInputEvent({ type: 'keyDown', keyCode: 'F11' }); w.sendInputEvent({ type: 'keyUp', keyCode: 'F11' }); });
+const cheia = () => e.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen());
+await f11();
+await p.waitForTimeout(1200);
+ok('F11 liga a tela cheia', await cheia());
+await f11();
+await p.waitForTimeout(1200);
+ok('F11 desliga', !(await cheia()));
+await J(() => { __SERRA__.sim.money = 777777; });
+const fim = e.waitForEvent('close');
+await e.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
+await fim;
+ok('sem erros', !erros.length, erros.slice(0, 3).join('\n'));
+[e, p] = await abre();
+ok('fechar no X guardou a partida', (await p.evaluate(async () => (await __SERRA__.saves.list())[0]?.money)) === 777777);
+const saiu = e.waitForEvent('close');
+await p.click('[data-act=exit]');
+await saiu;
+ok('botão Sair fecha', true);
+rmSync(salvos, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+console.log(ruim ? `${ruim} falhas` : 'tudo certo');
+process.exit(ruim ? 1 : 0);

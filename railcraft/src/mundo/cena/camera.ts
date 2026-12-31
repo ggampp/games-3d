@@ -35,7 +35,10 @@ export class WorldCamera {
   keys = new Set<string>();
   /** Desloca o centro da vista, em pixels, para fugir do painel aberto. */
   shift = 0;
+  /** O mesmo para cima, quando a mesa de condução toma o pé da tela. */
+  rise = 0;
   private shifted = 0;
+  private risen = 0;
   /** Destino de voo suave. */
   private fly: { to: THREE.Vector3; dist: number; pitch: number } | null = null;
   private smooth = { dist: 520, yaw: 0.5, pitch: 0.62 };
@@ -54,6 +57,14 @@ export class WorldCamera {
     dom.addEventListener('pointercancel', (e) => this.up(e));
     dom.addEventListener('wheel', (e) => this.wheel(e), { passive: false });
     dom.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  /** Solta teclas e dedos quando o jogo sai da frente. */
+  release(): void {
+    this.keys.clear();
+    this.pointers.clear();
+    this.grab = null;
+    this.pinch = 0;
   }
 
   setMode(m: CamMode): void {
@@ -86,7 +97,15 @@ export class WorldCamera {
     return this.ray;
   }
 
+  /** Gesto que começa numa placa sobre o mundo: arrastar move a vista; um toque curto chama `tap`. */
+  begin(e: PointerEvent, tap: () => void): void {
+    this.down(e);
+    this.tap = tap;
+  }
+  private tap: (() => void) | null = null;
+
   private down(e: PointerEvent): void {
+    this.tap = null;
     try {
       this.dom.setPointerCapture(e.pointerId);
     } catch {
@@ -152,12 +171,16 @@ export class WorldCamera {
     const p = this.pointers.get(e.pointerId);
     if (!p) return;
     this.pointers.delete(e.pointerId);
-    if (this.moved < 6 && p.button === 0 && e.type === 'pointerup') this.hooks.click?.(e.clientX, e.clientY, e.pointerType === 'touch');
+    if (this.moved < 6 && p.button === 0 && e.type === 'pointerup') {
+      if (this.tap) this.tap();
+      else this.hooks.click?.(e.clientX, e.clientY, e.pointerType === 'touch');
+    }
+    this.tap = null;
     this.grab = null;
     this.pinch = 0;
   }
 
-  private wheel(e: WheelEvent): void {
+  wheel(e: WheelEvent): void {
     e.preventDefault();
     this.fly = null;
     const f = Math.exp(clamp(e.deltaY, -240, 240) * 0.0013);
@@ -250,7 +273,8 @@ export class WorldCamera {
     this.shifted += (this.shift - this.shifted) * k;
     const w = this.dom.clientWidth || innerWidth;
     const hh = this.dom.clientHeight || innerHeight;
-    if (Math.abs(this.shifted) > 0.5) c.setViewOffset(w, hh, -this.shifted, 0, w, hh);
+    this.risen += (this.rise - this.risen) * k;
+    if (Math.abs(this.shifted) > 0.5 || this.risen > 0.5) c.setViewOffset(w, hh, -this.shifted, this.risen, w, hh);
     else if (c.view) c.clearViewOffset();
     c.updateProjectionMatrix();
     c.updateMatrixWorld();

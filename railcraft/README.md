@@ -1,6 +1,6 @@
 # Linha da Serra
 
-Jogo de ferrovia em mundo aberto, no navegador. Uma região de 10 × 10 km com serra, rio, litoral e oito cidades, de vilas a uma metrópole de 240 mil habitantes. O jogador dirige a companhia: constrói estações e trilhos, cria linhas, compra trens, leva gente de uma cidade a outra e cumpre missões. Plano e regras em [PLANO-MUNDO-ABERTO.md](PLANO-MUNDO-ABERTO.md).
+Jogo de ferrovia em mundo aberto, para navegador, Windows e Android. Uma região de 10 × 10 km com serra, rio, litoral e oito cidades, de vilas a uma metrópole de 240 mil habitantes. O jogador dirige a companhia: constrói estações e trilhos, cria linhas, compra trens, leva gente de uma cidade a outra e cumpre missões. Plano e regras em [PLANO-MUNDO-ABERTO.md](PLANO-MUNDO-ABERTO.md).
 
 ```powershell
 npm install
@@ -11,6 +11,23 @@ npm run dev
 ```
 
 Abre em `http://localhost:5183`. `npm test` roda os ensaios e `npm run build` gera `dist/`.
+
+## Onde roda
+
+O mesmo jogo (`dist/`) vai para os três lugares. Cada aparelho guarda os próprios jogos salvos; para levar uma partida de um para outro, use *Exportar* e *Trazer de arquivo* em Jogos salvos.
+
+| Onde | Como gerar | O que sai |
+|---|---|---|
+| Web | `npm run build` | pasta `dist/`, para qualquer hospedagem de arquivos com https |
+| Windows | `npm run windows` (na primeira vez, `npm install` e `npx install-electron` dentro de `windows/`) | instalador e versão sem instalar em `windows/saida/` |
+| Android | `npm run android` | APK em `android/saida/` |
+
+- **Web:** no celular e no computador dá para instalar pelo menu do navegador (*Instalar* ou *Adicionar à tela inicial*). Instalado, baixa tudo e abre sem internet (`scripts/app/sw.js`).
+- **Windows:** abre em tela cheia; `F11` alterna, e *Sair* fica no menu. Fechar pelo X guarda a partida. Sem certificado de editor, o Windows avisa na primeira vez: *Mais informações*, *Executar assim mesmo*.
+- **Android:** 7 ou mais novo, com o Android System WebView em dia (a loja atualiza sozinha), deitado ou em pé, sem internet e sem nenhuma permissão. O APK sai com a chave de testes desta máquina; para loja, criar `android/assina.properties`. Precisa do SDK do Android, Java 17 ou mais novo e Gradle 8.13.
+- Dedos: arrastar move o chão, dois dedos aproximam e giram. Na obra, o toque mostra a prévia e *Construir* confirma. O gesto de voltar fecha o que estiver aberto.
+- O que muda em cada lugar está em `src/mundo/aparelho.ts`. Ícones: `python scripts/app/icones.py`.
+- Provas, todas mudas: `scripts/app/prova-web.mjs` (celular simulado e sem internet), `prova-windows.mjs` e `prova-android.mjs`.
 
 ## Como jogar
 

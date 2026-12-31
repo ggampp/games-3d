@@ -1,12 +1,14 @@
 {
   "name": "linha-da-serra",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "windows": "npm run build && npm --prefix windows run monta",
+    "android": "bash android/monta.sh",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "audio:mundo": "node --env-file=../acrobatic-train/.env node_modules/vite-node/vite-node.mjs scripts/mundo/gera-audio.ts",
@@ -19,6 +21,7 @@
   },
   "devDependencies": {
     "@types/three": "^0.180.0",
+    "playwright-core": "^1.66.1",
     "typescript": "~6.0.2",
     "vite": "^8.1.1",
     "vitest": "^3.2.6"

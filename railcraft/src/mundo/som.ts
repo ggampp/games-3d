@@ -45,7 +45,9 @@ export class Sound {
 
   async start(): Promise<void> {
     if (this.started) {
-      void this.ctx?.resume();
+      if (this.asleep) return;
+      if (this.ctx?.state === 'suspended') void this.ctx.resume();
+      if (this.music.paused && this.music.src) this.music.play().catch(() => {});
       return;
     }
     this.started = true;
@@ -81,6 +83,25 @@ export class Sound {
     for (const n of ['ambiente', 'cidade', 'agua', 'chuva', 'plataforma']) {
       const g = gain(0, this.world);
       if (this.loop(n, g)) this.beds.set(n, g);
+    }
+  }
+
+  private asleep = false;
+  private talking = false;
+  /** Jogo fora da frente: nada toca até voltar. */
+  sleep(on: boolean): void {
+    if (this.asleep === on) return;
+    this.asleep = on;
+    if (!this.started) return;
+    if (on) {
+      this.talking = !this.talk.paused && !this.talk.ended;
+      this.music.pause();
+      this.talk.pause();
+      void this.ctx?.suspend();
+    } else {
+      void this.ctx?.resume();
+      this.music.play().catch(() => {});
+      if (this.talking && this.talk.src) this.talk.play().catch(() => {});
     }
   }
 

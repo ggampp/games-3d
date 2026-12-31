@@ -1,0 +1,7 @@
+.gradle/
+build/
+saida/
+local.properties
+assina.properties
+*.jks
+*.keystore
