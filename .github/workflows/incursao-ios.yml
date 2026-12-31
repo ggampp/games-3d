@@ -1,5 +1,6 @@
 name: Incursão no iPhone e iPad
 # Monta o jogo no Xcode, abre nos simuladores de iPhone e de iPad, roda o teste de toque lá dentro e guarda fotos e registros.
+# O simulador da Apple não tem o Metal que o Godot usa, só o OpenGL: por isso o mesmo teste roda também num Mac, com o Metal.
 # Sem conta da Apple: nada aqui serve para instalar em aparelho. Só quando alguém pede, ou no ramo do iPhone.
 on:
   workflow_dispatch:
@@ -7,16 +8,18 @@ on:
     branches: [feat/incursao-ios]
 permissions:
   contents: read
+defaults:
+  run:
+    working-directory: incursao/incursao
 jobs:
-  simulador:
+  montar:
     runs-on: macos-26 # o Godot 4.7 pede o Xcode 26: no 16 falta parte do Metal
-    timeout-minutes: 100
-    defaults:
-      run:
-        working-directory: incursao/incursao
+    timeout-minutes: 50
     steps:
-      - uses: actions/checkout@v4
-      - name: Godot 4.7
+      - &codigo
+        uses: actions/checkout@v4
+      - &godot
+        name: Godot 4.7
         working-directory: ${{ runner.temp }}
         run: |
           B=https://github.com/godotengine/godot/releases/download/4.7-stable
@@ -26,7 +29,8 @@ jobs:
           M="$HOME/Library/Application Support/Godot/export_templates/4.7.stable"; mkdir -p "$M"
           unzip -qj Godot_v4.7-stable_export_templates.tpz templates/ios.zip templates/version.txt -d "$M"
           echo "GODOT=$PWD/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
-      - name: Importar com as texturas do celular
+      - &importar
+        name: Importar com as texturas do celular
         run: |
           python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" -q install pillow
           "$RUNNER_TEMP/py/bin/python" versao/para_celular.py . ios teste
@@ -49,52 +53,89 @@ jobs:
           xcodebuild -project incursao.xcodeproj -scheme incursao -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/aparelho" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO > "$GITHUB_WORKSPACE/incursao/incursao/fotos/xcode-aparelho.log" 2>&1 && echo "compila para aparelho" || { tail -30 "$GITHUB_WORKSPACE/incursao/incursao/fotos/xcode-aparelho.log"; exit 1; }
           du -sh "$RUNNER_TEMP"/aparelho/Build/Products/*/*.app
       - name: Compilar para o simulador
-        id: simula
-        if: always()
         run: |
-          cd "$RUNNER_TEMP/ios"; L="$GITHUB_WORKSPACE/incursao/incursao/fotos/xcode-simulador"
+          cd "$RUNNER_TEMP/ios"; L="$GITHUB_WORKSPACE/incursao/incursao/fotos/xcode-simulador.log"
           # o Godot só traz a biblioteca do simulador para Intel; mirando o iOS 17, as partes do Swift que ela usa já estão no sistema
-          monta() { n=$1; shift; xcodebuild -project incursao.xcodeproj -scheme incursao -configuration Debug -sdk iphonesimulator -arch x86_64 ONLY_ACTIVE_ARCH=NO EXCLUDED_ARCHS=arm64 IPHONEOS_DEPLOYMENT_TARGET=17.0 -derivedDataPath "$RUNNER_TEMP/simulador" CODE_SIGNING_ALLOWED=NO "$@" > "$L-$n.log" 2>&1; }
-          if monta 1; then echo "compila para o simulador"
-          elif monta 2 'OTHER_LDFLAGS=$(inherited) -L$(SDKROOT)/usr/lib/swift -lswift_Concurrency'; then echo "compila para o simulador, com o Swift ligado à mão"
-          else grep -vE "warning: ignoring" "$L-2.log" | tail -30; exit 1; fi
-      - name: Simulador que aceite programa de Intel
-        if: always() && steps.simula.outcome == 'success'
-        run: |
-          softwareupdate --install-rosetta --agree-to-license > /dev/null 2>&1 || true
-          serve() { xcrun simctl list runtimes -j | python3 -c "import json,sys; print(next((r['identifier'] for r in reversed(json.load(sys.stdin)['runtimes']) if r.get('isAvailable') and 'iOS' in r['identifier'] and 'x86_64' in r.get('supportedArchitectures',[])),''))"; }
-          xcrun simctl list runtimes -j > fotos/simuladores.json
-          if [ -z "$(serve)" ]; then # o que vem na máquina pode ser só para chip da Apple
-            xcrun simctl runtime delete all || true
-            xcodebuild -downloadPlatform iOS -architectureVariant universal > fotos/baixar-simulador.log 2>&1 || tail -5 fotos/baixar-simulador.log
-            for i in $(seq 20); do [ -n "$(serve)" ] && break; sleep 15; done
-          fi
-          echo "simulador: $(serve)"; echo "RODA=$(serve)" >> "$GITHUB_ENV"
-      - name: Abrir no iPhone e no iPad
-        if: always() && steps.simula.outcome == 'success'
-        run: |
-          F="$PWD/fotos"; A=$(ls -d "$RUNNER_TEMP"/simulador/Build/Products/*simulator/*.app); I=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$A/Info.plist"); echo "$I em $RODA"
-          abre() { # nome, aparelho, argumentos a mais
-            n=$1; U=$2; shift 2
-            perl -e 'alarm 660; exec @ARGV' xcrun simctl launch --console-pty "$U" "$I" "$@" > "$F/$n.log" 2>&1 &
-            sleep 15; xcrun simctl io "$U" screenshot "$F/$n-abertura.png" || true
-            for i in $(seq 64); do sleep 10; grep -q RESULTADO "$F/$n.log" && break; xcrun simctl spawn "$U" launchctl list 2>/dev/null | grep -q "$I" || { echo "$n: fechou sozinho"; break; }; done
-            xcrun simctl io "$U" screenshot "$F/$n-fim.png" || true; xcrun simctl terminate "$U" "$I" || true; wait || true
-            head -8 "$F/$n.log"; grep -E "^FALHA|RESULTADO|ERROR|supported" "$F/$n.log" | sort | uniq -c | sort -rn | head -30 || true
-          }
-          um() {
-            T=$(xcrun simctl list devicetypes | grep -E "$2" | tail -1 | grep -oE 'com\.apple[^)]*'); U=$(xcrun simctl create "teste-$1" "$T" "$RODA"); echo "$1: $T $U"
-            xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b > /dev/null; xcrun simctl install "$U" "$A" || return 0
-            abre "$1" "$U"
-            grep -q RESULTADO "$F/$1.log" || abre "$1-opengl" "$U" --rendering-method gl_compatibility # o simulador pode não ter o Metal que o jogo pede
-            D=$(xcrun simctl get_app_container "$U" "$I" data); mkdir -p "$F/$1"; find "$D" -name "toque_*.png" -exec cp {} "$F/$1/" \; || true
-            xcrun simctl shutdown "$U" || true
-          }
-          um iphone 'iPhone 1[67] Pro \('; um ipad 'iPad Pro (11|13)'
-          find "$HOME/Library/Logs/DiagnosticReports" -name "*.ips" -exec cp {} "$F/" \; || true
+          xcodebuild -project incursao.xcodeproj -scheme incursao -configuration Debug -sdk iphonesimulator -arch x86_64 ONLY_ACTIVE_ARCH=NO EXCLUDED_ARCHS=arm64 IPHONEOS_DEPLOYMENT_TARGET=17.0 -derivedDataPath "$RUNNER_TEMP/simulador" CODE_SIGNING_ALLOWED=NO > "$L" 2>&1 && echo "compila para o simulador" || { grep -vE "warning: ignoring" "$L" | tail -30; exit 1; }
+          tar -cf "$RUNNER_TEMP/simulador.tar" -C "$RUNNER_TEMP"/simulador/Build/Products/Debug-iphonesimulator incursao.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simulador
+          path: ${{ runner.temp }}/simulador.tar
+          compression-level: 1
+          retention-days: 2
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: iphone-ipad
+          name: montar
+          path: incursao/incursao/fotos
+          retention-days: 7
+
+  abrir:
+    needs: montar
+    runs-on: macos-26
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {nome: iphone, tipo: 'iPhone 1[67] Pro \('}
+          - {nome: ipad, tipo: 'iPad Pro (11|13)'}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: simulador
+          path: incursao/incursao
+      - name: Abrir e rodar o teste de toque
+        run: |
+          mkdir -p fotos; F="$PWD/fotos"; tar -xf simulador.tar; A="$PWD/incursao.app"
+          I=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$A/Info.plist")
+          softwareupdate --install-rosetta --agree-to-license > /dev/null 2>&1 || true
+          serve() { xcrun simctl list runtimes -j | python3 -c "import json,sys; print(next((r['identifier'] for r in reversed(json.load(sys.stdin)['runtimes']) if r.get('isAvailable') and 'iOS' in r['identifier'] and 'x86_64' in r.get('supportedArchitectures',[])),''))"; }
+          T=$(xcrun simctl list devicetypes | grep -E '${{ matrix.tipo }}' | tail -1 | grep -oE 'com\.apple[^)]*'); U=$(xcrun simctl create teste "$T" "$(serve)"); echo "$T $(serve) $U"
+          xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b > /dev/null; xcrun simctl install "$U" "$A"
+          D=$(xcrun simctl get_app_container "$U" "$I" data)
+          diz() { find "$D" -name "godot.log" -exec cat {} \; 2>/dev/null; }
+          xcrun simctl launch "$U" "$I" --rendering-method gl_compatibility
+          C=$SECONDS; n=0
+          while [ $((SECONDS - C)) -lt 3000 ]; do
+            sleep 20; n=$((n + 1))
+            [ $((n % 3)) = 1 ] && { xcrun simctl io "$U" screenshot --type=jpeg "$F/tela-$(printf %04d $((SECONDS - C))).jpg" > /dev/null 2>&1 || true; echo "$((SECONDS - C)) s: $(diz | tail -1 | cut -c1-160)"; }
+            diz | grep -q RESULTADO && break
+            xcrun simctl spawn "$U" launchctl list 2>/dev/null | grep -q "$I" || { echo "fechou sozinho aos $((SECONDS - C)) s"; break; }
+          done
+          diz > "$F/jogo.log"; find "$D" -name "toque_*.png" -exec cp {} "$F/" \;
+          perl -e 'alarm 120; exec @ARGV' xcrun simctl spawn "$U" log show --last 60m --style compact --predicate 'process == "incursao"' 2>/dev/null | tail -3000 > "$F/sistema.log" || true
+          find "$HOME/Library/Logs/DiagnosticReports" -name "incursao*.ips" -exec cp {} "$F/" \; 2>/dev/null || true
+          cat "$F/jogo.log" | cut -c1-300 | tail -150
+          grep -q "RESULTADO: 0 falha" "$F/jogo.log" # sem resultado escrito, não passou
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.nome }}
+          path: incursao/incursao/fotos
+          retention-days: 7
+
+  metal:
+    runs-on: macos-26
+    timeout-minutes: 50
+    steps:
+      - *codigo
+      - *godot
+      - *importar
+      - name: O teste de toque no Metal, no formato do iPhone e do iPad
+        run: |
+          passou=0
+          for t in 1950x900 1280x960; do
+            perl -e 'alarm 900; exec @ARGV' "$GODOT" --path . --audio-driver Dummy --rendering-driver metal --resolution $t res://tests/toque.tscn > fotos/metal-$t.log 2>&1 || true
+            head -5 fotos/metal-$t.log; grep -E "^FALHA|RESULTADO|ERROR" fotos/metal-$t.log | sort | uniq -c | sort -rn | head -30 || true
+            grep -q "RESULTADO: 0 falha" fotos/metal-$t.log || passou=1
+          done
+          cp shots/toque_*.png fotos/ || true
+          exit $passou
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: metal
           path: incursao/incursao/fotos
           retention-days: 7

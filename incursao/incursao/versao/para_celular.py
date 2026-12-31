@@ -57,6 +57,8 @@ shutil.copy(pasta / "versao/celular/abertura.png", pasta / "art/abertura.png")
 troca(projeto, "boot_splash/show_image=false", 'boot_splash/show_image=true\nboot_splash/image="res://art/abertura.png"\nboot_splash/stretch_mode=4')
 if "teste" in sys.argv[3:]:
     troca(projeto, "res://scenes/main.tscn", "res://tests/toque.tscn")
+    with projeto.open("a", encoding="utf8", newline="") as f: # no iPhone, o que o jogo escreve só vai para o registro do sistema: aqui fica também em user://logs
+        f.write("\n[debug]\n\nfile_logging/enable_file_logging=true\n")
 if onde == "ios": # o nome do projeto vira nome de arquivo no Xcode; o que aparece embaixo do ícone continua com acento
     troca(projeto, 'config/name="Incursão"', 'config/name="Incursao"')
 print(f"projeto ajustado para {onde}: {n} filtros trocados, {menores} texturas encolhidas ou comprimidas")
