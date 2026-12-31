@@ -38,5 +38,8 @@ describe('rádios', () => {
     const { r, l, anda } = estudio(); r.liga('rock'); anda(60); const m = l.findLast((q) => q.startsWith('poe'))!.split(' ')[1]; r.liga('samba'); anda(30); r.liga('rock'); const [, n, de] = l.at(-1)!.split(' '); expect(n).toBe(m); expect(Number(de)).toBeGreaterThan(20);
     r.liga(null); const q = l.length; anda(300); expect(l.length).toBe(q); expect([SEGUINTE('rock'), SEGUINTE('samba'), SEGUINTE(null)]).toEqual(['samba', null, 'rock']);
   });
+  it('sem a lista de sons fica quieta, em vez de trocar de música sem parar', () => {
+    let n = 0; const r = new Radio({ musica: () => null, poe: () => { n++; }, tira: () => {}, onde: () => null, fala: () => 0, missao: () => 0, tocando: () => { n++; } }); r.liga('rock'); for (let i = 0; i < 600; i++) r.passo(0.1, true); expect(n).toBe(0);
+  });
   it('segue tocando mesmo sem conseguir falar', () => { const { r, l, anda } = estudio(true); r.liga('rock'); anda(400); expect(l.filter((q) => q.startsWith('poe')).length).toBeGreaterThan(2); });
 });

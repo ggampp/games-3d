@@ -57,13 +57,14 @@ export class Radio {
     // O locutor fala em cima da introdução e termina quando a voz da música entra.
     const m = this.e.musica(this.nome); this.falta = m ? Math.max(0, s + 0.2 - m.entra) : 0; if (!this.falta) this.comeca();
   }
-  private comeca() { this.noAr = true; this.e.poe(this.nome, 0); this.e.tocando(this.nome, this.estacao!); }
+  private comeca() { this.noAr = true; if (!this.e.musica(this.nome)) return; this.e.poe(this.nome, 0); this.e.tocando(this.nome, this.estacao!); }
 
   /** `livre`: passeando, sem batida nem missão. É quando o locutor chama as missões; numa corrida ele só apresenta a música. */
   passo(dt: number, livre: boolean) {
     if (!this.estacao) return; const d = this.d;
     if (!this.noAr) { if ((this.falta -= dt) > 0) return; if (this.fila.length) this.anuncia(); else this.comeca(); return; }
-    const m = this.e.musica(this.nome); d.t = this.e.onde() ?? d.t + dt; const fim = m?.segundos ?? 0;
+    const m = this.e.musica(this.nome); if (!m) return; // sem a lista de sons não há o que tocar
+    d.t = this.e.onde() ?? d.t + dt; const fim = m.segundos;
     if (d.t >= fim - 0.15) { this.e.tira(); const antes = d.ordem[d.i]; if (++d.i >= d.ordem.length) { d.i = 0; d.ordem = this.embaralha(ESTACOES[this.estacao].musicas, antes); } this.intervalo(livre); return; }
     if (livre && !d.chamou && d.t > fim * 0.45 && d.t < fim - 20) d.chamou = this.e.missao() > 0;
   }
