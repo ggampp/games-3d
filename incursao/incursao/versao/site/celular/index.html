@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Incursão no Android</title>
+<link rel="icon" href="emblema.svg">
+<style>
+:root { --mata: #0a120d; --osso: #eee8d6; --ambar: #f5b334; --musgo: #a9b39c; }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--mata); color: var(--osso); font: 18px/1.6 Bahnschrift, "DIN Alternate", Roboto, system-ui, sans-serif; }
+.largo { width: min(680px, 100% - 40px); margin-inline: auto; }
+header { min-height: 62svh; display: flex; align-items: flex-end; padding: 40px 0 32px;
+  background: linear-gradient(0deg, var(--mata) 2%, rgb(10 18 13 / .5) 50%, rgb(10 18 13 / .1)), url(capa.webp) 62% 20% / cover; }
+h1 { font-size: clamp(60px, 17vw, 120px); line-height: .9; font-stretch: 75%; text-transform: uppercase; }
+.baixar { display: block; background: var(--ambar); color: #17130a; font-weight: 700; font-size: 22px; padding: 17px 24px; text-align: center; text-decoration: none; margin-top: 24px; }
+a:focus-visible { outline: 3px solid var(--osso); outline-offset: 3px; }
+.nota { color: var(--musgo); font-size: 16px; margin-top: 12px; }
+h2 { font-size: 28px; margin: 36px 0 8px; }
+ol { padding-left: 24px; } li { margin: 10px 0; } li::marker { color: var(--ambar); }
+footer { color: var(--musgo); font-size: 14px; padding: 36px 0 48px; } code { overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<header><div class="largo">
+  <h1>Incursão</h1>
+  <a class="baixar" href="@ARQUIVO@" download>Baixar para Android</a>
+  <p class="nota">Versão @VERSAO@, @TAMANHO@ MB, de @DATA@. Prefira o Wi-Fi.</p>
+</div></header>
+<main class="largo">
+  <h2>Como instalar</h2>
+  <ol>
+    <li>Toque em Baixar e espere terminar.</li>
+    <li>Abra o arquivo pelo aviso de download ou pela pasta Downloads.</li>
+    <li>Se o celular perguntar, permita instalar aplicativos deste navegador e volte.</li>
+    <li>Se o Play Protect avisar que não conhece o aplicativo, toque em Mais detalhes e em Instalar assim mesmo. O aviso aparece porque o jogo não veio da loja.</li>
+  </ol>
+  <p class="nota">Já tem o jogo? Instale por cima: o progresso continua.</p>
+</main>
+<footer class="largo">SHA-256: <code>@SHA@</code></footer>
+</body>
+</html>
