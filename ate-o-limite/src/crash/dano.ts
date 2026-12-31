@@ -57,6 +57,8 @@ export class Dano {
   private nor: Float32Array; private gasto: Uint8Array; private feito = -1; private am: Float32Array | null = null;
   choques: Choque[] = [];
   versao = 0;
+  /** Quantas vezes já foi consertado. */
+  consertos = 0;
   readonly m: Molde;
 
   constructor(m: Molde) {
@@ -69,7 +71,7 @@ export class Dano {
     this.pos.set(this.m.pos);
     this.zonas.fill(0); this.pecas.fill(0); this.rodas.fill(true);
     this.choques.length = 0; this.tortas.fill(0); this.lata.fill(0); this.trinca.fill(null);
-    this.versao++;
+    this.versao++; this.consertos++;
   }
 
   centroZona(i: number): [number, number, number] {

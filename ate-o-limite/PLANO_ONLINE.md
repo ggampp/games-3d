@@ -1,6 +1,6 @@
-# Jogar online: plano para aprovação
+# Jogar online: o plano
 
-Escrito em 30/12/2026. Nada disto está feito. A parte que mexe no servidor só começa com o ok do Guilherme.
+Escrito em 30/12/2026 e aprovado no mesmo dia para começar pela etapa 1. **Situação em 31/12/2026:** as quatro etapas estão prontas (seções 15q e 15r do `GAME_PLAN.md`). Falta jogar com pessoas em casas diferentes.
 
 ## O que se ganha
 
@@ -19,7 +19,7 @@ Cada etapa vai ao ar sozinha e já serve para jogar. Pelo navegador, o celular e
 
 ## Como funciona
 
-- **Cada aparelho cuida do próprio carro.** Ele calcula a direção como hoje e manda a posição 20 vezes por segundo. Os outros carros aparecem uns 100 milésimos de segundo atrasados, com o movimento suavizado. É o caminho mais simples, e o volante não fica com atraso.
+- **Cada aparelho cuida do próprio carro.** Ele calcula a direção como hoje e manda a posição 20 vezes por segundo. O volante não fica com atraso. O carro dos outros é adiantado até onde deve estar agora, para dar para fechar alguém no muro.
 - **A batida é decidida por quem bateu.** O aparelho avisa a força e o lugar; o outro aplica o mesmo choque. O jogo já guarda o estrago como uma lista de choques, para o replay: a mesma lista serve aqui.
 - **O trânsito é de cada um nas etapas 1 e 2.** Dois amigos lado a lado veem carros comuns diferentes. Na corrida, todos usam o mesmo sorteio, mas ele pode se afastar depois das primeiras batidas. Igualar o trânsito inteiro custa bem mais e não entra neste plano.
 - **O servidor só repassa.** Um programa pequeno guarda as salas na memória e passa as mensagens adiante. Não grava nada em disco.

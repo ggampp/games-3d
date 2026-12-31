@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 export MSYS_NO_PATHCONV=1
 C="docker compose -p limite-teste -f docker-compose.yml -f teste/ajuste.yml"
 if [ "${1:-}" = desce ]; then ENDERECO=localhost $C down; docker network rm limite-teste-edge > /dev/null 2>&1 || true; exit 0; fi
-[ -d teste/site/atual ] || bash monta.sh
+[ -d teste/site/atual ] && [ -d teste/sala ] || bash monta.sh
 mkdir -p teste/acesso
 printf 'teste-local-1234' | python servidor/porteiro.py linha teste > teste/acesso/usuarios
 [ -s teste/acesso/chave ] || python -c "import secrets,pathlib; pathlib.Path('teste/acesso/chave').write_bytes(secrets.token_bytes(32))"
@@ -16,6 +16,8 @@ services:
     volumes: ["./teste/site:/srv/site:ro"]
   porteiro:
     volumes: ["./teste/acesso:/acesso:ro"]
+  sala:
+    volumes: ["./teste/sala:/app:ro"]
 networks:
   edge:
     name: limite-teste-edge

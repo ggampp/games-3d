@@ -60,7 +60,7 @@ export class Motor {
     }
 
     if (T === 'corrida' && chegou) this.acaba(this.menor(this.posicao), `${this.posicao}º lugar`, out);
-    if (T === 'corrida' && f.rivais.filter((r) => r.falta < 12).length >= 3 && !chegou) this.acaba(0, 'Três rivais chegaram antes', out);
+    if (T === 'corrida' && !this.m.turma && f.rivais.filter((r) => r.falta < 12).length >= 3 && !chegou) this.acaba(0, 'Três rivais chegaram antes', out);
     if (T === 'alvo') {
       if (chegou) this.acaba(this.batidas === 0 ? 3 : this.batidas <= 2 ? 2 : 1, this.batidas ? `Chegou com ${this.batidas} batida${this.batidas > 1 ? 's' : ''}` : 'Chegou sem um arranhão', out);
       else if (this.batidas >= 5) this.acaba(0, 'Carro destruído', out);

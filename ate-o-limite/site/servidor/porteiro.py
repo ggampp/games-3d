@@ -4,6 +4,9 @@
   GET  /ver      o nginx pergunta antes de entregar cada arquivo do jogo: 204 entra, 401 não
   GET  /quem     nome de quem está jogando
   POST /sair     encerra a sessão
+  POST /entrar-app   usuário e senha -> {nome, chave}, para o aplicativo de Android, que não tem cookie nosso
+  POST /sessao-app   chave -> {nome}, para o aplicativo e para a sala saberem se ela ainda vale
+A chave do aplicativo é a mesma sessão do cookie: vence igual e cai igual. O aplicativo guarda a chave, nunca a senha.
 O arquivo de usuários tem uma linha por pessoa, nome:sal:hash (scrypt), e só existe no servidor. Trocar a senha ou tirar a
 pessoa derruba as sessões dela na hora. Fazer uma linha: python porteiro.py linha NOME  (a senha é lida da entrada).
 """
@@ -27,6 +30,7 @@ ACESSO = pathlib.Path(os.environ.get("ACESSO", "/acesso"))
 PORTA = int(os.environ.get("PORTA", "8000"))
 SEGURO = os.environ.get("SEM_HTTPS") != "1"
 COOKIE = "__Host-limite" if SEGURO else "limite"
+APP = "https://ateolimite.invalid"  # de onde as páginas de dentro do aplicativo dizem que vêm
 DIAS = 30
 NOME = re.compile(r"[a-z0-9][a-z0-9._-]{1,39}")
 JANELA, POR_ORIGEM, POR_NOME = 600, 10, 30
@@ -69,12 +73,18 @@ def sessao(nome: str, guardado: bytes, vence: int) -> str:
 
 def quem(cookie: str) -> str | None:
     try:
-        valor = SimpleCookie(cookie)[COOKIE].value
+        return confere(SimpleCookie(cookie)[COOKIE].value)
+    except (KeyError, CookieError):
+        return None
+
+
+def confere(valor: str) -> str | None:
+    try:
         nome, vence, marca = base64.urlsafe_b64decode(valor).decode().split("|")
         if int(vence) < time.time():
             return None
         guardado = usuarios()[nome][1]
-    except (KeyError, ValueError, CookieError):
+    except (KeyError, ValueError):
         return None
     return nome if hmac.compare_digest(marca, assina(f"{nome}|{vence}|{guardado.hex()}")) else None
 
@@ -132,23 +142,50 @@ class Porteiro(BaseHTTPRequestHandler):
             return self.responde(413)
         campos = parse_qs(self.rfile.read(tamanho).decode("utf8", "replace"))
         origem = self.headers.get("Origin")
+        if self.path in ("/entrar-app", "/sessao-app"):
+            # a sala pergunta de dentro da rede, sem origem; de fora, só o aplicativo
+            if origem not in (None, APP):
+                return self.responde(403)
+            return self.app(campos)
         if origem and origem.split("//")[-1] != self.headers.get("Host"):
             return self.responde(403)
         if self.path == "/sair":
             return self.responde(303, Location="/entrar", Set_Cookie=self.cookie("", 0))
         if self.path != "/entrar":
             return self.responde(404)
+        nome, certo = self.senha(campos)
+        if certo is None:
+            return self.responde(303, Location="/entrar?espera=1")
+        if not certo:
+            return self.responde(303, Location="/entrar?erro=1")
+        segundos = DIAS * 86400
+        self.responde(303, Location="/", Set_Cookie=self.cookie(sessao(nome, certo, int(time.time()) + segundos), segundos))
+
+    def senha(self, campos: dict) -> tuple[str, bytes | None]:
+        """O nome e o hash guardado, se a senha confere; vazio se não confere, None se houve erros demais."""
         nome, senha = campos.get("usuario", [""])[0].strip().lower(), campos.get("senha", [""])[0]
         ip = "ip " + self.headers.get("X-Forwarded-For", self.client_address[0]).split(",")[-1].strip()
         if cheio(ip, POR_ORIGEM) or cheio("nome " + nome[:40], POR_NOME):
-            return self.responde(303, Location="/entrar?espera=1")
+            return nome, None
         # sem a pessoa, faz a mesma conta com um valor qualquer: o tempo não conta quem existe
         sal, guardado = usuarios().get(nome, (b"0" * 16, b""))
         if not hmac.compare_digest(resumo(senha[:200], sal), guardado):
             errou(ip, "nome " + nome[:40])
-            return self.responde(303, Location="/entrar?erro=1")
-        segundos = DIAS * 86400
-        self.responde(303, Location="/", Set_Cookie=self.cookie(sessao(nome, guardado, int(time.time()) + segundos), segundos))
+            return nome, b""
+        return nome, guardado
+
+    def app(self, campos: dict) -> None:
+        def diz(codigo: int, **m: str) -> None:
+            self.responde(codigo, json.dumps(m).encode(), Content_Type="application/json", Access_Control_Allow_Origin=APP, Vary="Origin")
+        if self.path == "/sessao-app":
+            valor = campos.get("chave", [""])[0]
+            nome = confere(valor + "=" * (-len(valor) % 4))
+            return diz(200, nome=nome) if nome else diz(401, erro="sessao")
+        nome, certo = self.senha(campos)
+        if not certo:
+            return diz(429, erro="espera") if certo is None else diz(401, erro="senha")
+        # sem o enchimento do base64: a chave viaja num lugar que não aceita "="
+        diz(200, nome=nome, chave=sessao(nome, certo, int(time.time()) + DIAS * 86400).rstrip("="))
 
 
 if __name__ == "__main__":

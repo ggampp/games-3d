@@ -11,6 +11,8 @@ export interface Missao {
   meta: [number, number, number];
   tempo?: number; rivais?: number; hab?: number; carro?: string; licenca: number;
   noite?: boolean; neblina?: boolean; so?: string[]; dens?: number; contramao?: boolean;
+  /** Corrida da sala: quantas pessoas largam e em que vaga nós saímos. Sem rivais do computador. */
+  turma?: { gente: number; vaga: number; rivais: () => { id: number; falta: number; fora: boolean }[] };
 }
 
 export const NOME_TIPO: Record<TipoMissao, string> = { corrida: 'Corrida', furia: 'Fúria na Pista', alvo: 'Alvo Marcado', manobras: 'Show de Manobras', chamas: 'Rota em Chamas', cruzamento: 'Cruzamento', eliminacao: 'Eliminação', ataque: 'Ataque ao Tráfego', volta: 'Volta Perfeita' };

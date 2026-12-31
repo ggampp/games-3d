@@ -1,4 +1,4 @@
-# Até o Limite na VPS: o nginx entrega o jogo só a quem passou pelo porteiro, atrás do Traefik que já atende o servidor.
+# Até o Limite na VPS: o nginx entrega o jogo só a quem passou pelo porteiro, atrás do Traefik que já atende o servidor. A sala junta quem passeia ao mesmo tempo.
 # ENDERECO vem do .env ao lado, que o publicar.sh escreve.
 services:
   ate-o-limite:
@@ -50,6 +50,27 @@ services:
     networks: [dentro]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/saude"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  sala:
+    image: node:22-alpine
+    container_name: ate-o-limite-sala
+    restart: unless-stopped
+    command: ["node", "--max-old-space-size=64", "/app/sala.mjs"]
+    user: "10001:10001"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    pids_limit: 50
+    volumes:
+      - ./sala:/app:ro
+    networks: [dentro]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8001/saude"]
       interval: 30s
       timeout: 5s
       retries: 3

@@ -804,6 +804,30 @@ Feito em 2026-12-30. O usuário mandou fazer os cinco passos sugeridos e publica
 - **TV emulada, já com o bairro novo** (parado na orla de São Francisco, duas aberturas de cada, alternadas): 60 quadros por segundo no quadro típico e resolução cheia nas duas versões; processo da página com 344 e 364 MB contra 451 e 569 MB, e 527 e 574 MB livres contra 459 e 409 MB.
 - **O aplicativo que sumia na TV emulada:** era o Android. Ao ligar, o emulador atualiza o WebView pela loja e fecha quem o usa ("Killing com.ateolimite.jogo: stop com.google.android.webview due to installPackageLI"). Antes de medir, esperar a atualização terminar: `dumpsys package com.google.android.webview`. Num aparelho de verdade pode acontecer uma vez, durante uma atualização; é só abrir de novo.
 
+## 15q. Passeio junto (etapa 1 do online)
+
+Feito em 2026-12-30, depois de o usuário aprovar o `PLANO_ONLINE.md` com "Pode começar". Até 8 pessoas na mesma cidade, por um código de 4 letras.
+
+- **Sala** (`site/servidor/sala.mjs`, Node com o pacote `ws`): só repassa posições e sinais, nada em disco. No máximo 4 salas, 40 conexões e 3 aparelhos por pessoa. Pergunta ao porteiro de quem é a sessão ao conectar e a cada minuto. Recusa outro site, mensagem torta e excesso; quem chuta códigos espera.
+- **Rede** (`src/rede/`): 28 bytes por posição, 20 vezes por segundo (`pose.ts`). O carro do outro é desenhado entre duas posições e adiantado até onde deve estar agora (ver 15r). Se a conexão cai, o jogo segue e volta sozinho para o mesmo lugar por até 90 segundos, mesmo que o servidor tenha reiniciado.
+- **No jogo** (`turma.ts`): "Jogar com amigos" no menu e na pausa, só no site com login; nome em cima do carro, lista no canto, pontos no mapa, "Ir até", convite por endereço (`?sala=`), buzina (H ou o clique da alavanca esquerda) e quatro sinais prontos (1 a 4). A Festa passou para dentro dessa tela.
+- **Limites:** trânsito, hora do dia e missões são de cada um. Quem está em missão some da rua dos outros.
+- **Medido:** cada pessoa recebe 3 KB por segundo com a sala cheia; sete carros a mais custam no máximo 0,8 ms por quadro no PC (três medições). Com 120 a 200 ms de rede de propósito, 0 a 1 tranco em 260 quadros, e o carro para no mesmo ponto nas duas telas.
+- **Provas:** `scripts/prova-online.mjs` (três navegadores, atraso, queda do servidor) e `scripts/prova-site-online.mjs` (login, porteiro, sala e jogo compilado, sem Docker; no lugar do nginx vai uma frente com as mesmas regras: `scripts/base-site.mjs`).
+
+## 15r. Batida entre pessoas, corrida da sala e aplicativo (etapas 2, 3 e 4 do online)
+
+Feito em 2026-12-31, a pedido do usuário ("Pode fazer as próximas etapas, publicar e salvar depois").
+
+- **Onde está o outro:** mostrar o carro atrasado impediria fechar alguém, porque a 160 km/h cada um veria o outro 8 m para trás. `Vizinho.em` mede a demora da rede nas duas pontas e leva o carro pela velocidade e pela curva até o presente, no máximo 0,4 s. A velocidade é a que o carro informa, e a hora de cada posição desconta o que sobrou do último passo do mundo: medir por diferença fazia o carro tremer.
+- **Batida** (`comVisitas` e `trombado` em `mundo.ts`): cada aparelho decide só o próprio carro e avisa o outro do tranco. Se a tela do outro já mostrou o mesmo tranco, com força parecida, ele não vale de novo. Valem fechada, pancada, queda em cima, destroços conduzidos e Explosão; quem cai diz quem foi, e a derrubada é creditada com o nome.
+- **Lataria:** vão só os choques, 13 bytes cada, arredondados igual em todas as telas: a lataria sai idêntica, peça por peça. Quem entra depois recebe os 40 últimos.
+- **Corrida** (`src/rede/corrida.ts`): quem comanda a sala (quem criou; se sair, passa ao seguinte) escolhe entre 13 percursos. A sala espera todos carregarem, no máximo 25 s, e dá o verde junto. O tempo é medido em cada aparelho e conferido no servidor. Depois do primeiro, os outros têm 90 s. Não dá estrela nem recorde, e o trânsito, reduzido, é diferente em cada tela.
+- **Aplicativo** (`src/rede/conta.ts`, `/entrar-app`, `/sessao-app`, `/sala-app`): "Jogar com amigos" pede a conta do site. O aparelho guarda só a chave, nunca a senha; ela vence em 30 dias e cai se a pessoa for tirada ou trocar a senha. O APK ganhou permissão de internet e só fala com o endereço posto na compilação (`android/monta.sh`, a partir de `site/local.env`). Sem internet, o resto do jogo funciona como antes. Na TV, OK num campo abre o teclado.
+- **Convite:** quem abre o endereço sem ter entrado faz o login e cai na sala: o código espera num cookie de 15 minutos.
+- **Provas:** 150 testes. `prova-online` (31), `prova-batida` (14) e `prova-corrida` (24), com três telas e rede atrasada; `prova-site-online` (53); aplicativo na TV e no celular emulados, com controle remoto e toque, na mesma sala que um navegador do PC, a 60 quadros por segundo.
+- **Falta:** jogar com pessoas em casas diferentes e em aparelho de verdade.
+
 ## 16. Medições
 
 Em 28/12/2026, Chrome sem janela, 1920 × 1080, Intel UHD 770, com o robô dirigindo. O tempo é do quadro inteiro, simulação mais desenho, esperando a placa terminar (`scripts/mede_missoes.mjs`):

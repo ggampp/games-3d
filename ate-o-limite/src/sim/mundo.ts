@@ -6,6 +6,7 @@ import { molde } from '../crash/forma.ts';
 import { TODOS, valor, type Ficha } from '../drive/carros.ts';
 import { Turbo } from '../drive/turbo.ts';
 import { PARADO, quebradas, Veiculo, type Comando } from '../drive/veiculo.ts';
+import { redondo } from '../rede/pose.ts';
 import { Caminho, Piloto } from '../rivals/rival.ts';
 import { Trafego, type Unidade } from '../traffic/trafego.ts';
 
@@ -29,8 +30,13 @@ export type Evento =
   | { t: 'salto'; n: number; dist: number } | { t: 'pouso'; ar: number; giro: number; tombo: number; f: number }
   | { t: 'servico'; s: Servico }
   | { t: 'quique'; p: V3 }
+  /** Tranco no carro de outra pessoa, para avisar a ela. O ponto é relativo ao carro dela; `perde`: ela devia perder o controle. */
+  | ({ t: 'trombada'; com: number } & Tranco)
   | { t: 'carga'; p: V3; v: V3; q: number };
 
+export interface Tranco { f: number; ex: number; ez: number; nx: number; nz: number; l: V3; perde: boolean; causa: string }
+/** O carro de outra pessoa (src/rede/turma.ts). A posição vem de fora: aqui ele só bate e é batido. `fora`: não se encosta nele. */
+export interface Visita { id: number; fi: number; f: Ficha; cor: number; v: Veiculo; vel: V3; dano: Dano; batido: boolean; fora: boolean; avisou: number }
 export type Risco = 'contramao' | 'vacuo' | 'derrapagem' | 'ar' | 'fina';
 export interface Carro {
   id: number; fi: number; f: Ficha; cor: number; v: Veiculo; dano: Dano;
@@ -48,7 +54,9 @@ export class Mundo {
   dest: Destrocos;
   jogador: Carro;
   turbo: Turbo;
-  rivais: Carro[] = [];
+  rivais: Carro[] = []; visitas: Visita[] = [];
+  /** O que chegou pela rede entre dois passos espera aqui, para acontecer dentro do próximo. */
+  readonly chegou: (() => void)[] = [];
   destrocos = new Map<number, Destroco>();
   pecas = new Map<number, Peca>();
   ev: Evento[] = [];
@@ -169,7 +177,7 @@ export class Mundo {
   }
 
   passo(dt: number, cmd: Comando) {
-    this.t += dt;
+    this.t += dt; for (const f of this.chegou.splice(0)) f();
     const j = this.jogador;
     // Nas batidas de espetáculo ninguém freia a tempo.
     this.traf.distraidos = this.modo !== 'normal'; this.traf.colado = this.modo === 'show'; this.traf.densidade = this.modo === 'show' ? Math.max(1.3, this.traf.densidade) : this.traf.densidade;
@@ -201,8 +209,8 @@ export class Mundo {
     // Trânsito
     const v = j.v, foco = j.batido ? this.destrocos.get(j.id)?.p ?? [v.x, v.y, v.z] : [v.x, v.y, v.z], vel = v.velocidade();
     this.traf.abastece(foco[0], foco[2], j.batido ? 0 : vel[0], j.batido ? 0 : vel[2], false);
-    this.traf.passo(dt, [...[...this.destrocos.values()].map((d) => ({ x: d.p[0], y: d.p[1], z: d.p[2] })), ...(j.batido ? [] : [v]), ...this.rivais.filter((r) => !r.fora && !r.batido).map((r) => r.v)]);
-    this.colisoes();
+    this.traf.passo(dt, [...[...this.destrocos.values()].map((d) => ({ x: d.p[0], y: d.p[1], z: d.p[2] })), ...(j.batido ? [] : [v]), ...this.rivais.filter((r) => !r.fora && !r.batido).map((r) => r.v), ...this.visitas.filter((o) => !o.fora).map((o) => o.v)]);
+    this.colisoes(); this.comVisitas();
     this.passoFisica(dt);
   }
 
@@ -264,7 +272,7 @@ export class Mundo {
     const pos: V3 = c.v && !('p' in c) ? [c.v.x, c.v.y, c.v.z] : c.p!, q = c.v && !('p' in c) ? c.v.quat() : c.q!;
     const l = unrotate(q, [ponto[0] - pos[0], ponto[1] - pos[1], ponto[2] - pos[2]]), d = unrotate(q, dir), n = Math.hypot(...d) || 1, m = c.dano.m;
     // O ponto é levado para a superfície do carro, do lado de onde vem a força.
-    const h: Choque = { x: clamp(l[0], -m.w, m.w), y: clamp(l[1], m.soleira, m.alt), z: clamp(l[2], -m.l, m.l), dx: d[0] / n, dy: d[1] / n, dz: d[2] / n, f, sem: this.R.int(1e6) };
+    const cru: Choque = { x: clamp(l[0], -m.w, m.w), y: clamp(l[1], m.soleira, m.alt), z: clamp(l[2], -m.l, m.l), dx: d[0] / n, dy: d[1] / n, dz: d[2] / n, f, sem: this.R.int(1e6) }, h = this.visitas.length ? redondo(cru) : cru;
     const mudou = c.dano.aplica(h);
     this.ev.push({ t: 'choque', id: c.id, c: h, p: ponto });
     const s = 'p' in c ? c as Destroco : null, carro = c as unknown as Carro;
@@ -328,11 +336,11 @@ export class Mundo {
     c.vida--;
     const j = this.jogador, d = Math.hypot(v.x - j.v.x, v.z - j.v.z);
     let tipo: TipoDerrubada | null = null;
-    if (this.t - c.toque.t < 2.6 && c.toque.por === j.id) tipo = causa === 'baia' ? 'baia' : causa === 'trafego' ? 'trafego' : causa === 'vertical' ? 'vertical' : causa === 'lateral' ? 'lateral' : causa === 'destrocos' ? 'destrocos' : causa === 'explosao' ? 'explosao' : 'parede';
+    if (this.t - c.toque.t < 2.6 && c.toque.por === j.id) tipo = tipoDe(causa);
     else if (d < 16 && !j.batido && j.v.v > 30) tipo = 'susto';
     if (tipo) this.derrubou(c, tipo, [v.x, v.y, v.z]);
   }
-  private derrubou(r: Carro, tipo: TipoDerrubada, p: V3) {
+  private derrubou(r: { id: number }, tipo: TipoDerrubada, p: V3) {
     const j = this.jogador, vinganca = this.marcado === r.id;
     if (vinganca) this.marcado = -1;
     this.ev.push({ t: 'derrubada', por: j.id, alvo: r.id, tipo, vinganca, p });
@@ -377,6 +385,59 @@ export class Mundo {
     for (const u of [...this.traf.unidades]) { const d = Math.hypot(u.x - p[0], u.z - p[2]); if (d < r && Math.abs(u.y - p[1]) < 8) this.atropela(u, [(u.x - p[0]) / d * 14 * k * (1.3 - d / r), 7, (u.z - p[2]) / d * 14 * k * (1.3 - d / r)], [u.x - (u.x - p[0]) / d, u.y + 0.6, u.z - (u.z - p[2]) / d], 22); }
     for (const w of [...this.destrocos.values()]) { const dx = w.p[0] - p[0], dz = w.p[2] - p[2], d = Math.hypot(dx, dz); if (d < r && d > 0.5) { const f = 12 * k * (1.2 - d / r) * Math.min(1, 1600 / w.f.massa + 0.25); this.dest.impulso(w.id, [dx / d * f, 5 + f * 0.4, dz / d * f]); if (w.f.forma === 'tanque' && !w.pavio) w.pavio = 0.25; } }
     for (const q of [...this.rivais, j]) { const d = Math.hypot(q.v.x - p[0], q.v.z - p[2]); if (!q.batido && !q.fora && q.protegido <= 0 && d < r * 0.75) { if (j.batido) q.toque = { por: j.id, t: this.t }; this.bate(q, 24, [p[0], p[1] + 0.5, p[2]], [(q.v.x - p[0]) / (d || 1), 0.4, (q.v.z - p[2]) / (d || 1)], 'explosao'); } }
+    if (j.batido) for (const o of this.visitas) { const dx = o.v.x - p[0], dz = o.v.z - p[2], d = Math.hypot(dx, dz) || 1; if (!o.batido && !o.fora && d < r * 0.75) this.avisa(o, { f: 24, ex: 0, ez: 0, nx: dx / d, nz: dz / d, l: [0, 0.6, 0], perde: true, causa: 'explosao' }, 0); }
+  }
+
+  // ------------------------------------------------------------ carros de outras pessoas
+  /** O último tranco de cada pessoa que a nossa própria tela mostrou, e a força dele. */
+  private senti = { id: -1, t: -9, f: 0 };
+  private avisa(o: Visita, q: Tranco, espera = 0.25) { if (this.t - o.avisou < espera) return; o.avisou = this.t; this.ev.push({ t: 'trombada', com: o.id, ...q }); }
+  /**
+   * Cada aparelho cuida só do próprio carro: aqui o nosso sente o tranco, e a outra pessoa é avisada do dela. Quem perde o controle
+   * decide na própria tela, onde viu a batida acontecer.
+   */
+  private comVisitas() {
+    const j = this.jogador; if (j.fora) return;
+    for (const o of this.visitas) {
+      if (o.fora) continue; const dx = o.v.x - (j.batido ? this.destrocos.get(j.id)?.p[0] ?? j.v.x : j.v.x), dz = o.v.z - (j.batido ? this.destrocos.get(j.id)?.p[2] ?? j.v.z : j.v.z); if (dx * dx + dz * dz > 100) continue;
+      const local = (p: V3): V3 => unrotate(o.v.quat(), [p[0] - o.v.x, p[1] - o.v.y, p[2] - o.v.z]);
+      if (j.batido) { // os nossos destroços, conduzidos, derrubam quem estiver no caminho
+        const d = this.destrocos.get(j.id); if (!d || o.batido || Math.abs(d.p[1] - o.v.y) > 2) continue;
+        const f = rotate(d.q, [0, 0, 1]), h = caixas(d.p[0], d.p[2], Math.atan2(f[0], f[2]), j.f.larg / 2, j.f.comp / 2, o.v.x, o.v.z, o.v.yaw, o.f.larg / 2, o.f.comp / 2); if (!h) continue;
+        const a = this.velDe(j.id), vn = (a[0] - o.vel[0]) * h.nx + (a[2] - o.vel[2]) * h.nz; if (vn < 4) continue;
+        this.dest.impulso(j.id, [-h.nx * vn * 0.5, 1, -h.nz * vn * 0.5]); this.avisa(o, { f: Math.max(14, vn), ex: 0, ez: 0, nx: h.nx, nz: h.nz, l: local([h.px, o.v.y + 0.6, h.pz]), perde: true, causa: 'destrocos' }, 0.8); continue;
+      }
+      const h = caixas(j.v.x, j.v.z, j.v.yaw, j.f.larg / 2, j.f.comp / 2, o.v.x, o.v.z, o.v.yaw, o.f.larg / 2, o.f.comp / 2);
+      if (!h || j.v.y > o.v.y + o.f.alt || o.v.y > j.v.y + j.f.alt) continue;
+      if (j.v.y - o.v.y > 0.45 * o.f.alt && j.v.vy < -1 && !o.batido) { j.v.vy = 6; j.v.y += 0.3; j.toque = { por: o.id, t: this.t }; this.avisa(o, { f: 26, ex: 0, ez: 0, nx: 0, nz: 0, l: [0, o.f.alt, 0], perde: true, causa: 'vertical' }); continue; }
+      const va = j.v.velocidade(), vn = (va[0] - o.vel[0]) * h.nx + (va[2] - o.vel[2]) * h.nz, m = j.f.massa * j.f.forca, n = o.f.massa * o.f.forca, ka = n / (m + n), p: V3 = [h.px, j.v.y + 0.6, h.pz], sai = Math.max(ka, 0.5);
+      j.v.x -= h.nx * h.d * sai; j.v.z -= h.nz * h.d * sai; if (vn <= 0) continue;
+      if (o.batido) { if (vn > 1) { this.amassa(j, p, [-h.nx, 0, -h.nz], clamp(vn * 0.35, 1.5, 9)); j.v.v *= 0.97; } continue; }
+      const lat = Math.abs(h.nx * -Math.cos(j.v.yaw) + h.nz * Math.sin(j.v.yaw)) > 0.7 ? 2.1 : 1.1, I = vn * lat + (lat > 2 ? 2.2 : 0), kb = 1 - ka;
+      j.v.empurra(-h.nx * I * ka * 0.6, -h.nz * I * ka * 0.6); j.toque = { por: o.id, t: this.t }; this.ev.push({ t: 'faisca', p, n: 10, id: j.id });
+      if (this.senti.id !== o.id || this.t - this.senti.t > 0.4 || vn > this.senti.f) this.senti = { id: o.id, t: this.t, f: vn };
+      if (vn > 2) this.amassa(j, p, [-h.nx, 0, -h.nz], clamp(vn * 0.9, 2, 11));
+      let perde = false;
+      if (vn > 17) { const pa = va[0] * h.nx + va[2] * h.nz, pb = -(o.vel[0] * h.nx + o.vel[2] * h.nz); perde = Math.abs(pa - pb) > 5 ? pa > pb : kb > ka; }
+      if (vn > 1) this.avisa(o, { f: vn, ex: h.nx * I * kb * 0.9, ez: h.nz * I * kb * 0.9, nx: h.nx, nz: h.nz, l: local(p), perde, causa: 'lateral' }, perde ? 0.1 : 0.25);
+      if (vn > 17 && !perde && j.protegido <= 0) this.bate(j, vn, p, [-h.nx, 0.15, -h.nz], 'lateral');
+    }
+  }
+  /** Outra pessoa avisou que nos acertou. Se a nossa tela já mostrou esse tranco, com força parecida, ele não vale de novo. */
+  trombado(o: Visita, q: Tranco) {
+    const j = this.jogador; if (j.batido || j.fora || Math.hypot(o.v.x - j.v.x, o.v.z - j.v.z) > (q.causa === 'explosao' ? 40 : 26) + (Math.abs(o.v.v) + Math.abs(j.v.v)) * 0.25 || Math.abs(o.v.y - j.v.y) > 9) return;
+    const forte = q.causa !== 'lateral', sentiu = !forte && this.senti.id === o.id && this.t - this.senti.t < 0.45 && this.senti.f > q.f * 0.5; j.toque = { por: o.id, t: this.t }; if (sentiu || j.protegido > 0) return;
+    const l = rotate(j.v.quat(), [clamp(q.l[0], -3, 3), clamp(q.l[1], 0, 3), clamp(q.l[2], -6, 6)]), p: V3 = [j.v.x + l[0], j.v.y + l[1], j.v.z + l[2]];
+    if (q.perde) { this.bate(j, clamp(q.f, 14, 45), p, q.causa === 'vertical' ? [0, -1, 0] : [q.nx, 0.15, q.nz], q.causa); return; }
+    j.v.empurra(clamp(q.ex, -22, 22), clamp(q.ez, -22, 22)); this.ev.push({ t: 'faisca', p, n: 10, id: j.id }); if (q.f > 2) this.amassa(j, p, [q.nx, 0, q.nz], clamp(q.f * 0.9, 2, 11));
+  }
+  /** Outra pessoa bateu e disse que fomos nós. */
+  creditou(o: Visita, causa: string) { this.derrubou(o, tipoDe(causa), [o.v.x, o.v.y, o.v.z]); }
+  /** Amassado que aconteceu na tela da outra pessoa. `mostra`: com peça voando e barulho; quem acabou de chegar só vê o resultado. */
+  amassaVisita(o: Visita, c: Choque, mostra: boolean) {
+    const mudou = o.dano.aplica(c); if (!mostra) return; const q = o.v.quat(), g = rotate(q, [c.x, c.y, c.z]), d = rotate(q, [c.dx, c.dy, c.dz]), pos: V3 = [o.v.x, o.v.y, o.v.z];
+    this.ev.push({ t: 'choque', id: o.id, c, p: [pos[0] + g[0], pos[1] + g[1], pos[2] + g[2]] });
+    for (const w of mudou) if (w.estado === ARRANCADA && !(w.peca >= 12 && w.peca < 20)) this.soltaPeca(o.id, o.fi, o.cor, w.peca, pos, q, o.vel, d);
   }
 
   volta(premio: boolean) {
@@ -557,7 +618,7 @@ export class Mundo {
     }
     if (contra) { if (this.contramao === 0) this.ev.push({ t: 'contramao' }); this.contramao += dt; this.rende('contramao', m); T.ganha(6 * dt, 'risco'); this.noRisco = 'Contramão'; } else this.contramao = 0;
     this.vacuo = false;
-    for (const r of this.rivais) if (!r.batido && !r.fora) { const dx = r.v.x - v.x, dz = r.v.z - v.z, s = Math.sin(v.rumo), c = Math.cos(v.rumo), f = dx * s + dz * c; if (f > 4 && f < 26 && Math.abs(dx * c - dz * s) < 1.8 && v.v > 30) this.vacuo = true; }
+    for (const r of [...this.rivais, ...this.visitas]) if (!r.batido && !r.fora) { const dx = r.v.x - v.x, dz = r.v.z - v.z, s = Math.sin(v.rumo), c = Math.cos(v.rumo), f = dx * s + dz * c; if (f > 4 && f < 26 && Math.abs(dx * c - dz * s) < 1.8 && v.v > 30) this.vacuo = true; }
     if (this.vacuo) { this.rende('vacuo', m); T.ganha(4 * dt, 'risco'); this.noRisco = 'Vácuo'; if (v.v < v.f.vturbo) v.v += 3 * dt; }
     for (const u of this.traf.unidades) {
       const dx = u.x - v.x, dz = u.z - v.z;
@@ -601,6 +662,7 @@ export class Mundo {
   }
 }
 
+const tipoDe = (causa: string): TipoDerrubada => (['baia', 'trafego', 'vertical', 'lateral', 'destrocos', 'explosao'].includes(causa) ? (causa as TipoDerrubada) : 'parede');
 /** O que faz o carro perder embalo e amassar ao ser derrubado. */
 const PESADOS = new Set<string>(['arvore', 'sombreiro', 'ipe', 'quiosque', 'cabine', 'poste', 'banca', 'ponto']);
 export const comandoParado = PARADO;

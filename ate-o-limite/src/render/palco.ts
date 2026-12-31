@@ -8,7 +8,7 @@ import { TODOS } from '../drive/carros.ts';
 import type { Evento, Mundo } from '../sim/mundo.ts';
 import { CidadeMalha } from './cidadeMalha.ts';
 import { Efeitos } from './efeitos.ts';
-import { Frota } from './carros.ts';
+import { Frota, type VistaCarro } from './carros.ts';
 import { Horizonte } from './horizonte.ts';
 import { ajustaSombra, carregaTexturas, estilo } from './texturas.ts';
 
@@ -170,7 +170,8 @@ export class Palco {
   })();
 
   // ------------------------------------------------------------ mundo ao vivo
-  carros(w: Mundo, k: number, freio: boolean) {
+  /** `outros`: os carros das pessoas da sala. */
+  carros(w: Mundo, k: number, freio: boolean, outros: readonly VistaCarro[] = []) {
     const F = this.frota, t = w.t;
     F.inicio();
     F.transito(w.traf.unidades.map((u) => { const p = this.poses.le(u.id, k); return p ? { ...u, x: p.p[0], y: p.p[1], z: p.p[2] } : u; }), t, this.cam.position);
@@ -183,11 +184,20 @@ export class Palco {
       // Rival colado na câmera não pode tapar a pista.
       if (!eu && Math.hypot(p[0] - this.cam.position.x, p[1] + 0.8 - this.cam.position.y, p[2] - this.cam.position.z) < c.f.comp * 0.62) F.some(c.id);
     }
+    for (const o of outros) { const y = this.chaoDe(o.p); F.carro(o, t); F.chao(o.p[0], y, o.p[2], Math.atan2(2 * (o.q[0] * o.q[2] + o.q[3] * o.q[1]), 1 - 2 * (o.q[0] ** 2 + o.q[1] ** 2)), o.fi, o.p[1] - y); if (Math.hypot(o.p[0] - this.cam.position.x, o.p[1] + 0.8 - this.cam.position.y, o.p[2] - this.cam.position.z) < TODOS[o.fi].comp * 0.62) F.some(o.id); }
     for (const d of w.destrocos.values()) { const s = this.poses.le(d.id, k); F.carro({ id: d.id, fi: d.fi, cor: d.cor, p: s ? [...s.p] : d.p, q: (s ? [...s.q] : d.q) as Quat, dano: d.dano, vira: 0, giro: 0, v: 20, freio: false }, t); F.chao(d.p[0], this.chaoDe(d.p), d.p[2], 0, d.fi, d.p[1] - this.chaoDe(d.p)); }
     for (const p of w.pecas.values()) { const s = this.poses.le(p.id, k); F.peca({ id: p.id, fi: p.fi, cor: p.cor, peca: p.peca, p: s ? [...s.p] : p.p, q: (s ? [...s.q] : p.q) as Quat }); }
     F.fim();
   }
   chaoDe: (p: V3) => number = (p) => p[1];
+
+  /** Fogo do turbo e fumaça de pneu dos carros da sala. */
+  rastrosDe(l: readonly (VistaCarro & { turbo: boolean; derrapa: boolean })[], dt: number) {
+    for (const o of l) {
+      if (!(o.turbo || o.derrapa) || Math.abs(o.p[0] - this.cam.position.x) + Math.abs(o.p[2] - this.cam.position.z) > 220) continue; const f = TODOS[o.fi], frente = rotate(o.q, [0, 0, o.v]);
+      for (const i of [-1, 1]) if (o.turbo) { const a = rotate(o.q, [i * f.larg * 0.28, 0.34, -f.comp / 2 - 0.1]); this.fx.chama([o.p[0] + a[0], o.p[1] + a[1], o.p[2] + a[2]], [frente[0] * 0.86, frente[1], frente[2] * 0.86]); } else { const a = rotate(o.q, [i * f.larg * 0.42, 0, -f.eixo]); for (let n = dt * 70; n > Math.random(); n--) this.fx.fumaPneu([o.p[0] + a[0], o.p[1] + a[1], o.p[2] + a[2]], false, frente); }
+    }
+  }
 
   /** Efeitos contínuos: pneu, turbo, fumaça de motor. */
   rastros(w: Mundo, dt: number, pose: V3) {
