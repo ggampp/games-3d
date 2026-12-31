@@ -74,13 +74,15 @@ jobs:
   abrir:
     needs: montar
     runs-on: macos-26
-    timeout-minutes: 75
+    timeout-minutes: 110
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {nome: iphone, tipo: 'iPhone 1[67] Pro \('}
-          - {nome: ipad, tipo: 'iPad Pro (11|13)'}
+          - {nome: iphone-telas, tipo: 'iPhone 1[67] Pro \(', partes: menus base campo}
+          - {nome: iphone-missoes, tipo: 'iPhone 1[67] Pro \(', partes: missao barco carro}
+          - {nome: ipad-telas, tipo: 'iPad Pro (11|13)', partes: menus base campo}
+          - {nome: ipad-missoes, tipo: 'iPad Pro (11|13)', partes: missao barco carro}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -96,18 +98,20 @@ jobs:
           xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b > /dev/null; xcrun simctl install "$U" "$A"
           D=$(xcrun simctl get_app_container "$U" "$I" data)
           diz() { find "$D" -name "godot.log" -exec cat {} \; 2>/dev/null; }
-          xcrun simctl launch "$U" "$I" --rendering-method gl_compatibility
+          xcrun simctl spawn "$U" log stream --style compact --level info --predicate 'process == "incursao" OR eventMessage CONTAINS "br.ggampp.incursao"' > "$F/sistema.log" 2>&1 &
+          P=$(xcrun simctl launch "$U" "$I" --rendering-method gl_compatibility -- ${{ matrix.partes }} | grep -oE '[0-9]+$'); echo "processo $P"; sysctl hw.memsize
           C=$SECONDS; n=0
-          while [ $((SECONDS - C)) -lt 3000 ]; do
+          while [ $((SECONDS - C)) -lt 5400 ]; do
             sleep 20; n=$((n + 1))
-            [ $((n % 3)) = 1 ] && { xcrun simctl io "$U" screenshot --type=jpeg "$F/tela-$(printf %04d $((SECONDS - C))).jpg" > /dev/null 2>&1 || true; echo "$((SECONDS - C)) s: $(diz | tail -1 | cut -c1-160)"; }
+            [ $((n % 3)) = 1 ] && { xcrun simctl io "$U" screenshot --type=jpeg "$F/tela-$(printf %04d $((SECONDS - C))).jpg" > /dev/null 2>&1 || true; echo "$((SECONDS - C)) s, $(($(ps -o rss= -p $P || echo 0) / 1024)) MB, $(sysctl -n vm.swapusage | cut -d' ' -f1-7): $(diz | grep -E '^(ok|FALHA|PARTE)' | tail -1 | cut -c1-120)"; }
             diz | grep -q RESULTADO && break
             xcrun simctl spawn "$U" launchctl list 2>/dev/null | grep -q "$I" || { echo "fechou sozinho aos $((SECONDS - C)) s"; break; }
           done
           diz > "$F/jogo.log"; find "$D" -name "toque_*.png" -exec cp {} "$F/" \;
-          perl -e 'alarm 120; exec @ARGV' xcrun simctl spawn "$U" log show --last 60m --style compact --predicate 'process == "incursao"' 2>/dev/null | tail -3000 > "$F/sistema.log" || true
-          find "$HOME/Library/Logs/DiagnosticReports" -name "incursao*.ips" -exec cp {} "$F/" \; 2>/dev/null || true
-          cat "$F/jogo.log" | cut -c1-300 | tail -150
+          kill %1 || true; tail -4000 "$F/sistema.log" > "$F/s" && mv "$F/s" "$F/sistema.log"
+          grep -q RESULTADO "$F/jogo.log" || { sleep 60; tail -5 "$F/sistema.log" | cut -c1-300; } # o relatório de queda demora a ser escrito
+          find "$HOME/Library/Logs/DiagnosticReports" /Library/Logs/DiagnosticReports \( -name "*.ips" -o -name "*.diag" \) -exec cp {} "$F/" \; 2>/dev/null || true
+          grep -E "^(ok|FALHA|PARTE|RESULTADO)|SCRIPT ERROR|SHADER ERROR" "$F/jogo.log" | cut -c1-200
           grep -q "RESULTADO: 0 falha" "$F/jogo.log" # sem resultado escrito, não passou
       - uses: actions/upload-artifact@v4
         if: always()
@@ -126,10 +130,10 @@ jobs:
       - name: O teste de toque no Metal, no formato do iPhone e do iPad
         run: |
           passou=0
-          for t in 1950x900 1280x960; do
-            perl -e 'alarm 900; exec @ARGV' "$GODOT" --path . --audio-driver Dummy --rendering-driver metal --resolution $t res://tests/toque.tscn > fotos/metal-$t.log 2>&1 || true
+          for t in 1000x461 860x645; do # a tela da máquina tem 1024x768
+            perl -e 'alarm 900; exec @ARGV' "$GODOT" --path . --audio-driver Dummy --rendering-method mobile --rendering-driver metal --resolution $t res://tests/toque.tscn > fotos/metal-$t.log 2>&1 || true
             head -5 fotos/metal-$t.log; grep -E "^FALHA|RESULTADO|ERROR" fotos/metal-$t.log | sort | uniq -c | sort -rn | head -30 || true
-            grep -q "RESULTADO: 0 falha" fotos/metal-$t.log || passou=1
+            grep -q "Forward Mobile" fotos/metal-$t.log && ! grep -q "Failed to compile" fotos/metal-$t.log && grep -q "RESULTADO: 0 falha" fotos/metal-$t.log || passou=1
           done
           cp shots/toque_*.png fotos/ || true
           exit $passou

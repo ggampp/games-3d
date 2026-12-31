@@ -1,6 +1,7 @@
 extends Node
 ## Os comandos na tela do celular, com dedos simulados: andar, correr, olhar, atirar, mirar, trocar, telas e opções.
 ## No aparelho: o APK de versao/montar.sh --android-teste já abre nele; as fotos ficam em user://shots.
+## `-- menus base`: só essas partes (menus, base, missao, barco, carro, campo).
 ## godot --path . res://tests/toque.tscn     Sem janela, só as regras; com ela, salva shots/toque_*.png no tamanho dado em --resolution
 
 var fails := 0
@@ -31,16 +32,24 @@ func _ready() -> void:
 		await _mede()
 		get_tree().quit()
 		return
-	await _menus()
-	await _base()
-	await _mission()
-	await _boat()
-	await _car()
-	await _range()
+	var parts := {"menus": _menus, "base": _base, "missao": _mission, "barco": _boat, "carro": _car, "campo": _range}
+	var asked := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return parts.has(a))
+	for id: String in parts:
+		if asked.is_empty() or id in asked:
+			print("PARTE %s, aos %d s" % [id, Time.get_ticks_msec() / 1000])
+			if id == "base" and not asked.is_empty() and "menus" not in asked:
+				await _go("base")
+			await (parts[id] as Callable).call()
 	for f in [Missions.file, Arsenal.file, Options.file]:
 		DirAccess.remove_absolute(f)
 	print("RESULTADO: %d falha(s)" % fails)
 	get_tree().quit(1 if fails else 0)
+
+
+## O simulador da Apple desenha tudo no processador: com a mata em resolução cheia, cada quadro leva segundos.
+func _process(_delta: float) -> void:
+	if OS.has_feature("mobile") and RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		get_tree().root.scaling_3d_scale = 0.25
 
 
 func _menus() -> void:
