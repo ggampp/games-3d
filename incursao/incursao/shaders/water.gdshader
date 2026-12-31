@@ -11,12 +11,23 @@ uniform vec3 raso = vec3(0.075, 0.055, 0.026); // cor da água na beira e no mei
 uniform vec3 fundo = vec3(0.020, 0.021, 0.011);
 uniform float turva = 4.2; // quanto ela esconde o leito
 uniform vec4 area = vec4(-90.0, 3.0, 180.0, 14.0); // canto e tamanho do mapa, em x e z
+uniform float largo = 0.0; // 1 no rio navegável: ondas maiores e mais céu
+uniform vec4 cascos[4]; // barcos perto da câmera: x, z e o rumo da proa; dentro deles não há água
+uniform vec2 medidas[4]; // meio comprimento e meia boca
 uniform float espelho = 0.0; // 1 na água parada dentro da mata: escura, lisa, e reflete mais as copas
 varying vec3 wpos;
 
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 
 void fragment() {
+	if (largo > 0.5) {
+		for (int i = 0; i < 4; i++) {
+			vec2 v = wpos.xz - cascos[i].xy;
+			float u = dot(v, cascos[i].zw) / max(medidas[i].x, 0.01);
+			float s = abs(dot(v, vec2(-cascos[i].w, cascos[i].z)));
+			if (abs(u) < 1.0 && s < medidas[i].y * (1.0 - pow(max(u, 0.0), 2.2))) discard;
+		}
+	}
 	vec2 bed = texture(leito, (wpos.xz - area.xy) / area.zw).rg;
 	float slow = texture(noise_tex, wpos.xz * 0.045 - vec2(TIME * 0.006, 0.0)).r;
 	float depth = bed.r * 2.0;
@@ -31,6 +42,12 @@ void fragment() {
 	wave += mata_pingos(wpos.xz, TIME) * 0.5 * smoothstep(26.0, 8.0, distance(CAMERA_POSITION_WORLD, wpos));
 #endif
 	wave *= 1.0 - 0.55 * espelho;
+	if (largo > 0.5) { // banzeiro: lombadas longas, que somem de longe para não cintilar
+		vec3 g = texture(ondas, wpos.xz * vec2(0.034, 0.051) - vec2(TIME * 0.017, TIME * 0.006)).rgb;
+		vec3 h = texture(ondas, wpos.zx * vec2(0.071, 0.058) + vec2(TIME * 0.011, -TIME * 0.019)).rgb;
+		float longe = distance(CAMERA_POSITION_WORLD, wpos);
+		wave = wave * mix(0.26, 0.12, smoothstep(8.0, 70.0, longe)) + ((g.rg - 0.5) * 0.42 + (h.rg - 0.5) * 0.32) * mix(0.8, 0.45, smoothstep(30.0, 160.0, longe));
+	}
 	vec3 n = normalize(vec3(wave.x * 0.55, 1.0, wave.y * 0.55));
 	vec3 view = normalize(CAMERA_POSITION_WORLD - wpos);
 	float fres = 0.03 + 0.97 * pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 3.6);
@@ -39,6 +56,12 @@ void fragment() {
 	float crown = texture(noise_tex, vec2(atan(r.x, r.z) * 0.55, r.y * 0.35)).r;
 	float open = smoothstep(0.30, 0.75, r.y + (crown - 0.5) * 0.9);
 	vec3 sky = mix(vec3(0.045, 0.062, 0.030), vec3(0.62, 0.68, 0.64), open);
+	if (largo > 0.5) { // a céu aberto: a faixa da mata embaixo, recortada, e o céu inteiro por cima
+		float copa = texture(noise_tex, vec2(atan(r.x, r.z) * 1.9, 0.31)).r * 0.6 + texture(noise_tex, vec2(atan(r.x, r.z) * 6.1, 0.77)).r * 0.4;
+		float ceu = smoothstep(-0.10, 0.22, r.y - 0.16 - copa * 0.30);
+		vec3 folha = mix(vec3(0.030, 0.045, 0.020), vec3(0.085, 0.115, 0.050), copa);
+		sky = mix(folha, mix(vec3(0.60, 0.67, 0.68), vec3(0.34, 0.47, 0.60), smoothstep(0.2, 0.9, r.y)), ceu);
+	}
 
 	vec3 silt = mix(raso, fundo, smoothstep(0.1, 0.9, depth));
 	silt *= 0.85 + 0.4 * slow;

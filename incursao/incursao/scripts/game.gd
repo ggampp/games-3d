@@ -176,7 +176,11 @@ func _hunt(delta: float) -> void:
 		hunt_t = 3.0 if escape else 5.0
 		return
 	var riders := world.chase(n, hunts)
-	if riders < n:
+	if player.mount is Boat: # na água, quem persegue vem de lancha
+		if riders == 0: # já há o bastante, ou nenhuma curva as esconde
+			hunt_t = 5.0
+			return
+	elif riders < n:
 		_coming = world.hunt_spots(n - riders)
 		if riders == 0 and _coming.is_empty(): # nenhum canto fora da vista: tenta de novo logo
 			hunt_t = 2.0
@@ -186,7 +190,7 @@ func _hunt(delta: float) -> void:
 	hunt_t = 2.0 if _due > 0 else float(pace.every)
 	if escape:
 		escape_waves += 1
-		say("Onda %d: %d inimigos atrás de vocês%s" % [escape_waves, n, ", de motor!" if riders else "!"], 4.0)
+		say("Lanchas inimigas atrás de vocês!" if player.mount is Boat else "Onda %d: %d inimigos atrás de vocês%s" % [escape_waves, n, ", de motor!" if riders else "!"], 4.0)
 		if riders:
 			Falas.anyone("motor")
 		elif escape_waves % 2 == 1:
@@ -217,7 +221,7 @@ func _update_extraction(delta: float) -> void:
 	if extract_left <= 0.0:
 		return
 	if extract_left == EXTRACT_TIME: # o helicóptero é chamado de dentro da clareira
-		if not in_extraction(player):
+		if not in_extraction(player) or player.mount is Boat:
 			return
 		if world.hostage and not in_extraction(world.hostage):
 			if not _waiting:
@@ -274,8 +278,7 @@ func extracted() -> void:
 
 ## No jipe, a mochila grande só cabe atrás: quem a leva escolhe primeiro o lugar de trás, e os outros, a frente.
 func _by_pack(spots: Array, s: Soldier) -> Array:
-	var big := float(Rig.PACK.get(s.rig.kind, 0.0)) > 0.15
-	var first := spots.filter(func(x: Array) -> bool: return not x[0].car or (x[1] == 2) == big)
+	var first := spots.filter(func(x: Array) -> bool: return x[0].suits(x[1], s))
 	return first + spots.filter(func(x: Array) -> bool: return x not in first)
 
 
@@ -326,7 +329,26 @@ func finish(won: bool, reason: String) -> void:
 	ended.emit(won, reason)
 
 
+## Em que parte do caminho pelo rio a equipe está: "ida" (indo ao trapiche), "lancha" (correndo para ela),
+## "rio" (fugindo a bordo) ou nada.
+func river_leg() -> String:
+	var mode: String = World.mission.get("barco", "")
+	if mode == "" or player == null or world.rio == null:
+		return ""
+	if phase == Phase.LOCATE and mode != "fuga" and (player.mount is Boat or Rio.near(Vector2(player.global_position.x, player.global_position.z)).x < 32.0 and player.global_position.z > World.SWELL_FROM + 20.0):
+		return "ida"
+	if phase == Phase.EXTRACT and mode != "ida" and extract_left == EXTRACT_TIME and not boarding:
+		if player.mount is Boat:
+			return "rio"
+		return "lancha" if flat_dist(player.global_position, World.EXTRACTION) > 55.0 else ""
+	return ""
+
+
 func objective_text() -> String:
+	match river_leg():
+		"ida": return Themes.word("river")
+		"lancha": return Themes.word("to_boat")
+		"rio": return Themes.word("flee")
 	match phase:
 		Phase.LOCATE: return Missions.say("defesa", "locate") if goal() == "defesa" else Themes.word("locate")
 		Phase.DATA:
@@ -342,6 +364,11 @@ func objective_text() -> String:
 
 
 func objective_pos() -> Vector3:
+	match river_leg():
+		"ida", "rio":
+			var head: Vector2 = Rio.ports[Boat.harbor()].head
+			return Vector3(head.x, Relief.WATER + 1.0, head.y)
+		"lancha": return world.rio.ours.global_position
 	match phase:
 		Phase.DATA:
 			match goal():
@@ -373,6 +400,8 @@ func objective_pos() -> Vector3:
 func way_hint() -> String:
 	if allies:
 		return "%s A %d m." % [Missions.say("defesa", "hint"), roundi(flat_dist(player.global_position, World.CAMP))]
+	if river_leg() == "ida":
+		return Controls.word(Themes.word("river_hint")) % roundi(flat_dist(player.global_position, objective_pos()))
 	if World.ROADS and player and player.global_position.z > (World.ROADS[0][-1] as Vector2).y + 20.0:
 		return Themes.word("road")
 	return Controls.word(Themes.word("follow"))
@@ -427,7 +456,9 @@ func leave(text: String) -> void:
 			return
 	phase = Phase.EXTRACT
 	Falas.radio("fuga" if World.mission.get("escape", false) else "cumprido", 1.2)
-	if text and World.mission.get("escape", false):
+	if text and world.rio and World.mission.get("barco", "") != "ida":
+		say(text.replace(" Sigam para a extração.", "") + " Corram para a lancha, no trapiche: a extração é rio abaixo!", 6.0)
+	elif text and World.mission.get("escape", false):
 		say(text.replace(" Sigam para a extração.", "") + " A extração fica longe, a %d m: fujam!" % roundi(flat_dist(player.global_position, World.EXTRACTION)), 6.0)
 	elif text:
 		say(text, 5.0)
@@ -648,7 +679,9 @@ func switch_to(op: Operative) -> void:
 	player = op
 	for o in squad: # a ordem de avançar era de quem estava no comando: os outros voltam a seguir
 		o.order = Vector3.INF
-	if op.mount is Vehicle and op.seat != 0: # quem o jogador controla sempre dirige
+	if op.mount is Boat: # no barco cada um fica no seu posto, e o leme segue com quem está nele
+		Boat.teach((op.mount as Boat).role(op.seat))
+	elif op.mount is Vehicle and op.seat != 0: # quem o jogador controla sempre dirige
 		(op.mount as Vehicle).swap(op.seat)
 	op.on_control()
 

@@ -909,9 +909,21 @@ func _bot() -> void:
 				i -= 100
 			goals = goals.slice(0, 6) + back + goals.slice(6)
 			limit += 150.0
+	var river: String = World.mission.get("barco", "")
+	limit += 260.0 if river else 0.0
 	while Game.phase != Game.Phase.ENDED and Game.elapsed < limit:
 		await get_tree().physics_frame
 		var p := Game.player
+		if p.mount is Boat: # no rio: o companheiro pilota e o robô atira
+			for x: String in ["forward", "fire", "aim", "left", "right"]:
+				Input.action_release(x)
+			Marujo.act(p.mount)
+			continue
+		if p._pending:
+			continue
+		if river and Game.river_leg() == "lancha" and Game.flat_dist(Game.world.rio.ours.global_position, p.global_position) < Vehicle.REACH + 0.6:
+			Game.world.rio.ours.mount(p, 0)
+			continue
 		if Game.elapsed - last_log > 30.0:
 			last_log = Game.elapsed
 			if Game.world.hostage:
@@ -982,7 +994,9 @@ func _bot() -> void:
 		Input.action_release("interact")
 		if Game.phase == Game.Phase.EXTRACT and at == 5:
 			at = 6
-		var goal: Vector3 = fallen.global_position if fallen else goals[at]
+		if river in ["fuga", "ida_volta"] and Game.phase == Game.Phase.EXTRACT and at >= 6 and at < goals.size() - 1: # de volta pelo rastro até a lancha; depois do rio, só falta a clareira
+			at = goals.size() - 1
+		var goal: Vector3 = fallen.global_position if fallen else (Game.objective_pos() if Game.river_leg() == "lancha" else goals[at])
 		if fallen == null and Game.flat_dist(goal, p.global_position) < 1.5:
 			if at < goals.size() - 1 and at != 5:
 				at += 1

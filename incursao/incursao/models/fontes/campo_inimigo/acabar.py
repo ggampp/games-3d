@@ -18,6 +18,7 @@ QUEDA = ('palha', 'palha_verde', 'zinco', 'lona_azul', 'lona_preta', 'lona_verde
 VEIO = ('madeira', 'madeira_velha', 'casca', 'corda')
 SOBE = {'voadeira': .15}  # quanto cada um sobe: o fundo do barco fica rente à água e ao chão
 GASTA = ('madeira', 'madeira_velha', 'metal_cinza', 'metal_verde', 'metal_amarelo', 'metal_vermelho', 'metal_preto', 'plastico_azul', 'plastico_branco', 'plastico_verde', 'ferrugem')
+TINGE = {'madeira_pintada': ('madeira_velha', (.50, .92, .90))}  # o mesmo ladrilho com outra tinta: a cor vai no vértice
 MOLHADO = ('agua_suja', 'agua_verde', 'vidro')
 
 
@@ -194,18 +195,19 @@ def modelo(nome, dados):
                 x, y, z = (np.array(pt(e)) for e in R)  # eixos do jogo: X = x da ficha, Y = z, Z = -y
                 caixas.append([tipo, [round(float(k), 3) for k in (tam[0], tam[2], tam[1])], [round(k, 3) for k in pt(meio)], [round(float(k), 4) for k in (*x, *z, *-y)]])
             continue
+        mat, tinta = TINGE.get(mat, (mat, (1, 1, 1)))
         if mat not in LUGAR: raise SystemExit(f'{nome}: a peça {peca} usa o material {mat!r}, que não está em ladrilhos.py')
         i = LUGAR[mat]; metros = L[i][4]
         for sv, st in soltos(v, t):
             n, u = normais(sv, st, 28 if mat in VEIO else 42); uv = mapear(sv, st, u, mat, metros, rng)
             gasta = quinas(sv, st, u) if mat in GASTA else np.zeros(len(st), bool)
             if gasta.any():
-                for q in cortar(sv[st][gasta], n[gasta], uv[gasta]): tris.append(q); cores.append(1.32); donos.append(i); longe.append(miudeza(sv))
+                for q in cortar(sv[st][gasta], n[gasta], uv[gasta]): tris.append(q); cores.append((1.32, (1, 1, 1))); donos.append(i); longe.append(miudeza(sv))
             pequena = miudeza(sv); novos = cortar(sv[st][~gasta], n[~gasta], uv[~gasta]); grandes = len(novos)
             if mat in ('palha', 'palha_verde'):
                 P, N, U = franja(sv, st, u, rng); novos += [np.c_[p, m, w] for p, m, w in zip(P, N, U)]
-            todos.append(sv[st]); tom = .94 + rng.uniform(-.18, .08) if mat in VEIO + ('zinco', 'zinco_liso', 'saco', 'fardo', 'tijolo', 'anel') else .94 + rng.uniform(-.06, .05)  # sobra folga para a quina gasta clarear
-            for k, q in enumerate(novos): tris.append(q); cores.append(tom); donos.append(i); longe.append(pequena or k >= grandes)
+            todos.append(sv[st]); tom = .94 + rng.uniform(-.18, .08) * (.5 if tinta != (1, 1, 1) else 1) if mat in VEIO + ('zinco', 'zinco_liso', 'saco', 'fardo', 'tijolo', 'anel') else .94 + rng.uniform(-.06, .05)  # sobra folga para a quina gasta clarear
+            for k, q in enumerate(novos): tris.append(q); cores.append((tom, tinta)); donos.append(i); longe.append(pequena or k >= grandes)
     chao = min(q[:, 2].min() for q in tris)
     pts = np.concatenate(todos).reshape(-1, 3); g = 30.0
     pts = np.r_[pts, [[-g, -g, -.001], [g, -g, -.001], [g, g, -.001], [-g, g, -.001]]]; k = len(pts) - 4
@@ -223,7 +225,7 @@ def modelo(nome, dados):
     V, F, vist = [], [], {}; solto = rng.random(2)
     fase = rng.random(6) * 6.28
     def manchas(p): return math.sin(p[0] * 1.9 + fase[0]) * math.sin(p[1] * 2.3 + fase[1]) + .6 * math.sin(p[0] * 4.7 + p[1] * 3.1 + fase[2])
-    for q, tom, i in zip(T, cores, donos):
+    for q, (tom, tinta), i in zip(T, cores, donos):
         f = []
         cx, cy = i % COLUNAS, i // COLUNAS
         face = np.cross(q[1, :3] - q[0, :3], q[2, :3] - q[0, :3]); face /= np.linalg.norm(face) or 1
@@ -234,7 +236,7 @@ def modelo(nome, dados):
             ao = .30 + .70 * min(1, sombra(c[:3], n) * 1.12); molha = L[i][0] in MOLHADO
             if molha: ao = max(ao, .8)
             baixo = 0 if molha or L[i][0] in ('barro', 'cascalho') else max(0, 1 - (c[2] - max(0, chao)) / .38) * .55  # respingo de barro
-            cor = np.array([1., 1, 1]) * tom * (1 - baixo) + np.array([.80, .62, .42]) * tom * baixo; limo = max(0, n[2] - .35) * max(0, manchas(c[:3])) * 1.1 if L[i][0] in QUEDA + ('casca', 'madeira_velha', 'saco') and c[2] > .9 else 0  # limo no que olha para o céu
+            cor = np.array(tinta, float) * tom * (1 - baixo) + np.array([.80, .62, .42]) * tom * baixo; limo = max(0, n[2] - .35) * max(0, manchas(c[:3])) * 1.1 if L[i][0] in QUEDA + ('casca', 'madeira_velha', 'saco') and c[2] > .9 else 0  # limo no que olha para o céu
             cor = cor * (1 - min(limo, .7) * np.array([.42, .24, .52])); cor = np.clip(cor * ao, 0, 1)
             uu = (cx + BORDA + (1 - 2 * BORDA) * c[6]) / COLUNAS; vv = (cy + BORDA + (1 - 2 * BORDA) * (1 - c[7])) / LINHAS
             linha = (*np.round(pt(c), 4), *np.round(pt(n), 3), round(uu, 5), round(vv, 5), round(float(c[:3] @ lado_) / 2.6 + solto[0], 4), round(float(-(c[:3] @ sobe)) / 2.6 + solto[1], 4), *(int(x * 255) for x in cor), 255)
