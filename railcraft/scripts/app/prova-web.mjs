@@ -93,7 +93,7 @@ async function celular(nome, width, height, parte) {
   await p.tap('#bar [data-act=turn][data-v="1"]');
   await espera(400);
   const depois = await J(() => { const q = __SERRA__.stationPlan; return q && [q.x, q.z]; });
-  ok('girar mantém o lugar', !!depois && Math.hypot(depois[0] - antes[0], depois[1] - antes[1]) < 25, JSON.stringify(depois));
+  ok('girar mantém o lugar', !!depois && Math.hypot(depois[0] - antes[0], depois[1] - antes[1]) < 110, JSON.stringify(depois));
   await p.tap('#bar [data-act=turn][data-v="-1"]');
   await espera(400);
   if (await p.locator('#bar [data-act=confirm]').count()) await p.tap('#bar [data-act=confirm]');

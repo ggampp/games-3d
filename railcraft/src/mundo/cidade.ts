@@ -37,6 +37,8 @@ export interface CityPlan {
   blocks: Block[];
   /** Árvores de rua e de praça. */
   trees: { x: number; z: number; s: number }[];
+  /** Malha: passo dos quarteirões nos dois sentidos, largura da rua com calçada e quais quarteirões existem. */
+  grid: { px: number; pz: number; sw: number; has: Set<string> };
 }
 
 /** Medidas nominais (frente, altura, profundidade); servem à simulação, sem ler os modelos. */
@@ -52,13 +54,14 @@ const pick = <T>(r: () => number, list: T[]): T => list[Math.floor(r() * list.le
 
 export function planCity(city: City): CityPlan {
   const rand = rng(city.id * 7919 + Math.round(city.x) * 31 + Math.round(city.z));
-  const plan: CityPlan = { lots: [], streets: [], blocks: [], trees: [] };
   const big = city.tier >= 2;
   const BW = big ? 104 : 88;
   const BD = big ? 66 : 58;
   const SW = big ? 15 : 11;
   const PX = BW + SW;
   const PZ = BD + SW;
+  const has = new Set<string>();
+  const plan: CityPlan = { lots: [], streets: [], blocks: [], trees: [], grid: { px: PX, pz: PZ, sw: SW, has } };
   const c = Math.cos(city.rot);
   const s = Math.sin(city.rot);
   const world = (u: number, v: number): [number, number] => [city.x + u * c + v * s, city.z - u * s + v * c];
@@ -71,7 +74,6 @@ export function planCity(city: City): CityPlan {
     const a = Math.atan2(v, u);
     return Math.hypot(u, v) < R * (0.93 + 0.09 * Math.sin(a * 3 + city.id) + 0.05 * Math.sin(a * 7 + 2));
   };
-  const has = new Set<string>();
   for (let i = -ni; i <= ni; i += 1) for (let j = -nj; j <= nj; j += 1) if (inside(i, j)) has.add(`${i},${j}`);
 
   // Ruas: um trecho por lado de quarteirão existente, sem repetir.

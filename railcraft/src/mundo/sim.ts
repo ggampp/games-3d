@@ -6,9 +6,10 @@ import { Vec3, clamp, leftOf, rng, smootherstep } from '../core/math';
 import {
   COUPLING, DAY, DEMOLITION, LINE_COLORS, STATION_SIZES, TRACK_UPKEEP, TRAIN_BY_ID, TrainModel, consist, money, trainLength, trainPrice, trainSeats,
 } from './catalogo';
-import { CityPlan, builtFraction, planCity } from './cidade';
+import { CityPlan, Lot, builtFraction, planCity } from './cidade';
 import { BUILD_HALF, City, World } from './gera';
 import { Anchor, BED_DROP, DirEdge, Edge, PRICE, Plan, Rails, SOLO, Side, TRACK_OFF } from './malha';
+import { Axis, FRONT, Pad, Spot, YARD, axisOf, inTown, padHits, padInTown, spots, toLocal, toWorld, wayOut } from './ruas';
 
 export interface Group {
   dest: number;
@@ -36,6 +37,8 @@ export interface Station {
   dz: number;
   /** Lado do prédio: +1 à esquerda de (dx, dz). */
   side: Side;
+  /** Encostada na rua: distância do eixo da via até a guia. Sem isto, tem largo próprio e avenida. */
+  front?: number;
   cover: number;
   waiting: Group[];
   boarded: number;
@@ -143,6 +146,14 @@ export interface SimEvents {
   milestone: { text: string };
 }
 
+interface Hit {
+  razed: Lot[];
+  list: [number, number][];
+  cost: number;
+  standing: number;
+  blocked: string | null;
+}
+
 export interface StationPlan {
   ok: boolean;
   error?: string;
@@ -159,6 +170,13 @@ export interface StationPlan {
   lots: number;
   pts: Vec3[];
   snap?: { node: number; side: Side };
+  /** Encaixada na malha da cidade: direção da rua e distância até a guia. */
+  axis?: Axis;
+  front?: number;
+  /** Pontas por onde a via consegue deixar o bairro. */
+  exits?: number;
+  /** Prédios de pé que sairiam, para a prévia. */
+  razed: Lot[];
 }
 
 export const STEP_S = 1 / 30;
@@ -251,20 +269,16 @@ export class Sim {
   }
 
   /** Prédios atingidos por uma faixa de `half` metros em torno dos pontos. */
-  private lotsHit(pts: Vec3[], half: number, modes?: Uint8Array): { list: [number, number][]; cost: number; standing: number; blocked: string | null } {
-    const list: [number, number][] = [];
-    let standing = 0;
-    let cost = 0;
-    let blocked: string | null = null;
-    this.world.cities.forEach((c, ci) => {
-      const near = pts.filter((p, i) => (!modes || modes[i] === SOLO || modes[i] === 1) && Math.hypot(p.x - c.x, p.z - c.z) < c.radius * 1.25 + half);
-      if (!near.length) return;
-      this.plans[ci].lots.forEach((l, i) => {
-        if (this.gone[ci].has(i)) return;
+  private lotsHit(pts: Vec3[], half: number, modes?: Uint8Array): Hit {
+    const solid = modes ? pts.filter((_, i) => modes[i] === SOLO || modes[i] === 1) : pts;
+    return this.taken((c) => {
+      const near = solid.filter((p) => Math.hypot(p.x - c.x, p.z - c.z) < c.radius * 1.25 + half);
+      if (!near.length) return null;
+      return (l) => {
         const r = Math.hypot(l.hw, l.hd);
         const cs = Math.cos(l.rot);
         const sn = Math.sin(l.rot);
-        const hit = near.some((p) => {
+        return near.some((p) => {
           const dx = p.x - l.x;
           const dz = p.z - l.z;
           if (Math.abs(dx) > r + half || Math.abs(dz) > r + half) return false;
@@ -272,26 +286,102 @@ export class Sim {
           const v = dx * sn + dz * cs;
           return Math.hypot(Math.max(0, Math.abs(u) - l.hw), Math.max(0, Math.abs(v) - l.hd)) < half;
         });
-        if (!hit) return;
+      };
+    });
+  }
+
+  /** Prédios dentro da área exata de uma estação. */
+  private padTaken(p: Pad): Hit {
+    const reach = Math.hypot(p.half, p.front) + 45;
+    return this.taken((c) => (Math.hypot(p.x - c.x, p.z - c.z) > c.radius * 1.25 + reach ? null : (l) => Math.abs(l.x - p.x) < reach && Math.abs(l.z - p.z) < reach && padHits(p, l)));
+  }
+
+  private taken(test: (c: City) => ((l: Lot) => boolean) | null): Hit {
+    const list: [number, number][] = [];
+    let standing = 0;
+    let cost = 0;
+    let blocked: string | null = null;
+    const razed: Lot[] = [];
+    this.world.cities.forEach((c, ci) => {
+      const hits = test(c);
+      if (!hits) return;
+      this.plans[ci].lots.forEach((l, i) => {
+        if (this.gone[ci].has(i) || !hits(l)) return;
         if (l.type === 'igreja' || l.type === 'prefeitura') blocked = l.type === 'igreja' ? 'A igreja é patrimônio da cidade' : 'A prefeitura não sai do lugar';
         list.push([ci, i]);
         if (this.lotStanding(ci, i)) {
           standing += 1;
+          razed.push(l);
           cost += DEMOLITION[l.type.split('_')[0]] ?? 20_000;
         }
       });
     });
-    return { list, cost, standing, blocked };
+    return { list, cost, standing, blocked, razed };
   }
 
-  planTrack(from: Anchor, to: Anchor, straight = false, lift = 0): Plan & { lots: number } {
-    const p = this.rails.plan(from, to, straight, lift);
-    if (!p.pts.length || !p.ok) return { ...p, lots: 0 };
+  pad(s: { x: number; z: number; dx: number; dz: number; side: Side; size: number; front?: number }): Pad {
+    return { x: s.x, z: s.z, dx: s.dx, dz: s.dz, side: s.side, half: STATION_SIZES[s.size].length / 2, front: s.front ?? YARD };
+  }
+
+  /** Cidade cujos quarteirões contêm o ponto. */
+  private townAt(x: number, z: number, margin = 12): City | null {
+    return this.world.cities.find((c, i) => Math.hypot(c.x - x, c.z - z) < c.radius * 1.35 + 60 && inTown(c, this.plans[i], x, z, margin)) ?? null;
+  }
+
+  /** Dentro da cidade a via segue as ruas: reta pelo miolo das quadras, e curva só depois do último quarteirão. */
+  private followStreets(from: Anchor, to: Anchor): { from: Anchor; to: Anchor; lead: [number, number] } {
+    const lead: [number, number] = [0, 0];
+    const free = (a: Anchor): boolean => a.node === undefined && a.edge === undefined && !a.dir;
+    /** Ponta solta no bairro: vai para o miolo da quadra, apontada para `other` pela rua mais a jeito. */
+    const settle = (a: Anchor, other: Anchor): Anchor => {
+      const c = free(a) ? this.townAt(a.x, a.z, 0) : null;
+      if (!c) return a;
+      const g = this.plans[c.id].grid;
+      const [u, v] = toLocal(c, a.x, a.z);
+      const [ou, ov] = toLocal(c, other.x, other.z);
+      const along = Math.abs(ou - u) >= Math.abs(ov - v) * 0.8;
+      const [x, z] = along ? toWorld(c, u, Math.round(v / g.pz) * g.pz) : toWorld(c, Math.round(u / g.px) * g.px, v);
+      const sg = along ? Math.sign(ou - u) || 1 : Math.sign(ov - v) || 1;
+      const [ex, ez] = along ? toWorld(c, sg, 0) : toWorld(c, 0, sg);
+      return { x, z, dir: [ex - c.x, ez - c.z], y: c.y + BED_DROP + 0.1 };
+    };
+    from = settle(from, to);
+    const A = this.rails.exit(from, to.x, to.z);
+    const ca = A ? this.townAt(A.x, A.z) : null;
+    if (A && ca && axisOf(ca, A.dx, A.dz) !== null) {
+      const out = wayOut(ca, this.plans[ca.id], A.x, A.z, A.dx, A.dz);
+      const t = (to.x - A.x) * A.dx + (to.z - A.z) * A.dz;
+      if (free(to) && (this.townAt(to.x, to.z, 0) === ca || t < out + 30)) {
+        // O fim ainda está no bairro: segue reto até a altura do ponto indicado.
+        const d = Math.max(40, t);
+        return { from, to: { x: A.x + A.dx * d, z: A.z + A.dz * d }, lead };
+      }
+      const same = !free(to) && this.townAt(to.x, to.z) === ca;
+      if (!same) lead[0] = out;
+    }
+    to = settle(to, from);
+    const B = this.rails.exit(to, from.x, from.z);
+    const cb = B ? this.townAt(B.x, B.z) : null;
+    if (B && cb && cb !== ca && axisOf(cb, B.dx, B.dz) !== null) lead[1] = wayOut(cb, this.plans[cb.id], B.x, B.z, B.dx, B.dz);
+    return { from, to, lead };
+  }
+
+  planTrack(from: Anchor, to: Anchor, straight = false, lift = 0): Plan & { lots: number; razed: Lot[] } {
+    const f = this.followStreets(from, to);
+    let p = this.rails.plan(f.from, f.to, straight, lift, f.lead);
+    // Duas pontas já fixas podem não deixar espaço para a reta inteira: encurta antes de desistir.
+    if (!p.ok && (f.to.node !== undefined || f.to.edge !== undefined)) for (const k of [0.6, 0.3, 0]) {
+      const q = this.rails.plan(f.from, f.to, straight, lift, [f.lead[0] * k, f.lead[1] * k]);
+      if (!q.ok) continue;
+      p = q;
+      break;
+    }
+    if (!p.pts.length || !p.ok) return { ...p, lots: 0, razed: [] };
     const hit = this.lotsHit(p.pts, 8.5, p.modes);
     const cost = p.cost + hit.cost;
-    if (hit.blocked) return { ...p, ok: false, error: hit.blocked, cost, lots: hit.standing };
-    if (!this.canPay(cost)) return { ...p, ok: false, error: `Faltam ${money(cost - this.money)}`, cost, lots: hit.standing };
-    return { ...p, cost, lots: hit.standing };
+    if (hit.blocked) return { ...p, ok: false, error: hit.blocked, cost, lots: hit.standing, razed: hit.razed };
+    if (!this.canPay(cost)) return { ...p, ok: false, error: `Faltam ${money(cost - this.money)}`, cost, lots: hit.standing, razed: hit.razed };
+    return { ...p, cost, lots: hit.standing, razed: hit.razed };
   }
 
   buildTrack(plan: Plan): Edge | null {
@@ -330,8 +420,42 @@ export class Sim {
     this.holds.clear();
   }
 
-  planStation(x: number, z: number, angle: number, size: number, side: Side = 1): StationPlan {
+  /** Lugar de frente para a rua mais perto do ponto, ou null quando ali é campo aberto. */
+  private streetSpot(x: number, z: number, size: number, flip: boolean, axis: Axis | null): { c: City; s: Spot } | null {
+    const c = this.world.cities.find((q) => Math.hypot(q.x - x, q.z - z) < q.radius * 1.35 + 160);
+    if (!c) return null;
+    let list = spots(c, this.plans[c.id], x, z, size);
+    if (axis !== null) list = list.filter((q) => q.axis === axis);
+    // Sem escolha do jogador, a plataforma aponta para onde a linha deve ir: a estação mais próxima de
+    // outra cidade ou, na primeira obra, a cidade vizinha. No empate, ao longo do quarteirão, onde a via
+    // passa pelos fundos das casas em vez de atravessá-las.
+    const near2 = (l: { x: number; z: number }[]): { x: number; z: number } | undefined => l.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+    const goal = near2([...this.stations.values()].filter((q) => q.city !== c.id)) ?? near2(this.world.cities.filter((q) => q !== c))!;
+    const gl = Math.hypot(goal.x - x, goal.z - z) || 1;
+    const score = (q: Spot): number => q.dist + (axis !== null ? 0 : (q.axis === 1 ? 12 : 0) + (Math.abs((q.dx * (goal.x - x) + q.dz * (goal.z - z)) / gl) < 0.5 ? 45 : 0));
+    list.sort((a, b) => score(a) - score(b));
+    const near = list.slice(0, 7);
+    if (!near.length) return null;
+    const bad = (q: Spot): number => {
+      const pad = this.pad({ ...q, size, front: FRONT[size] });
+      if (this.padTaken(pad).blocked) return 1;
+      for (const k of [-1, -0.5, 0, 0.5, 1]) {
+        const px = q.x + q.dx * pad.half * k;
+        const pz = q.z + q.dz * pad.half * k;
+        if (this.world.height(px, pz) < 1.2) return 1;
+        if (this.rails.segsNear(px, pz, px, pz, 30).some((g) => Math.hypot((g.ax + g.bx) / 2 - px, (g.az + g.bz) / 2 - pz) < 27)) return 1;
+      }
+      return 0;
+    };
+    let s = near.find((q) => q.dist < near[0].dist + 75 && !bad(q)) ?? near[0];
+    if (flip) s = list.filter((q) => q.axis === s.axis && q.face !== s.face).sort((a, b) => Math.hypot(a.x - s.x, a.z - s.z) - Math.hypot(b.x - s.x, b.z - s.z))[0] ?? s;
+    return { c, s };
+  }
+
+  /** `axis` escolhe a direção da rua dentro da cidade; `angle` vale em campo aberto. */
+  planStation(x: number, z: number, angle: number, size: number, side: Side = 1, axis: Axis | null = null): StationPlan {
     const S = STATION_SIZES[size];
+    let street: { c: City; s: Spot } | null = null;
     let dx = Math.sin(angle);
     let dz = Math.cos(angle);
     let snap: StationPlan['snap'];
@@ -352,6 +476,15 @@ export class Sim {
         y = n.y;
         snap = { node: n.id, side: out };
         break;
+      }
+    }
+    if (!snap) {
+      const near = this.streetSpot(x, z, size, side === -1, axis);
+      // Entra na malha quem aponta para o bairro, encosta nele ou o invadiria.
+      if (near && (this.townAt(x, z, 0) || near.s.dist < 48 || padInTown(near.c, this.plans[near.c.id], { x, z, dx, dz, side: 1, half: S.length / 2, front: YARD }) || padInTown(near.c, this.plans[near.c.id], { x, z, dx, dz, side: -1, half: S.length / 2, front: YARD }))) {
+        street = near;
+        ({ x, z, dx, dz, side } = near.s);
+        y = near.c.y + BED_DROP;
       }
     }
     const pts: Vec3[] = [];
@@ -380,15 +513,26 @@ export class Sim {
         city = c;
       }
     }
-    const hit = this.lotsHit(pts, size === 0 ? 20 : 25);
-    const earth = Math.round((hi - lo + Math.abs(y - BED_DROP - mean)) * S.length * 22);
-    const cost = S.cost + earth + hit.cost;
-    // O prédio olha para a cidade; `side` = -1 inverte.
-    if (city) {
+    // O prédio olha para a cidade; `side` = -1 inverte. Na malha, olha para a rua.
+    if (city && !street) {
       const toward = dz * (city.x - x) - dx * (city.z - z) >= 0 ? 1 : -1;
       side = (side * toward) as Side;
     }
-    const plan: StationPlan = { ok: false, x, y, z, dx, dz, size, side, city, cover, cost, lots: hit.standing, pts, snap };
+    const front = street ? FRONT[size] : undefined;
+    const hit = this.padTaken(this.pad({ x, z, dx, dz, side, size, front }));
+    let exits: number | undefined;
+    if (street) {
+      exits = 0;
+      for (const q of [1, -1]) {
+        const out = wayOut(street.c, this.plans[street.c.id], x + (dx * q * S.length) / 2, z + (dz * q * S.length) / 2, dx * q, dz * q);
+        const lane: Vec3[] = [];
+        for (let d = 8; d <= out; d += 8) lane.push({ x: x + dx * q * (S.length / 2 + d), y: 0, z: z + dz * q * (S.length / 2 + d) });
+        if (!this.lotsHit(lane, 8.5).blocked) exits += 1;
+      }
+    }
+    const earth = Math.round((hi - lo + Math.abs(y - BED_DROP - mean)) * S.length * 22);
+    const cost = S.cost + earth + hit.cost;
+    const plan: StationPlan = { ok: false, x, y, z, dx, dz, size, side, city, cover, cost, lots: hit.standing, razed: hit.razed, pts, snap, axis: street?.s.axis, front, exits };
     const fail = (error: string): StationPlan => ({ ...plan, error });
     if (Math.abs(x) > BUILD_HALF - 200 || Math.abs(z) > BUILD_HALF - 200) return fail('Fora da região da companhia');
     if (lo < 1.2) return fail('Não dá para apoiar a estação na água');
@@ -400,6 +544,7 @@ export class Sim {
       }
     }
     if (hit.blocked) return fail(hit.blocked);
+    if (exits === 0) return fail('Cercada pela igreja e pela prefeitura: a via não teria por onde sair');
     if (!city) return fail('Longe das cidades: ninguém viria até aqui');
     if (!this.canPay(cost)) return fail(`Faltam ${money(cost - this.money)}`);
     return { ...plan, ok: true };
@@ -407,7 +552,7 @@ export class Sim {
 
   buildStation(p: StationPlan): Station | null {
     if (!p.ok) return null;
-    const hit = this.lotsHit(p.pts, p.size === 0 ? 20 : 25);
+    const hit = this.padTaken(this.pad(p));
     const first = p.pts[0];
     const last = p.pts[p.pts.length - 1];
     let a: number;
@@ -422,7 +567,7 @@ export class Sim {
     const same = [...this.stations.values()].filter((s) => s.city === p.city!.id).length;
     const st: Station = {
       id, name: same === 0 ? p.city!.name : `${p.city!.name} ${['Norte', 'Sul', 'Leste', 'Oeste', 'Nova', 'Velha'][(same - 1) % 6]}`, city: p.city!.id, edge: edge.id,
-      size: p.size, x: p.x, y: p.y, z: p.z, dx: p.dx, dz: p.dz, side: p.side, cover: p.cover, waiting: [], boarded: 0, arrived: 0,
+      size: p.size, x: p.x, y: p.y, z: p.z, dx: p.dx, dz: p.dz, side: p.side, front: p.front, cover: p.cover, waiting: [], boarded: 0, arrived: 0,
     };
     this.stations.set(id, st);
     this.demolish(hit.list);
@@ -432,19 +577,28 @@ export class Sim {
     return st;
   }
 
+  /** Quanto volta ao remover. Estação de jogo antigo atravessada nas ruas devolve tudo, para refazer alinhada. */
+  refund(e: Edge): number {
+    const st = e.station !== null ? this.stations.get(e.station) : null;
+    const c = st && !st.front ? this.world.cities.find((q) => Math.hypot(q.x - st.x, q.z - st.z) < q.radius * 1.5) : null;
+    const old = !!st && !!c && axisOf(c, st.dx, st.dz) === null && padInTown(c, this.plans[c.id], this.pad(st));
+    return e.cost * (old ? 1 : PRICE.refund);
+  }
+
   removeEdge(id: number): string | null {
     const e = this.rails.edges.get(id);
     if (!e) return 'Trecho não encontrado';
     for (const t of this.trains.values()) {
       if (t.state !== 'deposito' && t.path.some((p) => p.edge === id && p.start + p.len > t.head - t.length - 5)) return `${t.name} vai passar por aqui. Recolha o trem antes`;
     }
+    const back = this.refund(e);
     if (e.station !== null) {
       const st = this.stations.get(e.station)!;
       for (const l of this.lines.values()) if (l.stops.includes(st.id)) return `${st.name} faz parte da ${l.name}`;
       this.stations.delete(st.id);
     }
     this.rails.removeEdge(id);
-    this.earn(e.cost * PRICE.refund);
+    this.earn(back);
     this.changed();
     return null;
   }

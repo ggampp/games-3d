@@ -1,7 +1,10 @@
 // Cidades: ruas, calçadas, prédios instanciados (perto e longe) e carros andando.
 
 import * as THREE from 'three';
-import { BUILDINGS } from '../cidade';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { BUILDINGS, Lot } from '../cidade';
+import { BED_HALF } from '../malha';
+import { FECHADA, PASSAGEM, Pad, avenue, inTown, roadAt } from '../ruas';
 import type { Sim } from '../sim';
 import { Model, Pool, litWindows, model } from './modelos';
 
@@ -75,6 +78,45 @@ function lampGlow(): THREE.CanvasTexture {
   return new THREE.CanvasTexture(c);
 }
 
+/** Passagem de nível: centro, rumo da rua e quanto a cancela está fechada (0 a 1). */
+interface Gate {
+  city: number;
+  x: number;
+  y: number;
+  z: number;
+  ux: number;
+  uz: number;
+  half: number;
+  at: number;
+  shut: number;
+  want: number;
+}
+/** O que muda num trecho de rua por causa da ferrovia, em metros desde o começo dele. */
+interface Stretch {
+  shut: number[];
+  gates: number[];
+  y: [number, number][] | null;
+}
+/** Poste à direita de quem chega, antes da rampa da via. */
+const gatePost = (g: Gate, q: number): [number, number, number] => [g.x - g.ux * q * 7.4 - g.uz * q * (g.half + 0.9), g.y - 0.35, g.z - g.uz * q * 7.4 + g.ux * q * (g.half + 0.9)];
+const painted = (geo: THREE.BufferGeometry, color: (x: number, y: number) => number): THREE.BufferGeometry => {
+  const p = geo.getAttribute('position');
+  const c = new THREE.Color();
+  const out: number[] = [];
+  for (let i = 0; i < p.count; i += 1) out.push(...c.setHex(color(p.getX(i), p.getY(i))).toArray());
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(out, 3));
+  return geo;
+};
+/** Listras de verdade: uma caixa por faixa, com `n` ao longo de `len`. */
+const stripes = (n: number, make: (k: number) => THREE.BufferGeometry): THREE.BufferGeometry => mergeGeometries(Array.from({ length: n }, (_, k) => painted(make(k), () => (k % 2 ? 0xf4ecd8 : 0xb3202c))));
+const BOOM = stripes(7, (k) => new THREE.BoxGeometry(1 / 7, 0.13, 0.08).translate((k + 0.5) / 7, 0, 0));
+const POST = mergeGeometries([
+  stripes(5, (k) => new THREE.BoxGeometry(0.17, 0.62, 0.17).translate(0, 0.31 + k * 0.62, 0)),
+  painted(new THREE.BoxGeometry(0.5, 0.95, 0.42).translate(0, 0.62, 0), () => 0x3a3a38),
+  // Cruz de Santo André.
+  ...[0.7, -0.7].map((a) => painted(new THREE.BoxGeometry(1.5, 0.2, 0.06).rotateZ(a).translate(0, 3.05, 0.1), () => 0xf4ecd8)),
+]);
+
 interface Car {
   city: number;
   street: number;
@@ -89,6 +131,17 @@ export class CitiesView {
   private near = new Map<string, Pool>();
   private far = new Map<string, Pool>();
   private streets: THREE.Mesh[] = [];
+  private stretch: (Stretch & { w: number })[][] = [];
+  private keys: string[] = [];
+  private lampAt: number[][] = [];
+  private avenues: [number, number][][] = [];
+  private gates: Gate[][] = [];
+  private posts: THREE.InstancedMesh | null = null;
+  private booms: THREE.InstancedMesh | null = null;
+  private look = 0;
+  private gateMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  private road = new THREE.MeshLambertMaterial({ map: streetTexture(), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -14 });
+  private pavement = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8 });
   private cars: Pool[];
   private fleet: Car[] = [];
   private last = new THREE.Vector3(1e9, 0, 0);
@@ -114,25 +167,14 @@ export class CitiesView {
     }
     this.cars = cars.map((c) => new Pool(c, 90));
     for (const c of this.cars) this.group.add(c.group);
-    this.buildStreets();
-    // Iluminação das esquinas e do meio das quadras.
-    const at: number[] = [];
-    sim.world.cities.forEach((c, i) => {
-      const seen = new Set<string>();
-      for (const s of sim.plans[i].streets) for (const k of [0, 0.5, 1]) {
-        const x = s.ax + (s.bx - s.ax) * k;
-        const z = s.az + (s.bz - s.az) * k;
-        const key = `${Math.round(x / 4)},${Math.round(z / 4)}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        at.push(x, c.y + 5.5, z);
-      }
-    });
+    // Iluminação das esquinas e do meio das quadras; os pontos saem junto com as ruas.
     const lg = new THREE.BufferGeometry();
-    lg.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    lg.setAttribute('position', new THREE.Float32BufferAttribute([], 3));
     this.lamps = new THREE.Points(lg, new THREE.PointsMaterial({ map: lampGlow(), color: 0xffb35c, size: 22, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
     this.lamps.visible = false;
+    this.lamps.frustumCulled = false;
     this.group.add(this.lamps);
+    this.buildStreets();
     let seed = 9;
     const r = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     sim.world.cities.forEach((c, i) => {
@@ -142,83 +184,109 @@ export class CitiesView {
     });
   }
 
+  /** Refaz as ruas das cidades em que a ferrovia mudou: param na estação, cruzam a via por passagem de nível. */
   private buildStreets(): void {
-    const road = new THREE.MeshLambertMaterial({ map: streetTexture(), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -14 });
-    const pave = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8 });
     this.sim.world.cities.forEach((c, i) => {
       const plan = this.sim.plans[i];
-      const segs = this.sim.rails.segsNear(c.x - c.radius * 1.3, c.z - c.radius * 1.3, c.x + c.radius * 1.3, c.z + c.radius * 1.3, 40);
-      const hit = (x: number, z: number, w: number): boolean => segs.some((g) => {
-        if (g.wl < 0) return false;
-        const dx = g.bx - g.ax;
-        const dz = g.bz - g.az;
-        const t = Math.max(0, Math.min(1, ((x - g.ax) * dx + (z - g.az) * dz) / (dx * dx + dz * dz)));
-        return Math.hypot(g.ax + dx * t - x, g.az + dz * t - z) < Math.min(g.wl, 25) + w;
-      });
+      const R = c.radius * 1.3;
+      const segs = this.sim.rails.segsNear(c.x - R, c.z - R, c.x + R, c.z + R, 40);
+      const own = [...this.sim.stations.values()].filter((s) => s.city === i);
+      const key = `${own.map((s) => s.id).join()}|${segs.map((g) => g.edge).filter((e, k, l) => l.indexOf(e) === k).sort((x, y) => x - y).join()}`;
+      if (this.keys[i] === key) return;
+      this.keys[i] = key;
+      const pads: Pad[] = [...this.sim.stations.values()].filter((s) => Math.hypot(s.x - c.x, s.z - c.z) < R + 700).map((s) => this.sim.pad(s));
       const pos: number[] = [];
       const uv: number[] = [];
       const idx: number[] = [];
-      const y = c.y + 0.07;
-      for (const s of plan.streets) {
+      const lamps: number[] = [];
+      const gates: Gate[] = [];
+      const base = c.y + 0.07;
+      const clear = (x: number, z: number, reach: number): boolean =>
+        !segs.some((g) => Math.abs((g.ax + g.bx) / 2 - x) < reach && Math.abs((g.az + g.bz) / 2 - z) < reach) && !pads.some((q) => Math.hypot(q.x - x, q.z - z) < q.half + q.front + reach);
+      /** Fita de asfalto por uma lista de pontos, já com paradas e rampas. */
+      const pave = (pts: [number, number, number][], half: number): Stretch => {
+        const s: Stretch = { shut: [], gates: [], y: null };
+        let prev = -1;
+        let along = 0;
+        let run: { x: number; z: number; ux: number; uz: number; y: number; at: number }[] = [];
+        const cross = (): void => {
+          // Uma passagem por trecho seguido sobre a via, com cancela dos dois lados.
+          if (!run.length) return;
+          const m = run[Math.floor(run.length / 2)];
+          s.gates.push(gates.length);
+          gates.push({ city: i, x: m.x, z: m.z, y: m.y, ux: m.ux, uz: m.uz, half, at: m.at, shut: 0, want: 0 });
+          run = [];
+        };
+        for (let k = 0; k < pts.length; k += 1) {
+          const [x, z, y] = pts[k];
+          const [ax, az] = pts[Math.max(0, k - 1)];
+          const [bx, bz] = pts[Math.min(pts.length - 1, k + 1)];
+          const L = Math.hypot(bx - ax, bz - az) || 1;
+          const ux = (bx - ax) / L;
+          const uz = (bz - az) / L;
+          if (k) along += Math.hypot(x - pts[k - 1][0], z - pts[k - 1][1]);
+          const q = roadAt(this.sim.rails, pads, x, z, ux, uz, y, half);
+          if (q.state === PASSAGEM) run.push({ x, z, ux, uz, y: q.y, at: along });
+          else cross();
+          if (q.state === FECHADA) {
+            s.shut.push(along);
+            prev = -1;
+            continue;
+          }
+          const o = pos.length / 3;
+          for (const e of [-1, 1]) {
+            pos.push(x + uz * half * e, q.y, z - ux * half * e);
+            uv.push(e * 0.5 + 0.5, along / 12);
+          }
+          if (prev >= 0) idx.push(prev, o + 1, prev + 1, prev, o, o + 1);
+          prev = o;
+          if (q.y > y + 0.02) (s.y ??= []).push([along, q.y]);
+        }
+        cross();
+        return s;
+      };
+      const lit = new Set<string>();
+      this.stretch[i] = plan.streets.map((s) => {
         const L = Math.hypot(s.bx - s.ax, s.bz - s.az);
         const ux = (s.bx - s.ax) / L;
         const uz = (s.bz - s.az) / L;
         const w = s.width / 2;
-        // Pedaços de 10 m; os que caem sobre a via férrea ficam de fora.
-        const n = Math.ceil((L + s.width) / 10);
-        for (let k = 0; k < n; k += 1) {
-          const a = -w + ((L + 2 * w) * k) / n;
-          const b = -w + ((L + 2 * w) * (k + 1)) / n;
-          const mx = s.ax + ux * (a + b) * 0.5;
-          const mz = s.az + uz * (a + b) * 0.5;
-          if (segs.length && hit(mx, mz, 1)) continue;
-          const o = pos.length / 3;
-          for (const [q, e] of [[a, -1], [a, 1], [b, 1], [b, -1]]) {
-            pos.push(s.ax + ux * q + uz * w * e, y, s.az + uz * q - ux * w * e);
-            uv.push(e * 0.5 + 0.5, q / 12);
-          }
-          idx.push(o, o + 2, o + 1, o, o + 3, o + 2);
+        const far = !segs.length || clear((s.ax + s.bx) / 2, (s.az + s.bz) / 2, L / 2 + 20);
+        const n = Math.ceil((L + 2 * w) / (far ? 10 : 1));
+        const pts: [number, number, number][] = Array.from({ length: n + 1 }, (_, k) => {
+          const q = -w + ((L + 2 * w) * k) / n;
+          return [s.ax + ux * q, s.az + uz * q, base];
+        });
+        for (const k of [0, 0.5, 1]) {
+          const x = s.ax + (s.bx - s.ax) * k;
+          const z = s.az + (s.bz - s.az) * k;
+          const id = `${Math.round(x / 4)},${Math.round(z / 4)}`;
+          if (lit.has(id) || (!far && roadAt(this.sim.rails, pads, x, z, ux, uz, base, w).state !== 0)) continue;
+          lit.add(id);
+          lamps.push(x, c.y + 5.5, z);
         }
-      }
-      // Avenida da estação: do largo até a rua mais próxima, acompanhando o chão.
-      for (const st of this.sim.stations.values()) {
-        if (st.city !== i) continue;
-        const sx = st.x + st.dz * st.side * 26;
-        const sz = st.z - st.dx * st.side * 26;
-        let best: [number, number] | null = null;
-        let bd = 620;
-        for (const s of plan.streets) for (const [x, z] of [[s.ax, s.az], [s.bx, s.bz]]) {
-          const d = Math.hypot(x - sx, z - sz);
-          // Só do lado do largo, para não atravessar a via.
-          if (d < bd && ((x - st.x) * st.dz - (z - st.z) * st.dx) * st.side > 24) {
-            bd = d;
-            best = [x, z];
-          }
+        return { ...pave(pts, w), w };
+      });
+      // Estação solta: avenida do largo até a rua, acompanhando o chão.
+      this.avenues[i] = [];
+      for (const st of own) {
+        if (st.front) continue;
+        const line = avenue(c, plan, this.sim.pad(st));
+        const fine: [number, number, number][] = [];
+        for (let k = 0; k + 1 < line.length; k += 1) for (let q = 0; q < 4; q += 1) {
+          const x = line[k][0] + ((line[k + 1][0] - line[k][0]) * q) / 4;
+          const z = line[k][1] + ((line[k + 1][1] - line[k][1]) * q) / 4;
+          fine.push([x, z, Math.max(c.y - 30, this.sim.rails.ground(x, z)) + 0.14]);
         }
-        if (!best || bd < 12) continue;
-        const n = Math.max(1, Math.round(bd / 9));
-        const ux = (best[0] - sx) / bd;
-        const uz = (best[1] - sz) / bd;
-        for (let k = 0; k <= n; k += 1) {
-          const q = (bd * k) / n;
-          for (const e of [-1, 1]) {
-            const x = sx + ux * q + uz * 5 * e;
-            const z = sz + uz * q - ux * 5 * e;
-            pos.push(x, Math.max(c.y - 30, this.sim.rails.ground(x, z)) + 0.14, z);
-            uv.push(e * 0.5 + 0.5, q / 12);
-          }
-          if (k) {
-            const o = pos.length / 3 - 4;
-            idx.push(o, o + 3, o + 1, o, o + 2, o + 3);
-          }
-        }
+        this.avenues[i].push(...line);
+        if (line.length) pave([...fine, [...line[line.length - 1], base]], 4.4);
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       g.setIndex(idx);
       g.computeVertexNormals();
-      const m = new THREE.Mesh(g, road);
+      const m = new THREE.Mesh(g, this.road);
       m.receiveShadow = true;
       const bp: number[] = [];
       const bc: number[] = [];
@@ -233,30 +301,38 @@ export class CitiesView {
         }
         bi.push(o, o + 1, o + 2, o, o + 2, o + 3);
       };
-      for (const b of plan.blocks) {
-        if (segs.length && hit(b.x, b.z, Math.min(b.hw, b.hd))) {
-          // Quarteirão cortado pela ferrovia: ladrilhos menores, sem os que caem na via.
-          const t = 11;
-          const nu = Math.ceil((b.hw * 2) / t);
-          const nv = Math.ceil((b.hd * 2) / t);
-          for (let p = 0; p < nu; p += 1) for (let q = 0; q < nv; q += 1) {
-            const u = -b.hw + ((p + 0.5) * b.hw * 2) / nu;
-            const v = -b.hd + ((q + 0.5) * b.hd * 2) / nv;
-            const x = b.x + u * cs + v * sn;
-            const z = b.z - u * sn + v * cs;
-            if (!hit(x, z, 5)) quad(x, z, b.hw / nu, b.hd / nv, 0.13, b.green ? [0.33, 0.45, 0.2] : [0.56, 0.53, 0.47]);
+      // Via no nível da rua passa por cima do quarteirão, que fica inteiro; em corte ou aterro, abre-se a vala.
+      const deep = segs.filter((q) => q.wl >= 0 && Math.abs((q.ay + q.by) / 2 - 0.62 - c.y) > 0.35);
+      const cut = (x: number, z: number, w: number): boolean => deep.some((q) => {
+        const dx = q.bx - q.ax;
+        const dz = q.bz - q.az;
+        const t = Math.max(0, Math.min(1, ((x - q.ax) * dx + (z - q.az) * dz) / (dx * dx + dz * dz)));
+        return Math.hypot(q.ax + dx * t - x, q.az + dz * t - z) < Math.min(q.wl, BED_HALF) + Math.abs(q.ay + (q.by - q.ay) * t - 0.62 - c.y) * 1.6 + w;
+      });
+      for (const q of plan.blocks) {
+        const inner: [number, number, number] = q.green ? [0.31, 0.44, 0.18] : [0.5, 0.47, 0.42];
+        if (deep.length && cut(q.x, q.z, Math.hypot(q.hw, q.hd))) {
+          const t = 4;
+          const nu = Math.ceil((q.hw * 2) / t);
+          const nv = Math.ceil((q.hd * 2) / t);
+          for (let a = 0; a < nu; a += 1) for (let b = 0; b < nv; b += 1) {
+            const u = -q.hw + ((a + 0.5) * q.hw * 2) / nu;
+            const v = -q.hd + ((b + 0.5) * q.hd * 2) / nv;
+            const x = q.x + u * cs + v * sn;
+            const z = q.z - u * sn + v * cs;
+            if (!cut(x, z, 2)) quad(x, z, q.hw / nu, q.hd / nv, 0.16, Math.abs(u) > q.hw - 3.4 || Math.abs(v) > q.hd - 3.4 ? [0.6, 0.57, 0.51] : inner);
           }
           continue;
         }
-        quad(b.x, b.z, b.hw, b.hd, 0.16, [0.6, 0.57, 0.51]);
-        quad(b.x, b.z, b.hw - 3.4, b.hd - 3.4, 0.2, b.green ? [0.31, 0.44, 0.18] : [0.5, 0.47, 0.42]);
+        quad(q.x, q.z, q.hw, q.hd, 0.16, [0.6, 0.57, 0.51]);
+        quad(q.x, q.z, q.hw - 3.4, q.hd - 3.4, 0.2, inner);
       }
       const bg = new THREE.BufferGeometry();
       bg.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3));
       bg.setAttribute('color', new THREE.Float32BufferAttribute(bc, 3));
       bg.setIndex(bi);
       bg.computeVertexNormals();
-      const bm = new THREE.Mesh(bg, pave);
+      const bm = new THREE.Mesh(bg, this.pavement);
       bm.receiveShadow = true;
       const old = this.streets[i];
       if (old) {
@@ -267,7 +343,103 @@ export class CitiesView {
       m.add(bm);
       this.streets[i] = m;
       this.group.add(m);
+      this.lampAt[i] = lamps;
+      this.gates[i] = gates;
     });
+    this.lamps.geometry.dispose();
+    this.lamps.geometry = new THREE.BufferGeometry();
+    this.lamps.geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.lampAt.flat(), 3));
+    this.placeGates();
+  }
+
+  /** Postes fixos das cancelas; as hastes se mexem em `moveGates`. */
+  private placeGates(): void {
+    const all = this.gates.flat();
+    for (const q of [this.posts, this.booms]) if (q) {
+      this.group.remove(q);
+      q.dispose();
+    }
+    this.posts = this.booms = null;
+    if (!all.length) return;
+    const n = all.length * 2;
+    this.posts = new THREE.InstancedMesh(POST, this.gateMat, n);
+    this.booms = new THREE.InstancedMesh(BOOM, this.gateMat, n);
+    const m = new THREE.Matrix4();
+    all.forEach((g, i) => [1, -1].forEach((q, k) => this.posts!.setMatrixAt(i * 2 + k, m.makeRotationY(Math.atan2(-g.ux * q, -g.uz * q)).setPosition(...gatePost(g, q)))));
+    for (const q of [this.posts, this.booms]) {
+      q.castShadow = true;
+      q.frustumCulled = false;
+      this.group.add(q);
+    }
+    this.moveGates(0, true);
+  }
+
+  /** Fecha a cancela quando um trem se aproxima e abre depois que a cauda passa. */
+  private moveGates(dt: number, force = false): void {
+    if (!this.booms) return;
+    const all = this.gates.flat();
+    this.look -= dt;
+    if (this.look <= 0) {
+      this.look = 0.3;
+      const p = { x: 0, y: 0, z: 0, mode: 0 };
+      const at: [number, number, number][] = [];
+      for (const t of this.sim.trains.values()) {
+        if (t.state === 'deposito') continue;
+        for (let b = 0; b <= t.length; b += 24) {
+          this.sim.pose(t, b, p);
+          at.push([p.x, p.z, b === 0 ? Math.max(38, Math.min(190, t.v * 7)) : 26]);
+        }
+      }
+      for (const g of all) g.want = at.some(([x, z, r]) => Math.hypot(x - g.x, z - g.z) < r) ? 1 : 0;
+    }
+    let moved = force;
+    const m = new THREE.Matrix4();
+    const tilt = new THREE.Matrix4();
+    all.forEach((g, i) => {
+      if (g.shut === g.want && !force) return;
+      moved = true;
+      g.shut = g.want > g.shut ? Math.min(1, g.shut + dt / 1.6) : Math.max(0, g.shut - dt / 1.6);
+      [1, -1].forEach((q, k) => {
+        const [x, y, z] = gatePost(g, q);
+        m.makeRotationY(Math.atan2(-g.ux * q, -g.uz * q)).multiply(tilt.makeRotationZ((1 - g.shut) * 1.36)).setPosition(x, y + 1.05, z);
+        // A haste tem o comprimento da faixa.
+        m.multiply(tilt.makeScale(g.half + 0.4, 1, 1));
+        this.booms!.setMatrixAt(i * 2 + k, m);
+      });
+    });
+    if (moved) this.booms.instanceMatrix.needsUpdate = true;
+  }
+
+  private razed: THREE.InstancedMesh | null = null;
+  /** Marca em vermelho os prédios que a obra em prévia tiraria. */
+  showRazed(list: Lot[]): void {
+    const box = (this.razed ??= new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xe03a2c, transparent: true, opacity: 0.46, depthWrite: false, fog: false }), 160));
+    if (!box.parent) {
+      box.frustumCulled = false;
+      box.renderOrder = 20;
+      this.group.add(box);
+    }
+    const m = new THREE.Matrix4();
+    const s = new THREE.Matrix4();
+    box.count = Math.min(160, list.length);
+    box.visible = box.count > 0;
+    for (let i = 0; i < box.count; i += 1) {
+      const l = list[i];
+      const c = this.sim.world.cities.reduce((a, b) => (Math.hypot(a.x - l.x, a.z - l.z) < Math.hypot(b.x - l.x, b.z - l.z) ? a : b));
+      box.setMatrixAt(i, m.makeRotationY(l.rot).setPosition(l.x, c.y + 0.1, l.z).multiply(s.makeScale(l.hw * 2 + 0.8, l.h * 1.12 + 1, l.hd * 2 + 0.8)));
+    }
+    box.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Asfalto, calçada, quadra ou largo de estação. */
+  paved(x: number, z: number): boolean {
+    for (const c of this.sim.world.cities) if (Math.hypot(x - c.x, z - c.z) < c.radius * 1.35 + 40 && inTown(c, this.sim.plans[c.id], x, z, 1)) return true;
+    for (const s of this.sim.stations.values()) {
+      const p = this.sim.pad(s);
+      const b = ((x - p.x) * p.dz - (z - p.z) * p.dx) * p.side;
+      if (Math.abs((x - p.x) * p.dx + (z - p.z) * p.dz) < p.half && b > -11 && b < p.front + 1) return true;
+    }
+    return this.avenues.some((l) => l?.some((q) => Math.hypot(q[0] - x, q[1] - z) < 5.6));
   }
 
   railsChanged(): void {
@@ -295,6 +467,7 @@ export class CitiesView {
       this.dirty = false;
       this.fill(cam);
     }
+    this.moveGates(dt);
     for (const c of this.cars) c.begin();
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
@@ -307,7 +480,25 @@ export class CitiesView {
       const st = this.sim.plans[c.city].streets;
       let s = st[c.street];
       const L = Math.hypot(s.bx - s.ax, s.bz - s.az);
-      c.t += (c.v * c.dir * dt) / L;
+      const way = this.stretch[c.city][c.street];
+      let meters = c.t * L + way.w;
+      if (way.shut.length || way.gates.length) {
+        // Rua que termina na estação: o carro nasceu dentro dela ou chegou no fim, e volta.
+        const next = way.shut.find((q) => Math.abs(q + (c.dir > 0 ? -1 : 1) * 5 - meters) < 5.5);
+        if (way.shut.some((q) => Math.abs(q - meters) < 1.2)) {
+          c.street = (c.street + 1) % st.length;
+          c.t = 0.5;
+          continue;
+        }
+        if (next !== undefined && (next - meters) * c.dir > 0) c.dir = -c.dir as 1 | -1;
+      }
+      const wait = way.gates.some((k) => {
+        const g = this.gates[c.city][k];
+        const ahead = (g.at - meters) * c.dir;
+        return g.want === 1 && ahead > 8.5 && ahead < 13;
+      });
+      if (!wait) c.t += (c.v * c.dir * dt) / L;
+      meters = c.t * L + way.w;
       if (c.t > 1 || c.t < 0) {
         // Na esquina, segue por outra rua que toque o mesmo ponto.
         const ex = c.t > 1 ? s.bx : s.ax;
@@ -329,7 +520,8 @@ export class CitiesView {
       const ux = (s.bx - s.ax) / L;
       const uz = (s.bz - s.az) / L;
       const off = s.width * 0.24 * c.dir;
-      p.set(s.ax + (s.bx - s.ax) * c.t - uz * off, city.y + 0.1, s.az + (s.bz - s.az) * c.t + ux * off);
+      const ramp = this.stretch[c.city][c.street].y?.find((q) => Math.abs(q[0] - c.t * L - this.stretch[c.city][c.street].w) < 0.8);
+      p.set(s.ax + (s.bx - s.ax) * c.t - uz * off, ramp ? ramp[1] + 0.03 : city.y + 0.1, s.az + (s.bz - s.az) * c.t + ux * off);
       if (p.distanceTo(cam) > this.carRange) continue;
       m.compose(p, q.setFromAxisAngle(up, Math.atan2(ux * c.dir, uz * c.dir)), one);
       this.cars[c.kind].add(m);

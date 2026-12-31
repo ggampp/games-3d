@@ -246,7 +246,7 @@ export class Stage3D {
     this.trains.clear();
     this.ground = new Ground(sim.world, sim.rails, paint, { grass: tile('grama.jpg', 0x808080), earth: tile('terra.jpg', 0x9a7a55), rock: tile('rocha.jpg', 0x8a8378) });
     this.track = new TrackView3D(sim.rails, a.arch, a.pillar, a.portal, a.signal);
-    this.grass = new Grass(sim.rails);
+    this.grass = new Grass(sim.rails, (x, z) => this.cities.paved(x, z));
     this.extras = new Extras(sim.world, sim.rails, a.buildings.get('fazenda')!, a.light, a.ship);
     this.forest = new Forest(this.renderer, sim.world, sim.rails, a.trees);
     this.cities = new CitiesView(sim, a.buildings, a.cars);

@@ -31,8 +31,8 @@ O mesmo jogo (`dist/`) vai para os três lugares. Cada aparelho guarda os própr
 
 ## Como jogar
 
-1. **Estação:** Construir → escolha o tamanho e clique perto da cidade.
-2. **Trilhos:** clique na ponta de uma plataforma e vá clicando até a outra. Aterro, corte, viaduto e túnel saem sozinhos. *Grade reta* atravessa o morro em vez de contornar.
+1. **Estação:** Construir → escolha o tamanho e clique numa rua. Dentro da cidade ela encaixa sozinha: paralela à rua, de frente para a calçada. `R` troca para a outra rua e `F` põe o prédio do outro lado. Fora da cidade o ângulo é livre, e uma avenida liga o largo à rua mais próxima.
+2. **Trilhos:** clique na ponta de uma plataforma e vá clicando até a outra. Na cidade a via segue reta pelo miolo das quadras, com passagem de nível em cada rua, e só faz curva depois do último quarteirão. Aterro, corte, viaduto e túnel saem sozinhos. *Grade reta* atravessa o morro em vez de contornar.
 3. **Linha:** escolha as estações na ordem.
 4. **Trem:** compre e ponha na linha. Ele anda, para, embarca e volta sozinho; em *Dirigir*, você assume a cabine.
 
@@ -43,7 +43,7 @@ O mesmo jogo (`dist/`) vai para os três lugares. Cada aparelho guarda os própr
 | Mapa, câmera do trem | `M`, `C` |
 | Pausa e velocidade | `Espaço`, `1` a `4` |
 | Trilhos: grade reta, altura do fim, desfazer | `G`, `Page Up/Down`, `Ctrl+Z` |
-| Estação: girar, trocar o lado do prédio | `R`, `F` |
+| Estação: outra rua (ou girar, em campo aberto), lado do prédio | `R`, `F` |
 | Cabine: força e freio, emergência, apito, sair | `W S`, `X`, `H`, `Esc` |
 | Salvar | sozinho depois de cada obra e a cada dia; `Ctrl+S` |
 
@@ -51,7 +51,7 @@ Modos: **História** (oito capítulos, com personagens e voz) e **Mundo livre** 
 
 ## Peças do projeto
 
-- `src/mundo/` é o mundo aberto; a simulação (`gera`, `cidade`, `malha`, `sim`, `missoes`, `salvos`) não usa Three.js.
+- `src/mundo/` é o mundo aberto; a simulação (`gera`, `cidade`, `ruas`, `malha`, `sim`, `missoes`, `salvos`) não usa Three.js.
 - `public/models/mundo/`: prédios, trens e carros da comunidade do Meshy (CC0, ver [docs/CREDITOS-MODELOS.md](docs/CREDITOS-MODELOS.md)), enxugados por `scripts/mundo/reduz_modelos.py`; túnel, viaduto, gare, litorina, carro e árvores feitos em `scripts/mundo/pecas/`.
 - Interface: folhas geradas no ElevenLabs e recortadas por `scripts/mundo/recorta_ui.py`.
 - Vozes, efeitos e músicas: `npm run audio:mundo` (ElevenLabs; lê `ELEVENLABS_API_KEY`).

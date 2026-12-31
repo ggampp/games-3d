@@ -28,7 +28,9 @@ const SKIN = [0xe8c39e, 0xc68c5a, 0x8d5a3b, 0xf0d2b6, 0x5f3d28];
 const stone = new THREE.MeshLambertMaterial({ color: 0xb9ae9a });
 const top = new THREE.MeshLambertMaterial({ color: 0xcfc2aa });
 const edge = new THREE.MeshLambertMaterial({ color: 0xe9c863 });
-const yard = new THREE.MeshLambertMaterial({ color: 0xa79a84, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8 });
+const hedge = new THREE.MeshLambertMaterial({ color: 0x4f7a34 });
+const asphalt = new THREE.MeshLambertMaterial({ color: 0x5f5d59 });
+const yard = new THREE.MeshLambertMaterial({ color: 0xb9ac95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8 });
 
 function put(g: THREE.Group, m: Model, x: number, y: number, z: number, rot = 0, s = 1): void {
   for (const p of m.parts) {
@@ -135,7 +137,7 @@ export class StationsView {
       this.views.delete(id);
     }
     for (const s of this.sim.stations.values()) if (!this.views.has(s.id)) {
-      const g = this.make(s.size, s.side, s.name, s.id);
+      const g = this.make(s.size, s.side, s.name, s.front);
       g.position.set(s.x, s.y, s.z);
       g.rotation.y = Math.atan2(s.dx, s.dz);
       this.views.set(s.id, g);
@@ -165,7 +167,7 @@ export class StationsView {
     });
   }
 
-  private make(size: number, side: number, name: string, seed: number): THREE.Group {
+  private make(size: number, side: number, name: string, front?: number): THREE.Group {
     const g = new THREE.Group();
     const L = STATION_SIZES[size].length;
     const D = L - 6;
@@ -175,19 +177,39 @@ export class StationsView {
       slab(g, 0.5, 0.05, D, s * 4.35, 0.785, 0, edge);
     }
     // Largo atrás da plataforma principal.
-    slab(g, 15, 0.1, Math.min(D, 96), side * 17.6, -0.55, 0, yard);
     const face = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+    if (front) {
+      // Na cidade o largo é a própria calçada: vai da plataforma até o asfalto, no comprimento todo.
+      const w = front + 2 - 9.9;
+      slab(g, w, 0.3, L, side * (9.9 + w / 2), -0.5, 0, yard);
+      // Vagas com entrada pela rua.
+      for (const [z, d] of [[[-30, 12]], [[44, 20]], [[-41, 14], [43, 14]]][size]) {
+        const q = front + 2.4 - 13;
+        slab(g, q, 0.05, d, side * (13 + q / 2), -0.33, z, asphalt);
+      }
+      // Fileira junto à guia: canteiro, poste e banco, fora das vagas e da frente dos prédios.
+      const busy = [[[-30, 9], [0, 13]], [[44, 13], [6, 17], [-46, 14]], [[-41, 10], [43, 10], [0, 32]]][size];
+      for (let z = -L / 2 + 9, k = 0; z <= L / 2 - 9; z += 9, k += 1) {
+        if (busy.some(([m, h]) => Math.abs(z - m) < h)) continue;
+        if (k % 3 === 0) put(g, this.m.lamp, side * (front - 2.6), -0.35, z, face + Math.PI / 2, 0.85);
+        else {
+          slab(g, 2.6, 0.5, 5.2, side * (front - 4), -0.12, z, stone);
+          slab(g, 2.1, 0.75, 4.7, side * (front - 4), 0.1, z, hedge);
+          put(g, this.m.bench, side * (front - 7), -0.35, z, face);
+        }
+      }
+    } else slab(g, 15, 0.1, Math.min(D, 96), side * 17.6, -0.55, 0, yard);
     if (size === 0) {
       put(g, this.m.small, side * 17.5, -0.5, 0, face, 0.85);
       put(g, this.m.shelter, side * 7.6, 0.78, 32, side > 0 ? Math.PI : 0);
       put(g, this.m.shelter, -side * 7.6, 0.78, 0, side > 0 ? 0 : Math.PI);
-      put(g, this.m.car, side * 14, -0.5, -30, 0.2);
+      put(g, this.m.car, side * 14, front ? -0.31 : -0.5, -30, 0.2);
     } else if (size === 1) {
       put(g, this.m.mid, side * 18.6, -0.5, 6, face, 1.08);
       put(g, this.m.warehouse, side * 18.5, -0.5, -46, face, 0.9);
       for (const z of [-44, -8, 28, 60]) put(g, this.m.shelter, -side * 7.6, 0.78, z, side > 0 ? 0 : Math.PI);
       for (const z of [40, 56]) put(g, this.m.shelter, side * 7.6, 0.78, z, side > 0 ? Math.PI : 0);
-      for (const z of [38, 44, 50]) put(g, this.m.car, side * 20, -0.5, z, Math.PI / 2);
+      for (const z of [38, 44, 50]) put(g, this.m.car, side * 20, front ? -0.31 : -0.5, z, Math.PI / 2);
     } else {
       put(g, this.m.big, side * 20, -0.5, 0, side > 0 ? Math.PI / 2 : -Math.PI / 2);
       const n = 8;
@@ -195,7 +217,7 @@ export class StationsView {
       put(g, this.m.shedEnd, 0, 0, n * 10, 0);
       put(g, this.m.shedEnd, 0, 0, -n * 10, Math.PI);
       for (const z of [-118, 118]) for (const s of [1, -1]) put(g, this.m.shelter, s * 7.6, 0.78, z, s > 0 ? Math.PI : 0);
-      for (const z of [-44, -38, 40, 46]) put(g, this.m.car, side * 23, -0.5, z, Math.PI / 2);
+      for (const z of [-44, -38, 40, 46]) put(g, this.m.car, side * 23, front ? -0.31 : -0.5, z, Math.PI / 2);
     }
     for (let z = -L / 2 + 14; z <= L / 2 - 14; z += 26) {
       if (size === 2 && Math.abs(z) < 82) continue;
@@ -208,7 +230,6 @@ export class StationsView {
       l.scale.multiplyScalar(1.15);
       g.add(l);
     }
-    void seed;
     return bake(g);
   }
 
@@ -218,8 +239,8 @@ export class StationsView {
       this.free(c as THREE.Group);
     }
     if (!p) return;
-    const g = this.make(p.size, p.side, p.city?.name ?? 'Estação', 0);
-    const tint = new THREE.MeshLambertMaterial({ color: p.ok ? 0xf2dca0 : 0xe2533f, transparent: true, opacity: 0.6, depthWrite: false, emissive: p.ok ? 0x3a2f10 : 0x4a0d06 });
+    const g = this.make(p.size, p.side, p.city?.name ?? 'Estação', p.front);
+    const tint = new THREE.MeshLambertMaterial({ color: p.ok ? 0xf2dca0 : 0xe2533f, transparent: true, opacity: 0.78, depthWrite: false, emissive: p.ok ? 0x5a4512 : 0x5a1008 });
     g.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh) {
@@ -227,6 +248,19 @@ export class StationsView {
         m.castShadow = false;
       }
     });
+    // Moldura da área e, na cidade, a faixa que encosta na rua.
+    const line = new THREE.MeshBasicMaterial({ color: p.ok ? 0xffd24a : 0xff5a44, transparent: true, opacity: 0.92, depthTest: false, fog: false });
+    const L = STATION_SIZES[p.size].length;
+    const back = -10.6 * p.side;
+    const front = (p.front ?? 25.2) * p.side;
+    const w = 1.5;
+    const bar = (sx: number, sz: number, x: number, z: number): void => {
+      slab(g, sx, 0.1, sz, x, 0.5, z, line);
+      g.children[g.children.length - 1].renderOrder = 25;
+    };
+    bar(w, L, back, 0);
+    bar(p.front ? w * 2.6 : w, L, front, 0);
+    for (const z of [-L / 2, L / 2]) bar(Math.abs(front - back), w, (front + back) / 2, z);
     g.position.set(p.x, p.y + 0.3, p.z);
     g.rotation.y = Math.atan2(p.dx, p.dz);
     this.ghost.add(g);

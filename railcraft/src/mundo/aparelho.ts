@@ -29,7 +29,7 @@ export function deDedo(texto: string): string {
     .replace(/\bClique\b/g, 'Toque')
     .replace(/\bclique\b/g, 'toque')
     .replace(/\bclicando\b/g, 'tocando')
-    .replace('R gira a plataforma.', 'Girar vira a plataforma.')
+    .replace('R troca para', 'Girar troca para')
     .replace('W acelera, S freia.', 'A alavanca acelera e freia.');
 }
 

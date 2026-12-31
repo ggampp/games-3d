@@ -18,7 +18,7 @@ function place(sim: Sim, a: number, b: number, size = 1): Station {
   const B = world.cities[b];
   const base = Math.atan2(B.x - A.x, B.z - A.z);
   for (const k of [1.18, 1.3, 1.45]) for (const t of [0, 0.2, -0.2, 0.4, -0.4]) {
-    const p = sim.planStation(A.x + Math.sin(base + t) * A.radius * k, A.z + Math.cos(base + t) * A.radius * k, base, size);
+    const p = sim.planStation(A.x + Math.sin(base + t) * A.radius * k, A.z + Math.cos(base + t) * A.radius * k, base, size, 1, Math.abs(Math.sin(base - A.rot)) > 0.707 ? 0 : 1);
     if (p.ok) return sim.buildStation(p)!;
   }
   throw new Error('sem lugar');
