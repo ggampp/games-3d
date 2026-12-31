@@ -13,6 +13,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(t: K, c = '', ...f: Fi
 export const botao = (txt: string, f: () => void, c = '') => { const b = el('button', c, txt); b.type = 'button'; b.onclick = f; return b; };
 /** Ícones das opções, em linha grossa. */
 const ICONES = {
+  nota: '<path d="M9 18V5l11-2v13"/><circle cx="6.2" cy="18" r="2.8"/><circle cx="17.2" cy="16" r="2.8"/>',
   volante: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.4"/><path d="M3.4 10.5h6.3M14.3 10.5h6.3M12 14.4V21"/>',
   mapa: '<path d="M3 6l6-2.5L15 6l6-2.5V18l-6 2.5L9 18l-6 2.5zM9 3.5V18M15 6v14.5"/>',
   chave: '<path d="M20.4 6.6a5 5 0 0 1-6.7 6L6 20.4a2 2 0 0 1-2.8-2.8l7.8-7.8a5 5 0 0 1 6-6.6L14 6.1l.6 3 3 .6z"/>',
@@ -141,7 +142,7 @@ export class Hud {
   }
   /** Modo cinema: some tudo que não é a cena, e os letreiros vão para o canto. */
   cinema(sim: boolean) { this.raiz.classList.toggle('cena', sim); }
-  aviso(txt: string, c = '') { const a = el('div', `aviso ${c}`, txt); this.avisos.prepend(a); while (this.avisos.childElementCount > 4) this.avisos.lastElementChild!.remove(); setTimeout(() => a.remove(), 1900); }
+  aviso(txt: string, c = '') { const a = el('div', `aviso ${c}`, txt); this.avisos.prepend(a); while (this.avisos.childElementCount > 4) this.avisos.lastElementChild!.remove(); setTimeout(() => a.remove(), c === 'musica' ? 4500 : 1900); }
   destaque(txt: string, sub = '', c = '') { const a = el('div', `destaque ${c}`, el('b', '', txt), sub ? el('span', '', sub) : null); this.grande.replaceChildren(a); setTimeout(() => a.remove(), 1700); }
   fala(txt: string, seg: number, quem: string) { this.legenda.replaceChildren(el('span', 'quem', quem), txt); this.legenda.classList.add('on'); clearTimeout(this.tl); this.tl = window.setTimeout(() => this.legenda.classList.remove('on'), seg * 1000 + 600); }
   private tl = 0;

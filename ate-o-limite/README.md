@@ -27,7 +27,7 @@ npm run dev        # http://127.0.0.1:5190
 
 ## Controles
 
-W/S/A/D ou setas dirigem, **Shift** turbo, **Espaço** freio de mão, **T** Show de Batidas, **F** Explosão, **R** revê a batida, **M** mapa, **G** marca o caminho da missão anunciada na rádio ou apaga o caminho marcado, **V** câmera, **C** olha para trás, **Q/E** giram no ar. Controle de videogame também funciona. Nos menus, setas e Enter escolhem; no controle, direcional e A. As teclas mudam em Opções.
+W/S/A/D ou setas dirigem, **Shift** turbo, **Espaço** freio de mão, **T** Show de Batidas, **F** Explosão, **R** revê a batida, **M** mapa, **G** marca o caminho da missão anunciada na rádio ou apaga o caminho marcado, **X** troca de rádio, **V** câmera, **C** olha para trás, **Q/E** giram no ar. Controle de videogame também funciona. Nos menus, setas e Enter escolhem; no controle, direcional e A. As teclas mudam em Opções.
 
 Para começar uma missão, pare no facho de luz do cruzamento e segure W + S.
 
@@ -100,7 +100,7 @@ https://ateolimite.meusaplicativos.com, com usuário e senha. O jogo só é entr
 | `src/render`, `src/ui`, `src/audio`, `src/save` | Visual, telas, som e salvamento |
 | `modelos` | Os carros em Sculta: `_carro` e `_cabine` são o molde comum, com a forma vinda de `_curvo` (carros do jogador, com `_detalhe`) ou `_reto` (rua dos anos 80 e 90, com `_epoca`); `_cara` faz a frente e a traseira de cada um e `_cacamba` as picapes; `_arcos` ou `_abas` fazem a borda das rodas, `_tiras` a faixa lateral e `_numero` o número na porta; cada carro traz medidas, faróis, placa e enfeites próprios. A Fubica é um Fusca com molde só dela: `python scripts/casco_fusca.py` calcula o casco, e as peças estão em `fubica_extra.sculta` |
 | `site` | O site com login: `entrada` (tela), `servidor/porteiro.py` (sessão), `conf` (nginx) |
-| `data` | Falas da rádio e do narrador e origem de cada som |
+| `data` | Letras e falas das duas rádios (`radios.json`), falas do narrador e origem de cada som |
 
 A simulação roda inteira no Node. `?mudo` no endereço abre o jogo sem som.
 

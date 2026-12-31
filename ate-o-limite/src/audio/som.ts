@@ -1,7 +1,7 @@
 import type { Classe } from '../drive/carros.ts';
 import { clamp, damp } from '../core/util.ts';
 
-interface Item { arquivo: string; laco: boolean; segundos: number; texto?: string }
+interface Item { arquivo: string; laco: boolean; segundos: number; texto?: string; /** Numa música, o segundo em que a voz entra. */ entra?: number }
 type Barra = 'motor' | 'efeitos' | 'voz' | 'musica';
 export interface Volumes { geral: number; motor: number; efeitos: number; voz: number; musica: number }
 
@@ -20,6 +20,8 @@ export class Som {
   mudo = new URLSearchParams(location.search).has('mudo');
   private falando = 0;
   private musica: HTMLAudioElement | null = null; private faixa = '';
+  /** O aparelho de rádio: um só, porque o iPhone libera o som de cada um em separado, no primeiro toque. */
+  private rad: HTMLAudioElement | null = null; private noAr: { arquivo: string; de: number; seg: number } | null = null; private parado = false; private baixa = 0;
   private classe: Classe = 'velocidade';
   private marcha = 0; private rpm = 0;
 
@@ -28,7 +30,7 @@ export class Som {
   /** O navegador só deixa tocar depois de um gesto. */
   acorda() {
     if (this.mudo) return;
-    if (this.ctx) { void this.ctx.resume(); return; }
+    if (this.ctx) { void this.ctx.resume(); if (this.noAr && this.rad!.paused && !this.rad!.ended && !this.parado) void this.rad!.play().catch(() => {}); return; }
     const c = (this.ctx = new AudioContext()), lim = c.createDynamicsCompressor();
     lim.threshold.value = -8; lim.ratio.value = 8;
     this.saida = c.createGain(); this.abafa = c.createBiquadFilter(); this.abafa.type = 'lowpass'; this.abafa.frequency.value = 20000;
@@ -37,6 +39,7 @@ export class Som {
     this.abafa.connect(this.saida); this.saida.connect(lim); lim.connect(c.destination);
     this.volumes(this.vol);
     for (const n of ['batida_forte', 'batida_media', 'batida_leve', 'vidro_quebra', 'peca_cai', 'grave_impacto', 'tempo_impacto', 'turbo_liga', 'explosao', 'passa_raspando']) (this.man[n] ?? []).forEach((i) => void this.carrega(i.arquivo));
+    this.rad = new Audio(); this.rad.preload = 'auto'; if (this.noAr) this.sintoniza(); else { const z = this.man.radio_sintoniza?.[0]; if (z) { this.rad.src = BASE + z.arquivo; this.rad.volume = 0; void this.rad.play().catch(() => {}); } }
     if (this.faixa) { const f = this.faixa; this.faixa = ''; this.toca(f); }
   }
   volumes(v: Volumes) {
@@ -44,17 +47,26 @@ export class Som {
     if (!this.ctx) return;
     this.saida.gain.value = v.geral;
     for (const b of ['motor', 'efeitos', 'voz', 'musica'] as const) this.barras[b].gain.value = v[b];
-    if (this.musica) this.musica.volume = clamp(v.geral * v.musica, 0, 1);
+    this.nivela();
   }
+  /** Música e rádio no volume certo: mais baixas enquanto alguém fala. */
+  private nivela() { const v = clamp(this.vol.geral * this.vol.musica * (this.baixa ? 0.28 : 1), 0, 1); if (this.musica) this.musica.volume = v; if (this.rad && this.noAr) this.rad.volume = v; }
+  private sintoniza() { const r = this.rad, n = this.noAr; if (!r || !n) return; r.src = BASE + n.arquivo; r.currentTime = n.de; this.nivela(); if (!this.parado) void r.play().catch(() => {}); }
+  /** Dados de uma música da rádio. */
+  dados(nome: string) { const i = this.man[nome]?.[0]; return i ? { segundos: i.segundos, entra: i.entra ?? 0, texto: i.texto ?? '' } : null; }
+  poeRadio(nome: string, de: number) { const i = this.man[nome]?.[0]; if (!i) return; this.noAr = { arquivo: i.arquivo, de, seg: i.segundos }; this.sintoniza(); }
+  tiraRadio() { this.noAr = null; this.rad?.pause(); }
+  /** Em que segundo a rádio está, ou nada enquanto a música não chega. */
+  ondeRadio() { const r = this.rad, n = this.noAr; return !r || !n ? null : r.ended ? n.seg : r.paused || r.readyState < 2 ? null : r.currentTime; }
   private carrega(a: string) {
     let p = this.buf.get(a);
     if (!p) this.buf.set(a, (p = fetch(BASE + a).then((r) => r.arrayBuffer()).then((b) => this.ctx!.decodeAudioData(b)).catch(() => null)));
     return p;
   }
-  pausa(sim: boolean) { if (this.ctx) void (sim ? this.ctx.suspend() : this.ctx.resume()); if (this.musica) { if (sim) this.musica.pause(); else void this.musica.play().catch(() => {}); } }
+  pausa(sim: boolean) { this.parado = sim; if (this.ctx) void (sim ? this.ctx.suspend() : this.ctx.resume()); for (const a of [this.musica, this.noAr && !this.rad?.ended ? this.rad : null]) if (a) { if (sim) a.pause(); else void a.play().catch(() => {}); } }
 
   /** O jogo saiu da frente: outro aplicativo, outra aba ou a tela apagada. */
-  esconde(sim: boolean) { if (!this.ctx) return; void (sim ? this.ctx.suspend() : this.ctx.resume()); if (this.musica) { if (sim) this.musica.pause(); else void this.musica.play().catch(() => {}); } }
+  esconde(sim: boolean) { if (this.ctx) this.pausa(sim); }
 
   /** Som único. `dist` em metros abaixa o volume; `tom` muda a velocidade. */
   um(nome: string, o: { vol?: number; tom?: number; dist?: number; pan?: number; barra?: Barra; espera?: number } = {}) {
@@ -89,14 +101,14 @@ export class Som {
       if (!b || !this.ctx) return;
       this.voz?.stop(); const s = (this.voz = this.ctx.createBufferSource()); s.buffer = b;
       const g = this.ctx.createGain(); g.gain.value = 1.25; s.connect(g);
-      if (nome.startsWith('missao') || nome.startsWith('radio')) { const hp = this.ctx.createBiquadFilter(), lp = this.ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 330; lp.type = 'lowpass'; lp.frequency.value = 4600; g.connect(hp).connect(lp).connect(this.barras.voz); } else g.connect(this.barras.voz);
+      if (/^(rock|samba)_/.test(nome)) { const hp = this.ctx.createBiquadFilter(), lp = this.ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 140; lp.type = 'lowpass'; lp.frequency.value = 8500; g.connect(hp).connect(lp).connect(this.barras.voz); } else g.connect(this.barras.voz);
       s.start();
-      if (this.musica) { this.musica.volume = clamp(this.vol.geral * this.vol.musica * 0.35, 0, 1); setTimeout(() => { if (this.musica) this.musica.volume = clamp(this.vol.geral * this.vol.musica, 0, 1); }, i.segundos * 1000 + 200); }
+      const vez = ++this.baixa; this.nivela(); setTimeout(() => { if (this.baixa === vez) { this.baixa = 0; this.nivela(); } }, i.segundos * 1000 + 200);
     });
     return { texto: i.texto ?? '', seg: i.segundos };
   }
   private voz: AudioBufferSourceNode | null = null;
-  cala() { this.voz?.stop(); this.voz = null; this.falando = 0; }
+  cala() { this.voz?.stop(); this.voz = null; this.falando = 0; this.baixa = 0; this.nivela(); }
 
   laco(nome: string, vol: number, tom = 1, barra: Barra = 'efeitos') {
     let l = this.lacos.get(nome);
@@ -142,7 +154,7 @@ export class Som {
     this.musica = null;
     const i = this.man[`musica_${nome}`]?.[0];
     if (!i) return;
-    const a = new Audio(BASE + i.arquivo); a.loop = true; a.volume = clamp(this.vol.geral * this.vol.musica, 0, 1);
-    this.musica = a; void a.play().catch(() => {});
+    const a = new Audio(BASE + i.arquivo); a.loop = true;
+    this.musica = a; this.nivela(); if (!this.parado) void a.play().catch(() => {});
   }
 }
