@@ -51,6 +51,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		pitch = clampf(pitch - event.relative.y * k * turn.y, -1.1, 0.9)
 
 
+## O dedo arrastado na tela, já em radianos. Sobre um inimigo a mira pesa, como no controle de videogame.
+func sweep(by: Vector2) -> void:
+	by *= cam.fov / 68.0 * (0.5 if aimed_enemy() else 1.0)
+	_still = 0.0
+	yaw -= by.x
+	pitch = clampf(pitch - by.y * (-1.0 if Options.now.inverte == 1 else 1.0), -1.1, 0.9)
+
+
 func kick(deg: float) -> void:
 	_kick += deg_to_rad(deg)
 	Controls.rumble(clampf(deg * 0.9, 0.15, 0.7), clampf(deg * 0.5, 0.0, 0.8), 0.07)
@@ -90,7 +98,11 @@ func _process(delta: float) -> void:
 	var scout := Game.player.id == "batedora"
 	var big := Game.player.id == "pesado" # a mochila ocupa mais tela
 	arm.position.x = lerpf(arm.position.x, (0.5 if aim else 0.62) * (1.5 if big else 1.0), k)
-	arm.spring_length = lerpf(arm.spring_length, (1.35 if aim else (((float(boat.spec.far) if boat else 5.6) if car.car else 4.6) if car else 3.0)) * (1.3 if big and not boat else 1.0), k)
+	var room := 9.0 ## quanto a câmera pode recuar
+	if fights and boat.spec.has("tight") and boat.role(Game.player.seat) == "arma": # atrás está a cabine: senão ela olharia por cima do teto
+		room = lerpf(float(boat.spec.tight), 2.6, smoothstep(0.6, 1.35, absf(angle_difference(yaw, boat._yaw))))
+		arm.position.x = lerpf(arm.position.x, 0.42, k)
+	arm.spring_length = lerpf(arm.spring_length, minf(room, (1.35 if aim else (((float(boat.spec.far) if boat else 5.6) if car.car else 4.6) if car else 3.0)) * (1.3 if big and not boat else 1.0)), k)
 	if Relief.grid and Relief.soaked(global_position.z, 9.0) and Relief.at(global_position.x, global_position.z) < Relief.WATER + 0.3 and pitch > 0.0: # olhando para cima, não mergulha no rio
 		var above := global_position.y - Relief.WATER - 0.18
 		arm.spring_length = minf(arm.spring_length, maxf(0.5, above / sin(maxf(pitch, 0.01))))

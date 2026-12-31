@@ -219,7 +219,7 @@ func _riding() -> void:
 	if Game.player == self:
 		var slow := absf(car.speed) < 3.5
 		if slow:
-			interact = {"label": Controls.hint("E", "X") + "   Descer", "time": 0.0, "blocked": true}
+			interact = {"label": "Descer" if Controls.touching() else Controls.hint("E", "X") + "   Descer", "time": 0.0, "blocked": true}
 		if Input.is_action_just_pressed("interact"):
 			if slow:
 				car.leave(self)

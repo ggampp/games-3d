@@ -38,6 +38,7 @@ func _ready() -> void:
 	_haze.material = ShaderMaterial.new()
 	_haze.material.shader = preload("res://shaders/pausa.gdshader")
 	add_child(_haze)
+	add_child(Toque.new(self))
 	BONE = Themes.color("bone")
 	AMBER = Themes.color("amber")
 	RED = Themes.color("red")
@@ -75,6 +76,7 @@ func _center(f: Font, y: float, s: String, px: int, c: Color) -> void:
 
 
 func _draw() -> void:
+	Toque.spots.clear()
 	match main.screen:
 		0: _title()
 		1: _play()
@@ -109,7 +111,7 @@ func _title() -> void:
 			_text(MenuSkin.FACE, Vector2(73, y - 88), Themes.now.title, 124, BONE)
 			_text(MenuSkin.TEXT, Vector2(81, y - 42), Themes.now.tagline, 26, BONE)
 		if Themes.all().size() > 1 or Themes.now.bases.size() > 1:
-			_theme_choice(Vector2(94, size.y - 40))
+			_theme_choice(Vector2(570.0 if Controls.touching() else 94.0, size.y - 40)) # no celular a lista desce até embaixo
 		_text(MenuSkin.TEXT, Vector2(size.x - 280, size.y - 44), ("Demonstração %s" if Themes.demo else "Versão %s") % ProjectSettings.get_setting("application/config/version"), 20, BONE, HORIZONTAL_ALIGNMENT_RIGHT, 240)
 	main.menu.draw(self)
 
@@ -181,11 +183,23 @@ func _play() -> void:
 		_ammo(p)
 		_fallen(p)
 		FieldMap.mini(self)
-	_squad()
+	var touch := Controls.touching() # com os botões na tela, a equipe e a arma saem dos cantos de baixo
+	if touch:
+		Toque.squad(self)
+	else:
+		_squad()
 	if p.mount is Boat and p.seat > 0: # quem não pilota vê a arma, e o barco em uma linha
-		_boat_line(p.mount)
+		if touch:
+			Toque.boat_line(self, p.mount)
+		else:
+			_boat_line(p.mount)
 		if (p.mount as Boat).role(p.seat) == "arma":
-			_boat_gun(p.mount)
+			if touch:
+				Toque.boat_gun(self, p.mount)
+			else:
+				_boat_gun(p.mount)
+		elif touch:
+			Toque.weapon(self, p)
 		else:
 			_weapon(p)
 		if p.active():
@@ -196,7 +210,10 @@ func _play() -> void:
 	elif p.mount is Vehicle:
 		_dash(p.mount)
 	elif Game.phase != Game.Phase.BASE:
-		_weapon(p)
+		if touch:
+			Toque.weapon(self, p)
+		else:
+			_weapon(p)
 		if p.mount == null:
 			_crosshair(p)
 	_interaction(p)
@@ -222,7 +239,7 @@ func _flight() -> void:
 
 ## Painel do veículo: velocidade e quem vai junto.
 func _dash(v: Vehicle) -> void:
-	var right := size.x - 40
+	var right := size.x - 40 - Toque.inset.y
 	var y := size.y - 112
 	var boat := v as Boat
 	_text(bold, Vector2(right - 300, y + 48), str(roundi(absf(v.speed) * (1.944 if boat else 3.6))), 72, BONE, HORIZONTAL_ALIGNMENT_RIGHT, 220)
@@ -264,7 +281,7 @@ func _gun_sight(boat: Boat) -> void:
 	if not cam.is_position_behind(at):
 		draw_arc(cam.unproject_position(at), 13.0, 0.0, TAU, 28, AMBER, 2.5, true)
 	if boat.blind():
-		_center(font, c.y + 58, "A metralhadora não vira até aí. Peguem o fuzil: %s" % Controls.hint("1", "LB"), 24, AMBER)
+		_center(font, c.y + 58, "A metralhadora não vira até aí." + ("" if Controls.touching() else " Peguem o fuzil: %s" % Controls.hint("1", "LB")), 24, AMBER)
 	if Game.hit_flash > 0.0:
 		for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 			draw_line(c + d * 8, c + d * 15, Color(1, 1, 1, Game.hit_flash), 2.5)
@@ -304,7 +321,7 @@ func _arc_to(world_pos: Vector3, r: float, c: Color, half: float, w: float) -> v
 
 
 func _objective() -> void:
-	_text(bold, Vector2(40, 58), Game.objective_text(), 32, BONE)
+	_text(bold, Vector2(40 + Toque.inset.x, 58), Game.objective_text(), 32, BONE)
 	var sub := "%d m" % int(Game.flat_dist(Game.objective_pos(), Game.player.global_position))
 	if Game.phase == Game.Phase.LOCATE:
 		sub = Game.way_hint()
@@ -315,12 +332,12 @@ func _objective() -> void:
 		sub = "Helicóptero em %d s." % ceili(Game.extract_left)
 	elif Game.phase == Game.Phase.EXTRACT and Game.in_extraction(Game.player):
 		sub = "Helicóptero em %d s. Fique na clareira." % ceili(Game.extract_left)
-	_text(font, Vector2(40, 88), sub, 24, DIM)
+	_text(font, Vector2(40 + Toque.inset.x, 88), sub, 24, DIM)
 	if Game.alarm:
-		_text(bold, Vector2(40, 124), "Alarme acionado. Eles não param de chegar" if Game.hunts > 0 and Game.extract_left == Game.EXTRACT_TIME else "Alarme acionado", 24, RED)
+		_text(bold, Vector2(40 + Toque.inset.x, 124), "Alarme acionado. Eles não param de chegar" if Game.hunts > 0 and Game.extract_left == Game.EXTRACT_TIME else "Alarme acionado", 24, RED)
 	if Game.allies: # quantos do posto ainda lutam
 		var up := Game.allies_up()
-		_text(font, Vector2(40, 156 if Game.alarm else 122), "Posto: %d de %d de pé" % [up, Game.allies.size()], 24, BONE if up * 2 > Game.allies.size() else RED)
+		_text(font, Vector2(40 + Toque.inset.x, 156 if Game.alarm else 122), "Posto: %d de %d de pé" % [up, Game.allies.size()], 24, BONE if up * 2 > Game.allies.size() else RED)
 	_compass()
 	if Game.phase == Game.Phase.LOCATE and Game.allies.is_empty() or Game.phase == Game.Phase.ENDED:
 		return
@@ -412,19 +429,22 @@ const RANGE_HELP := [["F", "Próximo objeto da mesa de testes"], ["G", "Distânc
 ## Campo de tiro: precisão da arma, último tiro, o que cada arma quebrou e as teclas.
 func _range(f: ShootingRange) -> void:
 	var w: Dictionary = Game.player.weapon
-	_text(bold, Vector2(40, 58), "Campo de tiro", 32, BONE)
+	_text(bold, Vector2(40 + Toque.inset.x, 58), "Campo de tiro", 32, BONE)
 	var acc := "Atire para medir a precisão" if f.shots == 0 else "%s: %d de %d tiros no alvo (%d%%)" % [w.name, f.hits, f.shots, roundi(100.0 * f.hits / f.shots)]
-	_text(font, Vector2(40, 90), acc, 24, DIM)
+	_text(font, Vector2(40 + Toque.inset.x, 90), acc, 24, DIM)
 	var chosen: Dictionary = ShootingRange.OBJECTS[f.pick]
-	_text(font, Vector2(40, 118), "Mesa de testes: %s a %d m" % [chosen.title, ShootingRange.DISTANCES[f.far]], 24, AMBER)
+	_text(font, Vector2(40 + Toque.inset.x, 118), "Mesa de testes: %s a %d m" % [chosen.title, ShootingRange.DISTANCES[f.far]], 24, AMBER)
 	var x := size.x - 440.0
-	MenuSkin.slab(self, Rect2(x - 12, 20, 424, 244))
-	for i in RANGE_HELP.size():
+	if Controls.touching():
+		Toque.shooting_range(self)
+	else:
+		MenuSkin.slab(self, Rect2(x - 12, 20, 424, 244))
+	for i in (0 if Controls.touching() else RANGE_HELP.size()):
 		MenuSkin.cap(self, Rect2(x, 32 + i * 32, 74, 27), RANGE_HELP[i][0], 18, AMBER)
 		_text(font, Vector2(x + 86, 53 + i * 32), RANGE_HELP[i][1], 22, BONE)
 	if not f.last.is_empty():
 		_last_shot(f.last)
-	if not f.log_.is_empty():
+	if not f.log_.is_empty() and not Controls.touching(): # ali fica o direcional
 		var y := 392.0
 		MenuSkin.slab(self, Rect2(40, y - 34, 470, 46 + f.log_.size() * 30))
 		_text(bold, Vector2(56, y - 6), "Tiros para quebrar", 22, AMBER)
@@ -437,7 +457,7 @@ func _range(f: ShootingRange) -> void:
 
 
 func _last_shot(s: Dictionary) -> void:
-	var box := Rect2(40, 146, 470, 194)
+	var box := Rect2(40 + Toque.inset.x, 146, 470, 194)
 	MenuSkin.slab(self, box)
 	var missed: bool = s.get("miss", false)
 	_text(bold, box.position + Vector2(16, 34), s.title, 26, DIM if missed else BONE)
@@ -583,11 +603,11 @@ func _gun_icon(model: String, box: Rect2, c: Color) -> void:
 
 ## Na base: onde fica cada posto, com nome e distância.
 func _base() -> void:
-	_text(bold, Vector2(40, 58), Themes.home(), 32, BONE)
+	_text(bold, Vector2(40 + Toque.inset.x, 58), Themes.home(), 32, BONE)
 	if Game.boarding:
-		_text(font, Vector2(40, 88), "%s: embarque no helicóptero. %d de 3 a bordo." % [Missions.LIST[main.mission].name, Game.crew().filter(func(s: Soldier) -> bool: return s.aboard()).size()], 24, AMBER)
+		_text(font, Vector2(40 + Toque.inset.x, 88), "%s: embarque no helicóptero. %d de 3 a bordo." % [Missions.LIST[main.mission].name, Game.crew().filter(func(s: Soldier) -> bool: return s.aboard()).size()], 24, AMBER)
 	else:
-		_text(font, Vector2(40, 88), "Escolha a missão na mesa do mapa, debaixo da lona.", 24, DIM)
+		_text(font, Vector2(40 + Toque.inset.x, 88), "Escolha a missão na mesa do mapa, debaixo da lona.", 24, DIM)
 	var cam := Game.camera.cam
 	for i in Game.interactables:
 		if Game.boarding and i.title != "Helicóptero":
@@ -728,10 +748,12 @@ func _map() -> void:
 	var list := [[Controls.hint("A D", "← →"), "Missão"]]
 	if Themes.now.bases.size() > 1:
 		list.append([Controls.hint("Q E", "LB RB"), "Estado"])
-	list.append([Controls.hint("W S", "↑ ↓"), "Dificuldade"])
+	if not Controls.touching(): # a ficha ao lado já tem os botões
+		list.append([Controls.hint("W S", "↑ ↓"), "Dificuldade"])
 	if near and not region:
 		list.append([Controls.hint("C", "X"), "Carta da região"])
-	list.append([Controls.hint("Enter", "A"), "Partir"])
+	if not Controls.touching():
+		list.append([Controls.hint("Enter", "A"), "Partir"])
 	list.append([Controls.hint("C", "X"), "Fechar a carta"] if near and region else [Controls.hint("Esc", "B"), "Voltar à base"])
 	draw_polygon([Vector2(0, size.y - 100), Vector2(size.x - SHEET, size.y - 100), Vector2(size.x - SHEET, size.y), Vector2(0, size.y)], [none, none, shade, shade])
 	MenuSkin.keys(self, Vector2(56, size.y - 28), list)
@@ -1063,6 +1085,9 @@ func _arsenal() -> void:
 		var on := i == at
 		MenuSkin.slab(self, r, on)
 		_gun_thumb(list[i], r.grow(-7), BONE if on else Color(BONE, 0.62))
+	if Controls.touching(): # nomes, setas e miniaturas já respondem ao toque
+		MenuSkin.keys(self, Vector2(size.x * 0.32, size.y - 20), [["Btn. dir.", "Mirar"], ["Enter", "Pronto"]], true)
+		return
 	MenuSkin.keys(self, Vector2(size.x * 0.5, size.y - 20), [["1 2 3", "Personagem"], ["W S", "Principal ou secundária"], ["A D", "Trocar"], ["Arrastar", "Girar"], ["Btn. dir.", "Mirar"], ["Enter", "Pronto"]] if not Controls.pad
 		else [["RB", "Personagem"], ["↑ ↓", "Principal ou secundária"], ["← →", "Trocar"], ["Direito", "Girar"], ["LT", "Mirar"], ["A", "Pronto"]], true)
 
@@ -1150,6 +1175,9 @@ func _interaction(p: Operative) -> void:
 		if o.has("top") and not o.has("no") and not p.aiming and not p.leap.busy() and float(o.gap) < float(o.half) + 1.1:
 			_prompt(y, Controls.hint("Espaço", "A"), "Pular" if o.top <= Travessia.HOP else ("Passar por cima" if o.top <= 1.2 else "Escalar"))
 		return
+	if p.interact.has("blocked") and Controls.touching() and p.mount:
+		Toque.prompt(self, "interact", p.interact.label)
+		return
 	if p.interact.has("blocked"):
 		_center(font, y, p.interact.label, 28, BONE)
 		return
@@ -1158,6 +1186,9 @@ func _interaction(p: Operative) -> void:
 
 ## A tecla e o que ela faz, no meio da tela, sobre uma plaqueta que se enche enquanto se segura.
 func _prompt(y: float, key: String, what: String, k := 0.0) -> void:
+	if Controls.touching():
+		Toque.prompt(self, "jump" if key == "Espaço" else "interact", what, k)
+		return
 	var cap := maxf(34.0, bold.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 20.0)
 	var wide := font.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
 	var box := Rect2(size.x * 0.5 - (cap + wide + 46.0) * 0.5, y - 32, cap + wide + 46.0, 48)

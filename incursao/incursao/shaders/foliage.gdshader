@@ -41,7 +41,12 @@ void fragment() {
 			vec3 flat_n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 			t.a *= smoothstep(0.03, 0.22, abs(dot(flat_n, VIEW)));
 		}
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		vec2 passo = fwidth(UV2) * vec2(textureSize(skin, 0)); // o OpenGL dos celulares não diz o nível: a conta é esta
+		float far = max(0.0, log2(max(max(passo.x, passo.y), 1.0)));
+#else
 		float far = max(0.0, textureQueryLod(skin, UV2).x);
+#endif
 		if (t.a * (1.0 + far * 0.30) < 0.45) { discard; }
 		if (perto < 0.98 && fract(52.98 * fract(dot(floor(FRAGCOORD.xy), vec2(0.0671, 0.00584)))) > perto) { discard; }
 		c *= t.rgb * tone;

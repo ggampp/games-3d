@@ -150,7 +150,7 @@ func _exit_tree() -> void:
 func play() -> void:
 	screen = Screen.PLAY
 	get_tree().paused = false
-	if not auto:
+	if not auto and not Controls.touch:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -173,7 +173,12 @@ func _pause() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and screen == Screen.PLAY and not auto:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and not Contato.screen: # o "voltar" do Android
+		if screen == Screen.TITLE and menu.page == menu.root and not menu.ask:
+			menu._quit()
+		else:
+			Controls._tap("pause")
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED] and screen == Screen.PLAY and not auto:
 		_pause()
 
 

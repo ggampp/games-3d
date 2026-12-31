@@ -4,18 +4,51 @@
 # assinada só localmente (sem conta da Apple): quem baixa precisa liberar o programa nos Ajustes, como diz LEIA-ME-MAC.txt.
 # A versão sai de config/version, em project.godot. Os modelos são os de Godot_v4.7-stable_export_templates.tpz; a pasta
 # dada tem de conter Godot/export_templates/4.7.stable. Sem ela, vale a instalação normal do Godot (%APPDATA%).
+# Com --android, o jogo inteiro em um APK para celular e tablet, assinado com a chave de teste desta máquina: serve para instalar
+# à mão, não para a loja. --android-teste leva o código do emulador e, ao abrir, roda tests/toque. O iPhone só se monta em um Mac:
+# .github/workflows/incursao-ios.yml.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PRESET=Windows; NAME=Incursao; DEMO=
 MAC=
+ANDROID=
 [ "${1:-}" = --demo ] && { PRESET=Demo; NAME=Incursao-demo; DEMO=1; shift; }
 [ "${1:-}" = --mac ] && { MAC=1; shift; }
+[ "${1:-}" = --android ] && { ANDROID=1; shift; }
+[ "${1:-}" = --android-teste ] && { ANDROID=teste; shift; }
 [ $# -ge 1 ] || { echo "uso: versao/montar.sh [--demo] <pasta de saída> [pasta dos modelos]"; exit 2; }
 mkdir -p "$1"
 OUT=$(cygpath -m "$(cd "$1" && pwd)")
 [ $# -ge 2 ] && export APPDATA=$(cygpath -w "$(cd "$2" && pwd)")
 G=${GODOT:-$(ls "$LOCALAPPDATA"/Microsoft/WinGet/Packages/GodotEngine.GodotEngine_*/Godot_v4*_console.exe | tail -1)}
 V=$(sed -n 's/^config\/version="\(.*\)".*/\1/p' project.godot)
+if [ -n "$ANDROID" ]; then # em uma cópia, como no Mac: as texturas mudam de formato e de tamanho
+  C="$OUT/android-projeto"; mkdir -p "$C" "$OUT/$V"; A="$OUT/$V/Incursao-$V.apk"
+  find "$C" -mindepth 1 -maxdepth 1 ! -name .godot -exec rm -rf {} +
+  { git ls-files -z .; git ls-files -z -o --exclude-standard .; } | grep -zvE '^(shots|models/fontes)/' | tar --null -T - -c | tar -x -C "$C"
+  python versao/para_celular.py "$C" android $([ "$ANDROID" = teste ] && echo teste)
+  COMO=--export-release
+  N=$(echo "$V" | awk -F. '{ print $1 * 10000 + $2 * 100 + $3 }') # 0.2.4 vira 204: o Android só troca um jogo instalado por um de número maior
+  sed -i "/^name=\"Android\"/,/^\[preset.4\]/s#^version/code=.*#version/code=$N#" "$C/export_presets.cfg"
+  if [ "$ANDROID" = teste ]; then
+    COMO=--export-debug; A="$OUT/$V/Incursao-$V-teste.apk"
+    sed -i '/^name="Android"/,/^\[preset.4\]/{s#architectures/x86_64=false#architectures/x86_64=true#;s#tests/\*, ##}' "$C/export_presets.cfg"
+  fi
+  "$G" --headless --audio-driver Dummy --path "$C" --import > "$OUT/$V/importar-android.log" 2>&1
+  export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=${CHAVE:-$(cygpath -m "$APPDATA/Godot/keystores/debug.keystore")} GODOT_ANDROID_KEYSTORE_RELEASE_USER=${CHAVE_NOME:-androiddebugkey} GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=${CHAVE_SENHA:-android}
+  rm -f "$A"
+  # sem --headless: só com a placa de vídeo o Godot deixa os shaders prontos, senão o aparelho leva minutos na primeira vez
+  "$G" --audio-driver Dummy --path "$C" $COMO Android "$A" > "$OUT/$V/exportar-android.log" 2>&1
+  [ -f "$A" ] || { echo "a exportação falhou: veja $OUT/$V/exportar-android.log"; exit 1; }
+  python - "$A" <<'P'
+import sys, zipfile
+n = zipfile.ZipFile(sys.argv[1]).namelist()
+if not any("dados/cmu.json" in x for x in n) or any("fuzil.json" in x for x in n):
+    sys.exit("o APK não confere: falta dados/cmu.json, ou entrou o arquivo da Rokoko")
+print(f"{sys.argv[1]}: {__import__('os').path.getsize(sys.argv[1]) / 1e6:.0f} MB, {len(n)} arquivos")
+P
+  exit
+fi
 if [ -n "$MAC" ]; then
   # o Godot só exporta para chip da Apple com as texturas também importadas em ETC2 e ASTC: isso é feito em uma cópia, para não pesar o projeto de todo dia
   [ -f versao/site/local.env ] || { echo "falta versao/site/local.env, com ENDERECO=nome.do.site"; exit 1; }

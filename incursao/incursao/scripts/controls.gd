@@ -30,6 +30,9 @@ const STEPS := ["forward", "back", "left", "right"] ## segurar repete, nas telas
 const DEAD := 0.18
 const TURN := Vector2(3.1, 1.9) ## giro da câmera com o analógico no fim, em radianos por segundo
 
+var touch: bool: ## celular e tablet: os comandos ficam na tela (toque.gd); os testes ligam à mão
+	get: return Options.touch
+	set(on): Options.touch = on
 var pad := false ## a última coisa usada foi o controle: as dicas na tela mostram os botões dele
 var main: Node ## quem diz em que tela se está (main.gd)
 var fake := {} ## analógicos simulados pelos testes: eixo -> valor
@@ -48,8 +51,13 @@ func playing() -> bool:
 	return is_instance_valid(main) and main.screen == 1 and not Contato.screen
 
 
+## Os comandos estão na tela agora? Com um controle de videogame na mão, somem até o próximo toque.
+func touching() -> bool:
+	return touch and not pad
+
+
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey or event is InputEventMouseButton or event is InputEventMouseMotion and event.relative.length() > 3.0:
+	if event is InputEventKey or event is InputEventScreenTouch or event is InputEventMouseButton or event is InputEventMouseMotion and event.relative.length() > 3.0:
 		pad = false
 	elif event is InputEventJoypadButton:
 		pad = true
@@ -154,6 +162,8 @@ func look(delta: float) -> Vector2:
 
 ## Treme o controle; `weak` é o motor agudo e `strong`, o grave.
 func rumble(weak: float, strong: float, secs: float) -> void:
+	if touching() and Options.now.vibra == 1 and strong >= 0.6: # o celular só treme com o que é forte
+		Input.vibrate_handheld(roundi(secs * 300.0))
 	if pad and Options.now.vibra == 1:
 		for d in Input.get_connected_joypads():
 			Input.start_joy_vibration(d, weak, strong, secs)
@@ -166,6 +176,9 @@ func hint(keys: String, buttons: String) -> String:
 
 ## Textos das missões citam as teclas E e Q; com o controle, os botões delas.
 func word(text: String) -> String:
+	if touching():
+		return text.replace("com Q", "com o botão do olho").replace("com E.", "tocando no aviso.").replace("(tecla 2 para assumir)", "(toque no retrato dele)") \
+			.replace("W acelera, S freia e dá ré, A e D viram.", "O direcional acelera, dá ré e vira.").replace("1, 2 e 3 trocam", "Os retratos trocam")
 	return text.replace("com Q", "com LB").replace("com E.", "com X.").replace("(tecla 2 para assumir)", "(RB para assumir)") if pad else text
 
 
@@ -179,6 +192,10 @@ func _init() -> void:
 			ev.physical_keycode = key
 			InputMap.action_add_event(action, ev)
 	for action: String in BUTTONS:
+		if OS.has_feature("mobile"): # lá, o dedo faz as vezes do mouse nas telas: não pode disparar a arma
+			if not InputMap.has_action(action):
+				InputMap.add_action(action)
+			continue
 		if not InputMap.has_action(action):
 			InputMap.add_action(action)
 		for button: MouseButton in BUTTONS[action]:

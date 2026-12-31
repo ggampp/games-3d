@@ -56,7 +56,7 @@ func _swap_lods() -> void:
 			turn.append_array(_lod_at.get(Vector2i(cx, cz), []))
 	for l: Array in turn:
 		var d := maxf(absf(eye.x - l[3].x), absf(eye.z - l[3].z)) - 15.0
-		var near: bool = d < (LOD_AT + 3.0 if l[0].mesh == l[1] else LOD_AT - 3.0)
+		var near: bool = d < LOD_AT * Options.reach() + (3.0 if l[0].mesh == l[1] else -3.0)
 		var want: Mesh = l[1] if near else l[2]
 		if l[0].mesh != want:
 			l[0].mesh = want
@@ -500,7 +500,9 @@ func _scatter(mesh: Mesh, material: Material, xforms: Array[Transform3D], far: f
 		n.multimesh = mm
 		n.material_override = material
 		n.position = origin
-		n.visibility_range_end = far
+		n.visibility_range_end = far * Options.reach()
+		n.set_meta("longe", far)
+		n.add_to_group("mato")
 		if lite:
 			mm.mesh = lite # a cheia entra quando alguém chega perto
 			_lods.append([mm, mesh, lite, origin])

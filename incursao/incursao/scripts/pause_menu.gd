@@ -8,7 +8,7 @@ const LEFT := 100.0
 const WIDE := 440.0 ## largura da lista
 const TITLES := {"inicio": "Pausa", "base": "Trocar de base", "salvar": "Salvar jogo", "carregar": "Carregar jogo", "nova": "Nova campanha", "opcoes": "Opções", "comandos": "Comandos"}
 const SHORT := {"Arsenal": "B", "Campo de tiro": "T", "Comandos": "F1"} ## atalhos mostrados na tela inicial
-const PAGES := ["Em missão", "Preparação", "Controle de videogame"]
+const PAGES := ["Em missão", "Preparação", "Controle de videogame", "Na tela"]
 const GUIDE := [
 	[
 		["Movimento", ["W A S D", "Mover (também pelas setas)"], ["Shift", "Segurar para correr"], ["C / Ctrl", "Agachar ou levantar"], ["Mouse", "Olhar ao redor"], ["E", "Segurar para interagir ou reanimar"], ["Espaço", "Pular, passar por cima, escalar"]],
@@ -24,15 +24,23 @@ const GUIDE := [
 		["Movimento", ["Esquerdo", "Analógico: andar e dirigir"], ["L3", "Apertar para correr"], ["Direito", "Analógico: olhar e mirar"], ["A", "Pular, passar por cima, escalar"], ["B", "Agachar ou levantar"], ["X", "Segurar para interagir ou reanimar"]],
 		["Combate", ["RT", "Atirar"], ["LT", "Mirar; abrigado, sai para atirar"], ["X", "Recarregar, longe de algo a usar"], ["Y", "Trocar de arma"], ["LB", "Usar habilidade do operador"], ["RB", "Próximo operador disponível"]],
 		["Equipe e telas", ["↑", "Líder envia equipe ao ponto ou alvo"], ["↓", "Seguir ou esperar"], ["←", "Exibir ou ocultar minimapa"], ["View", "Mapa da missão; na base, este guia"], ["Start", "Pausar"], ["A  /  B", "Nos menus: escolher e voltar"]]
+	],
+	[
+		["Movimento", ["Esquerda", "Pousar o dedo e empurrar: andar"], ["Mais longe", "Passar da seta: correr"], ["Direita", "Arrastar: olhar e mirar"], ["Seta baixo", "Agachar ou levantar"], ["Seta cima", "Pular, passar por cima, escalar"], ["Aviso", "Segurar para interagir ou reanimar"]],
+		["Combate", ["Cartucho", "Atirar; arrastando, leva a mira"], ["Luneta", "Mirar; outro toque solta"], ["Volta", "Recarregar"], ["Arma", "Tocar nela troca de arma"], ["Círculo", "Habilidade do operador, quando cheio"], ["Aviso", "Neutralizar por trás (segure)"]],
+		["Equipe e telas", ["Retrato", "Comandar esse operador"], ["Flecha", "Líder envia equipe ao ponto ou alvo"], ["Mão", "Seguir ou esperar"], ["Minimapa", "Abrir o mapa da missão"], ["Pausa", "Pausar"], ["Controle", "Pode ligar um de videogame"]]
 	]
 ]
+const GROUPS := ["Vídeo", "Som", "Controle"] ## no celular, as opções aparecem um grupo por vez
 const PAD_NOTES := [["Nas telas", "Direcional ou analógico escolhe. LB e RB mudam de estado no mapa."], ["Campo de tiro", "↑ objeto, ↓ distância, → arma, ← arsenal, View repõe."], ["Ajustes", "Mira e vibração ficam em Opções."]]
+const TOUCH_NOTES := [["Veículos e barcos", "O aviso sobe e desce. O direcional dirige. No barco, os retratos trocam de posto."], ["Helicóptero", "Segure o aviso para embarcar. Pular adianta o voo."], ["Exibição", "Em Opções, Vídeo, dá para deixar o jogo mais leve ou mais bonito."]]
 const NOTES := [["Veículos e barcos", "E para subir ou descer. WASD para dirigir. No barco, 1, 2 e 3 trocam de posto."], ["Helicóptero", "Segure E para embarcar. Enter pula o voo."], ["Exibição", "F2 alterna a densidade do gramado."]]
 
 var main: Node
 var root := "inicio" ## a lista principal: "inicio" na pausa, "titulo" na tela inicial
 var page := "inicio"
 var at := 0
+var group := 0 ## o de GROUPS à mostra
 var ask := {} ## pergunta aberta: text, note, yes (o texto do botão), act; `sure` diz qual botão está aceso
 var said := "" ## aviso no rodapé: "Jogo salvo na vaga 2."
 var _was := 0 ## linha da pausa de onde se entrou na subtela
@@ -63,6 +71,8 @@ func enter(where: String) -> void:
 		at = Missions.hard
 	elif where == "comandos" and Controls.pad:
 		at = 2
+	elif where == "comandos" and Controls.touching():
+		at = 3
 
 
 func back() -> void:
@@ -90,17 +100,19 @@ func rows() -> Array:
 			return range(Missions.LEVELS.size()).map(func(i: int) -> Dictionary: return {"text": Missions.LEVELS[i].name, "act": _fresh.bind(i)})
 		"opcoes":
 			var out := []
-			var group := ""
-			for r: Array in Options.ROWS:
-				out.append({"text": r[2], "value": Options.text(r[0]), "step": func(by: int) -> void: Options.step(r[0], by), "id": r[0], "head": r[1] if r[1] != group else ""})
-				group = r[1]
+			var last := ""
+			for r: Array in Options.shown():
+				if Controls.touching() and r[1] != GROUPS[group]:
+					continue
+				out.append({"text": r[2], "value": Options.text(r[0]), "step": func(by: int) -> void: Options.step(r[0], by), "id": r[0], "head": r[1] if r[1] != last and not Controls.touching() else ""})
+				last = r[1]
 			return out + [{"text": "Voltar ao padrão", "act": Options.reset, "head": " "}]
 		"comandos":
-			return PAGES.map(func(k: String) -> Dictionary: return {"text": k})
+			return PAGES.slice(0, _sheets()).map(func(k: String) -> Dictionary: return {"text": k})
 		"titulo":
 			return [{"text": "Entrar na base", "act": main.play}, {"text": TITLES.nova, "act": enter.bind("nova")}, {"text": TITLES.carregar, "act": enter.bind("carregar")},
 				{"text": "Arsenal", "act": main._open_arsenal}, {"text": "Campo de tiro", "act": main.go.bind("campo")},
-				{"text": TITLES.opcoes, "act": enter.bind("opcoes")}, {"text": TITLES.comandos, "act": enter.bind("comandos")}] + _talk() + [{"text": "Sair do jogo", "act": _quit}]
+				{"text": TITLES.opcoes, "act": enter.bind("opcoes")}, {"text": TITLES.comandos, "act": enter.bind("comandos")}] + _talk() + _exit()
 	var out := [{"text": "Continuar", "act": main.play}]
 	match main.mode:
 		"missao":
@@ -123,8 +135,12 @@ func rows() -> Array:
 		out.append(line)
 	out += _talk()
 	out.append({"text": "Tela inicial", "act": _to_title, "head": " "})
-	out.append({"text": "Sair do jogo", "act": _quit})
-	return out
+	return out + _exit()
+
+
+## No celular quem fecha o jogo é o aparelho (e a Apple não aceita esse botão).
+func _exit() -> Array:
+	return [] if Controls.touch else [{"text": "Sair do jogo", "act": _quit}]
 
 
 ## Mensagens para quem fez o jogo; só nas versões de teste (contato.gd).
@@ -230,7 +246,7 @@ func input(event: InputEvent, hud: Hud) -> void:
 		if event.is_action_pressed("pause") or click and back_box(hud).has_point(spot):
 			back()
 		elif flip or click and next_box(hud).has_point(spot):
-			at = posmod(at + (-1 if event.is_action_pressed("left") or event.is_action_pressed("forward") else 1), PAGES.size())
+			at = posmod(at + (-1 if event.is_action_pressed("left") or event.is_action_pressed("forward") else 1), _sheets())
 			Sfx.play("click", -10.0)
 		return
 	var list := rows()
@@ -281,6 +297,11 @@ func input(event: InputEvent, hud: Hud) -> void:
 				_leave()
 
 
+## Quantas folhas o guia tem aqui: a da tela só existe no celular.
+func _sheets() -> int:
+	return PAGES.size() if Controls.touch else PAGES.size() - 1
+
+
 func _press(line: Dictionary) -> void:
 	Sfx.play("click", -4.0)
 	(line.act as Callable).call()
@@ -323,6 +344,8 @@ func _yes() -> void:
 # --- desenho -----------------------------------------------------------------------------------
 
 func _tall() -> float:
+	if Controls.touching(): # linha de dedo, não de mouse
+		return {"opcoes": 66.0, "titulo": 58.0 if Contato.active else 64.0}.get(page, 52.0 if Contato.active else 57.0)
 	match page:
 		"opcoes": return 34.0
 		"titulo": return 44.0 if Contato.active else 49.0
@@ -339,7 +362,7 @@ func boxes(list: Array) -> Array:
 	var out := []
 	if page == "titulo":
 		return range(list.size()).map(func(i: int) -> Rect2: return Rect2(66, title_top(main.hud.size.y) + i * _tall(), 462, _tall() - 6.0))
-	var y := 104.0 if page == "opcoes" else 172.0
+	var y := (196.0 if Controls.touching() else 104.0) if page == "opcoes" else 172.0
 	for i in list.size():
 		var head: String = list[i].get("head", "")
 		if head == " ":
@@ -439,6 +462,14 @@ func _wrap(h: Hud, at_: Vector2, text: String, wide: float, c: Color, px := 24) 
 func _options(h: Hud, list: Array) -> void:
 	MenuSkin.panel(h, Rect2(38, 60, 994, 778))
 	var all := boxes(list)
+	if Controls.touching():
+		for i in GROUPS.size():
+			var tab := Rect2(LEFT + 14 + i * 256.0, 96, 244, 66)
+			MenuSkin.chip(h, tab, GROUPS[i], i == group, 28)
+			Toque.spot(tab, func() -> void:
+				group = i
+				at = 0
+				Sfx.play("click", -4.0))
 	MenuSkin.plate(h, (all[at] as Rect2).grow_individual(0, 1, 0, 1), true)
 	for i in list.size():
 		var line: Dictionary = list[i]
@@ -580,7 +611,7 @@ func _cover(h: Hud) -> void:
 	var all := boxes(list)
 	for i in list.size():
 		var line: Dictionary = list[i]
-		if SHORT.has(line.text) and not Controls.pad and i != at:
+		if SHORT.has(line.text) and not Controls.pad and not Controls.touching() and i != at:
 			line.key = SHORT[line.text]
 		if i != at:
 			_row(h, line, all[i], false, i)
@@ -603,19 +634,21 @@ func _guide(h: Hud) -> void:
 			MenuSkin.cap(h, Rect2(p, Vector2(108, 38)), part[j][0], 21)
 			h._text(MenuSkin.TEXT, p + Vector2(122, 28), part[j][1], 24, Hud.BONE)
 		var q := Vector2(x, 606)
-		if at == 0:
+		if at == 0 or at == 3:
 			var id: String = ["batedora", "lider", "pesado"][i]
 			h.draw_texture_rect_region(h.faces, Rect2(q, Vector2(90, 90)), Hud.FACES[id])
 			h.draw_rect(Rect2(q, Vector2(90, 90)), Color(Hud.AMBER, 0.6), false, 3.0)
-			h._text(MenuSkin.FACE, q + Vector2(108, 38), "%d   %s" % [i + 1, Operative.DATA[id].name], 30, Hud.BONE)
-			h._text(MenuSkin.TEXT, q + Vector2(108, 72), "Q   " + Operative.DATA[id].ability, 25, Hud.AMBER)
+			h._text(MenuSkin.FACE, q + Vector2(108, 38), ("" if at == 3 else "%d   " % (i + 1)) + Operative.DATA[id].name, 30, Hud.BONE)
+			h._text(MenuSkin.TEXT, q + Vector2(108, 72), ("" if at == 3 else "Q   ") + Operative.DATA[id].ability, 25, Hud.AMBER)
 		else:
-			var note: Array = (NOTES if at == 1 else PAD_NOTES)[i]
+			var note: Array = ((TOUCH_NOTES if Controls.touching() else NOTES) if at == 1 else PAD_NOTES)[i]
 			h._text(MenuSkin.FACE, q + Vector2(0, 30), note[0], 28, Hud.AMBER)
 			_wrap(h, q + Vector2(0, 64), note[1], wide - 40.0, Hud.BONE)
 	var box := next_box(h)
 	MenuSkin.plate(h, box, false, 0, false)
-	var turn: String = Controls.hint("A D", "← →") + "   " + PAGES[(at + 1) % PAGES.size()]
+	var turn: String = Controls.hint("A D", "← →") + "   " + PAGES[(at + 1) % _sheets()]
+	if Controls.touching():
+		turn = "›   " + PAGES[(at + 1) % _sheets()]
 	h._text(MenuSkin.FACE, box.position + Vector2(0, 33), turn, MenuSkin.fit(MenuSkin.FACE, turn, 24, box.size.x - 100.0), Hud.BONE, HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
 
 
@@ -627,6 +660,8 @@ func _foot(h: Hud) -> void:
 	elif page == "comandos":
 		if not Controls.pad:
 			MenuSkin.key(h, p, "F1", "Abre este guia durante o jogo")
+	elif Controls.touching():
+		pass
 	elif page == "opcoes":
 		MenuSkin.key(h, p, Controls.hint("A D", "← →"), "Mudar")
 	else:

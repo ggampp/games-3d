@@ -33,7 +33,12 @@ void vertex() {
 void fragment() {
 	vec2 uv = (cell + clamp(UV, 0.004, 0.996)) * vec2(0.25, 0.5);
 	vec4 t = texture(cor, uv);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	vec2 passo = fwidth(uv) * vec2(textureSize(cor, 0)); // o OpenGL dos celulares não diz o nível: a conta é esta
+	float far = max(0.0, log2(max(max(passo.x, passo.y), 1.0)));
+#else
 	float far = max(0.0, textureQueryLod(cor, uv).x);
+#endif
 	if (t.a * (1.0 + far * 0.30) < 0.45) { discard; }
 	vec3 n = texture(lado, uv).rgb * 2.0 - 1.0;
 	n = normalize(vec3(n.x * yaw_cs.x + n.z * yaw_cs.y, n.y, -n.x * yaw_cs.y + n.z * yaw_cs.x));

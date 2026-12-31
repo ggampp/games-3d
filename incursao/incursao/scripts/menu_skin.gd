@@ -120,6 +120,8 @@ static func leaves(h: Hud) -> void:
 
 ## Uma tecla com o que ela faz ao lado; devolve onde a próxima começa.
 static func key(h: Hud, at: Vector2, name: String, what: String) -> float:
+	if Controls.touching(): # no celular, a dica é o próprio botão
+		return Toque.cap(h, at, name, what)
 	var w := maxf(28.0, FACE.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 18.0)
 	cap(h, Rect2(at.x, at.y - 21, w, 28), name, 19)
 	h._text(TEXT, at + Vector2(w + 9, 1), what, 23, Hud.BONE)
@@ -175,7 +177,11 @@ static func chip(h: Hud, box: Rect2, text: String, on: bool, px := 21) -> void:
 
 ## Uma fileira de teclas com o que fazem. `at` é o começo da linha; com `middle`, o meio dela.
 static func keys(h: Hud, at: Vector2, list: Array, middle := false) -> void:
-	if middle:
+	if middle and Controls.touching():
+		at.x += 8.0
+		for k: Array in list:
+			at.x -= (Toque.cap_width(k[0], k[1]) + 16.0) * 0.5
+	elif middle:
 		var w := -30.0
 		for k: Array in list:
 			w += maxf(28.0, FACE.get_string_size(k[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 18.0) + 39.0 + TEXT.get_string_size(k[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x
@@ -186,6 +192,9 @@ static func keys(h: Hud, at: Vector2, list: Array, middle := false) -> void:
 
 ## A tecla encostada à direita, em `right`.
 static func key_right(h: Hud, right: Vector2, name: String, what: String) -> void:
+	if Controls.touching():
+		key(h, right - Vector2(Toque.cap_width(name, what), 0), name, what)
+		return
 	var w := maxf(28.0, FACE.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x + 18.0) + 9.0 + TEXT.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x
 	key(h, right - Vector2(w, 0), name, what)
 

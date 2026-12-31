@@ -6,6 +6,7 @@ extends Vehicle
 ## mãos. Quem não é o piloto continua lutando, e o jogador pode assumir qualquer um deles: o leme fica com o companheiro.
 
 ## Medidas no espaço do modelo: proa em -Z, linha d'água em zero. `floor`, a altura do piso; `rail`, a da borda; `beam`,
+## `tight`: a metralhadora fica logo à frente da cabine, e olhando para a proa a câmera só pode recuar isto;
 ## a meia boca; `seats`: [papel, x, z, altura do quadril sentado]. `draft`, o calado parado e planando; `turn`: giro parado,
 ## `gun`: pino, quanto gira para cada lado, a que distância fica o atirador e quanto ele acompanha o giro com os pés;
 ## a mais andando e o que perde por m/s; `lift`, o quanto a proa empina e depois assenta; `wake`, ver Wake.
@@ -14,7 +15,7 @@ const HULLS := {
 		"draft": [0.52, 0.34], "plane": [5.2, 11.5], "lift": [0.080, 0.045], "bank": 0.030, "beam": 1.40, "long": 8.3, "floor": 0.12, "rail": 1.02, "hull": 1300.0, "noise": 46.0, "motors": 2,
 		"seats": [["piloto", 0.0, 0.64, 0.0], ["arma", 0.0, -1.94, 0.0], ["tiro", 0.44, 2.72, 0.60], ["tiro", -0.44, 2.72, 0.60]], "bench": 0.78,
 		"wheel": [Vector3(0, 1.04, 0.20), Vector3(0, 0.50356, 0.86396), 0.19], "gun": [Vector3(0, 1.34, -2.80), 1.35, 0.86, 0.48], "low": false,
-		"lamp": Vector3(0, 2.62, -0.7), "wake": [5.0, 17.0, 3.2, 4.4, 2.6], "far": 9.5},
+		"tight": 0.95, "lamp": Vector3(0, 2.62, -0.7), "wake": [5.0, 17.0, 3.2, 4.4, 2.6], "far": 9.5},
 	"inimiga": {"name": "lancha capturada", "engine": "lancha", "top": 19.5, "accel": 4.4, "coast": 0.52, "turn": [0.24, 0.68, 0.026], "quick": 3.0, "slide": 0.24,
 		"draft": [0.46, 0.30], "plane": [5.0, 11.0], "lift": [0.095, 0.055], "bank": 0.034, "beam": 1.20, "long": 7.7, "floor": 0.06, "rail": 0.84, "hull": 1100.0, "noise": 46.0, "motors": 2,
 		"seats": [["piloto", 0.46, 0.30, 0.56], ["arma", 0.16, 1.68, 0.0], ["tiro", -0.46, 0.30, 0.56], ["tiro", 0.42, 2.72, 0.61]], "bench": 0.0,

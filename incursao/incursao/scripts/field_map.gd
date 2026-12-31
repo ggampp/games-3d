@@ -262,7 +262,7 @@ static func _dashes(hud: Hud, c: Vector2, r: float, color: Color, inside: Callab
 static func mini(hud: Hud) -> void:
 	if not show_mini or Game.world == null or Relief.grid.is_empty():
 		return
-	var c := Vector2(hud.size.x - MINI_R - 34.0, MINI_R + 30.0)
+	var c := Vector2(hud.size.x - MINI_R - 34.0 - Toque.inset.y, MINI_R + 30.0)
 	var k := MINI_R / MINI_M
 	var turn := -Game.camera.yaw
 	var me := Game.player.global_position
@@ -289,6 +289,9 @@ static func mini(hud: Hud) -> void:
 	var goal: Vector2 = to.call(Game.objective_pos() if found() else guess())
 	if found() or goal.distance_to(c) > MINI_R:
 		_diamond(hud, c + (goal - c).limit_length(MINI_R), 8.0)
+	if Controls.touching(): # tocar nele abre a carta
+		Toque.spot(Rect2(c - Vector2.ONE * MINI_R, Vector2.ONE * MINI_R * 2.0), "map")
+		return
 	MenuSkin.key(hud, c + Vector2(-46 if not Controls.pad else -58, MINI_R + 34), Controls.hint("M", "View"), "Mapa")
 
 
