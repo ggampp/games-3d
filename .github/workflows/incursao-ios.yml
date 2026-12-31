@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   simulador:
-    runs-on: macos-15
+    runs-on: macos-26 # o Godot 4.7 pede o Xcode 26: no 16 falta parte do Metal
     timeout-minutes: 60
     defaults:
       run:
@@ -48,10 +48,13 @@ jobs:
           xcodebuild -project incursao.xcodeproj -scheme incursao -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath d CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO > "$GITHUB_WORKSPACE/incursao/incursao/fotos/xcode-aparelho.log" 2>&1 && echo "compila para aparelho" || { tail -30 "$GITHUB_WORKSPACE/incursao/incursao/fotos/xcode-aparelho.log"; exit 1; }
           du -sh d/Build/Products/*/*.app
       - name: Compilar para o simulador
+        id: simula
+        if: always()
         run: |
           cd "$RUNNER_TEMP/ios"
           xcodebuild -project incursao.xcodeproj -scheme incursao -configuration Debug -sdk iphonesimulator -arch arm64 ONLY_ACTIVE_ARCH=NO -derivedDataPath s CODE_SIGNING_ALLOWED=NO > "$GITHUB_WORKSPACE/incursao/incursao/fotos/xcode-simulador.log" 2>&1 && echo "compila para o simulador" || { tail -30 "$GITHUB_WORKSPACE/incursao/incursao/fotos/xcode-simulador.log"; exit 1; }
       - name: Abrir no iPhone e no iPad
+        if: always() && steps.simula.outcome == 'success'
         run: |
           F="$PWD/fotos"; A=$(ls -d "$RUNNER_TEMP"/ios/s/Build/Products/*simulator/*.app); I=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$A/Info.plist"); echo "$I"
           um() {
