@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { icon } from '../../ui/icons';
 import { DAY, STATION_SIZES, TRAINS, TRAIN_BY_ID, money, moneyShort, trainPrice, trainSeats } from '../catalogo';
+import { deDedo, estaCheia, onde, pc, telaCheia, temTelaCheia } from '../aparelho';
 import type { Panel, Tool, WorldGame } from '../jogo';
 import { MISSIONS, MissionDef, SPEAKERS } from '../missoes';
 import type { SaveCard } from '../salvos';
@@ -43,7 +44,8 @@ export class UI {
   /** Diálogo que segura o tempo. */
   blocking = false;
   private cache = new Map<string, string>();
-  private pressed = false;
+  /** O que está sob o dedo ou o botão do mouse: essa parte não é refeita no meio do gesto. */
+  private pressed: Node | null = null;
   private acc = 1;
   private labels = new Map<string, HTMLElement>();
   private floats: { el: HTMLElement; p: THREE.Vector3; t: number }[] = [];
@@ -92,15 +94,21 @@ export class UI {
       g.mapOpen = false;
       g.cam.go(x, z, 700, 0.7);
     };
-    this.root.addEventListener('pointerdown', () => (this.pressed = true));
-    addEventListener('pointerup', () => setTimeout(() => (this.pressed = false)));
+    this.root.addEventListener('pointerdown', (e) => (this.pressed = e.target as Node));
+    for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => setTimeout(() => (this.pressed = null)));
     this.root.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
-      if (!b || (b as HTMLButtonElement).disabled) return;
-      g.sound.ui('clique');
-      this.act(b.dataset.act!, b.dataset, b);
-      this.acc = 1;
+      // Placas do mundo: o ponteiro passa pela câmera; aqui chega só o teclado.
+      if (!b || (b as HTMLButtonElement).disabled || (b.classList.contains('tag') && e.detail)) return;
+      this.press(b);
     });
+    const tags = this.$('tags');
+    tags.addEventListener('pointerdown', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('.tag[data-act]');
+      g.cam.begin(e, () => b && this.press(b));
+    });
+    tags.addEventListener('wheel', (e) => g.cam.wheel(e), { passive: false });
+    tags.addEventListener('contextmenu', (e) => e.preventDefault());
     this.root.addEventListener('input', (e) => this.input(e.target as HTMLInputElement));
     (this.$('file') as HTMLInputElement).addEventListener('change', async (e) => {
       const f = (e.target as HTMLInputElement).files?.[0];
@@ -112,11 +120,26 @@ export class UI {
     });
   }
 
+  /** Celular, em pé ou deitado: sobra pouco espaço em volta do mundo. */
+  get small(): boolean {
+    return innerWidth <= 820 || innerHeight <= 520;
+  }
+  /** Texto com as palavras de mouse ou de dedo, conforme o jogador. */
+  say(text: string): string {
+    return this.g.touching ? deDedo(text) : text;
+  }
+
+  private press(b: HTMLElement): void {
+    this.g.sound.ui('clique');
+    this.act(b.dataset.act!, b.dataset, b);
+    this.acc = 1;
+  }
+
   private $(id: string): HTMLElement {
     return document.getElementById(id)!;
   }
   private set(id: string, html: string): void {
-    if (this.cache.get(id) === html || (this.pressed && this.$(id).contains(document.activeElement))) return;
+    if (this.cache.get(id) === html || (this.pressed && this.$(id).contains(this.pressed))) return;
     const f = document.activeElement as HTMLElement | null;
     if (f && f.tagName === 'INPUT' && (f as HTMLInputElement).type === 'text' && this.$(id).contains(f)) return;
     const el = this.$(id);
@@ -141,13 +164,14 @@ export class UI {
     this.set('menu', `
       <div class="menu-art"></div>
       <div class="menu-col">
-        <div class="logo sign"><h1>Linha<br>da Serra</h1><p>Construa a ferrovia que liga uma região inteira</p></div>
+        <div class="logo sign"><h1>Linha <br>da Serra</h1><p>Construa a ferrovia que liga uma região inteira</p></div>
         <div class="menu-list">
           ${last ? `<button class="menu-btn main" data-act="load" data-id="${last.id}"><b>Continuar</b><small>${esc(last.company)} · dia ${last.day} · ${esc(last.chapter)}</small></button>` : ''}
           <button class="menu-btn ${last ? '' : 'main'}" data-act="new"><b>Novo jogo</b><small>História ou mundo livre</small></button>
           <button class="menu-btn" data-act="saves"><b>Jogos salvos</b><small>${this.saveCards.length ? `${this.saveCards.length} ${this.saveCards.length === 1 ? 'companhia' : 'companhias'}` : 'Nenhum ainda'}</small></button>
           <button class="menu-btn" data-act="options"><b>Opções</b><small>Imagem, som e horário</small></button>
           <a class="menu-btn" href="./maquete.html"><b>Maquete</b><small>O ferromodelismo original</small></a>
+          ${pc ? '<button class="menu-btn" data-act="exit"><b>Sair</b><small>Fechar o jogo</small></button>' : ''}
         </div>
       </div>`);
   }
@@ -181,7 +205,13 @@ export class UI {
       <div class="row end">${btn('import', 'Trazer de arquivo', 'ghost')}${btn('close', 'Voltar', 'main')}</div>`);
   }
 
+  private full = false;
   private showOptions(): void {
+    void estaCheia().then((f) => {
+      this.full = f;
+      const el = this.$('modal').querySelector<HTMLInputElement>('[data-opt=full]');
+      if (el) el.checked = f;
+    });
     const o = this.g.options;
     const seg = (act: string, cur: string, list: [string, string][]): string => `<div class="seg">${list.map(([v, n]) => `<button class="${cur === v ? 'on' : ''}" data-act="${act}" data-v="${v}">${n}</button>`).join('')}</div>`;
     const sl = (id: string, name: string, v: number): string => `<label class="field"><span>${name}</span><input type="range" min="0" max="1" step="0.05" data-opt="${id}" value="${v}" /></label>`;
@@ -191,7 +221,8 @@ export class UI {
       <div class="field"><span>Qualidade</span>${seg('opt-quality', o.quality, [['economica', 'Econômica'], ['equilibrada', 'Equilibrada'], ['alta', 'Alta']])}</div>
       <div class="field"><span>Horário</span>${seg('opt-clock', o.clock, [['ciclo', 'Muda'], ['dia', 'Dia'], ['tarde', 'Tarde'], ['noite', 'Noite']])}</div>
       <label class="check"><input type="checkbox" data-opt="tilt" ${o.tilt ? 'checked' : ''} /> Desfoque de miniatura</label>
-      <label class="check"><input type="checkbox" data-opt="shadows" ${o.shadows ? 'checked' : ''} /> Sombras</label></section>
+      <label class="check"><input type="checkbox" data-opt="shadows" ${o.shadows ? 'checked' : ''} /> Sombras</label>
+      ${temTelaCheia() ? `<label class="check"><input type="checkbox" data-opt="full" ${this.full ? 'checked' : ''} /> Tela cheia${pc ? ' (F11)' : ''}</label>` : ''}</section>
       <section><h3>Som</h3>${sl('master', 'Volume geral', o.sound.master)}${sl('music', 'Música', o.sound.music)}${sl('voice', 'Vozes', o.sound.voice)}
       <label class="check"><input type="checkbox" data-opt="muted" ${o.sound.muted ? 'checked' : ''} /> Sem som</label></section></div>
       <div class="row end">${btn('close', 'Pronto', 'main')}</div>`);
@@ -210,14 +241,16 @@ export class UI {
       <h2>Como jogar</h2>
       <div class="cols"><section><h3>O negócio</h3><ol>
         <li><b>Estação:</b> em Construir, coloque uma perto de cada cidade.</li>
-        <li><b>Trilhos:</b> clique na ponta de uma plataforma e vá clicando até a outra. Viadutos e túneis saem sozinhos onde o terreno pede.</li>
+        <li><b>Trilhos:</b> ${this.say('clique na ponta de uma plataforma e vá clicando até a outra')}. Viadutos e túneis saem sozinhos onde o terreno pede.</li>
         <li><b>Linha:</b> escolha as estações na ordem.</li>
         <li><b>Trem:</b> compre e ponha na linha. Ele anda, para e volta sozinho.</li>
         <li><b>Crescer:</b> passageiro bem atendido viaja mais, e a cidade aumenta.</li></ol></section>
-      <section><h3>Teclas</h3><table class="keys">
+      ${this.g.touching ? `<section><h3>Dedos</h3><table class="keys">
+        ${k('Arrastar', 'Mover o chão')}${k('Dois dedos', 'Aproximar e girar a vista')}${k('Tocar num trem', 'Abrir e seguir o trem')}${k('Tocar numa placa', 'Ver a cidade ou a estação')}
+        ${k('Ao construir', 'O toque mostra a prévia; Construir confirma')}${k('Botão Câmera', 'Seguir, cabine e passagem do trem')}${k('Ao dirigir', 'Deslize a alavanca: direita acelera, esquerda freia')}${onde === 'android' ? k('Voltar', 'Fecha o que estiver aberto') : ''}</table></section></div>` : `<section><h3>Teclas</h3><table class="keys">
         ${k('Arrastar', 'Mover o chão')}${k('Botão direito', 'Girar a vista')}${k('Roda', 'Aproximar')}${k('W A S D', 'Andar pelo mapa')}${k('Q E', 'Girar')}
         ${k('B L T I F J', 'Painéis')}${k('M', 'Mapa')}${k('C', 'Câmera do trem')}${k('Espaço, 1 a 4', 'Pausa e velocidade')}${k('G', 'Grade reta (trilhos)')}${k('Page Up / Down', 'Subir ou descer a via')}${k('Ctrl Z', 'Desfazer trecho')}
-        ${k('Na cabine: W S', 'Acelerar e frear')}${k('X · H', 'Emergência · apito')}</table></section></div>
+        ${k('Na cabine: W S', 'Acelerar e frear')}${k('X · H', 'Emergência · apito')}${pc ? k('F11', 'Tela cheia') : ''}</table></section></div>`}
       <div class="row end">${btn('close', 'Entendi', 'main')}</div>`, true);
   }
 
@@ -261,7 +294,7 @@ export class UI {
       m.hidden = true;
       m.innerHTML = '';
     }
-    this.g?.sound?.hush();
+    if (this.g?.sound) this.g.sound.hush();
     const next = this.queue?.shift();
     if (next) next();
   }
@@ -304,7 +337,7 @@ export class UI {
     el.className = `toast ${kind}`;
     el.textContent = text;
     box.append(el);
-    while (box.children.length > 4) box.firstElementChild!.remove();
+    while (box.children.length > (this.small ? 2 : 4)) box.firstElementChild!.remove();
     setTimeout(() => el.classList.add('out'), 4200);
     setTimeout(() => el.remove(), 4700);
   }
@@ -340,14 +373,20 @@ export class UI {
   private input(el: HTMLInputElement): void {
     const g = this.g;
     const k = el.dataset.opt;
-    if (k) {
+    if (k === 'full') void telaCheia(el.checked);
+    else if (k) {
       const o = g.options;
       if (k === 'tilt' || k === 'shadows') o[k] = el.checked;
       else if (k === 'muted') o.sound.muted = el.checked;
       else if (k === 'master' || k === 'music' || k === 'voice') o.sound[k] = Number(el.value);
       g.storeOptions();
     }
-    if (el.dataset.lever !== undefined && g.driven) g.driven.lever = Number(el.value);
+    if (el.dataset.lever !== undefined && g.driven) {
+      g.driven.lever = Number(el.value);
+      // O punho acompanha a mão, mesmo com a mesa parada de se refazer.
+      const img = el.parentElement!.querySelector('img');
+      if (img) img.style.left = `${50 + g.driven.lever * 44}%`;
+    }
     if (el.dataset.rename) {
       const s = g.sim!;
       const id = Number(el.dataset.id);
@@ -408,6 +447,7 @@ export class UI {
       case 'opt-quality': g.options.quality = d.v as never; g.storeOptions(); this.showOptions(); return;
       case 'opt-clock': g.options.clock = d.v as never; g.storeOptions(); this.showOptions(); return;
       case 'help': this.showHelp(); return;
+      case 'exit': pc?.sair(); return;
       case 'mission-next': this.closeModal(); setTimeout(() => g.missions?.begin(), 700); return;
     }
     if (!s) return;
@@ -574,6 +614,9 @@ export class UI {
     const offers = s.contracts.filter((c) => c.state === 'oferta').length;
     const need = this.suggest();
     this.$('tabs').hidden = !!g.driven || g.tool !== 'nenhuma';
+    const cl = this.$('hud').classList;
+    cl.toggle('aberto', !!g.panel && !g.driven && g.tool === 'nenhuma');
+    cl.toggle('ocupado', !!g.driven || g.tool !== 'nenhuma');
     this.set('tabs', TABS.map((t) => med('tab', t.id, t.name, `${g.panel === t.id ? 'on' : ''} ${need === t.id && g.panel !== t.id ? 'pulse' : ''}`, `data-v="${t.id}" title="${t.name} (${t.key})"`, t.id === 'missoes' && offers ? `<i class="dot">${offers}</i>` : '')).join(''));
     this.set('corner', `${med('map', 'mapa', 'Mapa', g.mapOpen ? 'on' : '', 'title="Mapa (M)"')}${med('camera', 'camera', 'Câmera', '', 'title="Trocar câmera (C)"')}${med('mute', 'som', g.options.sound.muted ? 'Mudo' : 'Som', '', 'title="Ligar ou desligar o som"')}${med('menu', 'menu', 'Menu', '', 'title="Menu (Esc)"')}`);
     const p = this.$('panel');
@@ -584,8 +627,8 @@ export class UI {
     this.quest(s);
     this.bar(s);
     if (g.mapOpen) this.set('mapbar', g.draft
-      ? `<b>Nova linha</b><span>${g.draft.length ? g.draft.map((i) => esc(s.stations.get(i)!.name)).join(' → ') : 'Clique nas estações, na ordem'}</span>${btn('draft-ok', 'Criar linha', 'main small', g.draft.length < 2 ? 'disabled' : '')}${btn('draft-off', 'Cancelar', 'small ghost')}`
-      : `<b>Mapa da região</b><span class="lg"><i style="background:#6fc3e8"></i>viaduto <i style="background:#e08a3c"></i>túnel</span><span>Clique para ir até o lugar</span>${btn('map', 'Fechar', 'small main')}`);
+      ? `<b>Nova linha</b><span>${g.draft.length ? g.draft.map((i) => esc(s.stations.get(i)!.name)).join(' → ') : this.say('Clique nas estações, na ordem')}</span>${btn('draft-ok', 'Criar linha', 'main small', g.draft.length < 2 ? 'disabled' : '')}${btn('draft-off', 'Cancelar', 'small ghost')}`
+      : `<b>Mapa da região</b><span class="lg"><i style="background:#6fc3e8"></i>viaduto <i style="background:#e08a3c"></i>túnel</span><span>${this.say('Clique para ir até o lugar')}</span>${btn('map', 'Fechar', 'small main')}`);
   }
 
   /** Aba que o tutorial da primeira missão quer aberta agora. */
@@ -603,12 +646,12 @@ export class UI {
     const q = this.$('quest');
     const m = g.missions?.state.started ? g.missions.current : null;
     const active = s.contracts.filter((c) => c.state === 'ativo');
-    q.hidden = (!m && !active.length) || !!g.driven || (innerWidth <= 820 && (g.tool !== 'nenhuma' || !!g.panel));
+    q.hidden = (!m && !active.length) || !!g.driven || (this.small && (g.tool !== 'nenhuma' || !!g.panel));
     if (q.hidden) return;
     this.set('quest', `
       ${m ? `<div class="paper qcard"><button class="qhead" data-act="talk" title="Ouvir de novo"><small>Capítulo ${g.missions!.state.index + 1}</small><b>${m.title}</b></button>
         <ul>${g.missions!.goals.map((o) => `<li class="${o.done ? 'done' : ''}"><i>${o.done ? '✓' : ''}</i><span>${o.text}</span>${o.max > 1 ? `<em>${int(o.value)}/${int(o.max)}</em>` : ''}</li>`).join('')}</ul>
-        <p>${m.hints?.[g.missions!.goals.findIndex((o) => !o.done)] ?? m.hint}</p>${m.cities.length ? `<button class="link" data-act="goto-mission">Ver no mapa</button>` : ''}</div>` : ''}
+        <p>${this.say(m.hints?.[g.missions!.goals.findIndex((o) => !o.done)] ?? m.hint)}</p>${m.cities.length ? `<button class="link" data-act="goto-mission">Ver no mapa</button>` : ''}</div>` : ''}
       ${active.map((c) => `<div class="paper qcard small"><div class="qhead"><small>Contrato · ${this.left(c.deadline - s.time)}</small><b>${esc(c.title)}</b></div>${c.kind === 'grupo' ? `<div class="meter"><i style="width:${(c.done / c.people) * 100}%"></i></div><p>${int(c.done)} de ${int(c.people)} até ${esc(s.world.cities[c.to].name)}</p>` : `<p>Ligue ${esc(s.world.cities[c.from].name)} a ${esc(s.world.cities[c.to].name)}</p>`}</div>`).join('')}`);
   }
 
@@ -648,12 +691,12 @@ export class UI {
       const p = g.stationPlan;
       this.set('bar', `
         <div class="facts">${p ? `${f('Cidade', p.city ? esc(p.city.name) : 'Nenhuma', !p.city)}${f('Atendimento', `${Math.round(p.cover * 100)}%`)}${f('Preço', money(p.cost), !s.canPay(p.cost))}${p.lots ? f('Desapropria', `${p.lots} lotes`) : ''}` : f('Estação', 'Aponte o lugar no terreno')}</div>
-        <p class="${p && !p.ok ? 'bad' : ''}">${p && !p.ok ? esc(p.error!) : 'Clique para construir. A plataforma também encaixa na ponta de uma via.'}</p>
+        <p class="${p && !p.ok ? 'bad' : ''}">${p && !p.ok ? esc(p.error!) : g.touching ? 'Confira o lugar e toque em Construir. A plataforma também encaixa na ponta de uma via.' : 'Clique para construir. A plataforma também encaixa na ponta de uma via.'}</p>
         <div class="row">${ok}${btn('turn', '⟲ Girar', 'small', 'data-v="-1"')}${btn('turn', 'Girar ⟳', 'small', 'data-v="1"')}${btn('flip', 'Prédio do outro lado', 'small')}${btn('cancel', 'Sair', 'small ghost')}</div>`);
     } else if (g.tool === 'via') {
       const p = g.anchor ? g.plan : null;
       this.set('bar', `
-        <div class="facts">${p && p.length ? `${f('Extensão', km(p.length))}${f('Curva permite', p.limit * 3.6 > 240 ? 'reta livre' : `${Math.round(p.limit * 3.6)} km/h`)}${f('Rampa', `${(p.maxGrade * 100).toFixed(1).replace('.', ',')}%`)}${p.bridge ? f('Viaduto', km(p.bridge)) : ''}${p.tunnel ? f('Túnel', km(p.tunnel)) : ''}${p.lots ? f('Desapropria', `${p.lots} lotes`) : ''}${f('Preço', money(p.cost), !s.canPay(p.cost))}` : f('Trilhos', g.anchor ? 'Clique onde o trecho termina' : 'Clique numa ponta de via ou plataforma')}</div>
+        <div class="facts">${p && p.length ? `${f('Extensão', km(p.length))}${f('Curva permite', p.limit * 3.6 > 240 ? 'reta livre' : `${Math.round(p.limit * 3.6)} km/h`)}${f('Rampa', `${(p.maxGrade * 100).toFixed(1).replace('.', ',')}%`)}${p.bridge ? f('Viaduto', km(p.bridge)) : ''}${p.tunnel ? f('Túnel', km(p.tunnel)) : ''}${p.lots ? f('Desapropria', `${p.lots} lotes`) : ''}${f('Preço', money(p.cost), !s.canPay(p.cost))}` : f('Trilhos', this.say(g.anchor ? 'Clique onde o trecho termina' : 'Clique numa ponta de via ou plataforma'))}</div>
         <p class="${p && !p.ok ? 'bad' : ''}">${p && !p.ok ? esc(p.error!) : 'Pontos longe um do outro fazem curvas abertas, e curva aberta deixa o trem correr.'}</p>
         <div class="row">${ok}<div class="seg"><button class="${g.straight ? '' : 'on'}" data-act="grade" data-v="0">Acompanha o relevo</button><button class="${g.straight ? 'on' : ''}" data-act="grade" data-v="1">Grade reta</button></div>
         ${btn('lift', '▼', 'small', 'data-v="-2" title="Baixar o fim do trecho"')}<span class="lift">${g.lift > 0 ? '+' : ''}${g.lift} m</span>${btn('lift', '▲', 'small', 'data-v="2" title="Subir o fim do trecho"')}
@@ -696,7 +739,7 @@ export class UI {
     this.set('d-next', `<small>${line ? esc(line.name) : ''}</small><b>${board ? `Embarque em ${esc(st?.name ?? '')}` : `Próxima: ${esc(st?.name ?? '')}`}</b>
         <span>${board ? `${s.aboard(t)} de ${t.seats} a bordo` : d < -14 ? 'Passou da marca: pare agora' : `${km(Math.max(0, d))} até a marca`}</span>
         ${board ? '' : `<div class="meter"><i style="width:${Math.max(0, Math.min(100, 100 - (Math.max(0, d) / Math.max(200, t.legDist)) * 100))}%"></i></div>`}
-        <span class="${next < v - 2 ? 'warn' : ''}">${t.nextLimit < t.model.vmax - 0.5 && next < t.limit * 3.6 - 3 ? `Curva à frente: ${Math.round(next)} km/h` : t.waitingFor ? `Atenção: ${t.waitingFor}` : `${s.aboard(t)} passageiros a bordo`}</span>`);
+        <span class="${next < v - 2 ? 'warn' : ''}">${t.nextLimit < t.model.vmax - 0.5 && next < t.limit * 3.6 - 3 ? `Curva à frente: ${Math.round(next)} km/h` : t.waitingFor ? `Atenção: ${t.waitingFor}` : s.aboard(t) === 1 ? '1 passageiro a bordo' : `${int(s.aboard(t))} passageiros a bordo`}</span>`);
   }
 
   // --- Painéis -------------------------------------------------------------

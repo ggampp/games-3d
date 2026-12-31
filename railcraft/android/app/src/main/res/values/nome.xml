@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nome">Linha da Serra</string>
+    <color name="noite">#1a120c</color>
+    <style name="Jogo" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/noite</item>
+        <item name="android:colorPrimaryDark">@color/noite</item>
+        <item name="android:navigationBarColor">@color/noite</item>
+    </style>
+</resources>

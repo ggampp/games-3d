@@ -297,7 +297,9 @@ export class Stage3D {
     const w = this.canvas.clientWidth || innerWidth;
     const h = this.canvas.clientHeight || innerHeight;
     const top = this.quality === 'alta' ? 1.5 : this.quality === 'economica' ? 0.8 : 1;
-    const pr = Math.min(devicePixelRatio, top) * this.scale;
+    // Tela pequena de celular tem poucos pontos de CSS e muitos de verdade: ali a conta é pelo total de pontos.
+    const points = this.quality === 'alta' ? 2.2e6 : this.quality === 'economica' ? 0.75e6 : 1.2e6;
+    const pr = Math.min(devicePixelRatio, Math.max(top, Math.sqrt(points / Math.max(1, w * h)))) * this.scale;
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false);
     this.composer.setPixelRatio(pr);

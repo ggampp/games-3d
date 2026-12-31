@@ -1379,6 +1379,17 @@ dialog::backdrop {
   .levers { max-width: 660px; margin: auto; }
 }
 
+/* Celular deitado: tudo mais baixo, para a barra de condução caber. */
+@media (min-width: 881px) and (max-height: 520px) {
+  #ui { grid-template-rows: auto minmax(0, 1fr) auto; padding: 6px; gap: 6px; }
+  #plate, #tools-top { min-height: 44px; padding-block: 3px; }
+  #modes { padding: 4px; max-height: 100%; overflow-y: auto; scrollbar-width: none; align-self: start; }
+  .mode-btn { min-height: 42px; padding-block: 3px; font-size: 10px; }
+  .mode-sep { margin: 2px 6px; }
+  #panel { max-height: 100%; overflow-y: auto; }
+  #transport { min-height: 0; padding: 4px 8px; gap: 2px 0; }
+}
+
 @media (max-width: 600px) {
   #coach { width: calc(100vw - 26px); bottom: calc(var(--tp-h, 180px) + 15px); }
   .coach-body { display: flex; align-items: center; gap: 8px; padding: 6px 10px; }

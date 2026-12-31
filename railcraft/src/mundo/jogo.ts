@@ -2,6 +2,7 @@
 
 import * as THREE from 'three';
 import { clamp } from '../core/math';
+import { app, onde, pc, telaAcesa } from './aparelho';
 import { TRAINS, consist, money } from './catalogo';
 import { WorldCamera } from './cena/camera';
 import { Quality, Stage3D } from './cena/palco';
@@ -24,6 +25,8 @@ export interface Options {
   sound: Prefs;
 }
 const OPTIONS_KEY = 'linha-da-serra:mundo';
+/** Partida a reabrir depois de o aparelho derrubar o 3D. */
+const RESUME_KEY = 'linha-da-serra:retoma';
 
 interface Undo {
   edges: number[];
@@ -69,7 +72,9 @@ export class WorldGame {
   private last = 0;
   private slow = 0;
   private dirtySave = 0;
-  private pointer = { x: 0, y: 0, fresh: false };
+  private pointer: { x: number; y: number; fresh: boolean; at?: THREE.Vector3 } = { x: 0, y: 0, fresh: false };
+  /** O jogador usa os dedos: textos, dicas e confirmação de obra mudam. */
+  touching = matchMedia('(pointer: coarse)').matches;
   private markers = new THREE.Group();
   private marker: THREE.Mesh;
   private preview: { rt: THREE.WebGLRenderTarget } | null = null;
@@ -102,18 +107,69 @@ export class WorldGame {
     addEventListener('keydown', (e) => this.key(e));
     addEventListener('keyup', (e) => this.cam.keys.delete(e.code));
     addEventListener('blur', () => this.cam.keys.clear());
-    addEventListener('pointerdown', () => void this.sound.start(), { once: true });
-    addEventListener('keydown', () => void this.sound.start(), { once: true });
+    // No toque, só o fim do gesto libera o som; por isso os três eventos, e sem parar no primeiro.
+    for (const n of ['pointerup', 'click', 'keydown']) addEventListener(n, () => void this.sound.start(), true);
+    addEventListener('pointerdown', (e) => {
+      if (e.pointerType) this.touching = e.pointerType === 'touch';
+    }, true);
     addEventListener('pagehide', () => void this.save(true));
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) void this.save(true);
+    document.addEventListener('visibilitychange', () => this.away(document.hidden));
+    // O aplicativo de Android avisa por conta própria: o navegador interno demora ou nem percebe.
+    (globalThis as unknown as { __FORA__: (on: boolean) => void }).__FORA__ = (on) => this.away(on);
+    // Celular com pouca memória tira a placa de vídeo do jogo: guarda, reabre e volta à mesma partida.
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.lost = true;
+      const id = this.screen === 'jogo' ? this.card?.id : undefined;
+      if (id) sessionStorage.setItem(RESUME_KEY, id);
+      void this.save(true);
+    });
+    canvas.addEventListener('webglcontextrestored', () => location.reload());
+    pc?.aoFechar(() => this.save(true));
+    (globalThis as unknown as { __VOLTA__: () => boolean }).__VOLTA__ = () => this.back();
+    // Na web, o gesto de voltar do celular fecha a janela aberta em vez de sair do jogo.
+    addEventListener('popstate', () => {
+      if (onde !== 'web' || !this.trapped) return;
+      this.trapped = false;
+      if (this.back()) this.trap();
+      else history.back();
     });
     canvas.addEventListener('contextmenu', () => this.cancel());
     this.fit();
   }
 
+  private out = false;
+  /** O jogo saiu da frente (outro aplicativo, outra aba, tela apagada) ou voltou. */
+  private away(on: boolean): void {
+    if (this.out === on) return;
+    this.out = on;
+    this.sound.sleep(on);
+    if (on) {
+      this.cam.release();
+      void this.save(true);
+    } else {
+      this.last = performance.now();
+      void telaAcesa(this.screen === 'jogo');
+    }
+  }
+
+  private lost = false;
+  private trapped = false;
+  private trap(): void {
+    if (onde !== 'web' || this.trapped || !this.touching) return;
+    this.trapped = true;
+    history.pushState({ serra: 1 }, '');
+  }
+
   async boot(): Promise<void> {
     await this.ui.showMenu();
+    // Nos aplicativos o som não espera um toque.
+    if (onde !== 'web') void this.sound.start();
+    const resume = sessionStorage.getItem(RESUME_KEY);
+    if (resume) {
+      sessionStorage.removeItem(RESUME_KEY);
+      void this.loadGame(resume);
+    }
     this.last = performance.now();
     const loop = (): void => {
       requestAnimationFrame(loop);
@@ -206,6 +262,8 @@ export class WorldGame {
       this.screen = 'jogo';
       this.setPanel(null);
       this.ui.enter();
+      this.trap();
+      void telaAcesa(true);
       if (!file) void this.save(true);
       if (this.missions.current && !this.missions.state.started) setTimeout(() => this.missions?.begin(), 900);
     } catch (e) {
@@ -279,6 +337,7 @@ export class WorldGame {
     this.close();
     this.screen = 'menu';
     this.sound.scene = 'menu';
+    void telaAcesa(false);
     await this.ui.showMenu();
   }
 
@@ -312,7 +371,7 @@ export class WorldGame {
   }
 
   private snapshot(w: number, h: number): string | null {
-    if (this.mapOpen) return null;
+    if (this.mapOpen || this.lost) return null;
     try {
       const c = document.createElement('canvas');
       c.width = w;
@@ -452,7 +511,7 @@ export class WorldGame {
   private hover(): void {
     if (!this.sim || !this.pointer.fresh || this.tool === 'nenhuma') return;
     this.pointer.fresh = false;
-    const p = this.cam.hooks.pick(this.pointer.x, this.pointer.y);
+    const p = this.aim();
     if (!p) return;
     if (this.tool === 'estacao') {
       this.stationPlan = this.sim.planStation(p.x, p.z, this.angle, this.size, this.side);
@@ -480,8 +539,14 @@ export class WorldGame {
     }
   }
 
+  /** Ponto do chão apontado. No toque ele fica preso ao terreno: girar ou subir a via depois de mover a vista não muda o lugar. */
+  private aim(): THREE.Vector3 | null {
+    const q = this.pointer;
+    if (!this.touching || !q.at) q.at = this.cam.hooks.pick(q.x, q.y) ?? undefined;
+    return q.at ?? null;
+  }
+
   /** No toque, a obra pede confirmação: o primeiro toque só mostra a prévia. */
-  touching = false;
   private lastTap = { x: -999, y: -999 };
 
   get canConfirm(): boolean {
@@ -565,12 +630,12 @@ export class WorldGame {
       this.stage.stations.showGhost(null);
       if (this.missions?.state.index === 0 && s.stations.size >= 2) {
         this.setTool('via');
-        this.ui.toast('Agora clique na ponta de uma plataforma e puxe os trilhos', 'info');
+        this.ui.toast(this.ui.say('Agora clique na ponta de uma plataforma e puxe os trilhos'), 'info');
       }
       return;
     }
     if (this.tool === 'via') {
-      const p = this.cam.hooks.pick(this.pointer.x, this.pointer.y);
+      const p = this.aim();
       if (!p) return;
       if (!this.anchor) {
         this.anchor = this.anchorAt(p.x, p.z);
@@ -729,14 +794,27 @@ export class WorldGame {
     } else if ((e.code === 'PageUp' || e.code === 'PageDown') && this.tool === 'via') {
       this.lift = clamp(this.lift + (e.code === 'PageUp' ? 2 : -2), -40, 60);
       this.pointer.fresh = true;
-    } else if (e.code === 'Escape') {
-      if (this.mapOpen) this.mapOpen = false;
-      else if (this.anchor || this.tool !== 'nenhuma' || this.draft) this.cancel();
-      else if (this.panel) this.setPanel(null);
-      else if (this.cam.mode !== 'livre') this.cam.setMode('livre');
-      else this.ui.pauseMenu();
-    } else return;
+    } else if (e.code === 'Escape') this.back();
+    else return;
     e.preventDefault();
+  }
+
+  /** Esc no teclado, Voltar no Android: desfaz um passo. Devolve false quando não há mais o que fechar (menu principal). */
+  back(): boolean {
+    if (this.screen === 'carregando') return true;
+    if (this.ui.modal) {
+      this.ui.escape();
+      return true;
+    }
+    if (this.screen === 'menu') return false;
+    const d = this.driven;
+    if (d) this.drive(d.id, false);
+    else if (this.mapOpen) this.mapOpen = false;
+    else if (this.anchor || this.tool !== 'nenhuma' || this.draft) this.cancel();
+    else if (this.panel) this.setPanel(null);
+    else if (this.cam.mode !== 'livre') this.cam.setMode('livre');
+    else this.ui.pauseMenu();
+    return true;
   }
 
   setSpeed(v: number): void {
@@ -768,6 +846,7 @@ export class WorldGame {
   }
 
   private frame(dt: number): void {
+    if (this.lost || this.out) return;
     if (this.screen !== 'jogo' || !this.sim) {
       this.ui.frame(dt);
       return;
@@ -806,7 +885,8 @@ export class WorldGame {
     const id = this.driven?.id ?? this.selected;
     const t = id !== null && id !== undefined ? s.trains.get(id) ?? null : null;
     const v = this.stage.view(t);
-    this.cam.shift = this.panel && !this.driven && innerWidth > 820 ? 200 : 0;
+    this.cam.rise = this.driven && this.ui.small ? innerHeight * (innerWidth > innerHeight ? 0.14 : 0.1) : 0;
+    this.cam.shift = !this.panel || this.driven || this.tool !== 'nenhuma' && this.ui.small ? 0 : innerWidth > 820 && !this.ui.small ? 200 : innerWidth > innerHeight ? 160 : 0;
     this.cam.update(dt, t && v?.group.visible ? { pos: v.pos, dir: v.dir, nose: v.nose, speed: t.v, ahead: (d) => { const q = s.pose(t, -d); return new THREE.Vector3(q.x, q.y, q.z); } } : null);
     this.hover();
     const k = clamp(this.cam.dist * 0.016, 3, 26) * (1 + Math.sin(performance.now() / 220) * 0.08);
@@ -853,9 +933,11 @@ export class WorldGame {
     if (this.card?.id === id) await this.save(true);
     const f = await this.saves.read(id);
     if (typeof f === 'string') return this.ui.toast(f, 'erro');
+    const name = `${f.card.company.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()}-dia-${f.card.day}.json`;
+    if (app) return app.guarda(name, JSON.stringify(f));
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(f)], { type: 'application/json' }));
-    a.download = `${f.card.company.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()}-dia-${f.card.day}.json`;
+    a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }

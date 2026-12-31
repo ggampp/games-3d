@@ -1,0 +1,56 @@
+{
+  "name": "linha-da-serra-windows",
+  "private": true,
+  "version": "0.2.0",
+  "description": "Linha da Serra para Windows",
+  "author": "Guilherme Pimentel",
+  "main": "principal.cjs",
+  "scripts": {
+    "abre": "electron .",
+    "monta": "electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.linhadaserra.jogo",
+    "productName": "Linha da Serra",
+    "directories": {
+      "output": "saida",
+      "buildResources": "recursos"
+    },
+    "files": [
+      "principal.cjs",
+      "ponte.cjs",
+      {
+        "from": "../dist",
+        "to": "jogo"
+      }
+    ],
+    "electronLanguages": [
+      "pt-BR",
+      "en-US"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ],
+      "icon": "recursos/icone.ico",
+      "artifactName": "Linha-da-Serra-${version}-sem-instalar.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "shortcutName": "Linha da Serra",
+      "language": "1046",
+      "installerLanguages": [
+        "pt_BR"
+      ],
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "Linha-da-Serra-Instalador-${version}.${ext}"
+    }
+  }
+}
