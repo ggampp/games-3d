@@ -89,6 +89,8 @@ export class Jogo {
     if (this.pag.aberta) return this.pag.volta();
     this.pausa(); return true;
   }
+  /** Esc: volta uma tela; na rua, abre a pausa; no menu, segue o passeio. */
+  private esc() { if (!this.volta() && this.pag.noMenu) this.livre(); }
 
   async inicia() { await this.som.prepara(); this.menu(); this.ultimo = performance.now(); requestAnimationFrame(this.quadro); }
 
@@ -131,6 +133,14 @@ export class Jogo {
     const w = this.w, c = w.cid, f = rotate(q, [0, 0, 1]), r = c.viaPerto(p[0], p[2], p[1], 160), v = w.jogador.v; if (w.jogador.batido) w.volta(false);
     if (r) { const d = this.sentido(r.via, r.s, f), beira = Math.min(4, r.via.len / 2), s = clamp(r.s - d * (9 + 4 * vaga), beira, r.via.len - beira), m = Math.min(1.9, r.via.meia - 2.2), a = c.ponto(r.via, s, vaga % 2 ? m : -m); v.coloca(a.x, a.y, a.z, Math.atan2(a.dx * d, a.dz * d), 0); }
     else v.coloca(p[0] - f[0] * 9, p[1] + 0.3, p[2] - f[2] * 9, Math.atan2(f[0], f[2]), 0);
+    w.jogador.protegido = 2; w.ev.length = 0; w.traf.limpa(); w.abasteceTudo(); this.poses(); this.pal.corta(); this.ent.limpa(); this.acc = 0;
+  }
+  /** Aparece direto num ponto do mapa, parado na mão certa da rua. */
+  salta(d: Destino) {
+    if (this.estado === 'pausa') this.despausa(); if (this.estado !== 'livre') this.livre();
+    const w = this.w, c = w.cid, via = c.vias[d.via], v = w.jogador.v; if (w.jogador.batido) w.volta(false);
+    const beira = Math.min(14, via.len / 2), s = clamp(d.s, beira, via.len - beira), k = via.mao || Math.cos(v.rumo) * c.ponto(via, s).dz + Math.sin(v.rumo) * c.ponto(via, s).dx >= 0 ? 1 : -1, a = c.ponto(via, s, k * Math.min(2, via.meia - 2.2));
+    v.coloca(a.x, a.y, a.z, Math.atan2(a.dx * k, a.dz * k), 0); this.rua.nome = ''; this.marca(null);
     w.jogador.protegido = 2; w.ev.length = 0; w.traf.limpa(); w.abasteceTudo(); this.poses(); this.pal.corta(); this.ent.limpa(); this.acc = 0;
   }
   private sentido(via: Parameters<Cidade['ponto']>[0], s: number, f: V3) { const a = this.w.cid.ponto(via, s); return a.dx * f[0] + a.dz * f[2] >= 0 ? 1 : -1; }
@@ -248,7 +258,7 @@ export class Jogo {
   };
   /** Um quadro inteiro. Os testes chamam direto, com tempo fixo. */
   passo(real: number) {
-    this.t += real; this.ent.le(); this.turma.passo();
+    this.t += real; this.ent.le(); this.turma.passo(); if (this.ent.apertou('pausa')) this.esc();
     if (this.ent.usandoPad && (this.pag.aberta || this.estado === 'replay')) { if (this.ent.menu) this.pag.anda(...this.ent.menu); if (this.ent.apertou('ok')) this.pag.aciona(); if (this.ent.apertou('volta')) this.volta(); this.ent.apertou('replay'); this.ent.apertou('gps'); }
     const bt = this.w.jogador.batido; this.dedos.mostra(this.ent.modo === 'toque' && (this.estado === 'livre' || this.estado === 'missao') && !this.pag.aberta && !this.abre && !this.cortina && this.contagem <= 0 && !this.corte && !this.fimEm ? { batido: bt, explode: this.w.carga >= 100, livre: this.estado === 'livre', sozinho: this.ent.sozinho, inclina: this.ent.inclinando, fita: !!this.ultimaFita, turma: this.turma.dentro, show: bt && this.w.modo !== 'normal' } : null);
     if (this.modoAntes !== this.ent.modo) { this.modoAntes = this.ent.modo; this.ui.dataset.modo = this.ent.modo; this.cartao = 0; }
@@ -260,9 +270,8 @@ export class Jogo {
     if (this.estado === 'replay') { this.cabine!.passo(real); this.som.passo(real, this.cabine?.vel ?? 1); this.pal.desenha(real * Math.min(1, this.cabine?.vel ?? 1), this.t, 0); return; }
     if (this.estado === 'garagem') { this.desenhaGaragem(real); return; }
     if (this.estado === 'menu') { this.cena!.passo(real, this.pal); this.som.passo(real, 1); this.pal.mede(real); this.pal.desenha(real, this.t, 0.12); return; }
-    if (this.estado === 'pausa') { if (this.ent.apertou('pausa')) this.despausa(); this.pal.desenha(0, this.t, 0); return; }
+    if (this.estado === 'pausa') { this.pal.desenha(0, this.t, 0); return; }
 
-    if (this.ent.apertou('pausa')) { this.pausa(); if ((this.estado as Estado) === 'pausa') return; }
     this.ent.segueTurbo(w.turbo.ligado); let cmd = PARADO;
     if (this.estado === 'resultado') { this.robo ??= new Robo(w, null); cmd = this.robo.comando(real); if (j.batido && w.acabouBatida) w.volta(false); }
     else if (this.fimEm > 0) cmd = { ...PARADO, freio: 0.4 };

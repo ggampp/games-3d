@@ -1,3 +1,4 @@
+import { embaloDe } from '../src/missions/partida.ts';
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../src/core/util.ts';
 import { Dano, FUNDO_MAX, INTEIRA } from '../src/crash/dano.ts';
@@ -197,4 +198,8 @@ describe('estrago à mostra', () => {
   it('todo carro fechado tem o que mostrar embaixo do capô ou da tampa, dentro do próprio tamanho', () => {
     for (const f of TODOS) { if (f.forma === 'moto') continue; const q = molde(f), v = vaos(q); expect(!!(v.capo ?? v.malas), f.id).toBe(true); for (const c of [v.capo, v.malas]) if (c) { expect(c.b, f.id).toBeLessThanOrEqual(q.l + 0.1); expect(c.a, f.id).toBeGreaterThanOrEqual(-q.l - 0.1); expect(c.w, f.id).toBeLessThanOrEqual(q.w); expect(Math.min(c.ha, c.hb) - v.piso, f.id).toBeGreaterThan(0.25); } }
   });
+});
+
+describe('ajuda para quem está atrás', () => {
+  it('não vale para o líder nem de perto, e para em 8%', () => { expect(embaloDe(-500)).toBe(1); expect(embaloDe(20)).toBe(1); expect(embaloDe(160)).toBeCloseTo(1.04); expect(embaloDe(300)).toBeCloseTo(1.08); expect(embaloDe(1e6)).toBeCloseTo(1.08); });
 });

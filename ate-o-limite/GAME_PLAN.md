@@ -839,6 +839,13 @@ Pedido: melhorar o mar e a praia com base no [Ultra Water](https://github.com/Ia
 - **Custo só do mar**, com a água enchendo a tela, na UHD 770: no PC de 0,5 para 1,0 ms; no perfil de celular de 0,4 para 0,7 ms.
 - **Fora:** ondas com relevo, vista debaixo d'água, objetos boiando, reflexo da cidade.
 
+## 15t. Opções em abas, Esc, ir direto e ajuda na corrida (31/12/2026)
+
+- **Opções** em duas abas, "Jogo" e "Teclas" ("Comandos" no celular e na TV). Nenhuma rola, de 1024 × 640 para cima. Esc durante a troca de uma tecla desiste da troca.
+- **Esc** volta uma tela em qualquer lugar (opções, garagem, mapa, álbum, créditos, resultado, replay), abre e fecha a pausa na rua e, no menu, segue o passeio. Vale mesmo se a pausa for trocada para outra tecla. O botão Voltar mostra "Esc" para quem usa teclado.
+- **Ir direto** no mapa (`salta` em `jogo.ts`): põe o carro parado no ponto escolhido, na mão certa da rua. Não existe durante missão nem corrida.
+- **Ajuda para quem está atrás** (`embaloDe` em `partida.ts`): nas corridas e eliminações, contra o computador ou na sala, até 8% a mais de velocidade e arrancada, crescendo de 20 a 300 m atrás do primeiro. Os rivais do computador já faziam isso, e aliviam quando estão na frente. Um aviso aparece uma vez por corrida.
+
 ## 16. Medições
 
 Em 28/12/2026, Chrome sem janela, 1920 × 1080, Intel UHD 770, com o robô dirigindo. O tempo é do quadro inteiro, simulação mais desenho, esperando a placa terminar (`scripts/mede_missoes.mjs`):
