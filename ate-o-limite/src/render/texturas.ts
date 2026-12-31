@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { aparelho, perfil } from '../core/aparelho.ts';
+import { BEIRA, uMar, VAIVEM } from './mar.ts';
 
 export * from './camadas.ts';
 
@@ -72,13 +73,14 @@ const VERT2 = `#include <project_vertex>
 export function texturizaChao(m: THREE.MeshLambertMaterial) {
   uChao.chao.value ??= vazia();
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, uChao, uEstilo); s.fragmentShader = s.fragmentShader.replace('#include <common>', ESTILO_DEF).replace('#include <lights_fragment_end>', ESTILO);
+    Object.assign(s.uniforms, uChao, uEstilo, uMar); s.fragmentShader = s.fragmentShader.replace('#include <common>', ESTILO_DEF).replace('#include <lights_fragment_end>', ESTILO);
     s.vertexShader = s.vertexShader.replace('#include <common>', VERT).replace('#include <project_vertex>', VERT2);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `flat varying float vCam; varying vec4 vPes; varying vec2 vTx; varying vec4 vMb;
 #define vMundo vMb.xyz
 #define BORDA vMb.w
 uniform sampler2DArray chao; uniform vec3 media[${NC}]; uniform float pronto;
 #include <common>
+${BEIRA}
 vec3 tx(int k, vec2 u, vec2 dx, vec2 dy, float e) { return textureGrad(chao, vec3(u / e, float(k)), dx / e, dy / e).rgb / media[k]; }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
  { vec2 w = vMundo.xz, dx = dFdx(w), dy = dFdy(w), a = dFdx(vTx), b = dFdy(vTx); vec3 px = dFdx(vMundo), py = dFdy(vMundo), no = abs(normalize(cross(px, py)));
@@ -102,7 +104,7 @@ vec3 tx(int k, vec2 u, vec2 dx, vec2 dy, float e) { return textureGrad(chao, vec
  else if (k == 8) diffuseColor.rgb *= tx(10, w, dx, dy, 12.0);
  else if (k == 9) diffuseColor.rgb *= tx(11, vTx, a, b, 1.0);
  else if (k == 10 || k == 5) { bool chato = no.y > 0.7; vec2 u = chato ? w : pu, ux = chato ? dx : pa, uy = chato ? dy : pb; diffuseColor.rgb *= k == 5 ? tx(7, u, ux, uy, 7.0) : tx(12, u, ux, uy, 3.4); }
- else if (k == 6) diffuseColor.rgb = textureGrad(chao, vec3(vTx, 8.0), a, b).rgb; }`);
+ else if (k == 6) diffuseColor.rgb = textureGrad(chao, vec3(vTx, 8.0), a, b).rgb;${VAIVEM} }`);
   };
   return m;
 }

@@ -134,7 +134,7 @@ export class Paginas {
 
   creditos() {
     const d = el('dl'), por = (t: string, ...f: string[]) => d.append(el('dt', '', t), el('dd', '', ...f));
-    por('Mapa', this.j.w.cid.mapa.credito); por('Carros e prédios', 'Modelados no Sculta.'); por('Pinturas', 'Texturas, logo e cenas feitas no Muse.'); por('Sons', 'Vozes, música e efeitos gerados no ElevenLabs.'); por('Ferramentas', 'Three.js, Rapier, Vite e a letra Barlow Condensed (Licença Aberta de Fontes). A letra dos títulos é própria.');
+    por('Mapa', this.j.w.cid.mapa.credito); por('Carros e prédios', 'Modelados no Sculta.'); por('Pinturas', 'Texturas, logo e cenas feitas no Muse.'); por('Sons', 'Vozes, música e efeitos gerados no ElevenLabs.'); por('Ferramentas', 'Three.js, Rapier, Vite e a letra Barlow Condensed (Licença Aberta de Fontes). A letra dos títulos é própria.'); por('Mar', 'Espuma e vai e vem adaptados do Ultra Water, © 2026 Humpalumps (licença MIT).');
     this.abre(this.cartaz('album', el('div', 'folha creditos', el('header', '', el('h1', 'faixa', 'Créditos'), botao('Voltar', () => this.menu(), 'liso')), d)));
   }
   /** Página com uma pintura de fundo. */

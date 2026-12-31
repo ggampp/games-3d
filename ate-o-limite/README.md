@@ -71,6 +71,8 @@ Para jogar junto nesta máquina: `SEM_LOGIN=1 node site/servidor/sala.mjs` e, co
 
 Ruas, prédios e áreas verdes: © colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright). O arquivo `src/city/niteroi.json` é um banco de dados derivado deles e segue a licença ODbL. Relevo: Terrain Tiles (Mapzen, SRTM). Casas de favela do Rio: Prefeitura do Rio / Instituto Pereira Passos ([DATA.RIO](https://www.data.rio), CC BY 4.0). Árvores e comunidades de Niterói: Prefeitura de Niterói ([SIGeo](https://www.sigeo.niteroi.rj.gov.br)); a camada não informa a licença.
 
+O mar (`src/render/mar.ts`) adapta trechos do [Ultra Water](https://github.com/IanCadle/Ultra-Water), de Humpalumps, sob licença MIT. O texto da licença vai junto com o jogo em `public/licencas.txt`.
+
 ## No ar
 
 https://ateolimite.meusaplicativos.com, com usuário e senha. O jogo só é entregue depois do login; a tela de entrada usa um vídeo da cena do menu.

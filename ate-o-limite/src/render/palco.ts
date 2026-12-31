@@ -10,6 +10,7 @@ import { CidadeMalha } from './cidadeMalha.ts';
 import { Efeitos } from './efeitos.ts';
 import { Frota, type VistaCarro } from './carros.ts';
 import { Horizonte } from './horizonte.ts';
+import { pintaEspuma } from './mar.ts';
 import { ajustaSombra, carregaTexturas, estilo } from './texturas.ts';
 
 export type Clima = 'tarde' | 'dia' | 'noite' | 'neblina';
@@ -68,7 +69,7 @@ export class Palco {
     if (aparelho !== 'pc') canvas.addEventListener('webglcontextrestored', () => location.reload());
     this.r.debug.checkShaderErrors = import.meta.env.DEV; // conferir erro de desenho obriga a esperar a placa
     this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.info.autoReset = true;
-    ajustaSombra(); void carregaTexturas(); this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap;
+    ajustaSombra(); void carregaTexturas(); pintaEspuma(this.r); if (aparelho === 'pc') canvas.addEventListener('webglcontextrestored', () => pintaEspuma(this.r)); this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFShadowMap;
     const S = this.sol.shadow, sc = S.camera; this.sol.castShadow = true; S.mapSize.set(1536, 1536); S.radius = 1; S.bias = -0.0006; S.normalBias = 0.12; S.intensity = 0.72;
     sc.left = sc.bottom = -ALCANCE_SOMBRA; sc.right = sc.top = ALCANCE_SOMBRA; sc.near = 1; sc.far = 520; sc.updateProjectionMatrix();
     this.cidade = new CidadeMalha(cid);
@@ -104,7 +105,7 @@ export class Palco {
     const f = this.cena.fog as THREE.Fog; f.color.set(q.baixo); const L = c === 'neblina' ? 1 : this.longe; f.near = q.perto * L; f.far = q.longe * L;
     this.horizonte.ambiente(q.baixo, dir, c === 'noite' ? 0.22 : 1, c === 'neblina' ? 1 : 0);
     this.r.toneMappingExposure = q.expo; this.cidade.alcance = Math.min(1700, q.longe) * L;
-    this.cidade.ambiente(c === 'noite', new THREE.Color(q.baixo), q.perto * L, q.longe * 1.25 * L, new THREE.Color(q.meio));
+    this.cidade.ambiente(c === 'noite', new THREE.Color(q.baixo), q.perto * L, q.longe * 1.25 * L, q, dir, c === 'neblina');
     this.farol.intensity = c === 'noite' ? 260 : c === 'neblina' ? 60 : 0; this.farol.visible = this.farol.intensity > 0; // apagado, ainda custaria conta em cada ponto da tela
     this.fx.fumo.ilumina(({ tarde: 0xfff0dc, dia: 0xffffff, noite: 0x7480a8, neblina: 0xe4e8e6 } as const)[c]);
     // Reflexo barato na lataria: o próprio céu. Cada clima é feito uma vez só.

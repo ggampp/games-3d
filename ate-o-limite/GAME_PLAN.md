@@ -828,6 +828,17 @@ Feito em 2026-12-31, a pedido do usuário ("Pode fazer as próximas etapas, publ
 - **Provas:** 150 testes. `prova-online` (31), `prova-batida` (14) e `prova-corrida` (24), com três telas e rede atrasada; `prova-site-online` (53); aplicativo na TV e no celular emulados, com controle remoto e toque, na mesma sala que um navegador do PC, a 60 quadros por segundo.
 - **Falta:** jogar com pessoas em casas diferentes e em aparelho de verdade.
 
+## 15s. O mar e a praia (31/12/2026)
+
+Pedido: melhorar o mar e a praia com base no [Ultra Water](https://github.com/IanCadle/Ultra-Water) (MIT). O projeto inteiro não cabe: gasta de 3 a 6 ms por quadro numa RTX 3060. Ficaram as ideias da beira, numa versão leve (`src/render/mar.ts`).
+
+- **Mapa da costa** (`costa`): na abertura, cada ponto do terreno ganha a distância até a linha da água e a força das ondas. Oceano 1, baía perto de 0,3, lagoa 0. Leva cerca de 0,1 s e ocupa 7,5 MB na placa.
+- **Água:** continua um plano parado, sem mudar batida nem mergulho. Cor pela distância da terra, ondinhas, brilho do sol, frentes de onda com espuma que correm para a praia. Na beira a água é transparente, mais opaca quando vista de lado; a areia do fundo vai até 7,5 m.
+- **Areia** (`VAIVEM`, no desenho do chão): a água sobe até 1,3 m de altura no oceano, volta e deixa o molhado, que seca até a onda seguinte. Usa o mesmo relógio da água.
+- **Celular e TV** (`perfil.mar`): uma camada de ondinhas e uma de espuma em vez de duas.
+- **Custo só do mar**, com a água enchendo a tela, na UHD 770: no PC de 0,5 para 1,0 ms; no perfil de celular de 0,4 para 0,7 ms.
+- **Fora:** ondas com relevo, vista debaixo d'água, objetos boiando, reflexo da cidade.
+
 ## 16. Medições
 
 Em 28/12/2026, Chrome sem janela, 1920 × 1080, Intel UHD 770, com o robô dirigindo. O tempo é do quadro inteiro, simulação mais desenho, esperando a placa terminar (`scripts/mede_missoes.mjs`):

@@ -8,12 +8,13 @@ export interface Perfil {
   /** Quanto do trânsito existe no passeio e nas corridas. */ carros: number;
   /** Lado de cada pintura de fachada, em pontos. */ fachada: number;
   /** Lado do desenho do mapa, em pontos. */ mapa: number;
+  /** Mar com ondinhas finas e espuma em duas escalas. */ mar: boolean;
   /** Quadros por segundo que o ajuste automático persegue, e até onde a resolução pode cair. */ qps: number; minimo: number;
 }
 const PERFIS: Record<Aparelho, Perfil> = {
-  pc: { pontos: Infinity, liso: true, sombra: true, longe: 1, carros: 1, fachada: 1024, mapa: 4096, qps: 60, minimo: 0.55 },
-  celular: { pontos: 1280 * 720, liso: false, sombra: false, longe: 0.75, carros: 0.75, fachada: 512, mapa: 2048, qps: 50, minimo: 0.5 },
-  tv: { pontos: 1280 * 720, liso: false, sombra: false, longe: 0.6, carros: 0.6, fachada: 512, mapa: 2048, qps: 30, minimo: 0.5 },
+  pc: { pontos: Infinity, liso: true, sombra: true, longe: 1, carros: 1, fachada: 1024, mapa: 4096, mar: true, qps: 60, minimo: 0.55 },
+  celular: { pontos: 1280 * 720, liso: false, sombra: false, longe: 0.75, carros: 0.75, fachada: 512, mapa: 2048, mar: false, qps: 50, minimo: 0.5 },
+  tv: { pontos: 1280 * 720, liso: false, sombra: false, longe: 0.6, carros: 0.6, fachada: 512, mapa: 2048, mar: false, qps: 30, minimo: 0.5 },
 };
 
 /** Regra pura, testada sem navegador. `dedo`: a tela é o jeito principal de apontar. `toques`: quantos dedos ela sente. */
