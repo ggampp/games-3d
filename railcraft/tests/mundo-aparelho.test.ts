@@ -13,6 +13,6 @@ describe('aparelho', () => {
   it('nenhuma dica de missão fala de mouse ou tecla para quem joga com o dedo', () => {
     const dicas = MISSIONS.flatMap((m) => [m.hint, ...(m.hints ?? [])]).filter(Boolean).map((t) => deDedo(t!));
     expect(dicas.length).toBeGreaterThan(8);
-    for (const t of dicas) expect(t).not.toMatch(/cliqu|clica|\bW\b|\bS\b|\bR gira|mouse|tecla/i);
+    for (const t of dicas) expect(t).not.toMatch(/cliqu|clica|\bW\b|\bS\b|\bR troca|mouse|tecla/i);
   });
 });

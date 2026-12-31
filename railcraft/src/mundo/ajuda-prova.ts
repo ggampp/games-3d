@@ -6,7 +6,7 @@ export function place(sim: Sim, a: number, b: number, size: number): Station {
   const B = sim.world.cities[b];
   const q = Math.atan2(B.x - A.x, B.z - A.z);
   for (const k of [1.18, 1.3, 1.45]) for (const t of [0, 0.2, -0.2, 0.4, -0.4]) {
-    const p = sim.planStation(A.x + Math.sin(q + t) * A.radius * k, A.z + Math.cos(q + t) * A.radius * k, q, size);
+    const p = sim.planStation(A.x + Math.sin(q + t) * A.radius * k, A.z + Math.cos(q + t) * A.radius * k, q, size, 1, Math.abs(Math.sin(q - A.rot)) > 0.707 ? 0 : 1);
     if (p.ok) return sim.buildStation(p)!;
   }
   throw new Error('sem lugar');

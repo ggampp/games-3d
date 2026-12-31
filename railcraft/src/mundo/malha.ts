@@ -76,6 +76,9 @@ export interface Anchor {
   side?: Side;
   edge?: number;
   s?: number;
+  /** Ponta livre com direção já decidida (rumo ao resto do traçado) e altura. */
+  dir?: [number, number];
+  y?: number;
 }
 
 export interface Plan {
@@ -321,7 +324,8 @@ export class Rails {
   // --- Traçado -------------------------------------------------------------
 
   /** Saída de uma ponta do traçado rumo a (tx, tz): escolhe o lado do nó ou da via. */
-  private exit(a: Anchor, tx: number, tz: number): { x: number; y: number; z: number; dx: number; dz: number; g: number; side: Side } | null {
+  exit(a: Anchor, tx: number, tz: number): { x: number; y: number; z: number; dx: number; dz: number; g: number; side: Side } | null {
+    if (a.dir) return { x: a.x, y: a.y!, z: a.z, dx: a.dir[0], dz: a.dir[1], g: 0, side: 1 };
     if (a.node !== undefined) {
       const n = this.nodes.get(a.node);
       if (!n) return null;
@@ -342,14 +346,18 @@ export class Rails {
     return null;
   }
 
-  plan(from: Anchor, to: Anchor, straightGrade = false, lift = 0): Plan {
+  /** `lead`: metros em linha reta antes da primeira curva e depois da última, para sair de um bairro sem cortar quadras. */
+  plan(from: Anchor, to: Anchor, straightGrade = false, lift = 0, lead: [number, number] = [0, 0]): Plan {
     const fail = (error: string, pts: Vec3[] = []): Plan => ({
       ok: false, error, pts, modes: new Uint8Array(pts.length), length: 0, cost: 0, minRadius: 0, maxGrade: 0, bridge: 0, tunnel: 0, limit: 0, d0: [1, 0], d1: [1, 0], from, to,
     });
     const A = this.exit(from, to.x, to.z);
-    const p0 = A ?? { x: from.x, z: from.z };
-    const B = this.exit(to, p0.x, p0.z);
-    const p1 = B ?? { x: to.x, z: to.z };
+    const o0 = A ?? { x: from.x, z: from.z };
+    const B = this.exit(to, o0.x, o0.z);
+    const o1 = B ?? { x: to.x, z: to.z };
+    const ahead = (o: { x: number; z: number }, d: { dx: number; dz: number } | null, m: number): { x: number; z: number } => (d && m ? { x: o.x + d.dx * m, z: o.z + d.dz * m } : o);
+    const p0 = ahead(o0, A, lead[0]);
+    const p1 = ahead(o1, B, lead[1]);
     const chord = Math.hypot(p1.x - p0.x, p1.z - p0.z);
     if (chord < 24) return fail('Trecho curto demais');
     if (chord > 2600) return fail('Trecho longo demais: vá por partes');
@@ -397,6 +405,12 @@ export class Rails {
       d1 = [bx, bz];
       if ((qx - p0.x) * ax + (qz - p0.z) * az < 0 || (p1.x - qx) * bx + (p1.z - qz) * bz < 0) return fail('Curva fechada demais entre estas pontas');
     }
+    const reach = (o: { x: number; z: number }, d: { dx: number; dz: number }, m: number): [number, number][] => {
+      const k = Math.ceil(m / STEP);
+      return Array.from({ length: k }, (_, i) => [o.x + (d.dx * m * i) / k, o.z + (d.dz * m * i) / k]);
+    };
+    if (A && lead[0]) flat = [...reach(o0, A, lead[0]), ...flat];
+    if (B && lead[1]) flat = [...flat, ...reach(o1, B, lead[1]).reverse()];
     const n = flat.length;
     const natural = flat.map(([x, z]) => this.world.height(x, z));
     const flatPts = (): Vec3[] => flat.map(([x, z], i) => ({ x, y: Math.max(1, natural[i]) + 1.2, z }));

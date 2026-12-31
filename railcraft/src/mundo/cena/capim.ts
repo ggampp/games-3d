@@ -41,7 +41,8 @@ export class Grass {
   private last = new THREE.Vector3(1e9, 0, 0);
   reach = 48;
 
-  constructor(private rails: Rails) {
+  /** `paved`: rua, calçada ou largo, onde nada nasce. */
+  constructor(private rails: Rails, private paved: (x: number, z: number) => boolean = () => false) {
     const pos: number[] = [];
     const uv: number[] = [];
     const nor: number[] = [];
@@ -107,7 +108,7 @@ export class Grass {
       if (nat < 2.4) continue;
       const y = segs.length ? this.rails.ground(x, z, segs) : nat;
       if (Math.abs(y - nat) > 0.3) continue;
-      if (w.cityAt(x, z, -70)) continue;
+      if (w.cityAt(x, z, 640) && this.paved(x, z)) continue;
       const k = (0.45 + h2 * 0.6) * Math.min(1, (this.reach - d) / 14);
       m.compose(p.set(x, y - 0.05, z), q.setFromAxisAngle(up, h * 6.28), s.set(k, k * (0.6 + h * 0.6), k));
       this.mesh.setMatrixAt(n, m);

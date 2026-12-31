@@ -691,7 +691,7 @@ export class UI {
       const p = g.stationPlan;
       this.set('bar', `
         <div class="facts">${p ? `${f('Cidade', p.city ? esc(p.city.name) : 'Nenhuma', !p.city)}${f('Atendimento', `${Math.round(p.cover * 100)}%`)}${f('Preço', money(p.cost), !s.canPay(p.cost))}${p.lots ? f('Desapropria', `${p.lots} lotes`) : ''}` : f('Estação', 'Aponte o lugar no terreno')}</div>
-        <p class="${p && !p.ok ? 'bad' : ''}">${p && !p.ok ? esc(p.error!) : g.touching ? 'Confira o lugar e toque em Construir. A plataforma também encaixa na ponta de uma via.' : 'Clique para construir. A plataforma também encaixa na ponta de uma via.'}</p>
+        <p class="${p && !p.ok ? 'bad' : ''}">${p && !p.ok ? esc(p.error!) : p?.axis !== undefined ? `De frente para a rua, com a calçada ligada. ${p.exits === 1 ? 'A via só sai por uma ponta: a outra dá na igreja ou na prefeitura.' : g.touching ? 'Girar escolhe a outra rua.' : 'R escolhe a outra rua; F, o outro lado.'}` : g.touching ? 'Confira o lugar e toque em Construir. A plataforma também encaixa na ponta de uma via.' : 'Clique para construir. A plataforma também encaixa na ponta de uma via.'}</p>
         <div class="row">${ok}${btn('turn', '⟲ Girar', 'small', 'data-v="-1"')}${btn('turn', 'Girar ⟳', 'small', 'data-v="1"')}${btn('flip', 'Prédio do outro lado', 'small')}${btn('cancel', 'Sair', 'small ghost')}</div>`);
     } else if (g.tool === 'via') {
       const p = g.anchor ? g.plan : null;
@@ -703,7 +703,7 @@ export class UI {
         ${btn('undo', 'Desfazer', 'small', g.canUndo ? '' : 'disabled')}${btn('cancel', g.anchor ? 'Soltar' : 'Sair', 'small ghost')}</div>`);
     } else {
       const e = g.hoverEdge !== null ? s.rails.edges.get(g.hoverEdge) : null;
-      this.set('bar', `<div class="facts">${e ? `${f(e.station !== null ? 'Estação' : 'Trecho', e.station !== null ? esc(s.stations.get(e.station)!.name) : km(e.path.length))}${f('Volta', money(e.cost * 0.35))}` : f('Remover', 'Aponte um trecho ou uma estação')}</div><p>Um terço do que foi gasto volta para o caixa.</p><div class="row">${ok}${btn('cancel', 'Sair', 'small ghost')}</div>`);
+      this.set('bar', `<div class="facts">${e ? `${f(e.station !== null ? 'Estação' : 'Trecho', e.station !== null ? esc(s.stations.get(e.station)!.name) : km(e.path.length))}${f('Volta', money(s.refund(e)))}` : f('Remover', 'Aponte um trecho ou uma estação')}</div><p>${e && s.refund(e) > e.cost * 0.9 ? 'Esta estação está atravessada nas ruas: o valor volta inteiro para refazê-la alinhada.' : 'Um terço do que foi gasto volta para o caixa.'}</p><div class="row">${ok}${btn('cancel', 'Sair', 'small ghost')}</div>`);
     }
   }
 

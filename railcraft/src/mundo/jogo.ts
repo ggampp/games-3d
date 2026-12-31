@@ -6,6 +6,7 @@ import { app, onde, pc, telaAcesa } from './aparelho';
 import { TRAINS, consist, money } from './catalogo';
 import { WorldCamera } from './cena/camera';
 import { Quality, Stage3D } from './cena/palco';
+import type { Lot } from './cidade';
 import { CAMPAIGN_SEED, HALF, World } from './gera';
 import { Anchor, Plan } from './malha';
 import { MISSIONS, Missions, newMissionState } from './missoes';
@@ -51,11 +52,13 @@ export class WorldGame {
   tool: Tool = 'nenhuma';
   size = 1;
   angle = 0.4;
+  /** Direção da rua escolhida com Girar; null deixa o jogo apontar para a cidade vizinha. */
+  axis: 0 | 1 | null = null;
   side: 1 | -1 = 1;
   straight = false;
   lift = 0;
   anchor: Anchor | null = null;
-  plan: (Plan & { lots: number }) | null = null;
+  plan: (Plan & { lots: number; razed: Lot[] }) | null = null;
   stationPlan: StationPlan | null = null;
   hoverEdge: number | null = null;
   selected: number | null = null;
@@ -453,12 +456,19 @@ export class WorldGame {
     this.plan = null;
     this.stationPlan = null;
     this.hoverEdge = null;
+    this.axis = null;
     this.lift = 0;
-    this.stage.track?.clearGhost();
-    this.stage.stations?.showGhost(null);
+    this.clearGhost();
     this.marker && (this.marker.visible = false);
     this.pointer.fresh = true;
     this.updateMarkers();
+  }
+
+  /** Tira da tela a prévia da obra e a marca dos prédios que sairiam. */
+  private clearGhost(): void {
+    this.stage.track?.clearGhost();
+    this.stage.stations?.showGhost(null);
+    this.stage.cities?.showRazed([]);
   }
 
   cancel(): void {
@@ -466,7 +476,7 @@ export class WorldGame {
       this.anchor = null;
       this.plan = null;
       this.lift = 0;
-      this.stage.track.clearGhost();
+      this.clearGhost();
     } else if (this.tool !== 'nenhuma') this.setTool('nenhuma');
     else if (this.draft) this.draft = null;
   }
@@ -514,8 +524,9 @@ export class WorldGame {
     const p = this.aim();
     if (!p) return;
     if (this.tool === 'estacao') {
-      this.stationPlan = this.sim.planStation(p.x, p.z, this.angle, this.size, this.side);
+      this.stationPlan = this.sim.planStation(p.x, p.z, this.angle, this.size, this.side, this.axis);
       this.stage.stations.showGhost(this.stationPlan);
+      this.stage.cities.showRazed(this.stationPlan.razed);
     } else if (this.tool === 'via') {
       const a = this.anchorAt(p.x, p.z);
       const on = a.node !== undefined || a.edge !== undefined;
@@ -528,6 +539,7 @@ export class WorldGame {
         const same = (a.node !== undefined && a.node === this.anchor.node) || (a.edge !== undefined && a.edge === this.anchor.edge);
         this.plan = this.sim.planTrack(this.anchor, same ? { x: p.x, z: p.z } : a, this.straight, this.lift);
         this.stage.track.showGhost(this.plan);
+        this.stage.cities.showRazed(this.plan.razed);
       }
     } else if (this.tool === 'remover') {
       const e = this.sim.rails.nearest(p.x, p.z, this.snapReach());
@@ -535,7 +547,7 @@ export class WorldGame {
       if (e) {
         const pts = e.edge.path.pts;
         this.stage.track.showGhost({ ok: false, pts, modes: e.edge.modes, length: 0, cost: 0, minRadius: 0, maxGrade: 0, bridge: 0, tunnel: 0, limit: 0, d0: [1, 0], d1: [1, 0], from: { x: 0, z: 0 }, to: { x: 0, z: 0 } }, 5.6);
-      } else this.stage.track.clearGhost();
+      } else this.clearGhost();
     }
   }
 
@@ -627,7 +639,7 @@ export class WorldGame {
       this.undo = [];
       this.ui.toast(`Estação ${st.name} construída`, 'ok');
       this.stationPlan = null;
-      this.stage.stations.showGhost(null);
+      this.clearGhost();
       if (this.missions?.state.index === 0 && s.stations.size >= 2) {
         this.setTool('via');
         this.ui.toast(this.ui.say('Agora clique na ponta de uma plataforma e puxe os trilhos'), 'info');
@@ -654,7 +666,7 @@ export class WorldGame {
       const end = s.rails.nodes.get(e.b)!;
       this.plan = null;
       this.lift = 0;
-      this.stage.track.clearGhost();
+      this.clearGhost();
       this.anchor = linked ? null : { x: end.x, z: end.z, node: end.id };
       if (linked) this.ui.toast('Trilhos ligados', 'ok');
       this.updateMarkers();
@@ -662,13 +674,14 @@ export class WorldGame {
     }
     if (this.tool === 'remover' && this.hoverEdge !== null) {
       const e = s.rails.edges.get(this.hoverEdge);
+      const back = e ? s.refund(e) : 0;
       const err = s.removeEdge(this.hoverEdge);
       if (err) return this.refuse(err);
       this.undo = [];
       this.sound.ui('demolir');
-      this.ui.toast(`Trecho removido. Voltaram ${money((e?.cost ?? 0) * 0.35)}`, 'info');
+      this.ui.toast(`Trecho removido. Voltaram ${money(back)}`, 'info');
       this.hoverEdge = null;
-      this.stage.track.clearGhost();
+      this.clearGhost();
     }
   }
 
@@ -698,13 +711,16 @@ export class WorldGame {
     }
     this.anchor = null;
     this.plan = null;
-    this.stage.track.clearGhost();
+    this.clearGhost();
     this.updateMarkers();
     this.ui.toast('Trecho desfeito', 'info');
   }
 
+  /** Dentro da cidade só há duas posições, as das ruas; em campo aberto o giro é livre. */
   rotate(d: number): void {
-    this.angle += d;
+    const p = this.stationPlan;
+    if (d && p?.axis !== undefined) this.axis = (1 - p.axis) as 0 | 1;
+    else this.angle += d;
     this.pointer.fresh = true;
   }
 
@@ -768,7 +784,8 @@ export class WorldGame {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     if (this.tool === 'estacao' && ['KeyR', 'KeyF', 'KeyQ', 'KeyE'].includes(e.code)) {
       if (e.code === 'KeyF') this.side = -this.side as 1 | -1;
-      else this.angle += e.code === 'KeyQ' || e.shiftKey ? -Math.PI / 24 : Math.PI / 24;
+      else if (e.repeat && this.stationPlan?.axis !== undefined) return;
+      else this.rotate(e.code === 'KeyQ' || e.shiftKey ? -Math.PI / 24 : Math.PI / 24);
       this.pointer.fresh = true;
       return;
     }

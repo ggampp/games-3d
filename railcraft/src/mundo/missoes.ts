@@ -65,7 +65,7 @@ export const MISSIONS: MissionDef[] = [
     outro: 'Eu ouvi o apito da janela da prefeitura e chorei feito criança. Obrigada! Tome, a cidade juntou uma ajuda para a companhia.',
     hint: 'Acompanhe o trem em Trens, no botão Seguir. No relógio do alto dá para acelerar o tempo.',
     hints: [
-      'Toque no medalhão Construir, escolha Estação e clique na beira da cidade. R gira a plataforma.',
+      'Toque no medalhão Construir, escolha Estação e clique numa rua da cidade. R troca para a outra rua.',
       'Agora a outra cidade: use o Mapa para voar até lá e construa a segunda estação.',
       'Em Construir, escolha Trilhos. Clique na ponta de uma plataforma e vá clicando até a ponta da outra.',
       'Abra Linhas, crie uma com as duas estações e compre um trem para ela.',

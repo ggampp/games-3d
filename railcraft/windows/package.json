@@ -1,7 +1,7 @@
 {
   "name": "linha-da-serra-windows",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Linha da Serra para Windows",
   "author": "Guilherme Pimentel",
   "main": "principal.cjs",
