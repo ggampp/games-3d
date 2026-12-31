@@ -1,0 +1,6 @@
+# LINHA DE BOIAS (fichas/barreira.webp, "boia com cabo"): seis tambores presos a um cabo de aço, ao longo de X. 8 m; z = 0 é a linha d'água.
+azuis = [cyl(0.28, 0.90, segs=16, axis="x", at=(-3.35 + 1.34 * i, 0.05 * r(i), 0.04)) | bevel(all, 0.04) | rot(0, 0, 3 * r(i, 2)) for i in [0, 1, 3, 4]] | pazul()
+velhos = [cyl(0.285, 0.88, segs=16, axis="x", at=(-3.35 + 1.34 * i, 0.05 * r(i), 0.03)) | bevel(all, 0.015) | rot(0, 0, 3 * r(i, 2)) for i in [2, 5]] | ferrugem()
+cintas = [torus(0.292, 0.013, segs=16, rings=4) | rot(0, 90, 0) | move(-3.35 + 1.34 * i + d, 0.05 * r(i), 0.04) for i in range(6) for d in [-0.24, 0.24]] | mpreto()
+cabo = [tube([(-4.1 + 0.41 * i, 0.03 * r(i), 0.30 + 0.035 * sin(i * 2.4)) for i in range(21)], r=0.016)] | metal()
+solido_b = box(8.1, 0.62, 0.75, at=(0, 0, 0.15))

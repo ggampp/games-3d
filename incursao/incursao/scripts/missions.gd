@@ -218,6 +218,9 @@ static func way_out(m: Dictionary) -> String:
 	var p := Themes.part("tracados", m.get("tracado", "ribeira"), "TRACADO")
 	if p.has("base"):
 		p = Themes.join(Themes.part("tracados", p.base, "TRACADO"), p)
+	var ride: String = {"patrulha": "lancha", "inimiga": "lancha", "voadeira": "voadeira"}.get(m.get("lancha", ""), "")
+	if m.get("barco", "") in ["fuga", "ida_volta"]:
+		return "Rio abaixo, de %s: %d m" % [ride, roundi((p.far.extraction as Vector2).distance_to(p.camp) / 10.0) * 10]
 	if not m.get("escape", false):
 		return "Perto, a %d m do acampamento" % (roundi((p.extraction as Vector2).distance_to(p.camp) / 10.0) * 10)
 	return "Longe, a %d m do acampamento, %s" % [roundi((p.far.extraction as Vector2).distance_to(p.camp) / 10.0) * 10, "pela estrada" if p.has("roads") else "do outro lado do rio"]

@@ -51,6 +51,10 @@ Copie um arquivo de `fases/`, dê o próximo número e mude os valores. Ela apar
 | `escape` | `true` põe a extração longe do acampamento, no lugar que o traçado diz em `far` (`extraction` e `trail`, o rastro que leva a ela) |
 | `clima` | um de `climas.gd` ou do tema |
 | `seed` | outro número muda morros, árvores e mato |
+| `barco` | só nos traçados `rio` e `rio_encosta`: `ida` (chega de barco), `fuga` (foge nele; precisa de `escape`) ou `ida_volta` (os dois; precisa de `escape`) |
+| `lancha` | o barco da equipe: `patrulha`, `inimiga` (a lancha preta, com metralhadora que gira toda) ou `voadeira` (sem metralhadora) |
+| `patrulhas` | lanchas inimigas que rondam o canal: `[[de, até]]`, em partes do curso, de 0 (sul) a 1 (norte) |
+| `barreira` | em que parte do curso fica a balsa dos bandidos com a linha de tambores; a passagem é do outro lado |
 | `tracado` | um de `tracados/`; sem isto, `ribeira`. `estrada` e `estrada_encosta` são os mapas compridos, em que se chega de jipe ou de moto |
 | `lay` | ajuste do traçado: `flip` -1 espelha; `start`, `river` e `camp` deslocam partida, pontes e acampamento, em metros |
 | `mix` | multiplica a quantidade de cada árvore, por cima do tema e da mata |

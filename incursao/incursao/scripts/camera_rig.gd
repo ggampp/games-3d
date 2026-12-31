@@ -35,6 +35,8 @@ func _pivot() -> Vector3:
 	var p := Game.player
 	if p.mount is Heli: # embarcando, a câmera fica do lado de fora da porta
 		return (p.mount as Heli).door() + Vector3.UP * 1.9 - p.mount.global_basis.x * 0.9
+	if p.mount is Boat:
+		return p.global_position + Vector3.UP * (1.95 if p.seat == 0 else (1.40 if p.crouching else 1.72))
 	if p.mount is Vehicle or (p.mount and p._hop > 0.0):
 		return p.global_position + Vector3.UP * 1.72
 	return p.global_position + Vector3.UP * (1.15 if p.crouching else (0.7 if p.downed else 1.62))
@@ -65,8 +67,12 @@ func _process(delta: float) -> void:
 		yaw -= pad.x
 		pitch = clampf(pitch - pad.y, -1.1, 0.9)
 	var car := Game.player.mount as Vehicle
-	var aim := Input.is_action_pressed("aim") and Game.player.active() and Game.player.mount == null and Game.phase not in [Game.Phase.ENDED, Game.Phase.BASE]
-	global_position = global_position.lerp(_pivot(), 1.0 - exp(-delta * (30.0 if car else 16.0)))
+	var boat := car as Boat
+	var fights := boat != null and Game.player.seat > 0 # no barco, quem não pilota mira como em terra
+	if fights:
+		car = null
+	var aim := Input.is_action_pressed("aim") and Game.player.active() and (Game.player.mount == null or fights) and Game.phase not in [Game.Phase.ENDED, Game.Phase.BASE]
+	global_position = global_position.lerp(_pivot(), 1.0 - exp(-delta * (30.0 if car or fights else 16.0)))
 	_still += delta
 	if car and _still > 1.0 and absf(car.speed) > 1.5: # sem mexer no mouse, a câmera fica atrás do veículo
 		yaw = lerp_angle(yaw, car._yaw, 1.0 - exp(-delta * 2.6))
@@ -84,7 +90,7 @@ func _process(delta: float) -> void:
 	var scout := Game.player.id == "batedora"
 	var big := Game.player.id == "pesado" # a mochila ocupa mais tela
 	arm.position.x = lerpf(arm.position.x, (0.5 if aim else 0.62) * (1.5 if big else 1.0), k)
-	arm.spring_length = lerpf(arm.spring_length, (1.35 if aim else ((5.6 if car.car else 4.6) if car else 3.0)) * (1.3 if big else 1.0), k)
+	arm.spring_length = lerpf(arm.spring_length, (1.35 if aim else (((float(boat.spec.far) if boat else 5.6) if car.car else 4.6) if car else 3.0)) * (1.3 if big and not boat else 1.0), k)
 	if Relief.grid and Relief.soaked(global_position.z, 9.0) and Relief.at(global_position.x, global_position.z) < Relief.WATER + 0.3 and pitch > 0.0: # olhando para cima, não mergulha no rio
 		var above := global_position.y - Relief.WATER - 0.18
 		arm.spring_length = minf(arm.spring_length, maxf(0.5, above / sin(maxf(pitch, 0.01))))

@@ -210,6 +210,25 @@ func hostile() -> bool:
 	return seats.any(func(s: Soldier) -> bool: return s is Enemy)
 
 
+## Aonde ir para subir no lugar `i`.
+func meet(_i: int, _who: Soldier) -> Vector3:
+	return global_position
+
+
+## O lugar `i` serve para `who`? No jipe, a mochila grande só cabe atrás.
+func suits(i: int, who: Soldier) -> bool:
+	return not car or (i == 2) == (float(Rig.PACK.get(who.rig.kind, 0.0)) > 0.15)
+
+
+## Só no barco (Boat): quem está solto no convés, e se ele se ajoelha.
+func loose(_i: int) -> bool:
+	return false
+
+
+func low(_i: int) -> bool:
+	return false
+
+
 func free_seat() -> int:
 	return seats.find(null, 1)
 

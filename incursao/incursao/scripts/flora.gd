@@ -8,7 +8,7 @@ var forest: Forest
 var _lods := [] ## [MultiMesh, malha de perto, malha de longe, centro do bloco]
 var _lod_at := {} ## bloco de 30 m -> os de `_lods` que estão nele
 var _lod_i := 0
-var _boulder_skin: BaseMaterial3D
+var _boulder_skin: Material
 var _feet: Array[Vector2] = [] ## sumaúmas: debaixo delas o mato é ralo
 
 
@@ -729,7 +729,7 @@ func _trees() -> void:
 			p.x = (HALF_X + rng.randf_range(0, 18)) * (1 if a == 0 else -1)
 		else:
 			p.y = SOUTH + rng.randf_range(0, 18) if a == 2 else NORTH - rng.randf_range(0, 18)
-		if p.y < 3.0 or p.y > 17.0:
+		if (p.y < 3.0 or p.y > 17.0) and Rio.inside(p) < -1.5:
 			placed.append(p)
 	var mix := {} # a parte de cada espécie: a do tema, vezes a da mata, vezes a da fase
 	var total := 0.0
@@ -944,11 +944,25 @@ func _boulders() -> void:
 				continue
 			_block("pedra", Vector3(1.8, 0.95, 1.65) * size, Relief.on(q, -0.22 * size), dice.randf() * TAU)
 			_slant(1.8 * size)
+			if Rio.on(): # a encosta do rio é íngreme: mais enterrada, para não se debruçar numa ponta só
+				for n3: Node3D in [_last_prop, breaks.recs[-1].body]:
+					n3.position.y -= 0.24 * size
+				breaks.recs[-1].pos.y -= 0.24 * size
 			_last_prop.scale = Vector3.ONE * size
 			for m: MeshInstance3D in _last_prop.find_children("*", "MeshInstance3D", true, false):
 				if _boulder_skin == null: # mais escura e esverdeada que a pedra solta: está ali há muito tempo
-					_boulder_skin = m.get_active_material(0).duplicate()
-					_boulder_skin.albedo_color = Color(0.50, 0.53, 0.44)
+					var plain := m.get_active_material(0).duplicate() as BaseMaterial3D
+					plain.albedo_color = Color(0.50, 0.53, 0.44)
+					_boulder_skin = plain
+					if Rio.on(): # do meio do rio se vê longe: sem a luz e a névoa da mata, pareceria solto no ar
+						var wild := ShaderMaterial.new()
+						wild.shader = shade("rochedo")
+						wild.set_shader_parameter("skin", plain.albedo_texture)
+						wild.set_shader_parameter("noise_tex", noise_tex)
+						wild.set_shader_parameter("musgo", load("res://art/mata/musgo.png"))
+						wild.set_shader_parameter("rocha", load("res://art/mata/rocha.png"))
+						wild.set_shader_parameter("tone", _vec(Color(0.60, 0.62, 0.54)))
+						_boulder_skin = wild
 				m.material_override = _boulder_skin
 
 
@@ -1075,7 +1089,7 @@ func _backdrop() -> void:
 			x = (HALF_X + 1.0 + rng.randf() * 17.0) * (1 if side == 0 else -1)
 		else:
 			z = SOUTH + 1.0 + rng.randf() * 17.0 if side == 2 else NORTH - 1.0 - rng.randf() * 17.0
-		if z > 2.0 and z < 18.0:
+		if z > 2.0 and z < 18.0 or Rio.inside(Vector2(x, z)) > -1.0:
 			continue
 		var k := rng.randf_range(2.2, 4.2)
 		list.append(_yaw_xf(Relief.on(Vector3(x, 0, z), -0.1), Vector3(k, k * 1.25, k)))

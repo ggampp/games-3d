@@ -182,7 +182,18 @@ func _play() -> void:
 		_fallen(p)
 		FieldMap.mini(self)
 	_squad()
-	if p.mount is Vehicle:
+	if p.mount is Boat and p.seat > 0: # quem não pilota vê a arma, e o barco em uma linha
+		_boat_line(p.mount)
+		if (p.mount as Boat).role(p.seat) == "arma":
+			_boat_gun(p.mount)
+		else:
+			_weapon(p)
+		if p.active():
+			if (p.mount as Boat).role(p.seat) == "arma":
+				_gun_sight(p.mount)
+			else:
+				_crosshair(p)
+	elif p.mount is Vehicle:
 		_dash(p.mount)
 	elif Game.phase != Game.Phase.BASE:
 		_weapon(p)
@@ -213,14 +224,60 @@ func _flight() -> void:
 func _dash(v: Vehicle) -> void:
 	var right := size.x - 40
 	var y := size.y - 112
-	_text(bold, Vector2(right - 300, y + 48), str(roundi(absf(v.speed) * 3.6)), 72, BONE, HORIZONTAL_ALIGNMENT_RIGHT, 220)
-	_text(font, Vector2(right - 66, y + 48), "km/h", 27, DIM)
+	var boat := v as Boat
+	_text(bold, Vector2(right - 300, y + 48), str(roundi(absf(v.speed) * (1.944 if boat else 3.6))), 72, BONE, HORIZONTAL_ALIGNMENT_RIGHT, 220)
+	_text(font, Vector2(right - 66, y + 48), "nós" if boat else "km/h", 27, DIM)
+	if boat:
+		_hull(boat, Rect2(right - 270, y + 90, 270, 8))
 	var bar := Rect2(right - 270, y + 66, 270, 8)
 	draw_rect(bar, INK)
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * clampf(v._rpm, 0.0, 1.0), 8)), RED if v._rpm > 0.92 else AMBER)
 	var on_foot := Game.crew().filter(func(s: Soldier) -> bool: return s.mount == null and s.active() and (s is Operative or (s as Hostage).free_)).size()
 	if on_foot and Game.phase != Game.Phase.BASE:
 		_text(font, Vector2(right - 400, y - 14), "%d a pé" % on_foot if on_foot > 1 else "1 a pé", 23, DIM, HORIZONTAL_ALIGNMENT_RIGHT, 400)
+
+
+## O quanto o casco ainda aguenta.
+func _hull(boat: Boat, bar: Rect2) -> void:
+	var k := clampf(boat.hull / boat.hull_max, 0.0, 1.0)
+	draw_rect(bar, INK)
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * k, bar.size.y)), RED if k < 0.35 else Color(0.62, 0.70, 0.36))
+	_text(font, bar.position + Vector2(-90, 9), "Casco", 21, RED if k < 0.35 else DIM, HORIZONTAL_ALIGNMENT_RIGHT, 80)
+
+
+func _boat_line(boat: Boat) -> void:
+	var right := size.x - 40
+	_hull(boat, Rect2(right - 560, size.y - 46, 230, 7)) # ao lado da arma, sem encostar na habilidade
+	var who := boat.driver()
+	_text(font, Vector2(right - 730, size.y - 62), "%d nós%s" % [roundi(absf(boat.speed) * 1.944), "" if who else "   Sem piloto"], 23, DIM if who else RED, HORIZONTAL_ALIGNMENT_RIGHT, 400)
+
+
+## A mira da metralhadora do barco: a cruz é para onde se olha; o aro, para onde o cano já aponta. Fora do alcance dela, o aviso.
+func _gun_sight(boat: Boat) -> void:
+	var c := size * 0.5
+	var at := boat.muzzle() - boat._gun.global_basis.z * 60.0
+	var cam := Game.camera.cam
+	var col := RED if boat.jammed or Game.camera.aimed_enemy() else Color(BONE, 0.9)
+	for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		draw_line(c + d * 7, c + d * 15, Color(0, 0, 0, 0.5), 4.0)
+		draw_line(c + d * 7, c + d * 15, col, 2.0)
+	if not cam.is_position_behind(at):
+		draw_arc(cam.unproject_position(at), 13.0, 0.0, TAU, 28, AMBER, 2.5, true)
+	if boat.blind():
+		_center(font, c.y + 58, "A metralhadora não vira até aí. Peguem o fuzil: %s" % Controls.hint("1", "LB"), 24, AMBER)
+	if Game.hit_flash > 0.0:
+		for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			draw_line(c + d * 8, c + d * 15, Color(1, 1, 1, Game.hit_flash), 2.5)
+
+
+func _boat_gun(boat: Boat) -> void:
+	var right := size.x - 40
+	var y := size.y - 124
+	_text(bold, Vector2(right - 400, y + 28), "Esfriando" if boat.jammed else "Metralhadora", 34, RED if boat.jammed else BONE, HORIZONTAL_ALIGNMENT_RIGHT, 400)
+	var bar := Rect2(right - 270, y + 42, 270, 8)
+	draw_rect(bar, INK)
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * boat.heat, 8)), RED if boat.jammed or boat.heat > 0.75 else AMBER)
+	_gun_icon("metralhadora", Rect2(right - 270, y - 96, 270, 84), BONE)
 
 
 func _damage(p: Operative) -> void:
@@ -468,7 +525,7 @@ func _squad() -> void:
 			var k := o.hp / o.max_hp
 			draw_rect(Rect2(bar.position, Vector2(bar.size.x * k, 7)), RED if k < 0.35 else Color(0.62, 0.70, 0.36))
 			if o.mount:
-				state = "A bordo" if o.aboard() else ("Dirigindo" if o.seat == 0 else ("No jipe" if o.mount.car else "Na garupa"))
+				state = "A bordo" if o.aboard() else ({"piloto": "No leme", "arma": "Na metralhadora", "tiro": "No convés"}[(o.mount as Boat).role(o.seat)] if o.mount is Boat else ("Dirigindo" if o.seat == 0 else ("No jipe" if o.mount.car else "Na garupa")))
 			elif o.hidden_in_bush and o.crouching:
 				state = "Escondido"
 			elif o._hidden():

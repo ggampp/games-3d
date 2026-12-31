@@ -58,9 +58,9 @@ static func fill(rise: Callable) -> void:
 	grid = g
 
 
-## Pode haver água neste ponto? No rio, sempre; na cheia, em qualquer lugar.
+## Pode haver água neste ponto? No rio, sempre; na cheia, em qualquer lugar; e no rio navegável, ao sul dele.
 static func soaked(z: float, half: float) -> bool:
-	return flood > 0.0 or absf(z - 10.0) < half
+	return flood > 0.0 or absf(z - 10.0) < half or z > Rio.north
 
 
 static func at(x: float, z: float) -> float:

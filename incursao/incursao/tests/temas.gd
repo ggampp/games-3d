@@ -8,7 +8,7 @@ const NEED := ["name", "tagline", "bases", "trees", "camp_trees", "trail_tree"]
 const BASE_NEED := ["id", "name", "state", "region", "at", "clima", "mata", "captain", "medic"]
 const MAP_NEED := ["west", "north", "scale", "grid", "rivers", "coast", "border", "country", "sea", "states", "towns", "lands", "foreign"]
 const PHASE_NEED := ["id", "name", "place", "at", "goal", "clima", "when", "level", "foes", "seed", "task", "brief"]
-const PHASE_MAY := ["tents", "tag", "gear", "rides", "lay", "mix", "posts", "waves", "say", "hostage", "boss", "tracado", "acampamento", "convoy", "base", "mata", "water", "treads", "after", "escape", "friends", "region", "flood", "tanks", "barcos"]
+const PHASE_MAY := ["tents", "tag", "gear", "rides", "lay", "mix", "posts", "waves", "say", "hostage", "boss", "tracado", "acampamento", "convoy", "base", "mata", "water", "treads", "after", "escape", "friends", "region", "flood", "tanks", "barcos", "barco", "lancha", "patrulhas", "barreira"]
 const PLOT_NEED := ["start", "camp", "extraction", "bridge", "rope", "camp_id", "turn", "trails", "parked", "cargoes", "ammo", "sandbags", "routes", "extra", "thin", "elite", "defense", "hiding", "backup", "gates"]
 
 var fails := 0
@@ -197,7 +197,7 @@ func _demo() -> void:
 	Themes.demo = true
 	Themes.id = ""
 	Themes.use(Themes.FIRST)
-	check("demonstração: só a base dela", Themes.now.bases.size() == 1 and Themes.post.id == Themes.DEMO and Missions.LIST.size() == Missions.of_base(Themes.DEMO).size() and Missions.LIST.size() == 7)
+	check("demonstração: só a base dela", Themes.now.bases.size() == 1 and Themes.post.id == Themes.DEMO and Missions.LIST.size() == Missions.of_base(Themes.DEMO).size() and Missions.LIST.size() == 8)
 	for hard in Missions.LEVELS.size():
 		Missions.hard = hard
 		Missions.best = {}

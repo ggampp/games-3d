@@ -19,6 +19,8 @@ const PADRAO := {
 		"locate": "Localize o acampamento inimigo",
 		"follow": "Siga o rastro no mato, para o norte. A Batedora descobre o acampamento de longe com Q.",
 		"road": "O apoio deixou jipe e motos na clareira. Sigam a estrada de terra para o norte. O rastro começa onde ela acaba.",
+		"river": "Subam o rio até o trapiche deles", "river_hint": "%d m pela água. 1, 2 e 3 trocam de posto a bordo.",
+		"to_boat": "Corram para a lancha no trapiche", "flee": "Fujam pelo rio até a clareira de extração",
 		"found": "Acampamento localizado. ",
 	},
 	"goals": {}, # troca textos de temas/comum/objetivos.gd: {"refem": {"hint": "..."}}

@@ -210,6 +210,7 @@ Com o executável de console do Godot, nesta pasta. Acrescente `--audio-driver D
 - Mapa comprido: `--headless --fixed-fps 60 --path . res://tests/veiculos.tscn -- comprido 2` confere a estrada (livre de árvores, rampa, comprimento) e leva o jipe por ela inteira. Com janela, mede o quadro na viagem e salva `shots/comprido_<tema>_2.jpg` e `_relevo.jpg`; com `relevo` no fim, só as fotos do relevo
 - Carta da região: `--path . res://tests/regiao.tscn` confere as fases que a têm e fotografa a escolha da missão e o fim do voo (`shots/regiao_*.jpg`)
 - Acampamentos inimigos: `python models/fontes/campo_inimigo/conferir.py plantas` acusa no papel o que se sobrepõe ou tapa caminho, e desenha as 13 plantas; `--path . res://tests/acampamentos.tscn -- 12` fotografa o da fase 12 (`shots/acamp_12.jpg`)
+- Rio navegável: `--headless --fixed-fps 60 --path . res://tests/barco.tscn -- 45 ida` (o companheiro leva a lancha ao trapiche), `-- 46 fuga` (a fuga inteira, até o helicóptero), `-- 45 bordo` (lugares, tiro, queda e reanimação, descer e subir) e `-- 46 malha` (os trapiches); `-- 45 pedras` (rochedo da margem solto no ar); com janela, `corre`, `foto`, `abre`, `mede` e `peso`
 - Companheiros: `--headless --fixed-fps 60 --path . res://tests/seguir.tscn -- 3` tira os três de vários pontos do acampamento, com ondas chegando; com `ordens`, confere avançar, segurar, a troca de personagem e quem fica preso. `--path . res://tests/caido.tscn` fotografa um deles caído (`shots/caido_*.jpg`)
 - Música e vozes: `--headless --fixed-fps 60 --path . res://tests/som.tscn` confere a faixa de cada momento, se toda fala existe e é pedida em algum lugar do jogo, e se ninguém fala por cima de ninguém
 - Mata alagada e climas novos: `--path . res://tests/alagada.tscn -- 15` confere rastro seco, caminhos e quem se molha, e fotografa a fase (com `dia`, sob o sol)
@@ -246,7 +247,7 @@ Com o executável de console do Godot, nesta pasta. Acrescente `--audio-driver D
 
 ## Base e missões
 
-O jogo se passa inteiro na Amazônia: nove bases, uma por estado, e 44 fases. Cada fase parte da base do seu estado (chave `base`), e cada base tem hora, mata, capitão e nome próprios (`bases`, em `temas/amazonia/tema.gd`). No mapa, A e D trocam de missão, Q e E trocam de estado, e um clique em qualquer alfinete também. Escolher uma missão de outro estado leva a equipe para a base de lá, e o helicóptero já liga. No título e na pausa da base, A e D trocam de base. A escolha e o tempo de cada fase ficam guardados.
+O jogo se passa inteiro na Amazônia: nove bases, uma por estado, e 50 fases. Cada fase parte da base do seu estado (chave `base`), e cada base tem hora, mata, capitão e nome próprios (`bases`, em `temas/amazonia/tema.gd`). No mapa, A e D trocam de missão, Q e E trocam de estado, e um clique em qualquer alfinete também. Escolher uma missão de outro estado leva a equipe para a base de lá, e o helicóptero já liga. No título e na pausa da base, A e D trocam de base. A escolha e o tempo de cada fase ficam guardados.
 
 Os lugares das bases e das fases 16 a 40 foram conferidos em dezembro de 2026 contra as camadas de terras indígenas e de unidades de conservação do INPE (TerraBrasilis), com folga de uns 6 km. O teste `temas` cobra ao menos 54 pontos entre dois alfinetes.
 
@@ -263,21 +264,25 @@ Cada fase é um arquivo em `temas/<tema>/fases/`: lugar, traçado, semente do te
 |  | 10 | O Caderno de Maués | 3 | 3 | longe | garimpo | manhã, rio amarelo | Copiar o livro da cantina e tirar Elias de lá |
 |  | 11 | Arroto no Madeira | 2 | 6 | perto | varzea | tarde de chuva | Queimar o diesel que alimenta as dragas |
 |  | 15 | O Estrado | 2 | 6 | longe | varzea alagada | inverno, mata alagada | Copiar o caderno do estrado |
+|  | 45 | O Flutuante | 2 | 1 | perto, ida de barco | igapo | meio da manhã | Chegar de lancha e soltar os animais |
 | Base Arara, PA | 2 | Garimpo em Chamas | 2 | 1 | perto | garimpo | meio-dia, sol forte | Destruir os três depósitos de combustível |
 |  | 7 | Cerco no Trombetas | 3 | 2 | perto | escudo | fim de tarde, chuva | Socorrer o posto e resistir a três ataques |
 |  | 9 | Pista Fantasma | 4 | 12 | longe | escudo | fim de tarde | Queimar o combustível dos aviões e copiar o plano de voo |
 |  | 12 | O Barranco | 3 | 2 | perto | garimpo | meio-dia, sol a pino | Parar as motobombas e neutralizar o dono do barranco |
 |  | 43 | O Atravessador | 3 | 2 | perto | escudo | fim de tarde | Soltar os animais e neutralizar o atravessador |
+|  | 46 | A Volta do Rio | 3 | 2 | fuga de barco | garimpo | fim de tarde | Parar o garimpo e fugir de lancha |
 | Base Envira, AC | 13 | O Canal Seco | 2 | 16 | perto | tabocal | verão, dia de friagem | Marcar os fardos no igarapé seco |
 |  | 16 | O Tabocal | 1 | 22 | perto | tabocal | tempo de chuva | Copiar o caderno de quem tira a madeira |
 |  | 17 | A Praia do Purus | 3 | 13 | perto | praia | verão, noite de lua | Soltar os animais e tirar Nilo da praia |
 |  | 18 | O Ramal | 3 | 13 | longe | terra firme | fim de tarde, com fumaça | Neutralizar o chefe do ramal |
 |  | 41 | A Cozinha | 2 | 13 | perto | terra firme | tarde de chuva | Destruir os três pontos de refino da droga |
+|  | 50 | O Regatão | 3 | 13 | ida e volta de barco | varzea | manhã de chuva | Pegar o caderno do regatão e voltar pelo rio |
 | Base Mutum, RO | 14 | Verão no Jamari | 2 | 19 | longe | praia | verão, rio no osso | Queimar o diesel deixado na areia |
 |  | 19 | O Machado no Osso | 1 | 25 | perto | escudo | verão, fumaça de queimada | Recuperar três lotes de amostras roubadas |
 |  | 20 | O Furo | 3 | 14 | longe | varzea alagada | inverno, noite de temporal | Copiar o caderno do estrado |
 |  | 21 | O Ramal do Mutum | 4 | 20 | longe | galeria | tarde de chuva | Neutralizar o chefe da serraria clandestina |
 |  | 42 | Debaixo da Rede | 4 | 20 | longe | galeria | noite sem lua | Copiar a lista de compradores e destruir o laboratório |
+|  | 47 | Contracorrente | 3 | 14 | ida e volta de barco | varzea | começo da tarde | Resgatar o barqueiro e voltar pelo rio |
 | Base Jacamim, RR | 5 | Rota do Contrabando | 2 | 22 | perto | galeria | manhã de sol | Marcar três cargas para apreensão |
 |  | 22 | Igapó do Anauá | 1 | 1 | perto | igapo | manhã de névoa | Copiar o caderno do igapó |
 |  | 23 | Mata de Galeria | 2 | 22 | perto | galeria | verão, sol forte | Queimar o diesel escondido na galeria |
@@ -290,6 +295,7 @@ Cada fase é um arquivo em `temas/<tema>/fases/`: lugar, traçado, semente do te
 |  | 29 | Barranco do Araguari | 3 | 31 | longe | escudo | tempo de chuva | Queimar o diesel do barranco |
 |  | 30 | Cheia da Foz | 4 | 29 | longe | varzea alagada | inverno, noite de temporal | Tirar Caetano do estrado |
 |  | 31 | A Moita | 2 | 28 | perto | escudo | fim de tarde | Recuperar três lotes de amostras roubadas |
+|  | 48 | A Lancha Preta | 4 | 29 | fuga de barco | varzea | noite de lua | Queimar o laboratório e fugir na lancha deles |
 | Base Babaçu, MA | 32 | O Babaçu | 1 | 28 | perto | cocais | manhã de sol | Soltar os animais presos no palmeiral |
 |  | 33 | O Pindaré | 2 | 32 | perto | cocais | primeira chuva, rio baixo | Queimar o diesel deixado na margem |
 |  | 34 | O Ramal dos Cocais | 3 | 35 | perto | cocais | fim de tarde | Neutralizar o chefe do ramal |
@@ -299,6 +305,7 @@ Cada fase é um arquivo em `temas/<tema>/fases/`: lugar, traçado, semente do te
 |  | 38 | A Galeria | 1 | 25 | perto | galeria | madrugada com neblina | Soltar os animais dos caçadores |
 |  | 39 | O Ramal do Bico | 4 | 37 | longe | galeria | noite de lua | Tirar Luzia do acampamento |
 |  | 40 | Debaixo da Palha | 3 | 27 | perto | garimpo | fim de tarde | Achar e destruir a escavadeira |
+|  | 49 | A Boca do Furo | 2 | 38 | perto, ida de barco | praia | amanhecer | Passar a barreira do rio e acabar com a caçada |
 |  | 44 | O Ronco | 2 | 25 | perto | garimpo | manhã de friagem | Destruir as três motobombas do garimpo |
 
 O número é o do arquivo, e o que os testes pedem. "Extração longe" é a que obriga a fugir da base inimiga (chave `escape`): do outro lado do rio, a uns 130 m, ou na beira da estrada, a uns 520 m.
@@ -314,6 +321,17 @@ O número é o do arquivo, e o que os testes pedem. "Extração longe" é a que 
 **Fumaça e friagem** (`temas/comum/climas.gd`). Na fumaça (18 e 19) a vista encurta para os dois lados e cai cinza; na friagem (13 e 27) venta, a luz esfria e os bichos quase se calam (`calm`).
 
 **Contêineres de diesel** (chave `tanks`, fases 11, 14, 29 e 33). No lugar dos tambores, dois de mil litros por depósito, feitos em código (`Terrain._tote`).
+
+**Rio navegável e barcos** (chave `barco`, fases 45 a 50). Seis fases com 900 m de rio largo ao sul do mapa: em `ida` a equipe sai de um flutuante e sobe até o trapiche dos bandidos; em `fuga` ela foge de lancha depois do objetivo e pega o helicóptero na clareira do outro porto; `ida_volta` junta as duas. O que faz cada arquivo:
+
+- `scripts/rio.gd`: o curso (`rio` em `temas/comum/tracados/rio.gd` e `rio_encosta.gd`), o leito, a margem, os portos, a onda e a rota de quem pilota sozinho, já desviada de tronco, barco parado e barreira
+- `scripts/rio_mundo.gd`: trapiche, flutuante, barreira, patrulha, perseguição de lancha e o lugar dos cascos na água
+- `scripts/boat.gd`: `HULLS` tem as medidas de cada barco. Cada lugar tem um papel: `piloto`, `arma` (a metralhadora do barco, que esquenta) e `tiro` (de pé ou ajoelhado, com a própria arma). O jogador assume qualquer um com 1, 2 e 3, e o companheiro segue no leme. Quem cai fica a bordo e pode ser reanimado. Casco a zero: o barco da equipe perde força, mas não afunda; o deles explode
+- `scripts/wake.gd`, `shaders/asas.gdshader` e `shaders/rastro.gdshader`: a água que o casco levanta e a esteira
+- `shaders/rochedo.gdshader`: a pedra da encosta com a luz e a névoa da mata. Do meio do rio se vê longe, e objeto com material comum parece solto no ar
+- `tests/marujo.gd`: o que os robôs de teste fazem a bordo
+
+Os barcos vêm da POC `games-3d/rio-amazonas`: `python models/fontes/barcos/traz.py <POC>/public/arte models/rio` os traz de novo (junta as peças paradas, vira a proa e separa as texturas). Trapiche, flutuante, barreira, linha de boias e tronqueira são fichas de `models/fontes/campo_inimigo/`.
 
 **Carta da região** (`scripts/region_map.gd`). Entre o mapa do estado e o da missão, uns 16 km em volta com relevo e rios reais: abre com C na escolha da missão e recebe o helicóptero no fim do voo. Todas as fases têm a sua. Serve de ambientação: os rios e morros dela não são os da fase. Para uma fase nova:
 

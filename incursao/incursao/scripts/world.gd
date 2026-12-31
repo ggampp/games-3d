@@ -29,6 +29,7 @@ var fauna: Fauna
 var _fire_light: OmniLight3D
 var heli: Heli
 var _lent: Array[Vehicle] = [] ## os que já trouxeram alguém: longe e largados, voltam para `convoy`
+var rio: RioMundo ## o rio navegável, nas fases de barco
 var convoy: Array[Vehicle] = [] ## veículos em que os reforços virão, prontos e escondidos: montar na hora engasga
 
 
@@ -45,6 +46,10 @@ func build() -> void:
 	_undergrowth()
 	_riverside()
 	_backdrop()
+	if Rio.on():
+		rio = RioMundo.new()
+		add_child(rio)
+		rio.build(self)
 	_hiding_spots()
 	_sun_shafts()
 	_extraction()
@@ -688,6 +693,9 @@ func _heli() -> Heli:
 ## Chegada: vista de fora, o helicóptero vem por cima da mata e paira, porque não há onde pousar; a
 ## equipe desce pelas cordas, afasta-se e faz a segurança, e ele solta as cordas e vai embora.
 func insertion() -> void:
+	if mission.get("barco", "") in ["ida", "ida_volta"]:
+		await _cast_off()
+		return
 	Game.flying = true
 	var h := _heli()
 	h.arrive(START, 0.0, Vector3(minf(76.0, 88.0 - START.x), 24, -4), 11.0, HOVER) # por cima da mata, com a porta virada para a câmera
@@ -732,6 +740,42 @@ func insertion() -> void:
 	for o in Game.squad: # a segurança acaba quando ele vai embora
 		o._march = Vector3.INF
 		o.hold_pos = Vector3.INF
+
+
+## Chegada pelo rio: o helicóptero já deixou a equipe no porto de apoio e vai embora; ela está a bordo, encostada.
+func _cast_off() -> void:
+	Game.flying = true
+	var boat := rio.ours
+	var h := _heli()
+	var side := boat.global_basis.x * (1.0 if boat.global_basis.x.dot(Vector3(Rio.ports.sul.dir.x, 0, Rio.ports.sul.dir.y)) < 0.0 else -1.0)
+	var over := boat.global_position + side * 16.0
+	h.arrive(over, 0.0, Vector3.ZERO, 1.0, 11.0) # já no ar, pairando: sai em seguida
+	h.global_position = over + Vector3.UP * 11.0
+	h.depart(Vector3(-60.0 * float(lay.flip), 44, 60), 9.5)
+	Falas.radio("terra")
+	# de dentro do rio, rente à água: a lancha encostada, e o helicóptero passando por cima da mata
+	var film := Camera3D.new()
+	film.fov = 58.0
+	film.far = 260.0
+	add_child(film)
+	var from := boat.global_position - side * 11.0 + boat.forward() * 8.5 + Vector3.UP * 1.7
+	film.look_at_from_position(from, boat.global_position + Vector3.UP * 5.2)
+	film.make_current()
+	var t := 0.0
+	while t < 5.0 and not Game.skip:
+		await get_tree().physics_frame
+		if not get_tree().paused:
+			t += 1.0 / 60.0
+			film.look_at_from_position(from + boat.forward() * t * 0.45 + Vector3.UP * t * 0.12, boat.global_position + Vector3.UP * (5.2 - t * 0.75))
+	film.queue_free()
+	boat.start_engine()
+	Game.camera.yaw = boat._yaw
+	Game.camera.pitch = -0.14
+	Game.camera.cam.make_current()
+	Game.camera.snap()
+	Game.flying = false
+	Game.skip = false
+	Boat.teach("piloto")
 
 
 ## De onde filmar a descida: dentro da clareira, do lado da porta, onde as copas menos atrapalham.
@@ -897,6 +941,8 @@ func _split_river(whole: NavigationMesh) -> void:
 		var mid := Vector3.ZERO
 		for k in poly:
 			mid += vs[k] / poly.size()
+		if mid.z > Rio.north and Rio.depth(mid) > Rio.WADE - 0.1 and Rio.deck(mid) == -INF: # no rio navegável, só o raso
+			continue
 		(deep if mid.y < Relief.WATER + 0.25 and Relief.at(mid.x, mid.z) < Relief.WATER - 0.15 else dry).add_polygon(poly)
 	nav.navigation_mesh = dry
 	river = NavigationRegion3D.new()
@@ -1034,6 +1080,8 @@ func spawn_garrison() -> void:
 	for e in Game.enemies:
 		if e.gun not in _brought and (e.gun == "" or e.gun in Arsenal.long_guns()):
 			_brought.append(e.gun)
+	if rio:
+		rio.garrison()
 	_guns = []
 	_warm()
 
@@ -1165,7 +1213,7 @@ func _hunt_group(n: int, far_from: Array[Vector3]) -> Array[Vector3]:
 		var turn := rng.randf_range(1.3, PI) if Game.phase == Game.Phase.EXTRACT else rng.randf_range(0.6, PI)
 		var a := ahead + turn * (1.0 if rng.randf() < 0.5 else -1.0)
 		var p := me + Vector3(sin(a), 0, cos(a)) * rng.randf_range(44.0, 60.0)
-		if absf(p.x) > HALF_X - 8.0 or p.z < NORTH + 8.0 or p.z > SOUTH - 8.0 or absf(p.z - 10.0) < 8.0 or Game.flat_dist(p, EXTRACTION) < EXTRACTION_R + 6.0:
+		if absf(p.x) > HALF_X - 8.0 or p.z < NORTH + 8.0 or p.z > SOUTH - 8.0 or absf(p.z - 10.0) < 8.0 or p.z > Rio.north and Rio.inside(Vector2(p.x, p.z)) > -3.0 or Game.flat_dist(p, EXTRACTION) < EXTRACTION_R + 6.0:
 			continue
 		p = Game.on_nav(p)
 		if not unseen(p, 38.0) or far_from.any(func(o: Vector3) -> bool: return Game.flat_dist(o, p) < (18.0 if k < 16 else 10.0)):
@@ -1192,6 +1240,8 @@ func unseen(p: Vector3, far: float) -> bool:
 
 ## Na estrada, a perseguição vem de motor: por trás e, uma vez em cada três, também pela frente. Devolve quantos.
 func chase(n: int, turn: int) -> int:
+	if rio and Game.player.mount is Boat:
+		return rio.chase(n, turn)
 	if ROADS.is_empty() or convoy.is_empty():
 		return 0
 	var line := Road.line
@@ -1236,6 +1286,8 @@ func chase(n: int, turn: int) -> int:
 
 ## Some com o que ficou para trás: perseguidor que se perdeu, corpo velho e veículo largado, longe e fora da vista.
 func tidy() -> void:
+	if rio:
+		rio.tidy()
 	var gone := func(p: Vector3, far: float) -> bool: return unseen(p, far)
 	for v in _lent.duplicate():
 		if v.seats.count(null) == v.seats.size() and v.collision_layer != 0 and gone.call(v.global_position, 90.0):

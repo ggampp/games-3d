@@ -277,6 +277,12 @@ func _carried(delta: float) -> bool:
 	_hop = maxf(0.0, _hop - delta / _hop_secs)
 	if mount is Vehicle:
 		var car := mount as Vehicle
+		if car.loose(seat) and _hop <= 0.0 and not _off: # em pé no convés: o corpo é o de sempre, e o chão é que anda
+			rig.ferry((car as Boat).moved)
+			global_transform = car.seat_xf(seat)
+			velocity = Vector3.ZERO
+			crouching = car.low(seat)
+			return true
 		global_transform = car.seat_xf(seat)
 		velocity = car.velocity
 		if _off and _hop <= 0.0: # os dois pés no chão
@@ -340,6 +346,24 @@ func _carried(delta: float) -> bool:
 	return true
 
 
+## No barco: levanta-se do banco para atirar, e volta a ele. `was` é onde estava.
+func cast_off(was: Transform3D) -> void:
+	var to := (mount as Vehicle).seat_xf(seat).orthonormalized()
+	rig.stand(to.affine_inverse() * was.orthonormalized(), 0.40)
+	rig.afloat = true
+	global_transform = to
+
+
+func sit_back(was: Transform3D) -> void:
+	var boat := mount as Vehicle
+	rig.afloat = false
+	aiming = false
+	crouching = false
+	var to := boat.seat_xf(seat).orthonormalized()
+	rig.sit(boat.pose(seat), to.affine_inverse() * was.orthonormalized(), 0.50)
+	global_transform = to
+
+
 ## Segue a postura do veículo; quando ela muda de tipo (das mãos na porta para sentado), passa sem salto.
 func _settle_in(how: Dictionary) -> void:
 	if rig.ride and rig.ride.style != how.style:
@@ -379,14 +403,14 @@ static func embark(s: Soldier, delta: float, pace: float) -> bool:
 		ride = Game.ride_for(s)
 		if ride.is_empty():
 			return false
-		spot = (ride[0] as Vehicle).global_position
+		spot = (ride[0] as Vehicle).meet(ride[1], s)
 	else:
 		return false
 	var gap := Game.flat_dist(spot, s.global_position)
 	if ride.is_empty() and gap < 3.4:
 		Game.heli.take(s)
 		return true
-	if not ride.is_empty() and gap < (3.0 if (ride[0] as Vehicle).car else 1.7):
+	if not ride.is_empty() and gap < (3.0 if (ride[0] as Vehicle).car else 1.7) and (ride[0] is not Boat or gap < 1.6):
 		if absf((ride[0] as Vehicle).speed) < 2.5:
 			(ride[0] as Vehicle).mount(s, ride[1])
 			return true
@@ -472,6 +496,8 @@ func _move(dir: Vector3, speed: float, delta: float) -> void:
 	velocity.z = lerpf(velocity.z, want.z, k)
 	velocity.y = 0.0 if is_on_floor() else velocity.y - GRAVITY * delta
 	move_and_slide()
+	if global_position.z > Rio.north: # ninguém entra a pé no fundo do rio navegável
+		Rio.hold(self, delta)
 
 
 ## Levantando do chão: não anda nem atira.
@@ -564,11 +590,11 @@ func _animate(delta: float) -> void:
 	rig.stoop = move_toward(rig.stoop, 1.0 if _under_rotor() else 0.0, delta * 2.6)
 	var flat := Game.flat_dist(aim_point, global_position)
 	var pitch := clampf(atan2(aim_point.y - chest().y, maxf(flat, 0.5)), -1.0, 1.0)
-	var v := global_basis.inverse() * get_real_velocity()
+	var v := global_basis.inverse() * get_real_velocity() if mount == null else Vector3.ZERO
 	# por cima da raiz baixa, quem sobe é o desenho; o corpo da física segue rente ao chão
 	rig.position.y = lerpf(rig.position.y, minf(Raizes.walk(global_position), Raizes.WALL * 0.8) if is_on_floor() and active() and mount == null else 0.0, 1.0 - exp(-delta * 14.0))
 	_capture(delta)
-	rig.update(delta, Vector3.ZERO if not active() else v, crouching, aiming and active(), pitch, not active())
+	rig.update(delta, Vector3.ZERO if not active() else v, crouching, aiming and active(), pitch, not active() and mount is not Boat)
 	if rig.footfall:
 		rig.footfall = false
 		if mount == null and wade < 0.05 and is_on_floor(): # na água, quem soa é a água
@@ -752,16 +778,31 @@ func _shoot(point: Vector3, spread_deg: float) -> Soldier:
 	_shot_ago = 0.0
 	spread_deg *= 1.0 + 0.5 * wade # sem apoio firme
 	var from := chest()
+	var res := volley(from, point, spread_deg, weapon)
+	rig.flash()
+	Sfx.play_at(weapon.sound, from, 0.0, 0.0, 0.0, weapon.get("pitch", 1.0))
+	if weapon.has("pellets"): # puxa a bomba da escopeta
+		Sfx.play_at("bomba", from, 0.0, 0.0, 0.28)
+	rig.eject(Vector3(velocity.x, 0, velocity.z))
+	_on_shot(from, res[1])
+	return res[0]
+
+
+## O caminho das balas de `gun`, de `from` para `point`: [quem foi atingido ou nulo, onde a última parou].
+func volley(from: Vector3, point: Vector3, spread_deg: float, gun: Dictionary) -> Array:
+	var skip: Array[RID] = [get_rid()]
+	if mount is Boat: # a borda do próprio barco não segura o tiro de quem está nele
+		skip.append((mount as Boat)._shield.get_rid())
 	var aim := (point - from).normalized()
 	var side := aim.cross(Vector3.UP).normalized()
 	var victim: Soldier = null
 	var total := {}
 	var heads := {}
 	var last := point
-	for i: int in weapon.get("pellets", 1):
+	for i: int in gun.get("pellets", 1):
 		var r := deg_to_rad(spread_deg) * sqrt(randf())
 		var dir := aim.rotated(side, r).rotated(aim, randf() * TAU)
-		var q := PhysicsRayQueryParameters3D.create(from, from + dir * weapon.range, Game.L_WORLD | Game.L_PROP | target_mask, [get_rid()])
+		var q := PhysicsRayQueryParameters3D.create(from, from + dir * gun.range, Game.L_WORLD | Game.L_PROP | target_mask, skip)
 		var hit := get_world_3d().direct_space_state.intersect_ray(q)
 		last = hit.position if hit else q.to
 		if last.y < Relief.WATER - 0.05 and from.y > Relief.WATER and Relief.grid: # o tiro que morre no rio
@@ -775,27 +816,23 @@ func _shoot(point: Vector3, spread_deg: float) -> Soldier:
 		if hit:
 			var s := hit.collider as Soldier
 			if s == null:
-				Game.world.breaks.hit(hit.collider, last, hit.normal, dir, weapon.damage * wreck)
+				if (hit.collider as Object).has_meta("barco"):
+					(hit.collider.get_meta("barco") as Boat).struck(gun.damage * wreck, last)
+				Game.world.breaks.hit(hit.collider, last, hit.normal, dir, gun.damage * wreck)
 			else:
 				Fx.puff(last, Color(0.42, 0.36, 0.28, 0.6))
 				victim = s
 				var high := last.y > s.global_position.y + s._shape.height - 0.3
-				total[s] = total.get(s, 0.0) + weapon.damage * (2.2 if high else 1.0)
+				total[s] = total.get(s, 0.0) + gun.damage * (2.2 if high else 1.0)
 				if high:
 					heads[s] = true
 		Game.world.breaks.mow(from, last)
-	rig.flash()
-	Sfx.play_at(weapon.sound, from, 0.0, 0.0, 0.0, weapon.get("pitch", 1.0))
-	if weapon.has("pellets"): # puxa a bomba da escopeta
-		Sfx.play_at("bomba", from, 0.0, 0.0, 0.28)
-	rig.eject(Vector3(velocity.x, 0, velocity.z))
 	for s: Soldier in total:
 		s._jolt(total[s], from)
 		if heads.has(s): # na cabeça, apaga na hora
 			s.rig.limp = 1.0
 		s.hurt(total[s], from)
-	_on_shot(from, last)
-	return victim
+	return [victim, last]
 
 
 func _on_shot(_from: Vector3, _to: Vector3) -> void:

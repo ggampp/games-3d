@@ -126,7 +126,10 @@ func _physics_process(delta: float) -> void:
 		aiming = false
 		_move(Vector3.ZERO, 0, delta)
 	elif not active():
-		_move(Vector3.ZERO, 0, delta)
+		if mount is Boat: # caído a bordo: o barco o leva
+			_carried(delta)
+		else:
+			_move(Vector3.ZERO, 0, delta)
 		_bleed(delta)
 	else:
 		if hurt_ago > 6.0 and hp < max_hp * 0.6:
@@ -135,7 +138,10 @@ func _physics_process(delta: float) -> void:
 			get_up()
 		collision_mask = Game.L_WORLD | Game.L_BARRIER | Game.L_ROOT | (Game.L_VEHICLE if Game.player == self else 0)
 		if _carried(delta):
-			_riding()
+			if mount is Boat:
+				_afloat(delta)
+			else:
+				_riding()
 		elif _approaching(delta):
 			interact = {}
 			aiming = false
@@ -221,6 +227,86 @@ func _riding() -> void:
 				Game.say("Freie para descer.", 1.5)
 	elif (Game.player.mount is not Vehicle or Game.player._off) and absf(car.speed) < 1.5:
 		car.leave(self)
+
+
+## A bordo de um barco: quem pilota só cuida do leme; os outros atiram, com a metralhadora ou com o que têm nas mãos.
+func _afloat(delta: float) -> void:
+	var boat := mount as Boat
+	aiming = false
+	if _hop > 0.0 or _off:
+		interact = {}
+		return
+	var part := boat.role(seat)
+	if Game.player == self:
+		aim_point = Game.camera.aim_point()
+		var calm: bool = Game.phase == Game.Phase.BASE
+		var firing := Input.is_action_pressed("fire") and not calm
+		var pull: bool = firing if weapon.auto else Input.is_action_just_pressed("fire")
+		if part == "arma":
+			boat.want_aim(seat, aim_point)
+			if firing:
+				boat.fire(self, aim_point)
+		elif part == "tiro" and not calm:
+			if firing or Input.is_action_pressed("aim") or reload_left > 0.0:
+				boat.want_aim(seat, aim_point)
+			aiming = boat.loose(seat) and (firing or Input.is_action_pressed("aim") or _exposed > 0.4)
+			if Input.is_action_just_pressed("reload"):
+				start_reload()
+			_pull_t = 0.6 if pull else maxf(0.0, _pull_t - delta)
+			if _pull_t > 0.0 and boat.loose(seat) and rig.aim_t > 0.6 and boat.facing(seat, aim_point) and can_fire():
+				_pull_t = 0.0
+				_fire_player()
+			elif firing and ammo == 0:
+				start_reload()
+		if not calm and part != "piloto" and Input.is_action_just_pressed("ability"):
+			use_ability()
+		_update_interaction(delta)
+		return
+	interact = {}
+	_think -= delta
+	if _think <= 0.0:
+		_think = 0.25
+		_target = _pick_target()
+	var gone: bool = Game.player.mount != boat or Game.player._off
+	if gone and absf(boat.speed) < 1.5 and boat.crew().has(self):
+		boat.leave(self)
+		return
+	if part == "piloto":
+		return
+	var hurt_one: Array = boat.crew().filter(func(s: Soldier) -> bool: return s is Operative and s.downed and not s.dead)
+	if hurt_one and (part == "tiro" or _target == null):
+		_revive_t += delta
+		if _revive_t > 5.0:
+			_revive_t = 0.0
+			(hurt_one[0] as Operative).revive()
+		return
+	_revive_t = 0.0
+	if _target:
+		aim_point = _target.chest()
+		if part == "arma":
+			boat.want_aim(seat, aim_point)
+			_rest_fire -= delta
+			if _rest_fire <= 0.0 and boat.fire(self, aim_point):
+				_burst += 1
+				if _burst >= 12:
+					_burst = 0
+					_rest_fire = randf_range(0.7, 1.3)
+		else:
+			boat.want_aim(seat, aim_point)
+			aiming = boat.loose(seat)
+			if aiming and rig.aim_t > 0.6 and boat.facing(seat, aim_point) and can_fire():
+				_shoot(aim_point, weapon.spread + 1.8)
+				_burst += 1
+				if _burst >= (10 if id == "pesado" else 4):
+					_burst = 0
+					cooldown = randf_range(0.6, 1.1)
+	if ammo == 0 or (_target == null and ammo < weapon.mag * 0.4):
+		start_reload()
+	if reserve == 0:
+		reserve = weapon.mag
+
+
+var _rest_fire := 0.0
 
 
 ## Companheiro a caminho de um lugar: no helicóptero que espera ou no veículo do comboio.
@@ -450,7 +536,7 @@ func _on_shot(from: Vector3, to: Vector3) -> void:
 ## Alterna entre a arma principal e a secundária.
 func swap_weapon(to := -1) -> void:
 	to = 1 - slot if to < 0 else to
-	if to == slot or not active() or suppress_left > 0.0 or mount or _hop > 0.0:
+	if to == slot or not active() or suppress_left > 0.0 or mount and not (mount is Boat and (mount as Boat).loose(seat)) or _hop > 0.0:
 		return
 	bags[slot] = [ammo, reserve]
 	slot = to
@@ -611,6 +697,14 @@ func toggle_hold() -> void:
 # --- interação ----------------------------------------------------------------------
 
 func _find_interaction() -> Dictionary:
+	if mount is Boat:
+		var boat := mount as Boat
+		for s in boat.crew():
+			if s is Operative and s != self and s.downed and not s.dead:
+				return {"label": "Reanimar %s" % s.info.name, "time": 3.0, "action": s.revive}
+		if absf(boat.speed) < 2.5 and boat.can_land(seat):
+			return {"label": "Descer", "time": 0.1, "action": boat.leave.bind(self), "keep": true}
+		return {}
 	for o in Game.squad:
 		if o != self and o.downed and not o.dead and Game.flat_dist(o.global_position, global_position) < 2.0:
 			return {"label": "Reanimar %s" % o.info.name, "time": 3.0, "action": o.revive}
@@ -999,7 +1093,7 @@ func _pick_target() -> Enemy:
 	if not Game.weapons_free():
 		return null
 	var best: Enemy = null
-	var best_d := 45.0
+	var best_d := 45.0 if mount is not Boat else 85.0
 	for e in Game.enemies:
 		if e.dead:
 			continue
@@ -1024,6 +1118,8 @@ func start_reload() -> void:
 func hurt(amount: float, from: Vector3) -> void:
 	if not active() or aboard() or Game.flying or Game.phase == Game.Phase.ENDED:
 		return
+	if mount is Boat and (mount as Boat).role(seat) == "arma": # as chapas da metralhadora seguram parte
+		amount *= 0.55
 	hp -= amount * (1.0 if Game.player == self else 0.5)
 	hurt_from = from
 	hurt_ago = 0.0
@@ -1037,7 +1133,10 @@ func hurt(amount: float, from: Vector3) -> void:
 		reload_left = 0.0
 		suppress_left = 0.0
 		interact = {}
-		if mount is Vehicle or _pending:
+		if mount is Boat: # fica no convés, e outro assume o que ele fazia
+			rig.afloat = false
+			rig.sit((mount as Boat).pose(seat), Transform3D.IDENTITY, 0.45)
+		elif mount is Vehicle or _pending:
 			(mount as Vehicle if mount else _pending).leave(self, true)
 		Game.say("%s caiu! Reanime com E." % info.name, 4.0)
 		Falas.team(self, "ferido")

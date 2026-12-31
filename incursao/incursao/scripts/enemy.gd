@@ -15,6 +15,7 @@ var route: Array[Vector3] = []
 var hunter := false
 var apart := false ## das ondas atrás da equipe: cada um vem por um lado, longe dos outros, e só fecha perto dela. Os que atacam o posto amigo, não
 var _flank := Vector3.INF
+var rooted := false ## guarda de balsa: não sai do lugar
 var boss := false ## alvo da missão: mais resistente e anunciado
 var marked := 0.0
 var detect := 0.0
@@ -98,6 +99,11 @@ func guards_camp() -> bool:
 	return Game.flat_dist(global_position, World.CAMP) < 26.0
 
 
+## Quem guarda a balsa só se vira.
+func _move(dir: Vector3, speed: float, delta: float) -> void:
+	super(Vector3.ZERO if rooted else dir, speed, delta)
+
+
 func _physics_process(delta: float) -> void:
 	if dead:
 		_animate(delta)
@@ -109,7 +115,10 @@ func _physics_process(delta: float) -> void:
 	if _sense <= 0.0:
 		_sense = 0.15
 		_look(0.15)
-	if _carried(delta): # chegando de moto: só vigia; quem decide parar é o veículo
+	var held := _carried(delta)
+	if held and mount is Boat:
+		_aboard(delta)
+	elif held: # chegando de moto: só vigia; quem decide parar é o veículo
 		var car := mount as Vehicle
 		if car and not _off and car.driver() == null and absf(car.speed) < 0.4: # quem dirigia caiu
 			car.leave(self)
@@ -133,6 +142,49 @@ func _physics_process(delta: float) -> void:
 	_icon.visible = Game.player != null and global_position.distance_to(Game.player.global_position) < 50.0
 
 
+## No barco: quem pilota só pilota; os outros atiram do lugar, em rajadas, pior quanto mais depressa os cascos andam.
+func _aboard(delta: float) -> void:
+	var boat := mount as Boat
+	aiming = false
+	if _hop > 0.0 or _off or boat.role(seat) == "piloto" and boat.driver() == self:
+		return
+	if state == State.INVESTIGATE or state == State.SEARCH: # ninguém ali: volta à ronda
+		_search_t += delta
+		if _search_t > 25.0:
+			_search_t = 0.0
+			state = State.PATROL
+	if state != State.COMBAT or target == null or not target.active():
+		if state == State.COMBAT and target == null:
+			_lost_t += delta
+		return
+	aim_point = target.chest()
+	var gap := global_position.distance_to(aim_point)
+	if gap > 62.0:
+		return
+	var rush := (boat.velocity - (target.mount as Boat).velocity if target.mount is Boat else boat.velocity).length()
+	if boat.role(seat) == "arma":
+		boat.want_aim(seat, aim_point)
+		_wait -= delta
+		if _wait > 0.0:
+			return
+		if boat.fire(self, aim_point):
+			_burst += 1
+			if _burst >= 9:
+				_burst = 0
+				_wait = randf_range(1.0, 2.1)
+		return
+	boat.want_aim(seat, aim_point)
+	aiming = boat.loose(seat)
+	if ammo == 0:
+		start_reload()
+	if aiming and boat.facing(seat, aim_point) and can_fire() and suppressed < 0.85:
+		_shoot(aim_point, weapon.spread + 2.2 + rush * 0.16 + suppressed * 6.0)
+		_burst += 1
+		if _burst >= weapon.get("burst", 4):
+			_burst = 0
+			cooldown = randf_range(0.9, 1.8) + suppressed
+
+
 ## Vigia: varre os lados, mais devagar quando anda.
 func _gaze() -> Vector2:
 	var t := Time.get_ticks_msec() * 0.001 + _sway
@@ -151,6 +203,8 @@ func _look(dt: float) -> void:
 	var best: Soldier = null
 	var best_rate := 0.0
 	var fov := 0.05 if state == State.COMBAT else 0.45 # cosseno do meio-ângulo
+	if mount is Boat: # no rio aberto, olha-se em volta
+		fov = -2.0 if state != State.PATROL else -0.2
 	for o: Soldier in Game.targets():
 		if not o.active() or o.aboard():
 			continue

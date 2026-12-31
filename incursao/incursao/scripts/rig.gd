@@ -129,6 +129,7 @@ var _sling := 0.0 ## andamento do gesto de soltar (até 1) ou pegar a arma
 var _easy := false ## dedos já soltos
 var _bare := false ## sem arma nenhuma
 const SLING_SECS := 0.95
+var afloat := false ## em pé no convés de um barco: o chão é plano e anda com ele
 var ride := {} ## sentado: onde vão quadril, pés e mãos (ver Vehicle.pose e Heli.pose)
 var _snap_len := 0.9 ## segundos para passar de uma pose guardada à atual
 # medidas tiradas do esqueleto, em metros
@@ -1061,6 +1062,16 @@ func _carry_pose(moved: Transform3D, secs: float) -> void:
 		_snap[k] = moved * (_snap[k] as Transform3D)
 
 
+## O barco andou `by`: os pés plantados vão com ele.
+func ferry(by: Transform3D) -> void:
+	for i in 2:
+		var p := by * _plant[i]
+		_plant[i] = Vector3(p.x, 0, p.z)
+		_plant_yaw[i] += by.basis.get_euler().y
+	var q := by * _step_from
+	_step_from = Vector3(q.x, 0, q.z)
+
+
 ## Altura dos quadris de quem está em pé.
 func hip_height() -> float:
 	return pivot + (hips[0].y + hips[1].y) * 0.5
@@ -1168,6 +1179,17 @@ func _sit(delta: float) -> void:
 					palm = Vector3(-s, 0.0, 0.0).slerp(Vector3(s * 0.55, -0.35, -0.60).normalized(), hold * 0.98 + 0.01)
 					palm = (palm - fingers * fingers.dot(palm)).normalized()
 				"guiao": hand = ride.hands[i]
+				"leme": # a direita na alavanca do motor, a esquerda na coxa
+					if i == 1:
+						hand = ride.hands[1]
+						fingers = Vector3(-0.35, -0.25, -0.90).normalized()
+						palm = Vector3(-0.30, -0.90, 0.30).normalized()
+						palm = (palm - fingers * palm.dot(fingers)).normalized()
+						out = Vector3(0.9, -0.5, 0.4)
+					else:
+						hand = (legs[0] as Vector3).lerp(legs[1], 0.72) + Vector3(0, 0.10, 0)
+						fingers = Vector3(0.35, -0.12, -0.93).normalized()
+						palm = Vector3(0, -1, 0)
 				"preso": # braços para trás do encosto, pulsos cruzados
 					hand = (ride.hands[i] as Vector3)
 					fingers = Vector3(-s * 0.35, -0.80, 0.45).normalized()
@@ -1534,6 +1556,10 @@ static func _soil_up(p: Vector3) -> Vector3:
 
 ## Chão irregular: a sola assenta na inclinação debaixo dela, sem sair do lugar em x e z.
 func _uneven(feet: Array[Dictionary], tip: Array[Basis], delta: float) -> void:
+	if afloat:
+		_tips = [Vector3.UP, Vector3.UP]
+		_climb = 0.0
+		return
 	var inv := global_basis.inverse()
 	for i in 2:
 		var f: Dictionary = feet[i]

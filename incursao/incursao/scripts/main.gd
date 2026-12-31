@@ -79,6 +79,8 @@ func _ready() -> void:
 			if k != 1 and not Base.returning: # quem espera, espera sentado junto ao fogo
 				(world as Base).settle(Game.squad[k], 0, k / 2, true)
 	world.spawn_garrison()
+	if world.rio:
+		world.rio.settle_team()
 	var cam := CameraRig.new()
 	sim.add_child(cam)
 	Game.camera = cam

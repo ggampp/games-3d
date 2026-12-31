@@ -1,0 +1,31 @@
+# TRONQUEIRA (fichas/tronqueira.webp): árvore morta que desce o rio, meio afundada, com a raiz e galhos para fora e mato preso. 9 m; z = 0 é a linha d'água.
+# Peças: raiz, tronco, ponta quebrada, galhos, casca, aguapé, toro solto.
+tronco = revolve([(0, 0), (0.34, 0), (0.40, 0.08), (0.43, 0.7), (0.42, 1.6), (0.40, 2.6), (0.415, 3.6), (0.43, 4.6), (0.45, 5.6), (0.49, 6.4), (0.57, 7.1), (0.68, 7.6), (0.60, 7.75), (0, 7.8)], segs=26) | rot(0, 90, 0) | move(-3.9, 0, 0) | deform("noise", amount=0.07, scale=1.6, octaves=4, seed=5) | move(0, 0.08, 0.06) | velha()
+miolo = [cyl(0.37, 0.10, segs=20, axis="x", at=(-3.88, 0, -0.02))] | madeira()
+lascas = [box(0.55 + 0.35 * abs(r(i)), 0.055, 0.050, rot=(0, 10 * r(i, 3), 12 * r(i, 2)), at=(-4.08 - 0.10 * abs(r(i, 5)), 0.31 * sqrt(abs(r(i, 4)) * 1.9) * cos(i * 2.4), -0.02 + 0.31 * sqrt(abs(r(i, 4)) * 1.9) * sin(i * 2.4))) for i in range(34)] | madeira()
+def raiz_(i) = tube([(3.55, 0.45 * cos(i * 2.39996) * (0.4 + 0.5 * (i % 3) / 2), 0.22 + 0.45 * sin(i * 2.39996) * (0.4 + 0.5 * (i % 3) / 2)), (4.0 + 0.15 * r(i), (0.75 + 0.12 * r(i, 2)) * cos(i * 2.39996), 0.25 + (0.72 + 0.12 * r(i, 2)) * sin(i * 2.39996)), (4.25 + 0.30 * r(i, 3), (1.05 + 0.25 * r(i, 4)) * cos(i * 2.39996 + 0.25), 0.28 + (1.05 + 0.25 * r(i, 4)) * sin(i * 2.39996 + 0.25)), (4.40 + 0.45 * r(i, 5), (1.30 + 0.35 * r(i, 6)) * cos(i * 2.39996 + 0.42), 0.30 + (1.30 + 0.35 * r(i, 6)) * sin(i * 2.39996 + 0.42))], r=0.085 - 0.018 * (i % 3))
+raizes_a = [raiz_(0 + 5 * i) for i in range(4)] | velha()
+raizes_b = [raiz_(1 + 5 * i) for i in range(4)] | velha()
+raizes_c = [raiz_(2 + 5 * i) for i in range(4)] | velha()
+raizes_d = [raiz_(3 + 5 * i) for i in range(4)] | velha()
+raizes_e = [raiz_(4 + 5 * i) for i in range(4)] | velha()
+def fino(i) = tube([(4.05 + 0.15 * r(i, 1), (0.70 + 0.2 * r(i, 2)) * cos(i * 1.7), 0.26 + (0.70 + 0.2 * r(i, 2)) * sin(i * 1.7)), (4.45 + 0.3 * r(i, 3), (1.05 + 0.2 * r(i, 4)) * cos(i * 1.7 + 0.5), 0.26 + (1.05 + 0.2 * r(i, 4)) * sin(i * 1.7 + 0.5)), (4.55 + 0.4 * r(i, 5), (1.45 + 0.3 * r(i, 6)) * cos(i * 1.7 + 0.3), 0.26 + (1.45 + 0.3 * r(i, 6)) * sin(i * 1.7 + 0.3))], r=0.026)
+finas_a = [fino(0 + 6 * i) for i in range(4)] | casca()
+finas_b = [fino(1 + 6 * i) for i in range(4)] | casca()
+finas_c = [fino(2 + 6 * i) for i in range(4)] | casca()
+finas_d = [fino(3 + 6 * i) for i in range(4)] | casca()
+finas_e = [fino(4 + 6 * i) for i in range(4)] | casca()
+finas_f = [fino(5 + 6 * i) for i in range(4)] | casca()
+galhos = [tube([(-1.1, 0.05, 0.30), (-1.35, -0.12, 0.95), (-1.75, -0.25, 1.65), (-1.95, -0.22, 2.15)], r=0.115), tube([(-1.45, -0.15, 1.10), (-1.05, -0.30, 1.50), (-0.85, -0.35, 1.95)], r=0.060), tube([(0.7, 0.15, 0.32), (0.95, 0.55, 0.85), (1.10, 0.85, 1.45)], r=0.090), tube([(0.98, 0.60, 0.92), (1.35, 0.65, 1.25), (1.60, 0.62, 1.60)], r=0.045), tube([(-2.5, -0.15, 0.22), (-2.75, -0.75, 0.42), (-2.9, -1.25, 0.70)], r=0.075), tube([(1.9, -0.25, 0.25), (2.05, -0.85, 0.35), (2.30, -1.55, 0.28)], r=0.080)] | velha()
+pontas = [cyl(0.07, 0.05, segs=9, at=(-1.955, -0.22, 2.16)), cyl(0.055, 0.05, segs=9, at=(1.10, 0.86, 1.46))] | madeira()
+casca_ = [sheet([[(q[0] + 0.9 * i / 8, 0.08 + 0.475 * cos(q[1] + 0.9 * k / 6), 0.06 + 0.475 * sin(q[1] + 0.9 * k / 6) + 0.012 * r(i, k)) for k in range(7)] for i in range(9)], t=0.022) for q in [(-3.2, 1.7), (-0.6, 0.3), (0.9, 1.9)]] | casca()
+musgo_ = [sphere(1.0, segs=12, rings=7) | scale(0.42, 0.40, 0.16) | deform("noise", amount=0.10, scale=3.2, octaves=3, seed=3) | move(p[0], p[1], p[2]) for p in [(-2.2, 0.05, 0.44), (0.1, 0.10, 0.47), (2.6, 0.08, 0.60)]] | musgo()
+# aguapé: folhas redondas em roseta
+RA = [0.13 + 0.17 * abs(r(i, 1)) for i in range(120)]
+RH = [0.10 + 0.13 * abs(r(i, 3)) for i in range(120)]
+def folha_(cx, cy, i) = sheet([[(cx + (RA[i] + 0.05 * (v / 2 - 1)) * cos(i * 2.4) + 0.085 * (u / 2 - 1) * cos(i * 2.4 + 1.57), cy + (RA[i] + 0.05 * (v / 2 - 1)) * sin(i * 2.4) + 0.085 * (u / 2 - 1) * sin(i * 2.4 + 1.57), RH[i] + 0.075 * (v / 2 - 1) + 0.02 * (u / 2 - 1) ** 2) for u in range(5)] for v in range(5)], t=0.006)
+aguape = [folha_(c[0], c[1], i + 12 * c[2]) for c in [(-1.9, 0.75, 0), (-1.35, 0.95, 1), (-0.75, 0.80, 2), (0.0, 0.90, 3), (1.55, 1.05, 4), (2.25, 1.10, 5), (2.9, -0.95, 6), (-2.3, 1.1, 7), (3.2, 1.25, 8)] for i in range(12)] | verde()
+toro = [cyl(0.17, 1.9, segs=14, axis="x", at=(0.2, 1.65, 0.02)) | rot(0, 0, 14)] | casca()
+toro_p = [cyl(0.158, 1.915, segs=14, axis="x", at=(0.2, 1.65, 0.02)) | rot(0, 0, 14)] | anel()
+solido_t = box(7.8, 0.85, 0.9, at=(-0.1, 0.1, 0.05))
+solido_r = box(1.2, 2.3, 1.8, at=(4.1, 0, 0.35))

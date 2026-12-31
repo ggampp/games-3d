@@ -72,29 +72,51 @@ func _check() -> void:
 		check("a estrada inteira está na malha de navegação", cut == 0, "%d trechos cortados em %d m" % [cut, total])
 		check("a chegada fica a mais de 700 m do rastro", Game.flat_dist(World.START, Vector3(road[-1].x, 0, road[-1].y)) > 700.0)
 		_from = Vector3(road[-1].x, 0, road[-1].y)
+	var boat: bool = Rio.on()
+	if boat: # quem vem de barco, ou foge nele, anda a partir do trapiche do norte
+		var pier: Dictionary = Rio.ports.norte
+		var tip := Vector3(pier.land.x, 0, pier.land.y)
+		_from = Vector3(World.PATHS[0][2].x, 0, World.PATHS[0][2].y)
+		check("do trapiche ao rastro", length(tip, _from) < 50.0, length(tip, _from))
+		var bad := []
+		for i in range(2, Rio.line.size() - 2): # o canal inteiro dá passagem à lancha, já com troncos e barreira
+			var p := Rio.way(i)
+			if p.y > World.SOUTH or absf(p.x) > World.HALF_X: # já fora do mapa
+				continue
+			if Rio.depth(Vector3(p.x, 0, p.y)) < 1.2 or Rio.things.any(func(t: Array) -> bool: return (t[1] as Vector2).distance_to(p) < 2.6):
+				bad.append([i, p.round()])
+		check("a lancha passa por todo o canal", bad.is_empty() and Rio.line.size() * Rio.STEP > 900.0, [bad.size(), Rio.line.size() * Rio.STEP, bad.slice(0, 3)])
+		check("a lancha espera no porto certo", Game.world.rio.ours.docked() and Rio.depth(Game.world.rio.ours.global_position) > 1.4, Game.world.rio.ours.global_position)
+		var crowns := Game.world.breaks.recs.filter(func(r: Dictionary) -> bool: return r.kind in ["arvore", "bambu"] and Rio.inside(Vector2(r.pos.x, r.pos.z)) > -0.5)
+		check("nenhum tronco dentro do rio", crowns.is_empty(), crowns.size())
 	check("caminho até o acampamento", length(_from, World.DATA_POS) < 300.0, length(_from, World.DATA_POS))
 	var out := length(World.DATA_POS, World.EXTRACTION)
 	if World.mission.get("escape", false) and World.ROADS: # longe demais para uma busca só: até a estrada, por ela (já conferida acima) e dela à clareira
 		var near := Vector3(World.PATHS[2][0].x, 0, World.PATHS[2][0].y)
 		out = length(World.DATA_POS, _from) + Game.flat_dist(_from, near) + length(near, World.EXTRACTION)
+	if boat and World.mission.barco != "ida": # do trapiche do sul à clareira
+		var pier: Dictionary = Rio.ports.sul
+		out = length(World.DATA_POS, _from) + 700.0 + length(Vector3(pier.land.x, 0, pier.land.y), World.EXTRACTION) # a tábua em si é conferida em tests/barco (malha)
 	if World.mission.get("escape", false):
-		check("a extração é longe, e dá para chegar a ela", out > 140.0 and out < (900.0 if World.ROADS else 260.0), out)
+		check("a extração é longe, e dá para chegar a ela", out > 140.0 and out < (900.0 if World.ROADS else (1050.0 if boat else 260.0)), out)
 		check("a clareira é plana", range(12).all(func(i: int) -> bool: return absf(Relief.at(World.EXTRACTION.x + 8.0 * cos(i * TAU / 12.0), World.EXTRACTION.z + 8.0 * sin(i * TAU / 12.0)) - World.EXTRACTION.y) < 0.25), range(12).map(func(i: int) -> float: return snappedf(Relief.at(World.EXTRACTION.x + 8.0 * cos(i * TAU / 12.0), World.EXTRACTION.z + 8.0 * sin(i * TAU / 12.0)) - World.EXTRACTION.y, 0.01)))
 	else:
 		check("caminho até a extração", out < 140.0, out)
-	check("os inimigos previstos, em lugar onde se anda", Game.enemies.size() == mini(Missions.foes(World.mission), 14 if Game.goal() == "defesa" else 99) and Game.enemies.all(func(e: Enemy) -> bool: return e.route.all(func(p: Vector3) -> bool: return Game.flat_dist(Game.on_nav(p), p) < 2.5)), [Game.enemies.size(), Game.enemies.filter(func(e: Enemy) -> bool: return not e.route.all(func(p: Vector3) -> bool: return Game.flat_dist(Game.on_nav(p), p) < 2.5)).map(func(e: Enemy) -> Array: return e.route)])
+	check("os inimigos previstos, em lugar onde se anda", Game.enemies.filter(func(e: Enemy) -> bool: return e.mount == null and not e.rooted).size() == mini(Missions.foes(World.mission), 14 if Game.goal() == "defesa" else 99) and Game.enemies.all(func(e: Enemy) -> bool: return e.mount or e.rooted or e.route.all(func(p: Vector3) -> bool: return Game.flat_dist(Game.on_nav(p), p) < 2.5)), [Game.enemies.size(), Game.enemies.filter(func(e: Enemy) -> bool: return not e.route.all(func(p: Vector3) -> bool: return Game.flat_dist(Game.on_nav(p), p) < 2.5)).map(func(e: Enemy) -> Array: return e.route)])
 	check("a ponte leva de um lado a outro", length(Vector3(World.BRIDGE_X, 0, 18), Vector3(World.BRIDGE_X, 0, 2)) < 18.0, length(Vector3(World.BRIDGE_X, 0, 18), Vector3(World.BRIDGE_X, 0, 2)))
 	var tight := Game.vehicles.filter(func(v: Vehicle) -> bool:
+		if v is Boat:
+			return false
 		var q := PhysicsShapeQueryParameters3D.new()
 		q.shape = BoxShape3D.new()
 		q.shape.size = Vector3(0.9, 0.7, 2.0)
 		q.transform = Transform3D(Basis(Vector3.UP, v._yaw), v.global_position + Vector3.UP * 0.75)
 		q.collision_mask = Game.L_WORLD | Game.L_BARRIER
 		return not v.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty() or Game.flat_dist(Game.on_nav(v.global_position), v.global_position) > 2.0)
-	check("cinco veículos onde há estrada e nenhum onde não há, em lugar livre e alcançável", Game.vehicles.size() == (5 if World.ROADS else 0) and tight.is_empty(), tight.map(func(v: Vehicle) -> Array:
+	check("cinco veículos onde há estrada e nenhum onde não há, em lugar livre e alcançável", Game.vehicles.filter(func(v: Vehicle) -> bool: return v is not Boat).size() == (5 if World.ROADS else 0) and tight.is_empty(), tight.map(func(v: Vehicle) -> Array:
 		var near := Game.world.breaks.recs.filter(func(r: Dictionary) -> bool: return Game.flat_dist(r.pos, v.global_position) < 3.5)
 		return [v.kind, v.global_position, Game.flat_dist(Game.on_nav(v.global_position), v.global_position), near.map(func(r: Dictionary) -> Array: return [r.kind, r.pos])]))
-	var poles := Game.world.breaks.recs.filter(func(r: Dictionary) -> bool: return r.kind == "arvore" and minf(Game.flat_dist(r.pos, World.START), Game.flat_dist(r.pos, World.EXTRACTION)) < 8.5)
+	var poles := Game.world.breaks.recs.filter(func(r: Dictionary) -> bool: return r.kind == "arvore" and minf(999.0 if boat and World.mission.barco != "fuga" else Game.flat_dist(r.pos, World.START), Game.flat_dist(r.pos, World.EXTRACTION)) < 8.5)
 	check("nenhum tronco onde o helicóptero pousa", poles.is_empty(), poles.map(func(r: Dictionary) -> Vector3: return r.pos))
 	match Game.goal():
 		"combustivel", "maquinas", "laboratorio": check("três depósitos ao alcance", Game.depots.size() == 3 and Game.depots.all(func(d: Dictionary) -> bool: return Game.flat_dist(Game.on_nav(d.pos), d.pos) < d.offer.radius - 0.2), Game.depots.map(func(d: Dictionary) -> float: return Game.flat_dist(Game.on_nav(d.pos), d.pos)))
@@ -116,7 +138,11 @@ func _check() -> void:
 ## Cumpre o objetivo à força e vê se a fase muda; no resgate, também o que dá errado.
 func _goal() -> void:
 	for o in Game.squad:
-		o.global_position = World.START + Vector3.UP * 0.1
+		if o.mount: # desce no trapiche do acampamento
+			(o.mount as Boat).forget(o)
+			o.mount = null
+			o.rig.stand()
+		o.global_position = (_from if Rio.on() else World.START) + Vector3.UP * 0.1
 		o.hold_pos = o.global_position
 	Game.phase = Game.Phase.DATA
 	Game.alarm = Game.goal() == "defesa"

@@ -27,7 +27,7 @@ const GUIDE := [
 	]
 ]
 const PAD_NOTES := [["Nas telas", "Direcional ou analógico escolhe. LB e RB mudam de estado no mapa."], ["Campo de tiro", "↑ objeto, ↓ distância, → arma, ← arsenal, View repõe."], ["Ajustes", "Mira e vibração ficam em Opções."]]
-const NOTES := [["Veículos", "E para subir ou descer. WASD para dirigir."], ["Helicóptero", "Segure E para embarcar. Enter pula o voo."], ["Exibição", "F2 alterna a densidade do gramado."]]
+const NOTES := [["Veículos e barcos", "E para subir ou descer. WASD para dirigir. No barco, 1, 2 e 3 trocam de posto."], ["Helicóptero", "Segure E para embarcar. Enter pula o voo."], ["Exibição", "F2 alterna a densidade do gramado."]]
 
 var main: Node
 var root := "inicio" ## a lista principal: "inicio" na pausa, "titulo" na tela inicial

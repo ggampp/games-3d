@@ -181,6 +181,8 @@ func _hinge(a: int, k: int, c: int, side: Vector3, least: float, firm: float) ->
 ## a resposta é o leito, onde se pisa.
 static func ground(at: Vector3, bed := false) -> float:
 	if at.z < World.BANK_N or at.z > World.BANK_S:
+		if at.z > Rio.north: # a tábua do trapiche passa por cima da água
+			return maxf(Rio.deck(at), Relief.at(at.x, at.z))
 		return Relief.at(at.x, at.z) + Road.dent(at.x, at.z)
 	if absf(at.x - World.BRIDGE_X) < 1.95:
 		return 0.03

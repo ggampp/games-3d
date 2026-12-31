@@ -90,9 +90,15 @@ static func plan(m: Dictionary) -> void:
 	NORTH = area.position.y
 	SOUTH = area.end.y
 	Relief.frame(land())
+	Rio.clear()
 	Relief.flood = float(m.get("flood", 0.0))
 	Relief.WATER = -0.22 if Relief.flood > 0.0 else Relief.LOW # na cheia o rio chega à beira do rastro
 	START = to_map(plot.start)
+	if plot.has("rio"):
+		Rio.plan(plot.rio, lay.flip, lay.start, m.get("seed", 0), m.get("barco", "") == "ida", _barrage(m))
+		if m.get("barco", "") in ["ida", "ida_volta"]: # a equipe já começa na água, encostada no porto do sul
+			var head: Vector2 = Rio.ports.sul.head
+			START = Vector3(head.x, 0, head.y)
 	CAMP = to_map(plot.camp)
 	DATA_POS = in_camp(site.data)
 	EXTRACTION = to_map(plot.extraction)
@@ -136,6 +142,15 @@ static func plan(m: Dictionary) -> void:
 						if not _near.has(Vector2i(cx, cz)):
 							_near[Vector2i(cx, cz)] = []
 						_near[Vector2i(cx, cz)].append([out[i], out[i + 1], set_[2]])
+
+
+## Barreira dos bandidos no rio (chave "barreira": quanto do curso): a balsa de um lado, a linha de tambores até o meio e a
+## passagem do outro.
+static func _barrage(m: Dictionary) -> Array:
+	if not m.has("barreira"):
+		return []
+	var at: float = m.barreira
+	return [["barreira", at, -0.42, 0.0], ["boias", at, 0.02, 0.0], ["boias", at, -0.86, 0.0]]
 
 
 const FINE := 4.0
@@ -387,6 +402,8 @@ func _is_clear(x: float, z: float, path_gap: float, extra := 0.0) -> bool:
 			return false
 	if Game.flat_dist(p, EXTRACTION) < EXTRACTION_R + 2.0 + extra:
 		return false
+	if z > Rio.north and (Rio.inside(Vector2(x, z)) > -1.4 or Rio.by_port(Vector2(x, z)) < 5.0 + extra): # nem na água, nem na boca do trapiche
+		return false
 	if TREADS: # a esteira abriu caminho, e em volta da máquina não cabe tronco
 		var at := Vector2(x, z)
 		if tread_dist(at) < 2.3 + 0.3 * extra or at.distance_to(TREADS[-1]) < 6.2 + 0.4 * extra:
@@ -480,6 +497,9 @@ func _haze(c: Dictionary) -> void:
 	# Metade do que a conta pede: inteiro, o que passa na frente do sol (helicóptero, bandeira) sumia no branco.
 	env.fog_sun_scatter = scatter * 0.4 if scatter < 1.2 else 0.15
 	env.fog_density = 0.85 * (c.density + c.mist * exp(-1.6 / c.mist_high))
+	if Rio.on(): # no rio se vê longe e rente à água: a média do banco entre ela e a câmera, senão tronco e pedra ao longe parecem soltos no ar
+		env.fog_density = c.density + c.mist * c.mist_high / 3.4 * (1.0 - exp(-3.4 / c.mist_high))
+	print_verbose("névoa: %s %s %s, objetos %s" % [c.density, c.mist, c.mist_high, env.fog_density])
 	env.fog_sky_affect = 0.0 # o céu já vem com ela
 
 
@@ -541,6 +561,9 @@ func _mask_at(p: Vector2) -> float:
 	v = maxf(v, 0.55 * (1.0 - smoothstep(4.0, 10.0, p.distance_to(Vector2(START.x, START.z)))))
 	if TREADS:
 		v = maxf(v, 0.66 * (1.0 - smoothstep(0.30, 0.85, absf(tread_dist(p) - 1.15))))
+	if p.y > Rio.north:
+		v = maxf(v, smoothstep(-3.4, -0.6, Rio.inside(p) + 1.6 * _hill.get_noise_2d(p.x * 5.0, p.y * 5.0)))
+		v = maxf(v, 0.7 * (1.0 - smoothstep(2.0, 6.0, Rio.by_port(p))))
 	var road := road_by(p).z
 	if road < 3.0: # beira da trilha dos veículos; o meio dela tem malha e máscara próprias (Road)
 		v = maxf(v, 0.20 * (1.0 - smoothstep(1.6, 2.8, road)))
@@ -593,7 +616,12 @@ func _rise(p: Vector2) -> float:
 				h *= k * lerpf(1.0, float(plot.get("rough", 1.0)), smoothstep(SWELL_FROM, SWELL_FROM + 110.0, p.y))
 				if Relief.flood > 0.0:
 					h = lerpf(h, Relief.WATER - Relief.flood * (0.75 + 0.6 * _hill.get_noise_2d(p.x * 3.0 + 200.0, p.y * 3.0)), k * _drowned(p))
-	return h + _swell(p) + _heave(p) - _bed(p.x, p.y - 10.0)
+	h += _swell(p) + _heave(p) - _bed(p.x, p.y - 10.0)
+	if p.y > Rio.north: # o rio navegável cava o leito dele; a beira é torta, menos nos portos
+		var dry := h
+		h = Rio.bed(p, h, 2.4 * _hill.get_noise_2d(p.x * 2.4 + 60.0, p.y * 2.4) * smoothstep(7.0, 16.0, Rio.by_port(p)))
+		h = lerpf(dry, h, smoothstep(EXTRACTION_R + 0.5, EXTRACTION_R + 7.0, p.distance_to(Vector2(EXTRACTION.x, EXTRACTION.z)))) # a clareira do porto é plana
+	return h
 
 
 ## Na cheia, quanto deste ponto da mata fica debaixo d'água: 1 alagado, 0 restinga, a parte mais alta que vira ilha.
@@ -777,7 +805,7 @@ func _river() -> void:
 	plane.size = Vector2(Relief.NX - 1, 11.6)
 	wm.set_shader_parameter("area", Vector4(Relief.X0, 3.0, Relief.NX - 1, 14.0))
 	_mesh(plane, wm, Vector3(0, Relief.WATER, 10)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if Relief.flood > 0.0:
+	if Relief.flood > 0.0 or Rio.on():
 		_flood(wm)
 	# o rio se atravessa a pé (ver Soldier.wade); por baixo da ponte, não: falta altura
 	for sx: float in [-2.1, 2.1]:
@@ -818,7 +846,10 @@ func _river() -> void:
 	})
 
 
-## A água que entrou na mata: um pedaço de 20 m só onde o chão está mesmo debaixo dela, com a profundidade tirada do relevo.
+var wide_water: ShaderMaterial ## a do rio navegável, que abre espaço para os cascos (World._process)
+
+
+## A água que entrou na mata, ou a do rio navegável: um pedaço de 20 m só onde o chão está mesmo debaixo dela, com a profundidade tirada do relevo.
 func _flood(river_skin: ShaderMaterial) -> void:
 	var img := Image.create_empty(Relief.NX, Relief.NZ, false, Image.FORMAT_RG8)
 	for j in Relief.NZ:
@@ -828,10 +859,17 @@ func _flood(river_skin: ShaderMaterial) -> void:
 				img.set_pixel(i, j, Color(minf(deep * 0.5, 1.0), 0, 0))
 	var skin: ShaderMaterial = river_skin.duplicate()
 	var water := _water() # sem sol nem correnteza, a mesma água fica escura
-	skin.set_shader_parameter("espelho", 1.0)
-	skin.set_shader_parameter("raso", (water.shallow as Vector3) * 0.40)
-	skin.set_shader_parameter("fundo", (water.deep as Vector3) * 0.45)
-	skin.set_shader_parameter("turva", minf(float(water.murk), 4.0))
+	if Relief.flood > 0.0:
+		skin.set_shader_parameter("espelho", 1.0)
+		skin.set_shader_parameter("raso", (water.shallow as Vector3) * 0.40)
+		skin.set_shader_parameter("fundo", (water.deep as Vector3) * 0.45)
+		skin.set_shader_parameter("turva", minf(float(water.murk), 4.0))
+	else: # o rio navegável, a céu aberto
+		skin.set_shader_parameter("largo", 1.0)
+		var bright := clampf(0.066 / maxf(0.01, (water.shallow as Vector3).y), 0.45, 1.0) # a água barrenta, em um espelho tão grande ao sol, viraria areia
+		skin.set_shader_parameter("raso", (water.shallow as Vector3) * bright)
+		skin.set_shader_parameter("fundo", (water.deep as Vector3) * bright)
+		wide_water = skin
 	skin.set_shader_parameter("leito", ImageTexture.create_from_image(img))
 	skin.set_shader_parameter("area", Vector4(Relief.X0 - 0.5, Relief.Z0 - 0.5, Relief.NX, Relief.NZ))
 	var rows: Array[float] = [] # o rio, de 4,2 a 15,8, tem malha própria
@@ -854,7 +892,7 @@ func _flood(river_skin: ShaderMaterial) -> void:
 			plane.size = size
 			var n := _mesh(plane, skin, Vector3(x0 + size.x * 0.5, Relief.WATER, z0 + size.y * 0.5))
 			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			n.visibility_range_end = 75.0
+			n.visibility_range_end = 75.0 if Relief.flood > 0.0 else 260.0
 			n.add_to_group("cheia")
 
 
