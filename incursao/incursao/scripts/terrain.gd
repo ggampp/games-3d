@@ -418,6 +418,9 @@ static func shade(name_: String) -> Shader:
 	if _variant == "":
 		return plain
 	var key := _variant + "/" + name_
+	var ready_ := "res://shaders/pronto/%s_%s.gdshader" % [_variant.to_lower(), name_] # no celular, já escrita e compilada na montagem (versao/para_celular.py)
+	if not _shades.has(key) and ResourceLoader.exists(ready_):
+		_shades[key] = load(ready_)
 	if not _shades.has(key):
 		var s := Shader.new()
 		s.code = plain.code.replace("shader_type spatial;", "shader_type spatial;\n#define " + _variant)
@@ -435,7 +438,8 @@ func _light() -> void:
 	RenderingServer.global_shader_parameter_set("mata_tom", c.tom)
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL # um mapa só: dois custam 1 ms a mais
-	sun.directional_shadow_max_distance = 44.0
+	sun.directional_shadow_max_distance = 44.0 * Options.reach()
+	sun.add_to_group("sol")
 	sun.shadow_blur = 1.5
 	sun.shadow_normal_bias = 2.5
 	add_child(sun)

@@ -4,10 +4,12 @@ extends Node3D
 ## e longe uma imagem de cada árvore vista de 8 lados. Fora da visão, só existe a sombra.
 ## As imagens são geradas por models/fontes/arvores/imagens.tscn.
 
-const NEAR := 17.0 ## até aqui, o modelo completo
-const FAR := 46.0 ## daqui em diante, a imagem
-const SHADOW := 34.0 ## até aqui, a árvore faz sombra mesmo fora da visão
+static var NEAR := 17.0 ## até aqui, o modelo completo
+static var FAR := 46.0 ## daqui em diante, a imagem
+static var SHADOW := 34.0 ## até aqui, a árvore faz sombra mesmo fora da visão
 const VIEWS := 8
+
+const FULL := [17.0, 46.0, 34.0] ## as três na distância longa
 
 var species := {} ## o mesmo dicionário de Breakables.species
 var kinds := {} ## espécie -> {ids, os lotes de cada nível, dirty, moldura da imagem}
@@ -24,6 +26,21 @@ var _gone := PackedByteArray()
 const CELL := 24.0 ## lado dos blocos em que as árvores são guardadas, para só olhar as de perto
 var _cells := {} ## bloco -> árvores nele
 var _live := PackedInt32Array() ## as que estão à vista ou fazem sombra agora
+
+
+## Encurta ou alonga as três distâncias (Opções, "Distância da mata").
+static func stretch(k: float) -> void:
+	NEAR = FULL[0] * k
+	FAR = FULL[1] * k
+	SHADOW = FULL[2] * k
+
+
+## As distâncias mudaram: a imagem de longe tem de começar onde o modelo acaba.
+func refit() -> void:
+	for k: Dictionary in kinds.values():
+		((k.far_skin) as ShaderMaterial).set_shader_parameter("near", FAR)
+		k.dirty = true
+		k.moved = true
 
 
 ## Largura e altura da moldura em que a árvore cabe, no tamanho de referência.
@@ -104,7 +121,9 @@ func _open(kind: String) -> void:
 	m.set_shader_parameter("lado", load("res://art/arvores/%s_longe_n.png" % kind))
 	m.set_shader_parameter("near", FAR)
 	m.set_shader_parameter("tall", k.frame.y)
+	k.far_skin = m
 	k.far = _batch(st.commit(), m, off)
+	add_to_group("mata_longe")
 	kinds[kind] = k
 
 

@@ -85,6 +85,30 @@ func _foto() -> void:
 	cam.make_current()
 
 
+## O que se vê da metralhadora: olhando para a proa, a câmera não pode ficar por cima da cabine.
+func _mira() -> void:
+	DirAccess.make_dir_recursive_absolute("res://shots")
+	var b := Game.world.rio.ours
+	var gunner: Operative = null
+	for s in b.crew():
+		if b.role(s.seat) == "arma":
+			gunner = s
+	if gunner == null:
+		print("  este barco não tem metralhadora")
+		return
+	Game.switch_to(gunner)
+	for a: Array in [["proa", 0.0], ["bochecha", 0.8], ["lado", 1.3]]:
+		for i in 40:
+			Game.camera.yaw = b._yaw + a[1]
+			Game.camera.pitch = -0.04
+			await get_tree().process_frame
+		var eye := b.frame.global_transform.affine_inverse() * Game.camera.cam.global_position
+		check("para a %s, a câmera não entra na cabine" % a[0], not b.spec.has("tight") or eye.z < -0.60 or absf(eye.x) > 1.0, eye)
+		if DisplayServer.get_name() != "headless":
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("res://shots/barco_mira_%s.png" % a[0])
+
+
 ## Correndo pelo rio, com a esteira, e o que há no caminho.
 func _corre() -> void:
 	DirAccess.make_dir_recursive_absolute("res://shots")

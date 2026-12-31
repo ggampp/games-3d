@@ -1,0 +1,75 @@
+name: Incursão no iPhone e iPad
+# Monta o jogo no Xcode, abre nos simuladores de iPhone e de iPad, roda o teste de toque lá dentro e guarda fotos e registros.
+# Sem conta da Apple: nada aqui serve para instalar em aparelho. Só quando alguém pede, ou no ramo do iPhone.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/incursao-ios]
+permissions:
+  contents: read
+jobs:
+  simulador:
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: incursao/incursao
+    steps:
+      - uses: actions/checkout@v4
+      - name: Godot 4.7
+        working-directory: ${{ runner.temp }}
+        run: |
+          B=https://github.com/godotengine/godot/releases/download/4.7-stable
+          for f in Godot_v4.7-stable_macos.universal.zip Godot_v4.7-stable_export_templates.tpz SHA512-SUMS.txt; do curl -sLO $B/$f; done
+          for f in Godot_v4.7-stable_macos.universal.zip Godot_v4.7-stable_export_templates.tpz; do grep "$f\$" SHA512-SUMS.txt | shasum -a 512 -c; done
+          unzip -q Godot_v4.7-stable_macos.universal.zip
+          M="$HOME/Library/Application Support/Godot/export_templates/4.7.stable"; mkdir -p "$M"
+          unzip -qj Godot_v4.7-stable_export_templates.tpz templates/ios.zip templates/version.txt -d "$M"
+          echo "GODOT=$PWD/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
+      - name: Importar com as texturas do celular
+        run: |
+          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" -q install pillow
+          "$RUNNER_TEMP/py/bin/python" versao/para_celular.py . ios teste
+          sed -i '' '/^name="iOS"/,$ s#tests/\*, ##' export_presets.cfg # o teste de toque vai junto
+          mkdir -p shots fotos; touch shots/.gdignore fotos/.gdignore
+          "$GODOT" --headless --import > fotos/importar.log 2>&1 || true
+          grep -cE "SCRIPT ERROR|Parse Error" fotos/importar.log || true
+      - name: Projeto do Xcode
+        run: |
+          mkdir -p "$RUNNER_TEMP/ios"
+          # com a placa de vídeo, os shaders saem prontos; se a máquina não deixar, vai sem isso
+          perl -e 'alarm 900; exec @ARGV' "$GODOT" --audio-driver Dummy --export-debug iOS "$RUNNER_TEMP/ios/incursao.ipa" > fotos/exportar.log 2>&1 || true
+          [ -d "$RUNNER_TEMP/ios/incursao.xcodeproj" ] || "$GODOT" --headless --export-debug iOS "$RUNNER_TEMP/ios/incursao.ipa" > fotos/exportar-sem-placa.log 2>&1 || true
+          grep -E "ERROR|WARNING" fotos/exportar.log | head -20 || true
+          ls -la "$RUNNER_TEMP/ios"
+      - name: Compilar para aparelho, sem assinar
+        run: |
+          cd "$RUNNER_TEMP/ios"; xcodebuild -version
+          xcodebuild -project incursao.xcodeproj -scheme incursao -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath d CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO > "$GITHUB_WORKSPACE/incursao/incursao/fotos/xcode-aparelho.log" 2>&1 && echo "compila para aparelho" || { tail -30 "$GITHUB_WORKSPACE/incursao/incursao/fotos/xcode-aparelho.log"; exit 1; }
+          du -sh d/Build/Products/*/*.app
+      - name: Compilar para o simulador
+        run: |
+          cd "$RUNNER_TEMP/ios"
+          xcodebuild -project incursao.xcodeproj -scheme incursao -configuration Debug -sdk iphonesimulator -arch arm64 ONLY_ACTIVE_ARCH=NO -derivedDataPath s CODE_SIGNING_ALLOWED=NO > "$GITHUB_WORKSPACE/incursao/incursao/fotos/xcode-simulador.log" 2>&1 && echo "compila para o simulador" || { tail -30 "$GITHUB_WORKSPACE/incursao/incursao/fotos/xcode-simulador.log"; exit 1; }
+      - name: Abrir no iPhone e no iPad
+        run: |
+          F="$PWD/fotos"; A=$(ls -d "$RUNNER_TEMP"/ios/s/Build/Products/*simulator/*.app); I=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$A/Info.plist"); echo "$I"
+          um() {
+            U=$(xcrun simctl list devices available | grep -E "$2" | head -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl list devices available | grep "$U"
+            xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b > /dev/null; xcrun simctl install "$U" "$A"
+            perl -e 'alarm 330; exec @ARGV' xcrun simctl launch --console-pty "$U" "$I" > "$F/$1.log" 2>&1 &
+            sleep 8; xcrun simctl io "$U" screenshot "$F/$1-abertura.png" || true
+            for i in $(seq 32); do sleep 10; grep -q RESULTADO "$F/$1.log" && break; done
+            xcrun simctl io "$U" screenshot "$F/$1-fim.png" || true; xcrun simctl terminate "$U" "$I" || true; wait || true
+            D=$(xcrun simctl get_app_container "$U" "$I" data); mkdir -p "$F/$1"; find "$D" -name "toque_*.png" -exec cp {} "$F/$1/" \; || true
+            head -5 "$F/$1.log"; grep -E "^FALHA|RESULTADO|ERROR|supported" "$F/$1.log" | sort | uniq -c | sort -rn | head -30 || true
+            xcrun simctl shutdown "$U"
+          }
+          um iphone 'iPhone 1[67] Pro \('; um ipad 'iPad Pro 1[13]'
+          find "$HOME/Library/Logs/DiagnosticReports" -name "*.ips" -exec cp {} "$F/" \; || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-ipad
+          path: incursao/incursao/fotos
+          retention-days: 7
