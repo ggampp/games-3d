@@ -80,9 +80,9 @@ jobs:
       matrix:
         include:
           - {nome: iphone-telas, tipo: 'iPhone 1[67] Pro \(', partes: menus base campo}
-          - {nome: iphone-missoes, tipo: 'iPhone 1[67] Pro \(', partes: missao barco carro}
+          - {nome: iphone-missoes, tipo: 'iPhone 1[67] Pro \(', partes: missao barco carro leve}
           - {nome: ipad-telas, tipo: 'iPad Pro (11|13)', partes: menus base campo}
-          - {nome: ipad-missoes, tipo: 'iPad Pro (11|13)', partes: missao barco carro}
+          - {nome: ipad-missoes, tipo: 'iPad Pro (11|13)', partes: missao barco carro leve}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -99,7 +99,7 @@ jobs:
           D=$(xcrun simctl get_app_container "$U" "$I" data)
           diz() { find "$D" -name "godot.log" -exec cat {} \; 2>/dev/null; }
           xcrun simctl spawn "$U" log stream --style compact --level info --predicate 'process == "incursao" OR eventMessage CONTAINS "br.ggampp.incursao"' > "$F/sistema.log" 2>&1 &
-          P=$(xcrun simctl launch "$U" "$I" --rendering-method gl_compatibility -- ${{ matrix.partes }} | grep -oE '[0-9]+$'); echo "processo $P"; sysctl hw.memsize
+          P=$(xcrun simctl launch "$U" "$I" --audio-driver Dummy --rendering-method gl_compatibility -- ${{ matrix.partes }} | grep -oE '[0-9]+$'); echo "processo $P"; sysctl hw.memsize
           C=$SECONDS; n=0
           while [ $((SECONDS - C)) -lt 5400 ]; do
             sleep 20; n=$((n + 1))
@@ -133,6 +133,8 @@ jobs:
       - *importar
       - name: O teste de toque no Metal, o mesmo modo do aparelho
         run: |
+          # com 3 núcleos, o Godot trava ao preparar os efeitos: as tarefas esperam umas pelas outras. No aparelho eles já vão prontos
+          printf '\n[threading]\n\nworker_pool/max_threads=16\n' >> project.godot
           L=fotos/metal.log
           "$GODOT" --path . --audio-driver Dummy --rendering-method mobile --rendering-driver metal --resolution ${{ matrix.tela }} res://tests/toque.tscn > $L 2>&1 &
           P=$!; C=$SECONDS

@@ -53,7 +53,9 @@ func playing() -> bool:
 	return Controls.touching() and Controls.playing()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	for f: Dictionary in fingers.values(): # pelo tempo do jogo: num engasgo o relógio corre e o jogo não
+		f.held = f.get("held", 0.0) + delta
 	visible = Controls.touching()
 	var now := playing()
 	if now != _was: # trocou de tela com o dedo encostado: larga tudo
@@ -154,7 +156,7 @@ func _down(i: int, at: Vector2) -> void:
 			(hit as Callable).call()
 			fingers[i] = {"kind": "botao", "does": ""}
 		else:
-			fingers[i] = {"kind": "botao", "does": hit, "since": Time.get_ticks_msec()}
+			fingers[i] = {"kind": "botao", "does": hit}
 			_press(hit, true)
 		return
 	if Game.flying:
@@ -208,7 +210,7 @@ func _lift(i: int) -> void:
 	if f.get("kind", "") == "andar":
 		_walk(Vector2.ZERO)
 	elif f.get("does", "") and not fingers.values().any(func(o: Dictionary) -> bool: return o.get("does", "") == f.does):
-		var held := (Time.get_ticks_msec() - int(f.get("since", 0))) / 1000.0
+		var held: float = f.get("held", 0.0)
 		if f.does == "interact" and held < TAP: # subir e pegar pedem o botão apertado um instante: o toque curto também vale
 			await get_tree().create_timer(TAP - held).timeout
 			if fingers.values().any(func(o: Dictionary) -> bool: return o.get("does", "") == "interact"):

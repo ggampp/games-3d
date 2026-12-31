@@ -46,9 +46,10 @@ func _ready() -> void:
 	get_tree().quit(1 if fails else 0)
 
 
-## O simulador da Apple desenha tudo no processador: com a mata em resolução cheia, cada quadro leva segundos.
+## `-- leve`: a mata em um quarto da resolução. O simulador da Apple desenha tudo no processador, e cada quadro leva segundos.
+## Não nas telas: no OpenGL dele, mudar isso e abrir o arsenal derruba o jogo.
 func _process(_delta: float) -> void:
-	if OS.has_feature("mobile") and RenderingServer.get_current_rendering_method() == "gl_compatibility":
+	if "leve" in OS.get_cmdline_user_args():
 		get_tree().root.scaling_3d_scale = 0.25
 
 
