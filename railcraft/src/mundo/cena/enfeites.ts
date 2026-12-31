@@ -64,9 +64,10 @@ export class Extras {
     return g;
   }
 
-  /** A ferrovia tem preferência: fazenda no caminho some. */
+  paved: (x: number, z: number) => boolean = () => false;
+  /** Ferrovia e bairro novo têm preferência: fazenda no caminho some. */
   clear(): void {
-    this.alive = this.farms.filter((f) => !this.rails.segsNear(f.x, f.z, f.x, f.z, 40).some((s) => Math.hypot((s.ax + s.bx) / 2 - f.x, (s.az + s.bz) / 2 - f.z) < 32));
+    this.alive = this.farms.filter((f) => !this.paved(f.x, f.z) && !this.rails.segsNear(f.x, f.z, f.x, f.z, 40).some((s) => Math.hypot((s.ax + s.bx) / 2 - f.x, (s.az + s.bz) / 2 - f.z) < 32));
     this.last.set(1e9, 0, 0);
   }
 

@@ -2,7 +2,7 @@
 // Uso: npm run audio:mundo   (lê ELEVENLABS_API_KEY; pula o que já existe)
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { CAMPAIGN_SEED, World } from '../../src/mundo/gera';
-import { MISSIONS, Speaker } from '../../src/mundo/missoes';
+import { MISSIONS, NEWS, Speaker } from '../../src/mundo/missoes';
 
 const key = process.env.ELEVENLABS_API_KEY;
 if (!key) throw Error('ELEVENLABS_API_KEY ausente');
@@ -46,6 +46,12 @@ for (const m of MISSIONS) for (const [part, text] of [['inicio', m.intro], ['fim
     return r;
   } });
 }
+for (const [n, q] of Object.entries(NEWS)) jobs.push({ path: `public/audio/vozes/${n}.mp3`, run: async () => {
+  const u = `text-to-speech/${VOICE[q.who]}?output_format=mp3_44100_96`;
+  let r = await post(u, { text: q.text, model_id: 'eleven_v3', language_code: 'pt' });
+  if (!r.ok) r = await post(u, { text: q.text, model_id: 'eleven_multilingual_v2' });
+  return r;
+} });
 for (const [n, [d, loop, prompt]] of Object.entries(FX)) jobs.push({ path: `public/audio/${n}.mp3`, run: () => post('sound-generation', { text: `${prompt}. Isolated, no music.`, duration_seconds: d, prompt_influence: 0.6, loop, model_id: 'eleven_text_to_sound_v2' }) });
 for (const [n, [d, prompt]] of Object.entries(MUSIC)) jobs.push({ path: `public/audio/${n}.mp3`, run: () => post('music?output_format=mp3_44100_128', { prompt, music_length_ms: d * 1000, force_instrumental: true }) });
 

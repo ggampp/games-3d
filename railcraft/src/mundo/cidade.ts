@@ -15,6 +15,10 @@ export interface Lot {
   h: number;
   /** Fração da cidade (0..1) a partir da qual o prédio existe. */
   at: number;
+  /** Quarteirão a que pertence ("i,j"). */
+  cell?: string;
+  /** Hora em que fica de pé, nos prédios de obras da companhia. */
+  born?: number;
 }
 
 export interface Street {
@@ -30,15 +34,24 @@ export interface Block {
   hw: number;
   hd: number;
   green: boolean;
+  key: string;
+  /** Tipo de obra da companhia, quando houver. */
+  kind?: string;
+  /** Igreja, prefeitura e outros prédios que a cidade já tinha: não se reforma. */
+  fixed?: boolean;
 }
 export interface CityPlan {
   lots: Lot[];
   streets: Street[];
   blocks: Block[];
   /** Árvores de rua e de praça. */
-  trees: { x: number; z: number; s: number }[];
+  trees: { x: number; z: number; s: number; cell?: string }[];
   /** Malha: passo dos quarteirões nos dois sentidos, largura da rua com calçada e quais quarteirões existem. */
-  grid: { px: number; pz: number; sw: number; has: Set<string> };
+  grid: { px: number; pz: number; sw: number; has: Set<string>; base: Set<string>; done: Set<string> };
+  /** Distância do centro à esquina mais longe. */
+  reach: number;
+  /** Muda a cada obra, para o desenho saber que precisa refazer. */
+  version: number;
 }
 
 /** Medidas nominais (frente, altura, profundidade); servem à simulação, sem ler os modelos. */
@@ -61,7 +74,7 @@ export function planCity(city: City): CityPlan {
   const PX = BW + SW;
   const PZ = BD + SW;
   const has = new Set<string>();
-  const plan: CityPlan = { lots: [], streets: [], blocks: [], trees: [], grid: { px: PX, pz: PZ, sw: SW, has } };
+  const plan: CityPlan = { lots: [], streets: [], blocks: [], trees: [], grid: { px: PX, pz: PZ, sw: SW, has, base: new Set(), done: new Set() }, reach: 0, version: 0 };
   const c = Math.cos(city.rot);
   const s = Math.sin(city.rot);
   const world = (u: number, v: number): [number, number] => [city.x + u * c + v * s, city.z - u * s + v * c];
@@ -76,16 +89,7 @@ export function planCity(city: City): CityPlan {
   };
   for (let i = -ni; i <= ni; i += 1) for (let j = -nj; j <= nj; j += 1) if (inside(i, j)) has.add(`${i},${j}`);
 
-  // Ruas: um trecho por lado de quarteirão existente, sem repetir.
-  const done = new Set<string>();
-  const street = (u0: number, v0: number, u1: number, v1: number): void => {
-    const key = `${Math.round(u0)},${Math.round(v0)},${Math.round(u1)},${Math.round(v1)}`;
-    if (done.has(key)) return;
-    done.add(key);
-    const [ax, az] = world(u0, v0);
-    const [bx, bz] = world(u1, v1);
-    plan.streets.push({ ax, az, bx, bz, width: SW - 4 });
-  };
+  for (const key of has) plan.grid.base.add(key);
 
   const specials: [string, number, number][] = [['igreja', 0, 0], ['prefeitura', 0, 1], ['escola', 1, -1], ['mercado', -1, 0]];
   if (city.tier >= 1) specials.push(['fabrica', ni > 2 ? -ni + 1 : -2, 1], ['escola', -2, 2]);
@@ -101,18 +105,13 @@ export function planCity(city: City): CityPlan {
     const [i, j] = key.split(',').map(Number);
     const u = i * PX;
     const v = j * PZ;
-    const eu = PX / 2;
-    const ev = PZ / 2;
-    street(u - eu, v - ev, u + eu, v - ev);
-    street(u - eu, v + ev, u + eu, v + ev);
-    street(u - eu, v - ev, u - eu, v + ev);
-    street(u + eu, v - ev, u + eu, v + ev);
+    addStreets(city, plan, i, j);
     const t = Math.hypot(u, v) / R;
     const [bx, bz] = world(u, v);
     const sp = specials.find(([, a, b]) => a === i && b === j);
     const plaza = i === 0 && j === 0;
     const park = !sp && !plaza && rand() < 0.05;
-    plan.blocks.push({ x: bx, z: bz, hw: BW / 2, hd: BD / 2, green: plaza || park || t > 0.62 || sp?.[0] === 'escola' });
+    plan.blocks.push({ x: bx, z: bz, hw: BW / 2, hd: BD / 2, green: plaza || park || t > 0.62 || sp?.[0] === 'escola', key, fixed: !!sp || plaza });
     // Árvores na calçada.
     for (let q = -1; q <= 1; q += 2) for (let k = -2; k <= 2; k += 1) if (rand() < (big ? 0.5 : 0.6)) {
       const [x, z] = world(u + (k * BW) / 5.2 + 4, v + q * (BD / 2 - 2));
@@ -167,8 +166,33 @@ export function planCity(city: City): CityPlan {
       }
     }
   }
+  // Cada lote e cada árvore sabe de que quarteirão é, para uma obra poder trocar a quadra inteira.
+  for (const q of [...plan.lots, ...plan.trees]) {
+    const dx = q.x - city.x;
+    const dz = q.z - city.z;
+    q.cell = `${Math.round((dx * c - dz * s) / PX)},${Math.round((dx * s + dz * c) / PZ)}`;
+  }
   plan.lots.sort((a, b) => a.at - b.at);
+  plan.reach = reachOf(city, plan);
   return plan;
+}
+
+/** Ruas em volta de um quarteirão: um trecho por lado, sem repetir os que já existem. */
+export function addStreets(city: City, plan: CityPlan, i: number, j: number): void {
+  const g = plan.grid;
+  const c = Math.cos(city.rot);
+  const s = Math.sin(city.rot);
+  const [u, v, eu, ev] = [i * g.px, j * g.pz, g.px / 2, g.pz / 2];
+  for (const [u0, v0, u1, v1] of [[u - eu, v - ev, u + eu, v - ev], [u - eu, v + ev, u + eu, v + ev], [u - eu, v - ev, u - eu, v + ev], [u + eu, v - ev, u + eu, v + ev]]) {
+    const key = `${Math.round(u0)},${Math.round(v0)},${Math.round(u1)},${Math.round(v1)}`;
+    if (g.done.has(key)) continue;
+    g.done.add(key);
+    plan.streets.push({ ax: city.x + u0 * c + v0 * s, az: city.z - u0 * s + v0 * c, bx: city.x + u1 * c + v1 * s, bz: city.z - u1 * s + v1 * c, width: g.sw - 4 });
+  }
+}
+
+export function reachOf(city: City, plan: CityPlan): number {
+  return plan.streets.reduce((m, s) => Math.max(m, Math.hypot(s.ax - city.x, s.az - city.z), Math.hypot(s.bx - city.x, s.bz - city.z)), 0);
 }
 
 /** Fração construída da cidade para uma população: começa em 74% e enche ao dobrar de tamanho. */

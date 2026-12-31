@@ -9,6 +9,7 @@ import {
 import { CityPlan, Lot, builtFraction, planCity } from './cidade';
 import { BUILD_HALF, City, World } from './gera';
 import { Anchor, BED_DROP, DirEdge, Edge, PRICE, Plan, Rails, SOLO, Side, TRACK_OFF } from './malha';
+import { Effects, LAND, NEW_BLOCK, WORKS, WORK_BY_ID, Work, WorkKind, applyWork, effects, layout, levelOf, LEVELS } from './urbano';
 import { Axis, FRONT, Pad, Spot, YARD, axisOf, inTown, padHits, padInTown, spots, toLocal, toWorld, wayOut } from './ruas';
 
 export interface Group {
@@ -107,7 +108,9 @@ export interface TrainUnit {
 
 export interface Contract {
   id: number;
-  kind: 'grupo' | 'ligacao';
+  /** 'obra': a cidade `from` pede `people` quadras do tipo `need`. */
+  kind: 'grupo' | 'ligacao' | 'obra';
+  need?: WorkKind;
   title: string;
   text: string;
   from: number;
@@ -129,6 +132,8 @@ export interface DayReport {
   build: number;
   other: number;
   people: number;
+  /** Aluguel das obras nas cidades. */
+  rent?: number;
 }
 
 export interface SimEvents {
@@ -136,7 +141,11 @@ export interface SimEvents {
   arrive: { train: number; station: number };
   depart: { train: number; station: number };
   delivered: { city: number; n: number; fare: number; train: number };
-  built: { what: 'via' | 'estacao'; cost: number };
+  built: { what: 'via' | 'estacao' | 'bairro'; cost: number };
+  /** Quarteirão novo ou reformado: chão, ruas e árvores mudam neste retângulo. */
+  town: { city: number; x: number; z: number; reach: number };
+  /** A cidade mudou de porte. */
+  level: { city: number; level: number; prize: number };
   rails: null;
   lots: { city: number };
   derail: { train: number };
@@ -193,6 +202,29 @@ export interface CityState {
   yesterday: number;
   total: number;
   connected: boolean;
+  /** Gente que vem morar nas quadras novas, aos poucos. */
+  coming?: number;
+  /** Maior porte já alcançado. */
+  level?: number;
+}
+
+/** Prévia de uma obra na cidade. */
+export interface BlockPlan {
+  ok: boolean;
+  error?: string;
+  kind: WorkKind;
+  city: City | null;
+  i: number;
+  j: number;
+  /** Quarteirão novo (com ruas) ou reforma de quadra. */
+  fresh: boolean;
+  x: number;
+  z: number;
+  cost: number;
+  /** Moradores a mais (ou a menos) que a cidade comporta. */
+  homes: number;
+  razed: Lot[];
+  lots: { x: number; z: number; rot: number; hw: number; hd: number; h: number }[];
 }
 
 export class Sim {
@@ -206,6 +238,10 @@ export class Sim {
   readonly trains = new Map<number, TrainUnit>();
   readonly cities: CityState[];
   readonly contracts: Contract[] = [];
+  /** Obras da companhia nas cidades, na ordem em que foram feitas. */
+  readonly works: Work[] = [];
+  private births: { city: number; at: number }[] = [];
+  private fx: (Effects | null)[] = [];
   readonly history: DayReport[] = [];
   company = 'Companhia Linha da Serra';
   time = DAY * 0.32;
@@ -230,7 +266,7 @@ export class Sim {
     this.rails = new Rails(world);
     this.plans = world.cities.map(planCity);
     this.gone = world.cities.map(() => new Set());
-    this.cities = world.cities.map((c) => ({ pop: c.basePop, sat: 0.6, today: 0, yesterday: 0, total: 0, connected: false }));
+    this.cities = world.cities.map((c) => ({ pop: c.basePop, sat: 0.6, today: 0, yesterday: 0, total: 0, connected: false, level: levelOf(c.basePop) }));
     this.rand = rng(world.seed * 13 + 7);
   }
 
@@ -265,6 +301,8 @@ export class Sim {
 
   lotStanding(city: number, i: number): boolean {
     const plan = this.plans[city];
+    const born = plan.lots[i].born;
+    if (born !== undefined) return this.time >= born && !this.gone[city].has(i);
     return plan.lots[i].at <= builtFraction(this.cities[city].pop, this.world.cities[city].basePop) && !this.gone[city].has(i);
   }
 
@@ -272,7 +310,7 @@ export class Sim {
   private lotsHit(pts: Vec3[], half: number, modes?: Uint8Array): Hit {
     const solid = modes ? pts.filter((_, i) => modes[i] === SOLO || modes[i] === 1) : pts;
     return this.taken((c) => {
-      const near = solid.filter((p) => Math.hypot(p.x - c.x, p.z - c.z) < c.radius * 1.25 + half);
+      const near = solid.filter((p) => Math.hypot(p.x - c.x, p.z - c.z) < this.span(c) + half);
       if (!near.length) return null;
       return (l) => {
         const r = Math.hypot(l.hw, l.hd);
@@ -293,7 +331,7 @@ export class Sim {
   /** Prédios dentro da área exata de uma estação. */
   private padTaken(p: Pad): Hit {
     const reach = Math.hypot(p.half, p.front) + 45;
-    return this.taken((c) => (Math.hypot(p.x - c.x, p.z - c.z) > c.radius * 1.25 + reach ? null : (l) => Math.abs(l.x - p.x) < reach && Math.abs(l.z - p.z) < reach && padHits(p, l)));
+    return this.taken((c) => (Math.hypot(p.x - c.x, p.z - c.z) > this.span(c) + reach ? null : (l) => Math.abs(l.x - p.x) < reach && Math.abs(l.z - p.z) < reach && padHits(p, l)));
   }
 
   private taken(test: (c: City) => ((l: Lot) => boolean) | null): Hit {
@@ -319,13 +357,18 @@ export class Sim {
     return { list, cost, standing, blocked, razed };
   }
 
+  /** Até onde a cidade vai hoje, contando os bairros novos. */
+  span(c: City): number {
+    return Math.max(c.radius * 1.25, this.plans[c.id].reach + 20);
+  }
+
   pad(s: { x: number; z: number; dx: number; dz: number; side: Side; size: number; front?: number }): Pad {
     return { x: s.x, z: s.z, dx: s.dx, dz: s.dz, side: s.side, half: STATION_SIZES[s.size].length / 2, front: s.front ?? YARD };
   }
 
   /** Cidade cujos quarteirões contêm o ponto. */
   private townAt(x: number, z: number, margin = 12): City | null {
-    return this.world.cities.find((c, i) => Math.hypot(c.x - x, c.z - z) < c.radius * 1.35 + 60 && inTown(c, this.plans[i], x, z, margin)) ?? null;
+    return this.world.cities.find((c, i) => Math.hypot(c.x - x, c.z - z) < this.span(c) + 90 && inTown(c, this.plans[i], x, z, margin)) ?? null;
   }
 
   /** Dentro da cidade a via segue as ruas: reta pelo miolo das quadras, e curva só depois do último quarteirão. */
@@ -422,7 +465,7 @@ export class Sim {
 
   /** Lugar de frente para a rua mais perto do ponto, ou null quando ali é campo aberto. */
   private streetSpot(x: number, z: number, size: number, flip: boolean, axis: Axis | null): { c: City; s: Spot } | null {
-    const c = this.world.cities.find((q) => Math.hypot(q.x - x, q.z - z) < q.radius * 1.35 + 160);
+    const c = this.world.cities.find((q) => Math.hypot(q.x - x, q.z - z) < this.span(q) + 190);
     if (!c) return null;
     let list = spots(c, this.plans[c.id], x, z, size);
     if (axis !== null) list = list.filter((q) => q.axis === axis);
@@ -507,8 +550,9 @@ export class Sim {
     let cover = 0;
     for (const c of this.world.cities) {
       const d = Math.hypot(c.x - x, c.z - z);
-      const k = clamp(1.25 - (0.8 * d) / (c.radius * 1.12 + 330), 0, 1);
-      if (d < c.radius * 1.12 + 330 && k > cover) {
+      const wide = Math.max(c.radius * 1.12, this.plans[c.id].reach) + 330;
+      const k = clamp(1.25 - (0.8 * d) / wide, 0, 1);
+      if (d < wide && k > cover) {
         cover = k;
         city = c;
       }
@@ -580,9 +624,182 @@ export class Sim {
   /** Quanto volta ao remover. Estação de jogo antigo atravessada nas ruas devolve tudo, para refazer alinhada. */
   refund(e: Edge): number {
     const st = e.station !== null ? this.stations.get(e.station) : null;
-    const c = st && !st.front ? this.world.cities.find((q) => Math.hypot(q.x - st.x, q.z - st.z) < q.radius * 1.5) : null;
+    const c = st && !st.front ? this.world.cities.find((q) => Math.hypot(q.x - st.x, q.z - st.z) < this.span(q) + 60) : null;
     const old = !!st && !!c && axisOf(c, st.dx, st.dz) === null && padInTown(c, this.plans[c.id], this.pad(st));
     return e.cost * (old ? 1 : PRICE.refund);
+  }
+
+  // --- Obras na cidade -----------------------------------------------------
+
+  /** Efeito somado das obras de uma cidade. */
+  effect(city: number): Effects {
+    return (this.fx[city] ??= effects(this.plans[city], this.works.filter((w) => w.c === city)));
+  }
+  /** Moradores de uma quadra de casas nesta cidade. */
+  unit(city: number): number {
+    return Math.round(this.world.cities[city].basePop / this.plans[city].grid.base.size);
+  }
+  /** Quantos moradores cabem hoje. */
+  limit(city: number): number {
+    return Math.round(this.world.cities[city].basePop * 1.5 + this.effect(city).homes * this.unit(city));
+  }
+  /** Aluguel do dia. Sem trem, a cidade paga menos da metade. */
+  rent(city?: number): number {
+    const one = (i: number): number => Math.round(this.effect(i).rent * LAND[levelOf(this.cities[i].pop)] * (0.55 + 0.6 * this.cities[i].sat) * (this.cities[i].connected ? 1 : 0.4));
+    return city !== undefined ? one(city) : this.cities.reduce((s, _, i) => s + one(i), 0);
+  }
+
+  private settle(i: number, n: number): void {
+    const c = this.cities[i];
+    const k = Math.min(c.coming ?? 0, Math.round(n));
+    c.coming = (c.coming ?? 0) - k;
+    c.pop += k;
+  }
+  private promote(i: number): void {
+    const c = this.cities[i];
+    const now = levelOf(c.pop);
+    if (now <= (c.level ?? 0)) return;
+    c.level = now;
+    const prize = [0, 150_000, 400_000, 900_000][now];
+    this.earn(prize);
+    this.events.emit('level', { city: i, level: now, prize });
+  }
+  /** Prédios das obras que ficaram prontos desde a última olhada. */
+  private raise(): void {
+    if (!this.births.length) return;
+    const ready = new Set(this.births.filter((b) => b.at <= this.time).map((b) => b.city));
+    if (!ready.size) return;
+    this.births = this.births.filter((b) => b.at > this.time);
+    for (const city of ready) this.events.emit('lots', { city });
+  }
+
+  /** Obra no quarteirão apontado: reforma, se ele existe; senão, um novo encostado na cidade. */
+  planBlock(x: number, z: number, kind: WorkKind): BlockPlan {
+    const def = WORK_BY_ID.get(kind)!;
+    const none: BlockPlan = { ok: false, error: 'Aponte uma quadra da cidade ou o terreno ao lado dela', kind, city: null, i: 0, j: 0, fresh: false, x, z, cost: 0, homes: 0, razed: [], lots: [] };
+    const c = this.world.cities.reduce((a, b) => (Math.hypot(a.x - x, a.z - z) - this.span(a) < Math.hypot(b.x - x, b.z - z) - this.span(b) ? a : b));
+    if (Math.hypot(c.x - x, c.z - z) > this.span(c) + 260) return none;
+    const plan = this.plans[c.id];
+    const g = plan.grid;
+    const [u, v] = toLocal(c, x, z);
+    let i = Math.round(u / g.px);
+    let j = Math.round(v / g.pz);
+    const has = (a: number, b: number): boolean => g.has.has(`${a},${b}`);
+    const fresh = !has(i, j);
+    if (fresh) {
+      // O terreno livre mais perto do ponteiro que toque a cidade por um lado inteiro.
+      let best = 170;
+      let at: [number, number] | null = null;
+      for (let a = i - 2; a <= i + 2; a += 1) for (let b = j - 2; b <= j + 2; b += 1) {
+        if (has(a, b) || !(has(a + 1, b) || has(a - 1, b) || has(a, b + 1) || has(a, b - 1))) continue;
+        const d = Math.hypot(a * g.px - u, b * g.pz - v);
+        if (d < best) {
+          best = d;
+          at = [a, b];
+        }
+      }
+      if (!at) return none;
+      [i, j] = at;
+    }
+    const [bx, bz] = toWorld(c, i * g.px, j * g.pz);
+    const key = `${i},${j}`;
+    const land = LAND[levelOf(this.cities[c.id].pop)];
+    const razed = fresh ? [] : plan.lots.filter((l, n) => l.cell === key && this.lotStanding(c.id, n));
+    const last = [...this.works].reverse().find((w) => w.c === c.id && w.i === i && w.j === j);
+    const before = last ? WORK_BY_ID.get(last.k)!.homes : fresh ? 0 : 1;
+    let cost = def.cost * land + razed.reduce((s, l) => s + (DEMOLITION[l.type.split('_')[0]] ?? 20_000) * 0.5, 0);
+    let lo = 1e9;
+    let hi = -1e9;
+    if (fresh) {
+      let earth = 0;
+      for (let a = -3; a <= 3; a += 1) for (let b = -3; b <= 3; b += 1) {
+        const h = this.world.height(...toWorld(c, i * g.px + (a * (g.px + 16)) / 6, j * g.pz + (b * (g.pz + 16)) / 6));
+        lo = Math.min(lo, h);
+        hi = Math.max(hi, h);
+        earth += Math.abs(h - c.y) / 49;
+      }
+      cost += NEW_BLOCK * land + earth * 9000;
+    }
+    cost = Math.round(cost / 1000) * 1000;
+    const lots = layout(c, plan, i, j, kind).lots.filter((l) => !this.lotBlocked(l));
+    const out: BlockPlan = { ok: false, kind, city: c, i, j, fresh, x: bx, z: bz, cost, homes: Math.round((def.homes - before) * this.unit(c.id)), razed, lots };
+    const fail = (error: string): BlockPlan => ({ ...out, error });
+    if (Math.abs(bx) > BUILD_HALF - 120 || Math.abs(bz) > BUILD_HALF - 120) return fail('Fora da região da companhia');
+    if (this.cities[c.id].pop < def.pop) return fail(`${def.name} só em cidade com ${Math.round(def.pop / 1000)} mil habitantes`);
+    if (fresh) {
+      if (lo < 1.4) return fail('Perto demais da água');
+      if (Math.max(hi - c.y, c.y - lo) > 11) return fail('Terreno íngreme demais para um bairro');
+      // Estação fora da malha fica torta em relação às ruas novas e as cortaria no meio.
+      const cell = { x: bx, z: bz, rot: c.rot, hw: (g.px + g.sw) / 2, hd: (g.pz + g.sw) / 2 } as Lot;
+      const loose = [...this.stations.values()].find((q) => q.front === undefined && padHits(this.pad(q), cell));
+      if (loose) return fail(`A estação ${loose.name} está no caminho das ruas novas`);
+      for (const q of this.rails.segsNear(bx, bz, bx, bz, 110)) {
+        const [a, b] = toLocal(c, (q.ax + q.bx) / 2, (q.az + q.bz) / 2);
+        if (Math.abs(a - i * g.px) > g.px / 2 + 8 || Math.abs(b - j * g.pz) > g.pz / 2 + 8) continue;
+        const d = (q.ay + q.by) / 2 - BED_DROP - c.y;
+        if (q.wl < 0 ? d > -8 && d < 5 : Math.abs(d) > 1.1) return fail('A ferrovia passa em outra altura aqui: o bairro não encaixa');
+      }
+    } else {
+      const b = plan.blocks.find((q) => q.key === key)!;
+      if (b.fixed) return fail('Esta quadra já serve à cidade inteira');
+      if (last?.k === kind) return fail(`Esta quadra já é de ${def.name.toLowerCase()}`);
+    }
+    if (kind !== 'praca' && !lots.length) return fail('A ferrovia ocupa esta quadra: não sobra lugar para prédio');
+    if (!this.canPay(cost)) return fail(`Faltam ${money(cost - this.money)}`);
+    return { ...out, ok: true };
+  }
+
+  /** O lote cai em cima de estação ou trilho? */
+  private lotBlocked(l: { x: number; z: number; rot: number; hw: number; hd: number }): boolean {
+    for (const s of this.stations.values()) if (Math.hypot(s.x - l.x, s.z - l.z) < 260 && padHits(this.pad(s), l as Lot)) return true;
+    const cs = Math.cos(l.rot);
+    const sn = Math.sin(l.rot);
+    return this.rails.segsNear(l.x, l.z, l.x, l.z, 50).some((q) => {
+      if (q.wl < 0) return false;
+      const dx = (q.ax + q.bx) / 2 - l.x;
+      const dz = (q.az + q.bz) / 2 - l.z;
+      return Math.hypot(Math.max(0, Math.abs(dx * cs - dz * sn) - l.hw), Math.max(0, Math.abs(dx * sn + dz * cs) - l.hd)) < 8.5;
+    });
+  }
+
+  buildBlock(p: BlockPlan): boolean {
+    if (!p.ok || !p.city) return false;
+    const c = p.city.id;
+    const w: Work = { c, i: p.i, j: p.j, k: p.kind, t: Math.round(this.time * 10) / 10 };
+    this.works.push(w);
+    this.place(w, true);
+    this.pay(p.cost, 'build');
+    const s = this.cities[c];
+    if (p.homes > 0) {
+      s.coming = (s.coming ?? 0) + p.homes;
+      this.settle(c, p.homes * 0.25);
+    }
+    const [x, z, reach] = [p.x, p.z, Math.hypot(this.plans[c].grid.px, this.plans[c].grid.pz) / 2 + 100];
+    this.events.emit('town', { city: c, x, z, reach });
+    this.events.emit('lots', { city: c });
+    this.events.emit('built', { what: 'bairro', cost: p.cost });
+    for (const q of this.contracts) if (q.kind === 'obra' && q.state === 'ativo' && q.from === c && q.need === p.kind) q.done = Math.min(q.people, q.done + 1);
+    this.promote(c);
+    return true;
+  }
+
+  /** Aplica uma obra à planta e ao terreno; `mark` tira os lotes que a ferrovia impede. */
+  private place(w: Work, mark: boolean): void {
+    const c = this.world.cities[w.c];
+    const plan = this.plans[w.c];
+    const g = plan.grid;
+    if (!g.has.has(`${w.i},${w.j}`)) {
+      const [x, z] = toWorld(c, w.i * g.px, w.j * g.pz);
+      this.world.level(x, z, g.px / 2, g.pz / 2, c.rot, c.y);
+    }
+    const r = applyWork(c, plan, w);
+    for (const i of r.out) this.gone[w.c].add(i);
+    for (let i = r.first; i < plan.lots.length; i += 1) {
+      const l = plan.lots[i];
+      if (mark && this.lotBlocked(l)) this.gone[w.c].add(i);
+      if (l.born! > this.time) this.births.push({ city: w.c, at: l.born! });
+    }
+    this.fx[w.c] = null;
   }
 
   removeEdge(id: number): string | null {
@@ -777,7 +994,10 @@ export class Sim {
     const before = Math.floor(this.time / DAY);
     this.time += dt;
     this.tick += 1;
-    if (this.tick % 15 === 0) this.updatePassengers(dt * 15);
+    if (this.tick % 15 === 0) {
+      this.updatePassengers(dt * 15);
+      this.raise();
+    }
     this.updateLanes();
     for (const t of this.trains.values()) this.stepTrain(t, dt);
     if (Math.floor(this.time / DAY) !== before) this.closeDay();
@@ -1301,7 +1521,7 @@ export class Sim {
 
   /** Passageiros por minuto que uma cidade gera com atendimento pleno. */
   demand(city: number): number {
-    return 4.1 * Math.pow(this.cities[city].pop / 1000, 0.72);
+    return 4.1 * Math.pow(this.cities[city].pop / 1000, 0.72) * (1 + this.effect(city).draw * 0.6);
   }
 
   private updatePassengers(dt: number): void {
@@ -1338,7 +1558,7 @@ export class Sim {
       let sum = 0;
       for (const d of opts.keys()) {
         const o = this.world.cities[d];
-        const w = Math.pow(this.cities[d].pop, 0.55) / (1 + Math.hypot(o.x - city.x, o.z - city.z) / 5200);
+        const w = (Math.pow(this.cities[d].pop, 0.55) * (1 + this.effect(d).draw)) / (1 + Math.hypot(o.x - city.x, o.z - city.z) / 5200);
         weights.push([d, w]);
         sum += w;
       }
@@ -1362,6 +1582,7 @@ export class Sim {
     }
     for (const c of this.contracts) if (c.state === 'ativo') {
       if (c.kind === 'ligacao' && this.linked(c.from, c.to)) this.finishContract(c, true);
+      else if (c.kind === 'obra' && c.done >= c.people) this.finishContract(c, true);
       else if (this.time > c.deadline) this.finishContract(c, false);
     }
   }
@@ -1371,9 +1592,14 @@ export class Sim {
   /** Sorteia uma oferta coerente com a rede atual. */
   offerContract(): Contract | null {
     this.updateNetwork();
-    if (this.contracts.filter((c) => c.state === 'oferta' || c.state === 'ativo').length >= 4) return null;
+    if (this.contracts.filter((c) => c.state === 'oferta' || c.state === 'ativo').length >= 5) return null;
     const names = this.world.cities;
     const on = names.filter((c) => this.cities[c.id].connected);
+    // Pedido de prefeitura e contrato de viagem se alternam.
+    if (on.length && !this.contracts.some((c) => c.kind === 'obra' && c.state === 'oferta') && this.rand() < 0.6) {
+      const c = this.offerWork(on[Math.floor(this.rand() * on.length)]);
+      if (c) return c;
+    }
     if (on.length < 2) return null;
     const pick = <T>(l: T[]): T => l[Math.floor(this.rand() * l.length)];
     const id = this.id();
@@ -1430,6 +1656,39 @@ export class Sim {
     return null;
   }
 
+  /** A prefeitura pede o que mais falta: casa quando lotou, praça ou escola quando anda insatisfeita. */
+  private offerWork(city: City): Contract | null {
+    const s = this.cities[city.id];
+    const has = (k: WorkKind): number => this.works.filter((w) => w.c === city.id && w.k === k).length;
+    const can = (k: WorkKind): boolean => s.pop >= WORK_BY_ID.get(k)!.pop;
+    const full = s.pop > this.limit(city.id) * 0.9;
+    const wish: [WorkKind, number][] = [
+      ['casas', full ? 5 : 1.2], ['predios', can('predios') ? (full ? 4 : 1) : 0], ['torres', can('torres') ? (full ? 2 : 0.8) : 0], ['comercio', 1.2 / (1 + has('comercio') * 0.4)],
+      ['praca', (s.sat < 0.6 ? 3 : 1.4) / (1 + has('praca') * 0.5)], ['escola', (s.sat < 0.6 ? 2 : 1) / (1 + has('escola'))], ['mercado', can('mercado') ? 1 / (1 + has('mercado')) : 0], ['fabrica', can('fabrica') ? 0.8 / (1 + has('fabrica')) : 0],
+    ];
+    let r = this.rand() * wish.reduce((a, q) => a + q[1], 0);
+    const need = (wish.find((q) => (r -= q[1]) <= 0) ?? wish[0])[0];
+    const d = WORK_BY_ID.get(need)!;
+    const people = need === 'casas' ? 2 + (this.rand() < 0.4 ? 1 : 0) : need === 'comercio' || need === 'praca' ? 1 + (this.rand() < 0.35 ? 1 : 0) : 1;
+    const text: Record<WorkKind, [string, string]> = {
+      casas: ['Falta casa', 'As famílias estão morando de favor. A prefeitura pede quadras de casas'],
+      predios: ['Subir para caber', 'O terreno acabou no centro. A prefeitura pede uma quadra de prédios'],
+      torres: ['Cartão-postal', 'A cidade quer aparecer no horizonte. A prefeitura pede uma quadra de torres'],
+      comercio: ['Rua do comércio', 'O povo viaja para comprar até botão. A prefeitura pede lojas'],
+      praca: ['Um lugar para sentar', 'As crianças brincam na rua e os velhos não têm banco. A prefeitura pede praça'],
+      escola: ['Sala de aula', 'As turmas estudam em três turnos. A prefeitura pede uma escola'],
+      mercado: ['Mercado municipal', 'A feira não cabe mais no largo da igreja. A prefeitura pede um mercado'],
+      fabrica: ['Emprego', 'Os moços vão embora atrás de trabalho. A prefeitura pede uma fábrica'],
+    };
+    const c: Contract = {
+      id: this.id(), kind: 'obra', need, from: city.id, to: city.id, people, done: 0, deadline: 0, state: 'oferta', offeredAt: this.time, time: DAY * (3 + people),
+      reward: Math.round((people * d.cost * LAND[levelOf(s.pop)] * 0.6 + 15_000) / 5000) * 5000, title: `${text[need][0]} em ${city.name}`,
+      text: `${text[need][1]}${people > 1 ? `: ${people} quadras` : ''}. Paga parte da obra e a cidade agradece.`,
+    };
+    this.contracts.push(c);
+    return c;
+  }
+
   dropContract(id: number): void {
     const i = this.contracts.findIndex((q) => q.id === id && q.state === 'oferta');
     if (i >= 0) this.contracts.splice(i, 1);
@@ -1437,10 +1696,12 @@ export class Sim {
 
   private finishContract(c: Contract, ok: boolean): void {
     c.state = ok ? 'feito' : 'perdido';
-    if (ok) this.earn(c.reward);
-    else {
+    if (ok) {
+      this.earn(c.reward);
+      if (c.kind === 'obra') this.cities[c.from].sat = clamp(this.cities[c.from].sat + 0.12, 0, 1);
+    } else {
       for (const s of this.stations.values()) s.waiting = s.waiting.filter((g) => g.contract !== c.id);
-      if (c.kind === 'grupo') this.cities[c.from].sat = clamp(this.cities[c.from].sat - 0.05, 0, 1);
+      if (c.kind !== 'ligacao') this.cities[c.from].sat = clamp(this.cities[c.from].sat - 0.05, 0, 1);
     }
     this.events.emit('contract', { c });
   }
@@ -1459,14 +1720,25 @@ export class Sim {
 
   private closeDay(): void {
     this.pay(this.upkeep().total, 'upkeep');
+    const rent = this.rent();
+    if (rent) {
+      this.money += rent;
+      this.today.rent = rent;
+    }
     this.cities.forEach((c, i) => {
       const expect = this.demand(i) * (DAY / 60) * 2;
       const served = clamp(c.today / expect, 0, 1.2);
       const before = builtFraction(c.pop, this.world.cities[i].basePop);
-      if (c.connected) c.pop = Math.round(c.pop * (1 + 0.015 * served * (0.4 + c.sat)));
+      // Cidade cheia para de crescer: aí só com quadra nova.
+      const limit = this.limit(i);
+      const room = clamp((limit - c.pop) / (limit * 0.1), 0, 1);
+      if (c.connected) c.pop = Math.round(c.pop * (1 + 0.015 * served * (0.4 + c.sat) * room));
+      if (c.coming) this.settle(i, Math.max(Math.ceil(c.coming * 0.35), this.unit(i) * 0.2));
       c.yesterday = c.today;
       c.today = 0;
-      c.sat = clamp(c.sat + (0.6 - c.sat) * 0.04, 0, 1);
+      const rest = clamp(0.6 + this.effect(i).calm, 0.35, 0.94);
+      c.sat = clamp(c.sat + (rest - c.sat) * (rest > 0.6 ? 0.12 : 0.04), 0, 1);
+      this.promote(i);
       if (builtFraction(c.pop, this.world.cities[i].basePop) - before > 0.002) this.events.emit('lots', { city: i });
     });
     const r = this.today;
@@ -1496,7 +1768,7 @@ export class Sim {
     return {
       company: this.company, time: Math.round(this.time * 10) / 10, money: Math.round(this.money), loan: this.loan, carried: this.carried, derailments: this.derailments, free: this.free,
       seq: this.seq, bestSpeed: this.bestSpeed, rails: this.rails.toJSON(), cities: this.cities, gone: this.gone.map((g) => [...g]), today: this.today, history: this.history,
-      stations: [...this.stations.values()], lines: [...this.lines.values()], contracts: this.contracts,
+      works: this.works, stations: [...this.stations.values()], lines: [...this.lines.values()], contracts: this.contracts,
       trains: [...this.trains.values()].map((t) => ({
         id: t.id, name: t.name, model: t.model.id, cars: t.cars, line: t.line, stop: t.stop, heading: t.heading, odometer: Math.round(t.odometer), income: Math.round(t.income),
         delivered: t.delivered, bought: t.bought, riders: t.riders,
@@ -1514,8 +1786,12 @@ export class Sim {
     this.free = !!d.free;
     this.bestSpeed = d.bestSpeed ?? 0;
     this.seq = d.seq;
+    for (const w of d.works ?? []) {
+      this.works.push(w);
+      this.place(w, false);
+    }
     this.rails.load(d.rails);
-    d.cities.forEach((c: CityState, i: number) => Object.assign(this.cities[i], c));
+    d.cities.forEach((c: CityState, i: number) => Object.assign(this.cities[i], { level: levelOf(c.pop) }, c));
     d.gone.forEach((g: number[], i: number) => g.forEach((k) => this.gone[i].add(k)));
     this.today = d.today;
     this.history.push(...d.history);

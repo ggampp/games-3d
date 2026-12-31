@@ -250,6 +250,8 @@ export class Stage3D {
     this.extras = new Extras(sim.world, sim.rails, a.buildings.get('fazenda')!, a.light, a.ship);
     this.forest = new Forest(this.renderer, sim.world, sim.rails, a.trees);
     this.cities = new CitiesView(sim, a.buildings, a.cars);
+    this.forest.paved = this.extras.paved = (x, z) => this.cities.paved(x, z);
+    this.extras.clear();
     this.stations = new StationsView(sim, { small: a.small, mid: a.mid, big: a.big, shelter: a.shelter, shed: a.shed, shedEnd: a.shedEnd, lamp: lampModel(), bench: benchModel(), warehouse: a.warehouse, car: a.cars[0], tree: a.trees[0] });
     this.world.add(this.ground.group, this.track.group, this.forest.group, this.grass.mesh, this.extras.group, this.cities.group, this.stations.group);
     sim.world.cities.forEach((c, i) => this.forest.setCityTrees(c, sim.plans[i].trees));
@@ -307,6 +309,16 @@ export class Stage3D {
     const px = 1.5;
     this.blurH.uniforms.uStep.value.set(px / w, 0);
     this.blurV.uniforms.uStep.value.set(0, px / h);
+  }
+
+  /** Bairro novo ou quadra reformada: refaz chão, árvores, ruas e o que mais estiver por perto. */
+  townChanged(city: number, x: number, z: number, reach: number): void {
+    this.ground.invalidate(x - reach, z - reach, x + reach, z + reach);
+    this.forest.setCityTrees(this.sim.world.cities[city], this.sim.plans[city].trees);
+    this.forest.invalidate(x - reach, z - reach, x + reach, z + reach);
+    this.cities.townChanged(city);
+    this.extras.clear();
+    this.grass.reset();
   }
 
   railsChanged(): void {

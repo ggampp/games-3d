@@ -5,7 +5,8 @@ import type { MissionState } from './missoes';
 import type { Sim } from './sim';
 
 export const FORMAT = 'linha-da-serra-mundo';
-export const VERSION = 1;
+/** 2: cidades com obras da companhia. A versão 1 abre igual. */
+export const VERSION = 2;
 
 export interface SaveCard {
   id: string;

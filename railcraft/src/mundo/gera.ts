@@ -241,6 +241,27 @@ export class World {
     return this;
   }
 
+  /** Aplaina um retângulo (centro, meias medidas e giro) na altura `y`, com barranco suave em volta. Não aterra rio nem mar. */
+  level(x: number, z: number, hw: number, hd: number, rot: number, y: number): void {
+    const c = Math.cos(rot);
+    const s = Math.sin(rot);
+    // Folga para a interpolação da grade de 16 m não ondular dentro da quadra.
+    const flat = 24;
+    const edge = 64;
+    const R = Math.hypot(hw, hd) + flat + edge;
+    const g = this.grid;
+    for (let iz = Math.max(0, Math.floor((z - R + HALF) / CELL)); iz <= Math.min(GRID - 1, Math.ceil((z + R + HALF) / CELL)); iz += 1)
+      for (let ix = Math.max(0, Math.floor((x - R + HALF) / CELL)); ix <= Math.min(GRID - 1, Math.ceil((x + R + HALF) / CELL)); ix += 1) {
+        const dx = ix * CELL - HALF - x;
+        const dz = iz * CELL - HALF - z;
+        const d = Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - hw - flat), Math.max(0, Math.abs(dx * s + dz * c) - hd - flat));
+        if (d >= edge) continue;
+        const i = iz * GRID + ix;
+        if (g[i] < 1.2) continue;
+        g[i] = lerp(y, g[i], smoothstep(d / edge));
+      }
+  }
+
   private buildRoads(): void {
     const pairs = [[0, 1], [0, 3], [1, 2], [0, 7], [2, 6], [3, 7], [4, 6], [4, 5], [3, 5]];
     for (const [a, b] of pairs) {
