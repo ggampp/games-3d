@@ -36,6 +36,18 @@ O mesmo jogo (`dist/`) vai para os três lugares. Cada aparelho guarda os própr
 3. **Linha:** escolha as estações na ordem.
 4. **Trem:** compre e ponha na linha. Ele anda, para, embarca e volta sozinho; em *Dirigir*, você assume a cabine.
 
+## Melhorar as cidades
+
+Em *Cidades → Melhorar* (ou em *Construir → Na cidade*), escolha um tipo de quadra. Apontar o terreno ao lado da cidade abre um bairro com ruas; apontar uma quadra que já existe faz uma reforma.
+
+| Quadra | O que faz |
+|---|---|
+| Casas, prédios, torres | abrem lugar para moradores; prédio pede 12 mil habitantes, e torre, 80 mil |
+| Praça, escola | sobem a satisfação, e gente satisfeita viaja mais |
+| Comércio, mercado, fábrica | atraem viagens e pagam aluguel todo dia; a fábrica baixa um pouco a satisfação |
+
+Cidade cheia para de crescer até ganhar moradia. Ao passar de 20, 80 e 180 mil habitantes ela muda de porte e paga um prêmio. Depois do primeiro capítulo, as prefeituras mandam pedidos com prazo e prêmio, na lista de *Missões*. Regras em `src/mundo/urbano.ts`; medalhões recortados por `scripts/mundo/recorta_obras.py`.
+
 | Ação | Controle |
 |---|---|
 | Mover, girar, aproximar | arrastar, botão direito, roda (ou `W A S D`, `Q E`) |
@@ -51,7 +63,7 @@ Modos: **História** (oito capítulos, com personagens e voz) e **Mundo livre** 
 
 ## Peças do projeto
 
-- `src/mundo/` é o mundo aberto; a simulação (`gera`, `cidade`, `ruas`, `malha`, `sim`, `missoes`, `salvos`) não usa Three.js.
+- `src/mundo/` é o mundo aberto; a simulação (`gera`, `cidade`, `ruas`, `urbano`, `malha`, `sim`, `missoes`, `salvos`) não usa Three.js.
 - `public/models/mundo/`: prédios, trens e carros da comunidade do Meshy (CC0, ver [docs/CREDITOS-MODELOS.md](docs/CREDITOS-MODELOS.md)), enxugados por `scripts/mundo/reduz_modelos.py`; túnel, viaduto, gare, litorina, carro e árvores feitos em `scripts/mundo/pecas/`.
 - Interface: folhas geradas no ElevenLabs e recortadas por `scripts/mundo/recorta_ui.py`.
 - Vozes, efeitos e músicas: `npm run audio:mundo` (ElevenLabs; lê `ELEVENLABS_API_KEY`).

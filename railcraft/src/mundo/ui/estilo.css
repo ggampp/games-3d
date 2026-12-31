@@ -132,6 +132,16 @@ input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 28p
 .meds .med { --m: 82px; align-content: start; }
 .meds .med small { font-size: 14px; font-weight: 700; line-height: 1.15; color: var(--ink-soft); text-align: center; margin-top: 2px; }
 .meds .med em { font-style: normal; font-weight: 800; color: #8c1420; font-size: 15px; }
+.meds.four { grid-template-columns: repeat(4, 1fr); gap: 7px 2px; }
+.meds.four .med { --m: 66px; }
+.meds.four .med span { min-width: 76px; font-size: 13px; border-width: 0 12px; border-image-width: 0 12px; padding: 2px 0 4px; }
+.meds.four .med em { font-size: 14px; }
+/* Troca rápida de obra: medalhões pequenos em fila. */
+.kinds { display: flex; gap: 5px; }
+.kinds button { width: 42px; height: 42px; border-radius: 50%; opacity: 0.72; transition: transform 0.1s, opacity 0.1s; }
+.kinds img { width: 100%; height: 100%; display: block; filter: drop-shadow(0 2px 2px rgba(10, 4, 0, 0.5)); }
+.kinds button.on { opacity: 1; transform: scale(1.14); filter: drop-shadow(0 0 5px #ffb52e); }
+.kinds button:hover { opacity: 1; }
 .seg { display: inline-flex; flex-wrap: wrap; gap: 3px; }
 .seg button { position: relative; isolation: isolate; min-height: 36px; padding: 3px 21px 5px; font-size: 15px; font-weight: 800; }
 .seg button::before { content: ''; position: absolute; inset: 0; z-index: -1; border-style: solid; border-width: 0 21px; border-image: url(/arte/ui/botao_creme.webp) 0 66 fill / 0 21px stretch; }
@@ -178,7 +188,7 @@ input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 28p
 #corner { position: absolute; right: 12px; top: 10px; display: flex; gap: 7px; }
 #corner .med { --m: 58px; }
 #corner .med span { font-size: 13px; min-width: 72px; padding: 2px 0 4px; border-width: 0 12px; border-image-width: 0 12px; margin-top: -9px; }
-#panel { position: absolute; left: 14px; top: 92px; width: 398px; max-height: calc(100% - 236px); overflow-y: auto; padding: 0 5px; animation: slide 0.18s ease-out; scrollbar-width: thin; scrollbar-color: #a9824a transparent; }
+#panel { position: absolute; left: 14px; top: 92px; width: 398px; max-height: calc(100% - 236px); overflow: hidden auto; padding: 0 5px; animation: slide 0.18s ease-out; scrollbar-width: thin; scrollbar-color: #a9824a transparent; }
 @keyframes slide { from { opacity: 0; transform: translateX(-16px); } }
 #panel h2 { font-size: 24px; margin: -4px 30px 7px 0; color: #5e0f18; }
 #panel h3 { font-size: 16.5px; margin: 11px 0 5px; color: var(--teal); }
@@ -195,6 +205,9 @@ input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 28p
 .item > b, .item .head b { font-family: var(--title); font-weight: 400; font-size: 17px; }
 .item small { color: var(--ink-soft); line-height: 1.25; font-size: 14.8px; font-weight: 700; }
 .item .field { margin: 3px 0; }
+.item.ask { position: relative; }
+.item.ask > img { position: absolute; right: 8px; top: 7px; width: 54px; height: 54px; filter: drop-shadow(0 3px 3px rgba(10, 4, 0, 0.5)); }
+.item.ask > b { padding-right: 60px; min-height: 44px; }
 .item.open { box-shadow: 0 0 0 2.5px #8c1420, 0 3px 8px rgba(50, 25, 5, 0.4); }
 .name { font-family: var(--title) !important; font-weight: 400 !important; background: transparent !important; border-bottom: 2px dotted #a9824a88 !important; padding: 1px 3px !important; margin-left: -3px; }
 .name:focus { background: #fffdf4 !important; }
@@ -333,6 +346,9 @@ input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 28p
   .qcard { border-width: 16px; border-image-width: 16px; }
   .qcard p, .qcard .link, .qcard li.done { display: none; }
   #bar.work { bottom: 4px; left: 50%; min-width: 0; max-width: none; width: calc(100vw - 8px); z-index: 6; border-width: 16px; border-image-width: 16px; }
+  #bar.work { grid-template-columns: minmax(0, 1fr); }
+  #bar.work .kinds { order: -1; flex: 1 1 100%; min-width: 0; max-width: 100%; justify-content: space-between; gap: 3px; }
+  #bar.work .kinds button { flex: 0 1 42px; min-width: 0; height: auto; aspect-ratio: 1; }
   #bar.desk { bottom: 2px; grid-template-columns: 1fr; justify-items: center; width: calc(100vw - 8px); border-width: 16px; border-image-width: 16px; }
   .gauge { width: 130px; height: 130px; margin: -34px 0 0; }
   .lever, .next { width: 100%; }
@@ -376,6 +392,10 @@ input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 28p
   .meds .med { --m: 58px; }
   .meds .med small { font-size: 13px; }
   .meds.two { padding: 0 8%; }
+  .meds.four .med { --m: 52px; }
+  .meds.four .med span { min-width: 68px; font-size: 11.5px; }
+  .kinds button { width: 36px; height: 36px; }
+  .kinds { gap: 3px; }
   .aberto #clock { left: 342px; }
   .aberto #speed { display: none; }
   .aberto #tabs { left: auto; right: 4px; transform: none; gap: 0; }

@@ -136,14 +136,26 @@ export class RegionMap {
     for (const q of sim.world.cities) {
       const st = sim.cities[q.id];
       g.beginPath();
-      g.arc(X(q.x), Y(q.z), q.radius * s, 0, 7);
-      g.fillStyle = st.connected ? 'rgba(23,78,76,0.34)' : 'rgba(122,31,43,0.24)';
+      const reach = sim.plans[q.id].reach;
+      g.arc(X(q.x), Y(q.z), reach * s, 0, 7);
+      g.fillStyle = st.connected ? 'rgba(23,78,76,0.24)' : 'rgba(122,31,43,0.18)';
       g.fill();
+      // A planta de verdade, com as obras da companhia em destaque.
+      g.save();
+      g.translate(X(q.x), Y(q.z));
+      g.rotate(-q.rot);
+      const grid = sim.plans[q.id].grid;
+      for (const b of sim.plans[q.id].blocks) {
+        const [i, j] = b.key.split(',').map(Number);
+        g.fillStyle = b.kind ? '#e0a63a' : b.fixed ? '#8c3b32' : st.connected ? '#2f7a74' : '#a0606a';
+        g.fillRect((i * grid.px - b.hw) * s, (j * grid.pz - b.hd) * s, b.hw * 2 * s, b.hd * 2 * s);
+      }
+      g.restore();
       if (this.highlight.includes(q.id)) {
         g.lineWidth = 3;
         g.strokeStyle = '#ffd97a';
         g.beginPath();
-        g.arc(X(q.x), Y(q.z), q.radius * s + 6 + Math.sin(time * 3.2) * 3, 0, 7);
+        g.arc(X(q.x), Y(q.z), reach * s + 6 + Math.sin(time * 3.2) * 3, 0, 7);
         g.stroke();
       }
     }
@@ -230,7 +242,7 @@ export class RegionMap {
     for (const q of sim.world.cities) {
       const big = q.tier >= 2;
       g.font = `400 ${big ? 16 : 13}px Bevan, Georgia, serif`;
-      const y = Y(q.z) - q.radius * s - 14;
+      const y = Y(q.z) - sim.plans[q.id].reach * s - 14;
       const pop = `${Math.round(sim.cities[q.id].pop / 1000).toLocaleString('pt-BR')} mil`;
       const tw = Math.max(g.measureText(q.name).width, 40) + 18;
       g.fillStyle = sim.cities[q.id].connected ? 'rgba(23,78,76,0.94)' : 'rgba(110,30,40,0.92)';

@@ -6,7 +6,8 @@ import { icon } from '../../ui/icons';
 import { DAY, STATION_SIZES, TRAINS, TRAIN_BY_ID, money, moneyShort, trainPrice, trainSeats } from '../catalogo';
 import { deDedo, estaCheia, onde, pc, telaCheia, temTelaCheia } from '../aparelho';
 import type { Panel, Tool, WorldGame } from '../jogo';
-import { MISSIONS, MissionDef, SPEAKERS } from '../missoes';
+import { MISSIONS, MissionDef, NEWS, SPEAKERS } from '../missoes';
+import { LAND, LEVELS, WORKS, WORK_BY_ID, WorkKind, levelOf, nextLevel } from '../urbano';
 import type { SaveCard } from '../salvos';
 import type { DayReport, Sim, TrainUnit } from '../sim';
 import { RegionMap } from './mapa';
@@ -16,7 +17,6 @@ const int = (v: number): string => Math.round(v).toLocaleString('pt-BR');
 const km = (m: number): string => (m >= 1000 ? `${(m / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km` : `${Math.round(m)} m`);
 const btn = (act: string, label: string, cls = '', data = ''): string => `<button class="btn ${cls}" data-act="${act}" ${data}>${label}</button>`;
 const med = (act: string, img: string, label: string, cls = '', data = '', extra = ''): string => `<button class="med ${cls}" data-act="${act}" ${data}><img src="./arte/ui/med_${img}.webp" alt="" draggable="false" /><span>${label}</span>${extra}</button>`;
-const TIERS = ['Vila', 'Cidade', 'Cidade grande', 'Metrópole'];
 
 const TABS: { id: NonNullable<Panel>; name: string; key: string; icon: string }[] = [
   { id: 'construir', name: 'Construir', key: 'B', icon: 'build' },
@@ -57,6 +57,7 @@ export class UI {
   private shopLine: number | null = null;
   private shop = false;
   private stationId: number | null = null;
+  private cityId: number | null = null;
   private saveCards: SaveCard[] = [];
   private newMode: 'historia' | 'livre' = 'historia';
 
@@ -244,7 +245,8 @@ export class UI {
         <li><b>Trilhos:</b> ${this.say('clique na ponta de uma plataforma e vá clicando até a outra')}. Viadutos e túneis saem sozinhos onde o terreno pede.</li>
         <li><b>Linha:</b> escolha as estações na ordem.</li>
         <li><b>Trem:</b> compre e ponha na linha. Ele anda, para e volta sozinho.</li>
-        <li><b>Crescer:</b> passageiro bem atendido viaja mais, e a cidade aumenta.</li></ol></section>
+        <li><b>Crescer:</b> passageiro bem atendido viaja mais, e a cidade aumenta.</li>
+        <li><b>Melhorar:</b> em Cidades, abra bairros, praças e lojas, e atenda aos pedidos das prefeituras.</li></ol></section>
       ${this.g.touching ? `<section><h3>Dedos</h3><table class="keys">
         ${k('Arrastar', 'Mover o chão')}${k('Dois dedos', 'Aproximar e girar a vista')}${k('Tocar num trem', 'Abrir e seguir o trem')}${k('Tocar numa placa', 'Ver a cidade ou a estação')}
         ${k('Ao construir', 'O toque mostra a prévia; Construir confirma')}${k('Botão Câmera', 'Seguir, cabine e passagem do trem')}${k('Ao dirigir', 'Deslize a alavanca: direita acelera, esquerda freia')}${onde === 'android' ? k('Voltar', 'Fecha o que estiver aberto') : ''}</table></section></div>` : `<section><h3>Teclas</h3><table class="keys">
@@ -319,8 +321,24 @@ export class UI {
     else show();
   }
 
+  /** Notícia fora da história, com retrato e, na campanha, voz. */
+  news(id: keyof typeof NEWS, o: { title?: string; prize?: number; panel?: Panel } = {}): void {
+    const n = NEWS[id];
+    const s = SPEAKERS[n.who];
+    const show = (): void => {
+      this.openModal('fala', `
+        <div class="talk"><img src="./arte/${n.who}.jpg" alt="${s.name}" onerror="this.remove()" />
+        <div><small class="over">${id === 'pedido' ? 'Pedidos das cidades' : 'Notícia da prefeitura'}</small><h2>${esc(o.title ?? n.title)}</h2>
+        <p class="say">${n.text}</p><p class="who"><b>${s.name}</b> · ${s.role}</p>${o.prize ? `<p class="prize">${money(o.prize)}</p>` : ''}</div></div>
+        <div class="row end">${btn(o.panel ? 'news-panel' : 'close', o.panel ? 'Ver o pedido' : 'Que beleza!', 'main', o.panel ? `data-v="${o.panel}"` : '')}</div>`, true);
+      this.g.sound.speak(id);
+    };
+    if (this.modal) this.queue.push(show);
+    else show();
+  }
+
   dayClosed(r: DayReport): void {
-    const v = r.fares - r.upkeep;
+    const v = r.fares + (r.rent ?? 0) - r.upkeep;
     if (r.people || r.upkeep) this.toast(`Dia ${r.day}: ${int(r.people)} passageiros, ${v >= 0 ? 'lucro' : 'prejuízo'} de ${money(Math.abs(v))}`, v >= 0 ? 'dinheiro' : 'info');
   }
 
@@ -365,6 +383,7 @@ export class UI {
 
   openStation(id: number): void {
     this.stationId = id;
+    this.cityId = null;
     this.g.panel = 'cidades';
   }
 
@@ -448,12 +467,13 @@ export class UI {
       case 'opt-clock': g.options.clock = d.v as never; g.storeOptions(); this.showOptions(); return;
       case 'help': this.showHelp(); return;
       case 'exit': pc?.sair(); return;
+      case 'news-panel': this.closeModal(); g.setPanel(d.v as Panel); return;
       case 'mission-next': this.closeModal(); setTimeout(() => g.missions?.begin(), 700); return;
     }
     if (!s) return;
     if (['draft-ok', 'line-del', 'buy', 'sell', 'cars', 'assign', 'borrow', 'take'].includes(a)) g.touch();
     switch (a) {
-      case 'tab': g.setPanel(g.panel === d.v ? null : (d.v as Panel)); this.stationId = null; this.shop = false; break;
+      case 'tab': g.setPanel(g.panel === d.v ? null : (d.v as Panel)); this.stationId = null; this.cityId = null; this.shop = false; break;
       case 'shut': g.setPanel(null); break;
       case 'menu': this.pauseMenu(); break;
       case 'save': void g.save(); this.closeModal(); break;
@@ -464,6 +484,20 @@ export class UI {
       case 'camera': g.nextCamera(); break;
       case 'mute': g.options.sound.muted = !g.options.sound.muted; g.storeOptions(); break;
       case 'tool': g.setTool(g.tool === d.v ? 'nenhuma' : (d.v as Tool)); break;
+      case 'work': {
+        g.work = d.v as WorkKind;
+        // Vindo da ficha da cidade ou de um pedido, a vista vai até ela.
+        if (d.id) {
+          const c = s.world.cities[id];
+          g.mapOpen = false;
+          const far = Math.hypot(g.cam.target.x - c.x, g.cam.target.z - c.z) > s.plans[id].reach + 150;
+          if (far || g.cam.dist > 1100 || g.cam.dist < 260 || g.cam.mode !== 'livre') g.cam.go(c.x, c.z, s.plans[id].reach * 2.1, 0.8);
+        }
+        g.panel = 'construir';
+        g.setTool('bairro');
+        break;
+      }
+      case 'town': this.cityId = d.id ? id : null; this.stationId = null; if (d.id) { const c = s.world.cities[id]; g.panel = 'cidades'; g.mapOpen = false; g.cam.go(c.x, c.z, s.plans[id].reach * 2.1, 0.7); } break;
       case 'size': g.size = Number(d.v); g.setTool('estacao'); break;
       case 'turn': g.rotate((Number(d.v) * Math.PI) / 12); break;
       case 'flip': g.side = -g.side as 1 | -1; g.rotate(0); break;
@@ -544,12 +578,12 @@ export class UI {
       case 'city': {
         const c = s.world.cities[id];
         g.mapOpen = false;
-        g.cam.go(c.x, c.z, c.radius * 2.3, 0.62);
+        g.cam.go(c.x, c.z, s.plans[id].reach * 2.1, 0.62);
         break;
       }
       case 'station': this.stationId = d.id ? id : null; if (d.id) { const q = s.stations.get(id)!; g.cam.go(q.x, q.z, 260, 0.5); } break;
       case 'borrow': say(s.borrow(Number(d.v))); break;
-      case 'take': say(s.acceptContract(id), 'Contrato aceito'); break;
+      case 'take': say(s.acceptContract(id), s.contracts.find((c) => c.id === id)?.kind === 'obra' ? 'Pedido aceito' : 'Contrato aceito'); break;
       case 'drop': s.dropContract(id); break;
       case 'talk': if (g.missions?.current) this.dialog(g.missions.current, 'intro'); break;
       case 'goto-mission': {
@@ -597,7 +631,7 @@ export class UI {
     const g = this.g;
     const s = g.sim!;
     const prev = s.history[s.history.length - 1];
-    const trend = prev ? prev.fares - prev.upkeep : 0;
+    const trend = prev ? prev.fares + (prev.rent ?? 0) - prev.upkeep : 0;
     this.set('co', `<b>${esc(s.company)}</b><small>Dia ${s.day} · ${esc(g.saving || 'Novo jogo')}</small>`);
     const h = (g.options.clock === 'ciclo' ? g.hour : { dia: 10, tarde: 16.8, noite: 21.5 }[g.options.clock]) % 12;
     const hand = (turn: number, len: number, w: number): string => {
@@ -628,7 +662,7 @@ export class UI {
     this.bar(s);
     if (g.mapOpen) this.set('mapbar', g.draft
       ? `<b>Nova linha</b><span>${g.draft.length ? g.draft.map((i) => esc(s.stations.get(i)!.name)).join(' → ') : this.say('Clique nas estações, na ordem')}</span>${btn('draft-ok', 'Criar linha', 'main small', g.draft.length < 2 ? 'disabled' : '')}${btn('draft-off', 'Cancelar', 'small ghost')}`
-      : `<b>Mapa da região</b><span class="lg"><i style="background:#6fc3e8"></i>viaduto <i style="background:#e08a3c"></i>túnel</span><span>${this.say('Clique para ir até o lugar')}</span>${btn('map', 'Fechar', 'small main')}`);
+      : `<b>Mapa da região</b><span class="lg"><i style="background:#6fc3e8"></i>viaduto <i style="background:#e08a3c"></i>túnel${s.works.length ? ' <i style="background:#e0a63a"></i>suas obras' : ''}</span><span>${this.say('Clique para ir até o lugar')}</span>${btn('map', 'Fechar', 'small main')}`);
   }
 
   /** Aba que o tutorial da primeira missão quer aberta agora. */
@@ -652,7 +686,7 @@ export class UI {
       ${m ? `<div class="paper qcard"><button class="qhead" data-act="talk" title="Ouvir de novo"><small>Capítulo ${g.missions!.state.index + 1}</small><b>${m.title}</b></button>
         <ul>${g.missions!.goals.map((o) => `<li class="${o.done ? 'done' : ''}"><i>${o.done ? '✓' : ''}</i><span>${o.text}</span>${o.max > 1 ? `<em>${int(o.value)}/${int(o.max)}</em>` : ''}</li>`).join('')}</ul>
         <p>${this.say(m.hints?.[g.missions!.goals.findIndex((o) => !o.done)] ?? m.hint)}</p>${m.cities.length ? `<button class="link" data-act="goto-mission">Ver no mapa</button>` : ''}</div>` : ''}
-      ${active.map((c) => `<div class="paper qcard small"><div class="qhead"><small>Contrato · ${this.left(c.deadline - s.time)}</small><b>${esc(c.title)}</b></div>${c.kind === 'grupo' ? `<div class="meter"><i style="width:${(c.done / c.people) * 100}%"></i></div><p>${int(c.done)} de ${int(c.people)} até ${esc(s.world.cities[c.to].name)}</p>` : `<p>Ligue ${esc(s.world.cities[c.from].name)} a ${esc(s.world.cities[c.to].name)}</p>`}</div>`).join('')}`);
+      ${active.map((c) => `<div class="paper qcard small"><div class="qhead"><small>${c.kind === 'obra' ? 'Pedido' : 'Contrato'} · ${this.left(c.deadline - s.time)}</small><b>${esc(c.title)}</b></div>${c.kind === 'grupo' ? `<div class="meter"><i style="width:${(c.done / c.people) * 100}%"></i></div><p>${int(c.done)} de ${int(c.people)} até ${esc(s.world.cities[c.to].name)}</p>` : c.kind === 'obra' ? `<div class="meter"><i style="width:${(c.done / c.people) * 100}%"></i></div><p>${WORK_BY_ID.get(c.need!)!.name}: ${c.done} de ${c.people} ${c.people > 1 ? 'quadras' : 'quadra'}</p><button class="link" data-act="work" data-v="${c.need}" data-id="${c.from}">Construir agora</button>` : `<p>Ligue ${esc(s.world.cities[c.from].name)} a ${esc(s.world.cities[c.to].name)}</p>`}</div>`).join('')}`);
   }
 
   private left(t: number): string {
@@ -701,6 +735,19 @@ export class UI {
         <div class="row">${ok}<div class="seg"><button class="${g.straight ? '' : 'on'}" data-act="grade" data-v="0">Acompanha o relevo</button><button class="${g.straight ? 'on' : ''}" data-act="grade" data-v="1">Grade reta</button></div>
         ${btn('lift', '▼', 'small', 'data-v="-2" title="Baixar o fim do trecho"')}<span class="lift">${g.lift > 0 ? '+' : ''}${g.lift} m</span>${btn('lift', '▲', 'small', 'data-v="2" title="Subir o fim do trecho"')}
         ${btn('undo', 'Desfazer', 'small', g.canUndo ? '' : 'disabled')}${btn('cancel', g.anchor ? 'Soltar' : 'Sair', 'small ghost')}</div>`);
+    } else if (g.tool === 'bairro') {
+      const p = g.blockPlan;
+      const w = WORK_BY_ID.get(g.work)!;
+      const fx: string[] = [];
+      if (p?.city) {
+        if (p.homes) fx.push(f('Moradores', `${p.homes > 0 ? '+' : '−'}${int(Math.abs(p.homes))}`));
+        if (w.calm) fx.push(f('Satisfação', w.calm > 0 ? 'sobe' : 'cai', w.calm < 0));
+        if (w.rent) fx.push(f('Aluguel', `${moneyShort(w.rent * LAND[levelOf(s.cities[p.city.id].pop)])} por dia`));
+      }
+      this.set('bar', `
+        <div class="facts">${p?.city ? `${f(p.fresh ? 'Bairro novo' : 'Reforma', esc(p.city.name))}${fx.join('')}${p.razed.length ? f('Saem', `${p.razed.length} ${p.razed.length > 1 ? 'prédios' : 'prédio'}`) : ''}${f('Preço', money(p.cost), !s.canPay(p.cost))}` : f(w.name, this.say('Aponte a cidade'))}</div>
+        <p class="${p && !p.ok ? 'bad' : ''}">${p && !p.ok ? esc(p.error!) : p?.fresh ? 'As ruas novas se ligam sozinhas às da cidade.' : p ? 'A quadra inteira é trocada.' : 'Ao lado da cidade abre um bairro; em cima de uma quadra, reforma.'}</p>
+        <div class="row">${ok}<div class="kinds">${WORKS.map((q) => `<button class="${q.id === g.work ? 'on' : ''}" data-act="work" data-v="${q.id}" title="${q.name}" aria-label="${q.name}"><img src="./arte/ui/med_${q.id}.webp" alt="" draggable="false" /></button>`).join('')}</div>${btn('cancel', 'Sair', 'small ghost')}</div>`);
     } else {
       const e = g.hoverEdge !== null ? s.rails.edges.get(g.hoverEdge) : null;
       this.set('bar', `<div class="facts">${e ? `${f(e.station !== null ? 'Estação' : 'Trecho', e.station !== null ? esc(s.stations.get(e.station)!.name) : km(e.path.length))}${f('Volta', money(s.refund(e)))}` : f('Remover', 'Aponte um trecho ou uma estação')}</div><p>${e && s.refund(e) > e.cost * 0.9 ? 'Esta estação está atravessada nas ruas: o valor volta inteiro para refazê-la alinhada.' : 'Um terço do que foi gasto volta para o caixa.'}</p><div class="row">${ok}${btn('cancel', 'Sair', 'small ghost')}</div>`);
@@ -750,6 +797,7 @@ export class UI {
       <h2>Construir</h2>
       <h3>Estações</h3><div class="meds">${STATION_SIZES.map((z, i) => `<button class="med ${g.tool === 'estacao' && g.size === i ? 'on' : ''}" data-act="size" data-v="${i}"><img src="./arte/ui/med_${['parada', 'estacao', 'terminal'][i]}.webp" alt="" draggable="false" /><span>${z.name.replace('Grande estação', 'Terminal')}</span><small>${z.length} m · cabem ${int(z.capacity)}</small><em>${moneyShort(z.cost)}</em></button>`).join('')}</div>
       <h3>Via</h3><div class="meds two"><button class="med ${g.tool === 'via' ? 'on' : ''}" data-act="tool" data-v="via"><img src="./arte/ui/med_trilhos.webp" alt="" draggable="false" /><span>Trilhos</span><em>R$ 95 por metro</em></button><button class="med ${g.tool === 'remover' ? 'on' : ''}" data-act="tool" data-v="remover"><img src="./arte/ui/med_remover.webp" alt="" draggable="false" /><span>Remover</span><small>volta um terço</small></button></div>
+      <h3>Na cidade</h3>${this.worksHtml(s, null)}
       <p class="note">Viaduto custa cerca de 7 vezes o metro comum, e túnel, 10. Contornar o morro sai mais barato; atravessar, mais rápido.</p>`;
     if (p === 'linhas') {
       if (g.draft) return `
@@ -766,23 +814,28 @@ export class UI {
       }).join('') || '<p class="empty">Nenhuma linha. Crie uma ligando duas ou mais estações com trilhos.</p>'}</div>${btn('draft', 'Nova linha', 'main wide')}`;
     }
     if (p === 'trens') return this.shop ? this.shopHtml(s) : this.trainsHtml(s);
-    if (p === 'cidades') return this.stationId !== null && s.stations.has(this.stationId) ? this.stationHtml(s) : this.citiesHtml(s);
+    if (p === 'cidades') return this.stationId !== null && s.stations.has(this.stationId) ? this.stationHtml(s) : this.cityId !== null ? this.townHtml(s, this.cityId) : this.citiesHtml(s);
     if (p === 'financas') {
       const u = s.upkeep();
       const r = s.report;
       const row = (n: string, v: number): string => `<tr><td>${n}</td><td>${money(v)}</td></tr>`;
       return `<h2>Finanças</h2>
-        <h3>Hoje</h3><table class="money">${row('Passagens', r.fares)}${row('Obras e compras', -r.build)}${row('Outros', -r.other)}</table>
+        <h3>Hoje</h3><table class="money">${row('Passagens', r.fares)}${s.rent() ? row('Aluguéis (no fim do dia)', s.rent()) : ''}${row('Obras e compras', -r.build)}${row('Outros', -r.other)}</table>
         <h3>Custo por dia</h3><table class="money">${row('Trens', -u.trains)}${row('Estações', -u.stations)}${row(`Via (${km(s.rails.totalLength())})`, -u.track)}${u.loan ? row('Juros', -u.loan) : ''}<tr class="sum"><td>Total</td><td>${money(-u.total)}</td></tr></table>
         <h3>Banco</h3><p>Dívida de <b>${money(s.loan)}</b>. Limite de ${money(s.loanLimit)}, que cresce com os passageiros. Juros de 0,8% ao dia.</p>
         <div class="row">${btn('borrow', 'Pegar R$ 200 mil', '', 'data-v="200000"')}${btn('borrow', 'Pagar R$ 200 mil', 'ghost', `data-v="-200000" ${s.loan ? '' : 'disabled'}`)}</div>
-        ${s.history.length ? `<h3>Últimos dias</h3><table class="money days"><tr><th>Dia</th><th>Gente</th><th>Passagens</th><th>Custo</th></tr>${s.history.slice(-6).reverse().map((d) => `<tr><td>${d.day}</td><td>${int(d.people)}</td><td>${moneyShort(d.fares)}</td><td>${moneyShort(-d.upkeep)}</td></tr>`).join('')}</table>` : ''}`;
+        ${s.history.length ? `<h3>Últimos dias</h3><table class="money days"><tr><th>Dia</th><th>Gente</th><th>Entrou</th><th>Custo</th></tr>${s.history.slice(-6).reverse().map((d) => `<tr><td>${d.day}</td><td>${int(d.people)}</td><td>${moneyShort(d.fares + (d.rent ?? 0))}</td><td>${moneyShort(-d.upkeep)}</td></tr>`).join('')}</table>` : ''}`;
     }
     const m = g.missions?.current;
     const offers = s.contracts.filter((c) => c.state === 'oferta');
+    const asks = offers.filter((c) => c.kind === 'obra');
+    const trips = offers.filter((c) => c.kind !== 'obra');
+    const doing = s.contracts.filter((c) => c.kind === 'obra' && c.state === 'ativo');
+    const card = (c: (typeof offers)[number]): string => `<article class="item ${c.need ? 'ask' : ''}">${c.need ? `<img src="./arte/ui/med_${c.need}.webp" alt="" />` : ''}<b>${esc(c.title)}</b><p>${esc(c.text)}</p><small>${money(c.reward)} · ${c.state === 'ativo' ? `faltam ${this.left(c.deadline - s.time)}` : `prazo de ${this.left(c.time)}`}</small><div class="row">${c.state === 'ativo' ? btn('work', 'Construir', 'small main', `data-v="${c.need}" data-id="${c.from}"`) : `${btn('take', 'Aceitar', 'small main', `data-id="${c.id}"`)}${btn('drop', 'Recusar', 'small ghost', `data-id="${c.id}"`)}`}${c.need && c.state !== 'ativo' ? btn('town', 'Ver a cidade', 'small', `data-id="${c.from}"`) : ''}</div></article>`;
     return `<h2>Missões</h2>
       ${m && g.missions!.state.started ? `<article class="item"><small>Capítulo ${g.missions!.state.index + 1} de ${MISSIONS.length}</small><b>${m.title}</b><p>${g.missions!.text(m.intro)}</p><small>Prêmio: ${money(m.reward)}</small><div class="row">${btn('talk', 'Ouvir de novo', 'small')}${m.cities.length ? btn('goto-mission', 'Ver no mapa', 'small') : ''}</div></article>` : g.card?.mode === 'livre' ? '<p>Mundo livre: aceite contratos quando aparecerem e faça a rede crescer do seu jeito.</p>' : '<p>A história terminou. A região agora é sua.</p>'}
-      <h3>Contratos</h3>${offers.map((c) => `<article class="item"><b>${esc(c.title)}</b><p>${esc(c.text)}</p><small>${money(c.reward)} · prazo de ${this.left(c.time)}</small><div class="row">${btn('take', 'Aceitar', 'small main', `data-id="${c.id}"`)}${btn('drop', 'Recusar', 'small ghost', `data-id="${c.id}"`)}</div></article>`).join('') || `<p class="empty">${g.missions!.state.done.length || g.card?.mode === 'livre' ? 'Nenhuma oferta agora. Elas chegam ao longo dos dias.' : 'Os contratos começam depois do primeiro capítulo.'}</p>`}`;
+      ${asks.length || doing.length ? `<h3>Pedidos das cidades</h3>${[...doing, ...asks].map(card).join('')}` : ''}
+      <h3>Contratos de viagem</h3>${trips.map(card).join('') || `<p class="empty">${g.missions!.state.done.length || g.card?.mode === 'livre' ? 'Nenhuma oferta agora. Elas chegam ao longo dos dias.' : 'Os contratos e os pedidos começam depois do primeiro capítulo.'}</p>`}`;
   }
 
   private draftInfo(s: Sim): string {
@@ -836,13 +889,42 @@ export class UI {
     }).join('') || '<p class="empty">Nenhum trem na frota.</p>'}</div>${btn('shop', 'Comprar trem', 'main wide')}`;
   }
 
+  /** Medalhões das obras; com `city`, preços e exigências daquela cidade. */
+  private worksHtml(s: Sim, city: number | null): string {
+    const g = this.g;
+    const pop = city !== null ? s.cities[city].pop : Infinity;
+    const land = city !== null ? LAND[levelOf(pop)] : 1;
+    return `<div class="meds four">${WORKS.map((w) => `<button class="med ${g.tool === 'bairro' && g.work === w.id ? 'on' : ''}" data-act="work" data-v="${w.id}" ${city !== null ? `data-id="${city}"` : ''} title="${w.blurb}" ${pop < w.pop ? 'disabled' : ''}><img src="./arte/ui/med_${w.id}.webp" alt="" draggable="false" /><span>${w.name}</span>${pop < w.pop ? `<small>${Math.round(w.pop / 1000)} mil hab.</small>` : `<em>${moneyShort(w.cost * land)}</em>`}</button>`).join('')}</div>`;
+  }
+
+  private townHtml(s: Sim, id: number): string {
+    const c = s.world.cities[id];
+    const q = s.cities[id];
+    const limit = s.limit(id);
+    const next = nextLevel(q.pop);
+    const e = s.effect(id);
+    const mine = s.works.filter((w) => w.c === id);
+    const asks = s.contracts.filter((k) => k.kind === 'obra' && k.from === id && (k.state === 'oferta' || k.state === 'ativo'));
+    const full = q.pop > limit * 0.95;
+    return `<h2>${esc(c.name)}</h2>
+      <p><b>${LEVELS[levelOf(q.pop)]}</b> de ${int(q.pop)} habitantes.${next ? ` Vira ${LEVELS[levelOf(q.pop) + 1].toLowerCase()} com ${int(next)}.` : ' Não há maior na região.'}</p>
+      <div class="field"><span>Moradia: cabem ${int(limit)}${q.coming ? ` · ${int(q.coming)} de mudança` : ''}</span><div class="meter ${full ? 'low' : ''}"><i style="width:${Math.min(100, (q.pop / limit) * 100)}%"></i></div></div>
+      ${full ? '<p class="bad">Cidade cheia: sem quadra nova de casas ou prédios, ela para de crescer.</p>' : ''}
+      <div class="field"><span>Satisfação: ${Math.round(q.sat * 100)}%</span><div class="meter ${q.sat < 0.4 ? 'low' : ''}"><i style="width:${q.sat * 100}%"></i></div></div>
+      ${asks.map((k) => `<article class="item"><small>${k.state === 'ativo' ? `Pedido aceito · ${this.left(k.deadline - s.time)}` : 'Pedido da prefeitura'}</small><b>${esc(k.title)}</b><small>Prêmio: ${money(k.reward)} · ${WORK_BY_ID.get(k.need!)!.name}: ${k.done} de ${k.people}</small><div class="row">${k.state === 'oferta' ? btn('take', 'Aceitar', 'small main', `data-id="${k.id}"`) : btn('work', 'Construir', 'small main', `data-v="${k.need}" data-id="${id}"`)}</div></article>`).join('')}
+      <h3>Melhorar a cidade</h3>${this.worksHtml(s, id)}
+      ${mine.length ? `<p class="note">${mine.length} ${mine.length > 1 ? 'obras suas' : 'obra sua'} aqui${s.rent(id) ? `, com ${money(s.rent(id))} de aluguel por dia` : ''}${e.draw > 0.005 ? ` e ${Math.round(e.draw * 100)}% mais movimento` : ''}.</p>` : '<p class="note">Escolha um tipo e aponte o terreno ao lado da cidade, para abrir um bairro, ou uma quadra, para reformar.</p>'}
+      <div class="row">${btn('town', 'Todas as cidades', 'ghost')}</div>`;
+  }
+
   private citiesHtml(s: Sim): string {
     return `<h2>Cidades</h2><div class="list">${s.world.cities.map((c) => {
       const q = s.cities[c.id];
       const st = [...s.stations.values()].filter((o) => o.city === c.id);
       const up = Math.round((q.pop / c.basePop - 1) * 100);
-      return `<article class="item" style="--c:${q.connected ? '#1f5c5a' : '#7a1f2b'}"><button class="head" data-act="city" data-id="${c.id}"><b>${esc(c.name)}</b><small>${TIERS[c.tier]} · ${int(q.pop)} habitantes${up > 0 ? ` (+${up}%)` : ''}</small></button>
+      return `<article class="item" style="--c:${q.connected ? '#1f5c5a' : '#7a1f2b'}"><button class="head" data-act="city" data-id="${c.id}"><b>${esc(c.name)}</b><small>${LEVELS[levelOf(q.pop)]} · ${int(q.pop)} habitantes${up > 0 ? ` (+${up}%)` : ''}</small></button>
         ${q.connected ? `<div class="field"><span>Satisfação</span><div class="meter ${q.sat < 0.4 ? 'low' : ''}"><i style="width:${q.sat * 100}%"></i></div></div><small>${int(q.yesterday)} viagens ontem · ${int(q.total)} no total</small>` : `<small>${esc(c.motto)}. Ainda sem trem.</small>`}
+        <div class="row">${btn('town', 'Melhorar', `small ${s.contracts.some((k) => k.kind === 'obra' && k.from === c.id && k.state === 'oferta') ? 'main' : ''}`, `data-id="${c.id}"`)}</div>
         ${st.length ? `<div class="chips">${st.map((o) => `<button class="chip" data-act="station" data-id="${o.id}">${esc(o.name)} · ${int(s.waitingAt(o))}</button>`).join('')}</div>` : ''}</article>`;
     }).join('')}</div>`;
   }

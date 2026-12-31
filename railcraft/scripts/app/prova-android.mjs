@@ -87,6 +87,30 @@ await T(700);
 ok('Voltar abre a pausa', await J(() => __SERRA__.ui.modal));
 volta();
 await T(500);
+// Bairro novo com o dedo: tipo, prévia no primeiro toque e Construir.
+await toca('#tabs [data-v=construir]');
+await T(700);
+await p.locator('#panel [data-act=work][data-v=casas]').scrollIntoViewIfNeeded();
+await toca('#panel [data-act=work][data-v=casas]');
+await T(500);
+await J(() => {
+  const g = __SERRA__, W = g.sim.world.cities[0];
+  for (let a = 0; a < 6.28; a += 0.15) {
+    const q = g.sim.planBlock(W.x + Math.sin(a) * W.radius * 1.1, W.z + Math.cos(a) * W.radius * 1.1, 'casas');
+    if (q.ok && q.fresh) return g.cam.go(q.x, q.z, 420, 0.9, true);
+  }
+});
+await T(1500);
+const [cx, cy] = await J(() => [(innerWidth / 2) * devicePixelRatio, innerHeight * 0.42 * devicePixelRatio]);
+adb('shell', 'input', 'tap', String(Math.round(cx)), String(Math.round(cy)));
+await T(900);
+ok('toque mostra a prévia do bairro', await J(() => !!__SERRA__.blockPlan?.ok && !__SERRA__.sim.works.length));
+foto('bairro');
+await toca('#bar [data-act=confirm]');
+await T(900);
+ok('bairro construído', await J(() => __SERRA__.sim.works.length === 1));
+await J(() => { __SERRA__.setPanel(null); });
+await T(400);
 adb('shell', 'settings', 'put', 'system', 'user_rotation', '0');
 await T(2500);
 ok('gira para em pé', await J(() => innerHeight > innerWidth));

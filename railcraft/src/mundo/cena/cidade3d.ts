@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { BUILDINGS, Lot } from '../cidade';
 import { BED_HALF } from '../malha';
 import { FECHADA, PASSAGEM, Pad, avenue, inTown, roadAt } from '../ruas';
-import type { Sim } from '../sim';
+import type { BlockPlan, Sim } from '../sim';
 import { Model, Pool, litWindows, model } from './modelos';
 
 const FALLBACK_COLOR: Record<string, number> = { torre: 0x8fa3ad, predio: 0xc9b799, loja: 0xd8a77a, casa: 0xe6d8bd, igreja: 0xf1ead8, prefeitura: 0xe5cf9e, fabrica: 0xa8614a, escola: 0xe2c27a, mercado: 0xc77f55, fazenda: 0xd9c7a2 };
@@ -117,6 +117,62 @@ const POST = mergeGeometries([
   ...[0.7, -0.7].map((a) => painted(new THREE.BoxGeometry(1.5, 0.2, 0.06).rotateZ(a).translate(0, 3.05, 0.1), () => 0xf4ecd8)),
 ]);
 
+/** Coreto, bancos e postes de uma praça, numa malha só; a cor vem dos vértices e o desgaste, da textura. */
+function plazaKit(): THREE.BufferGeometry {
+  const out: THREE.BufferGeometry[] = [];
+  const put = (g: THREE.BufferGeometry, c: number): void => void out.push(painted(g.index ? g.toNonIndexed() : g, () => c));
+  const [iron, stone, roof, wood] = [0x24503f, 0xcdbf9f, 0x2f6d56, 0x8a5a34];
+  put(new THREE.CylinderGeometry(4.3, 4.5, 1, 8).translate(0, 0.5, 0), stone);
+  put(new THREE.CylinderGeometry(4.45, 4.45, 0.16, 8).translate(0, 1.05, 0), 0xe6dabb);
+  for (let k = 0; k < 3; k += 1) put(new THREE.BoxGeometry(2, 0.34, 0.5).translate(0, 0.17 + k * 0.33, 5.2 - k * 0.42), stone);
+  for (let k = 0; k < 8; k += 1) {
+    const a = ((k + 0.5) * Math.PI) / 4;
+    const [x, z] = [Math.sin(a) * 3.8, Math.cos(a) * 3.8];
+    put(new THREE.CylinderGeometry(0.09, 0.12, 3.2, 8).translate(x, 2.7, z), iron);
+    put(new THREE.SphereGeometry(0.17, 8, 6).translate(x, 4.2, z), iron);
+    // Guarda-corpo, menos no lado da escada.
+    if (k === 7) continue;
+    const b = ((k + 1) * Math.PI) / 4;
+    const rail = (y: number): THREE.BufferGeometry => new THREE.BoxGeometry(2.85, 0.07, 0.07).rotateY(b).translate(Math.sin(b) * 3.52, y, Math.cos(b) * 3.52);
+    put(rail(2.05), iron);
+    put(rail(1.35), iron);
+    for (let q = -4; q <= 4; q += 1) put(new THREE.BoxGeometry(0.045, 0.7, 0.045).translate(q * 0.32, 1.7, 3.52).rotateY(b), iron);
+  }
+  put(new THREE.LatheGeometry([[4.75, 4.22], [4.6, 4.4], [3.9, 4.75], [2.5, 5.7], [1.35, 6.15], [1.2, 6.7], [0.8, 7.05], [0.12, 7.4], [0.07, 8.2], [0, 8.3]].map(([x, y]) => new THREE.Vector2(x, y)), 8).rotateY(Math.PI / 8), roof);
+  put(new THREE.LatheGeometry([[0, 4.3], [4.7, 4.18]].map(([x, y]) => new THREE.Vector2(x, y)), 8).rotateY(Math.PI / 8), 0xd9ccaa);
+  for (let k = 0; k < 8; k += 1) {
+    const a = ((k + 0.5) * Math.PI) / 4;
+    const bench = (g: THREE.BufferGeometry, c: number): void => put(g.rotateY(a).translate(Math.sin(a) * 8.2, 0, Math.cos(a) * 8.2), c);
+    for (const q of [0, 0.17, 0.34]) bench(new THREE.BoxGeometry(2, 0.06, 0.14).translate(0, 0.52, q), wood);
+    for (const q of [0.74, 0.92]) bench(new THREE.BoxGeometry(2, 0.13, 0.05).translate(0, q, 0.46), wood);
+    for (const q of [-0.8, 0.8]) bench(new THREE.BoxGeometry(0.08, 0.95, 0.5).translate(q, 0.475, 0.22), iron);
+  }
+  for (const [x, z] of [[14, 0], [-14, 0], [0, 14], [0, -14]]) {
+    const off = x ? [x, 3.4] : [3.4, z];
+    put(new THREE.CylinderGeometry(0.07, 0.13, 3.5, 8).translate(off[0], 1.75, off[1]), iron);
+    put(new THREE.SphereGeometry(0.3, 10, 8).translate(off[0], 3.7, off[1]), 0xfff1c4);
+  }
+  return mergeGeometries(out);
+}
+/** Pintura gasta: manchas claras e escuras que multiplicam a cor. */
+function wornTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#e9e5dc';
+  g.fillRect(0, 0, 128, 128);
+  let s = 11;
+  const r = (): number => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 900; i += 1) {
+    g.fillStyle = r() < 0.5 ? `rgba(255,255,255,${0.05 + r() * 0.16})` : `rgba(60,44,30,${0.03 + r() * 0.12})`;
+    g.fillRect(r() * 128, r() * 128, 1 + r() * 7, 1 + r() * 3);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 interface Car {
   city: number;
   street: number;
@@ -139,6 +195,8 @@ export class CitiesView {
   private posts: THREE.InstancedMesh | null = null;
   private booms: THREE.InstancedMesh | null = null;
   private look = 0;
+  private kit: THREE.BufferGeometry | null = null;
+  private kitMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: wornTexture(), side: THREE.DoubleSide });
   private gateMat = new THREE.MeshLambertMaterial({ vertexColors: true });
   private road = new THREE.MeshLambertMaterial({ map: streetTexture(), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -14 });
   private pavement = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8 });
@@ -158,8 +216,9 @@ export class CitiesView {
     const max = new Map<string, number>();
     for (const p of sim.plans) for (const l of p.lots) max.set(l.type, (max.get(l.type) ?? 0) + 1);
     for (const [id, m] of buildings) {
-      const n = (max.get(id) ?? 0) + 4;
-      const a = new Pool(m.near, Math.min(n, 260));
+      // Folga para os bairros que o jogador ainda vai abrir.
+      const n = (max.get(id) ?? 0) + (/^(casa|loja|predio)/.test(id) ? 180 : 40);
+      const a = new Pool(m.near, Math.min(n, 300));
       const b = new Pool(m.far, n, false);
       this.near.set(id, a);
       this.far.set(id, b);
@@ -188,10 +247,10 @@ export class CitiesView {
   private buildStreets(): void {
     this.sim.world.cities.forEach((c, i) => {
       const plan = this.sim.plans[i];
-      const R = c.radius * 1.3;
+      const R = this.sim.span(c) + 20;
       const segs = this.sim.rails.segsNear(c.x - R, c.z - R, c.x + R, c.z + R, 40);
       const own = [...this.sim.stations.values()].filter((s) => s.city === i);
-      const key = `${own.map((s) => s.id).join()}|${segs.map((g) => g.edge).filter((e, k, l) => l.indexOf(e) === k).sort((x, y) => x - y).join()}`;
+      const key = `${plan.version}|${own.map((s) => s.id).join()}|${segs.map((g) => g.edge).filter((e, k, l) => l.indexOf(e) === k).sort((x, y) => x - y).join()}`;
       if (this.keys[i] === key) return;
       this.keys[i] = key;
       const pads: Pad[] = [...this.sim.stations.values()].filter((s) => Math.hypot(s.x - c.x, s.z - c.z) < R + 700).map((s) => this.sim.pad(s));
@@ -288,6 +347,7 @@ export class CitiesView {
       g.computeVertexNormals();
       const m = new THREE.Mesh(g, this.road);
       m.receiveShadow = true;
+      const plazas: THREE.Matrix4[] = [];
       const bp: number[] = [];
       const bc: number[] = [];
       const bi: number[] = [];
@@ -326,6 +386,14 @@ export class CitiesView {
         }
         quad(q.x, q.z, q.hw, q.hd, 0.16, [0.6, 0.57, 0.51]);
         quad(q.x, q.z, q.hw - 3.4, q.hd - 3.4, 0.2, inner);
+        if (q.kind === 'praca') {
+          // Passeios em cruz e largo no meio.
+          const path: [number, number, number] = [0.66, 0.58, 0.44];
+          quad(q.x, q.z, q.hw - 3.4, 2.4, 0.23, path);
+          quad(q.x, q.z, 2.4, q.hd - 3.4, 0.235, path);
+          quad(q.x, q.z, 10.5, 10.5, 0.24, path);
+          plazas.push(new THREE.Matrix4().makeRotationY(c.rot).setPosition(q.x, c.y + 0.22, q.z));
+        }
       }
       const bg = new THREE.BufferGeometry();
       bg.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3));
@@ -343,6 +411,13 @@ export class CitiesView {
       m.add(bm);
       this.streets[i] = m;
       this.group.add(m);
+      if (plazas.length) {
+        const kit = new THREE.InstancedMesh((this.kit ??= plazaKit()), this.kitMat, plazas.length);
+        plazas.forEach((q, k) => kit.setMatrixAt(k, q));
+        kit.castShadow = kit.receiveShadow = true;
+        kit.computeBoundingSphere();
+        m.add(kit);
+      }
       this.lampAt[i] = lamps;
       this.gates[i] = gates;
     });
@@ -431,9 +506,71 @@ export class CitiesView {
     box.instanceMatrix.needsUpdate = true;
   }
 
+  private site: THREE.Group | null = null;
+  private frames: THREE.InstancedMesh | null = null;
+  /** Prévia de uma obra: a quadra com a rua em volta, e em dourado os prédios que vão subir. */
+  showBlock(p: BlockPlan | null): void {
+    if (this.site) {
+      this.group.remove(this.site);
+      this.site.traverse((o) => (o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.dispose());
+      this.site = null;
+    }
+    if (this.frames) this.frames.visible = false;
+    if (!p?.city) return;
+    const g = this.sim.plans[p.city.id].grid;
+    const color = p.ok ? 0xffd24a : 0xff5a44;
+    const site = new THREE.Group();
+    const flat = (w: number, d: number, x: number, z: number, y: number, opacity: number, tint = color): void => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity, depthTest: false, fog: false }));
+      m.position.set(x, y, z);
+      m.renderOrder = 22;
+      site.add(m);
+    };
+    flat(g.px - g.sw, g.pz - g.sw, 0, 0, 0.4, 0.34);
+    // A rua nova aparece em cinza; na reforma, só a moldura.
+    const t = p.fresh ? g.sw - 4 : 1.6;
+    const [a, b] = p.fresh ? [g.px / 2, g.pz / 2] : [(g.px - g.sw) / 2, (g.pz - g.sw) / 2];
+    for (const q of [-1, 1]) {
+      flat(a * 2 + t, t, 0, q * b, 0.5, 0.72, p.fresh ? 0x5b5a58 : color);
+      flat(t, b * 2 - t, q * a, 0, 0.5, 0.72, p.fresh ? 0x5b5a58 : color);
+      if (p.fresh) {
+        flat((g.px - g.sw) + 1.6, 1.6, 0, (q * (g.pz - g.sw)) / 2, 0.6, 0.95);
+        flat(1.6, (g.pz - g.sw) - 1.6, (q * (g.px - g.sw)) / 2, 0, 0.6, 0.95);
+      }
+    }
+    site.position.set(p.x, p.city.y, p.z);
+    site.rotation.y = p.city.rot;
+    this.group.add(site);
+    this.site = site;
+    const box = (this.frames ??= new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.62, depthWrite: false, fog: false }), 24));
+    if (!box.parent) {
+      box.frustumCulled = false;
+      box.renderOrder = 23;
+      this.group.add(box);
+    }
+    const mat = box.material as THREE.MeshLambertMaterial;
+    mat.color.setHex(p.ok ? 0xf2d58a : 0xe2533f);
+    mat.emissive.setHex(p.ok ? 0x5a4512 : 0x5a1008);
+    const m = new THREE.Matrix4();
+    const s = new THREE.Matrix4();
+    box.count = Math.min(24, p.lots.length);
+    p.lots.slice(0, 24).forEach((l, i) => box.setMatrixAt(i, m.makeRotationY(l.rot).setPosition(l.x, p.city!.y + 0.2, l.z).multiply(s.makeScale(l.hw * 1.8, l.h, l.hd * 1.8))));
+    box.instanceMatrix.needsUpdate = true;
+    box.visible = box.count > 0;
+  }
+
+  /** Bairro novo: mais ruas, e mais carros nelas. */
+  townChanged(city: number): void {
+    const n = this.sim.plans[city].streets.length;
+    const want = Math.round(n * (this.sim.world.cities[city].tier >= 2 ? 0.9 : 0.5));
+    const have = this.fleet.filter((c) => c.city === city).length;
+    for (let k = have; k < want; k += 1) this.fleet.push({ city, street: n - 1 - ((k * 3) % Math.min(n, 6)), t: 0.5, v: 7 + (k % 5), dir: k % 2 ? 1 : -1, kind: k % this.cars.length });
+    this.railsChanged();
+  }
+
   /** Asfalto, calçada, quadra ou largo de estação. */
   paved(x: number, z: number): boolean {
-    for (const c of this.sim.world.cities) if (Math.hypot(x - c.x, z - c.z) < c.radius * 1.35 + 40 && inTown(c, this.sim.plans[c.id], x, z, 1)) return true;
+    for (const c of this.sim.world.cities) if (Math.hypot(x - c.x, z - c.z) < this.sim.span(c) + 40 && inTown(c, this.sim.plans[c.id], x, z, 1)) return true;
     for (const s of this.sim.stations.values()) {
       const p = this.sim.pad(s);
       const b = ((x - p.x) * p.dz - (z - p.z) * p.dx) * p.side;
@@ -476,7 +613,8 @@ export class CitiesView {
     const one = new THREE.Vector3(1, 1, 1);
     for (const c of this.fleet) {
       const city = this.sim.world.cities[c.city];
-      if (Math.abs(city.x - cam.x) > city.radius + this.carRange || Math.abs(city.z - cam.z) > city.radius + this.carRange || cam.y - city.y > this.carRange) continue;
+      const wide = this.sim.plans[c.city].reach + this.carRange;
+      if (Math.abs(city.x - cam.x) > wide || Math.abs(city.z - cam.z) > wide || cam.y - city.y > this.carRange) continue;
       const st = this.sim.plans[c.city].streets;
       let s = st[c.street];
       const L = Math.hypot(s.bx - s.ax, s.bz - s.az);
@@ -539,7 +677,7 @@ export class CitiesView {
     const s = new THREE.Vector3();
     this.sim.world.cities.forEach((c, ci) => {
       const plan = this.sim.plans[ci];
-      const dc = Math.hypot(c.x - cam.x, c.z - cam.z) - c.radius;
+      const dc = Math.hypot(c.x - cam.x, c.z - cam.z) - plan.reach;
       plan.lots.forEach((l, i) => {
         if (!this.sim.lotStanding(ci, i)) return;
         const key = `${ci}:${i}`;

@@ -86,6 +86,8 @@ export class Forest {
   private cityTrees = new Map<number, { x: number; z: number; s: number }[]>();
   near = 130;
   far = 2300;
+  /** Rua, quadra ou largo: ali só crescem as árvores da cidade. */
+  paved: (x: number, z: number) => boolean = () => false;
 
   constructor(renderer: THREE.WebGLRenderer, private world: World, private rails: Rails, models: Model[]) {
     this.pools = models.map((m) => new Pool(m, 900));
@@ -148,7 +150,7 @@ export class Forest {
 
   setCityTrees(city: City, list: { x: number; z: number; s: number }[]): void {
     this.cityTrees.set(city.id, list);
-    const r = city.radius * 1.3;
+    const r = Math.max(city.radius * 1.3, ...list.map((t) => Math.hypot(t.x - city.x, t.z - city.z) + 40));
     this.invalidate(city.x - r, city.z - r, city.x + r, city.z + r);
   }
 
@@ -189,6 +191,7 @@ export class Forest {
       if (y < 1.5) continue;
       const s = 0.62 + b * 0.55;
       if (f < 0.05 && this.world.cityAt(x, z, 30)) continue;
+      if (this.world.cityAt(x, z, 700) && this.paved(x, z)) continue;
       if (segs.length && !clear(x, z, s)) continue;
       // Araucária na serra, palmeira perto do mar, ipê salpicado, arbusto nas bordas.
       const pick = this.n(x * 2.9 + 7, z * 3.7 + 3);

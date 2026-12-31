@@ -99,6 +99,31 @@ async function celular(nome, width, height, parte) {
   if (await p.locator('#bar [data-act=confirm]').count()) await p.tap('#bar [data-act=confirm]');
   await espera(500);
   ok('Construir confirma', (await J(() => __SERRA__.sim.stations.size)) === 1, String(alvo));
+  // Bairro novo com o dedo: escolhe o tipo, toca ao lado da cidade e confirma.
+  // No celular o painel sai da frente durante a obra: Sair larga a ferramenta e ele volta.
+  await p.tap('#bar [data-act=cancel]');
+  await espera(400);
+  ok('Sair traz o painel de volta', await p.locator('#panel [data-act=work][data-v=casas]').isVisible());
+  await espera(400);
+  await p.locator('#panel [data-act=work][data-v=casas]').tap();
+  await espera(400);
+  await J(() => {
+    const g = __SERRA__, W = g.sim.world.cities[0];
+    for (let a = 0; a < 6.28; a += 0.15) {
+      const q = g.sim.planBlock(W.x + Math.sin(a) * W.radius * 1.1, W.z + Math.cos(a) * W.radius * 1.1, 'casas');
+      if (q.ok && q.fresh) { g.cam.go(q.x, q.z, 420, 0.9, true); return; }
+    }
+  });
+  await espera(900);
+  await p.touchscreen.tap(width / 2, height * 0.45);
+  await espera(400);
+  ok('toque mostra a prévia do bairro', await J(() => !!__SERRA__.blockPlan?.ok && __SERRA__.sim.works.length === 0));
+  await foto('bairro');
+  const q3 = await cabe('#bar button');
+  ok('botões da obra de cidade cabem', !q3.length, q3.join(' | '));
+  await p.tap('#bar [data-act=confirm]');
+  await espera(500);
+  ok('bairro construído', await J(() => __SERRA__.sim.works.length === 1));
   // Pinça e giro com dois dedos.
   await J(() => { __SERRA__.setTool('nenhuma'); __SERRA__.setPanel(null); });
   await espera(400);

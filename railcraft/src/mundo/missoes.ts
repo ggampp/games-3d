@@ -2,7 +2,7 @@
 // os papéis (primeira vila, capital...) são os índices das cidades no gerador.
 
 import { DAY, TRAIN_BY_ID } from './catalogo';
-import type { Sim } from './sim';
+import type { Contract, Sim } from './sim';
 
 export type Speaker = 'aurelia' | 'anselmo' | 'tonico' | 'helena';
 export const SPEAKERS: Record<Speaker, { name: string; role: string }> = {
@@ -10,6 +10,12 @@ export const SPEAKERS: Record<Speaker, { name: string; role: string }> = {
   anselmo: { name: 'Seu Anselmo', role: 'Engenheiro-chefe' },
   tonico: { name: 'Tonico', role: 'Maquinista' },
   helena: { name: 'Helena Prado', role: 'Repórter do Correio da Serra' },
+};
+
+/** Falas fora dos capítulos. */
+export const NEWS: Record<'pedido' | 'cresceu', { who: Speaker; title: string; text: string }> = {
+  pedido: { who: 'aurelia', title: 'A cidade também pede', text: 'Trem bom faz a cidade crescer, e cidade que cresce precisa de casa, praça, escola. As prefeituras vão mandar pedidos: aceite os que quiser, e construa a quadra encostada nas nossas ruas. A companhia recebe um prêmio, e a cidade ganha gente para viajar.' },
+  cresceu: { who: 'aurelia', title: 'Mudamos de tamanho!', text: 'Olhe só esta cidade! Quando você chegou, eu conhecia todo mundo pelo nome. Agora tem rua que eu nunca vi. A prefeitura manda um agradecimento, e o povo manda um abraço.' },
 };
 
 export interface Goal {
@@ -47,6 +53,8 @@ export interface MissionState {
   c: Record<string, number>;
   done: string[];
   startedAt: number;
+  /** Avisos que só aparecem uma vez. */
+  told?: string[];
 }
 
 const has = (sim: Sim, city: number): number => ([...sim.stations.values()].some((s) => s.city === city) ? 1 : 0);
@@ -137,6 +145,8 @@ export class Missions {
   onStart: (m: MissionDef) => void = () => {};
   onGoal: (g: Goal) => void = () => {};
   onDone: (m: MissionDef) => void = () => {};
+  /** Oferta nova na lista de contratos. */
+  onOffer: (c: Contract) => void = () => {};
   private offers = 0;
 
   constructor(private sim: Sim, readonly state: MissionState) {
@@ -208,7 +218,8 @@ export class Missions {
     this.offers += dt;
     if (this.offers < DAY * 0.75) return;
     this.offers = 0;
-    this.sim.offerContract();
+    const c = this.sim.offerContract();
+    if (c) this.onOffer(c);
   }
 }
 

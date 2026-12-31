@@ -11,11 +11,12 @@ import { CAMPAIGN_SEED, HALF, World } from './gera';
 import { Anchor, Plan } from './malha';
 import { MISSIONS, Missions, newMissionState } from './missoes';
 import { SaveCard, SaveFile, Saves, newSaveId } from './salvos';
-import { STEP_S, Sim, StationPlan, TrainUnit } from './sim';
+import { BlockPlan, STEP_S, Sim, StationPlan, TrainUnit } from './sim';
 import { Prefs, Sound } from './som';
+import { LEVELS, WORK_BY_ID, WorkKind } from './urbano';
 import { UI } from './ui/ui';
 
-export type Tool = 'nenhuma' | 'estacao' | 'via' | 'remover';
+export type Tool = 'nenhuma' | 'estacao' | 'via' | 'remover' | 'bairro';
 export type Panel = null | 'construir' | 'linhas' | 'trens' | 'cidades' | 'financas' | 'missoes';
 
 export interface Options {
@@ -60,6 +61,9 @@ export class WorldGame {
   anchor: Anchor | null = null;
   plan: (Plan & { lots: number; razed: Lot[] }) | null = null;
   stationPlan: StationPlan | null = null;
+  /** Tipo de quadra escolhido e a prévia dela. */
+  work: WorkKind = 'casas';
+  blockPlan: BlockPlan | null = null;
   hoverEdge: number | null = null;
   selected: number | null = null;
   draft: number[] | null = null;
@@ -285,6 +289,15 @@ export class WorldGame {
       this.dirtySave = Math.max(this.dirtySave, 71);
     });
     e.on('lots', () => this.stage.cities.lotsChanged());
+    e.on('town', ({ city, x, z, reach }) => {
+      this.stage.townChanged(city, x, z, reach);
+      this.touch();
+    });
+    e.on('level', ({ city, level, prize }) => {
+      this.sound.ui('missao');
+      this.ui.news('cresceu', { title: `${sim.world.cities[city].name} agora é ${LEVELS[level].toLowerCase()}`, prize });
+      this.touch();
+    });
     e.on('toast', ({ text, kind }) => this.ui.toast(text, kind));
     e.on('built', () => this.sound.ui('obra', 0.8));
     e.on('delivered', ({ fare, train }) => {
@@ -308,7 +321,7 @@ export class WorldGame {
     });
     e.on('contract', ({ c }) => {
       if (c.state === 'feito') {
-        this.ui.toast(`${c.title}: contrato cumprido! ${money(c.reward)}`, 'dinheiro');
+        this.ui.toast(`${c.title}: ${c.kind === 'obra' ? 'pedido atendido' : 'contrato cumprido'}! ${money(c.reward)}`, 'dinheiro');
         this.sound.ui('missao', 0.8);
       } else if (c.state === 'perdido') this.ui.toast(`${c.title}: o prazo acabou`, 'erro');
     });
@@ -317,6 +330,15 @@ export class WorldGame {
     m.onGoal = (g) => {
       this.ui.toast(`Objetivo cumprido: ${g.text}`, 'ok');
       this.sound.ui('confirma');
+    };
+    m.onOffer = (c) => {
+      if (c.kind !== 'obra') return;
+      const told = (m.state.told ??= []);
+      if (told.includes('pedido')) this.ui.toast(`${c.title}: pedido novo em Missões`, 'info');
+      else {
+        told.push('pedido');
+        this.ui.news('pedido', { panel: 'missoes' });
+      }
     };
     m.onDone = (d) => {
       this.sound.ui('missao');
@@ -452,9 +474,11 @@ export class WorldGame {
 
   setTool(t: Tool): void {
     this.tool = t;
+    this.lastTap = { x: -999, y: -999 };
     this.anchor = null;
     this.plan = null;
     this.stationPlan = null;
+    this.blockPlan = null;
     this.hoverEdge = null;
     this.axis = null;
     this.lift = 0;
@@ -469,6 +493,7 @@ export class WorldGame {
     this.stage.track?.clearGhost();
     this.stage.stations?.showGhost(null);
     this.stage.cities?.showRazed([]);
+    this.stage.cities?.showBlock(null);
   }
 
   cancel(): void {
@@ -527,6 +552,10 @@ export class WorldGame {
       this.stationPlan = this.sim.planStation(p.x, p.z, this.angle, this.size, this.side, this.axis);
       this.stage.stations.showGhost(this.stationPlan);
       this.stage.cities.showRazed(this.stationPlan.razed);
+    } else if (this.tool === 'bairro') {
+      this.blockPlan = this.sim.planBlock(p.x, p.z, this.work);
+      this.stage.cities.showBlock(this.blockPlan);
+      this.stage.cities.showRazed(this.blockPlan.razed);
     } else if (this.tool === 'via') {
       const a = this.anchorAt(p.x, p.z);
       const on = a.node !== undefined || a.edge !== undefined;
@@ -559,10 +588,10 @@ export class WorldGame {
   }
 
   /** No toque, a obra pede confirmação: o primeiro toque só mostra a prévia. */
-  private lastTap = { x: -999, y: -999 };
+  private lastTap: { x: number; y: number; at?: THREE.Vector3 } = { x: -999, y: -999 };
 
   get canConfirm(): boolean {
-    return this.touching && !!((this.tool === 'estacao' && this.stationPlan?.ok) || (this.tool === 'via' && this.plan?.ok) || (this.tool === 'remover' && this.hoverEdge !== null));
+    return this.touching && !!((this.tool === 'estacao' && this.stationPlan?.ok) || (this.tool === 'bairro' && this.blockPlan?.ok) || (this.tool === 'via' && this.plan?.ok) || (this.tool === 'remover' && this.hoverEdge !== null));
   }
   confirm(): void {
     if (this.canConfirm) this.commit();
@@ -573,13 +602,13 @@ export class WorldGame {
     this.touching = touch;
     this.pointer = { x, y, fresh: true };
     if (this.tool !== 'nenhuma') {
+      // O segundo toque só vale no mesmo lugar da tela e do chão: depois de mover a vista, volta a mostrar a prévia.
+      const was = this.lastTap;
+      const now = was.at && this.cam.hooks.pick(was.x, was.y);
+      const again = !!now && Math.hypot(x - was.x, y - was.y) < 30 && now.distanceTo(was.at!) < Math.max(3, this.cam.dist * 0.02);
       this.hover();
-      const again = Math.hypot(x - this.lastTap.x, y - this.lastTap.y) < 30;
-      this.lastTap = { x, y };
-      if (!touch || again || (this.tool === 'via' && !this.anchor)) {
-        this.commit();
-        this.lastTap = { x: -999, y: -999 };
-      }
+      this.lastTap = { x, y, at: this.pointer.at?.clone() };
+      if (!touch || again || (this.tool === 'via' && !this.anchor)) this.commit();
       return;
     }
     const ray = this.cam.rayAt(x, y).ray;
@@ -632,6 +661,7 @@ export class WorldGame {
 
   private commit(): void {
     const s = this.sim!;
+    this.lastTap = { x: -999, y: -999 };
     if (this.tool === 'estacao' && this.stationPlan) {
       const p = this.stationPlan;
       if (!p.ok) return this.refuse(p.error!);
@@ -644,6 +674,16 @@ export class WorldGame {
         this.setTool('via');
         this.ui.toast(this.ui.say('Agora clique na ponta de uma plataforma e puxe os trilhos'), 'info');
       }
+      return;
+    }
+    if (this.tool === 'bairro' && this.blockPlan) {
+      const p = this.blockPlan;
+      if (!p.ok) return this.refuse(p.error!);
+      s.buildBlock(p);
+      this.undo = [];
+      this.ui.toast(p.fresh ? `Bairro novo em ${p.city!.name}: ${WORK_BY_ID.get(p.kind)!.name.toLowerCase()} em obras` : `Quadra em obras em ${p.city!.name}`, 'ok');
+      this.blockPlan = null;
+      this.clearGhost();
       return;
     }
     if (this.tool === 'via') {

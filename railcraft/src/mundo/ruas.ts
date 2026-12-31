@@ -47,7 +47,7 @@ export function axisOf(c: City, dx: number, dz: number): Axis | null {
 /** Quanto falta, seguindo reto, para a via deixar o último quarteirão para trás. */
 export function wayOut(c: City, plan: CityPlan, x: number, z: number, dx: number, dz: number): number {
   let last = 0;
-  for (let d = 0; d < c.radius * 2.6; d += 6) if (inTown(c, plan, x + dx * d, z + dz * d, 9)) last = d + 6;
+  for (let d = 0; d < Math.max(c.radius * 2.6, plan.reach * 2.2); d += 6) if (inTown(c, plan, x + dx * d, z + dz * d, 9)) last = d + 6;
   return last;
 }
 
