@@ -66,7 +66,7 @@ export class Fabrica {
     const [i0, i1, j0, j1] = this.celas;
     for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
       const k = j * (this.cid.tnx + 1) + i, h = [A[k], A[k + 1], A[k + this.cid.tnx + 1], A[k + this.cid.tnx + 2]];
-      if (Math.max(...h) < -2.5 || this.cid.buracos.has(j * this.cid.tnx + i)) continue;
+      if (Math.max(...h) < -7.5 || this.cid.buracos.has(j * this.cid.tnx + i)) continue;
       const x = this.cid.tx0 + i * CEL, z = this.cid.tz0 + j * CEL, b = em(solo, x, z), a = [x, h[0], z], c = [x + CEL, h[1], z], d = [x, h[2], z + CEL], e = [x + CEL, h[3], z + CEL];
       const m = (h[0] + h[1] + h[2] + h[3]) / 4, inc = (Math.max(...h) - Math.min(...h)) / CEL, denso = this.cid.denso(x + 6, z + 6), urb = !this.cid.ehVerde(i, j) && m < 34 && (denso || this.cid.bairro(x, z) !== 'casa') && !this.cid.ehTrevo(x + 6, z + 6);
       b.camada = TERRENO;
@@ -80,7 +80,8 @@ export class Fabrica {
         w[n * 4 + 3] = urb ? (1 - sa) * (1 - ma) * (1 - pe) * (1 - qu) * cheio : 0;
         const cor = K[n].copy(urb ? piso : grama).lerp(quintal, qu); if (cheio < 1 && urb) cor.lerp(grama, 1 - cheio); if (lagoa) cor.lerp(mata, 0.45 * (1 - smooth(1.5, 4.2, y))); cor.lerp(lagoa ? LAMA : areia, sa);
         if (ma > 0) cor.lerp(mata, ma * (0.6 + hash(i, j, 5) * 0.4));
-        if (y < 0.2) cor.lerp(fundo, clamp(0.4 - y * 0.3, 0, 1));
+        // No mar a areia segue debaixo d'água: na beira, a água rasa deixa vê-la.
+        if (lagoa && y < 0.2) cor.lerp(fundo, clamp(0.4 - y * 0.3, 0, 1));
         if (inc > 0.95) cor.lerp(pedra, smooth(0.95, 1.5, inc));
         return cor.multiplyScalar(0.95 + hash(i * 2 + q, j, 9) * 0.08);
       };
