@@ -309,7 +309,7 @@ func _point(id: String, support: Array) -> Array:
 			return [g * (_grab + Vector3(-0.10, -_low - 0.04, 0.03)), wrap_f, wrap_p]
 		"cinto": # bolsa na frente esquerda da cintura
 			var tt := rig.torso.transform
-			return [tt * Vector3(-0.15 * rig.wide, 0.09, -float(Rig.FRONT[rig.kind]) + 0.01), (tt.basis * Vector3(0.35, -0.85, -0.40)).normalized(), (tt.basis * Vector3(0.45, -0.25, 0.86)).normalized()]
+			return [tt * Vector3(-0.15 * rig.wide, 0.09, -rig.front + 0.01), (tt.basis * Vector3(0.35, -0.85, -0.40)).normalized(), (tt.basis * Vector3(0.45, -0.25, 0.86)).normalized()]
 		"ferrolho":
 			if _latch:
 				return [g * (_tug + Vector3(-0.07, 0, 0)), wrap_f, wrap_p]

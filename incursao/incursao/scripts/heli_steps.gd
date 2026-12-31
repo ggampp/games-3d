@@ -317,7 +317,7 @@ static func _slide(i: int, rig: Rig, g: float, n: int) -> Dictionary:
 	var rope: Vector3 = ROPES[n]
 	var z := rope.z
 	var yaw := PI * 0.5
-	var near: float = Rig.FRONT.get(rig.kind, 0.28) * 0.72 + 0.12 # do quadril à corda, com o colete no meio
+	var near: float = rig.front * 0.72 + 0.12 # do quadril à corda, com o colete no meio
 	var got := _to_door(i, rig, z)
 	var w: Gait = got[0]
 	var f: int = got[1]

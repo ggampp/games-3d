@@ -57,6 +57,7 @@ var _march_t := 0.0
 var _anim_dt := 0.0
 var _anim_skip := 0
 var _shape: CapsuleShape3D
+var porte := "padrao" ## proporções do corpo (scripts/porte.gd); escolher antes de entrar na cena
 var _col: CollisionShape3D
 var _spot: MeshInstance3D
 static var _contact: PlaneMesh ## sombra sob os pés
@@ -87,18 +88,21 @@ func _setup(kind: String, layer: int) -> void:
 	add_child(spot)
 	_spot = spot
 	rig = Rig.new()
+	rig.porte = porte
 	add_child(rig)
 	rig.setup(kind)
+	_shape.height = 1.75 * rig.stature
+	_col.position.y = _shape.height * 0.5
 	rig.set_weapon(weapon.model, true)
 	rig.update(0.0, Vector3.ZERO, false, false, 0.0, false)
 
 
 func chest() -> Vector3:
-	return global_position + Vector3.UP * ((0.72 if _hidden() == 1 else 0.85) if crouching else 1.35)
+	return global_position + Vector3.UP * ((0.72 if _hidden() == 1 else 0.85) if crouching else 1.35) * rig.stature
 
 
 func head() -> Vector3:
-	return global_position + Vector3.UP * (1.15 if crouching else 1.65)
+	return global_position + Vector3.UP * (1.15 if crouching else 1.65) * rig.stature
 
 
 func active() -> bool:
@@ -474,7 +478,7 @@ func _tick(delta: float) -> void:
 			var n := mini(weapon.mag - ammo, reserve)
 			ammo += n
 			reserve -= n
-	var h := (1.02 if _hidden() == 1 else 1.25) if crouching else 1.75
+	var h := ((1.02 if _hidden() == 1 else 1.25) if crouching else 1.75) * rig.stature
 	_shape.height = lerpf(_shape.height, h, minf(1.0, delta * 10.0))
 	_col.position.y = _shape.height * 0.5
 

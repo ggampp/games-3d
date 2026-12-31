@@ -4,6 +4,7 @@ extends Flora
 ## veículos e aos inimigos. Os lugares vêm do traçado e do acampamento (temas/comum/), e o que há
 ## neles, da fase e do tema.
 
+const Porte := preload("res://scripts/porte.gd")
 const BARRACA := [[Vector3(4.85, 2, 5.45), Vector3(0, 1, 0)]] ## cobre também a barra da lona, em que se tropeçava
 ## O quanto cada barraca ocupa, para a IA dar a volta.
 const TENTS := {"barraca": Vector3(4.85, 2, 5.45), "barraca_domo": Vector3(4.5, 2, 5.1), "barraca_pau": Vector3(3.4, 2, 3.7), "barraca_remendada": Vector3(3.2, 2, 3.0),
@@ -34,6 +35,7 @@ var convoy: Array[Vehicle] = [] ## veículos em que os reforços virão, prontos
 
 
 func build() -> void:
+	Porte.clear()
 	start = START
 	_begin()
 	_light()
@@ -958,11 +960,25 @@ func spawn_enemy(pos: Vector3, route: Array[Vector3], gun := "", look := "") -> 
 		_looks = (_known if _known else Themes.now.foes).duplicate()
 		_looks.shuffle()
 	e.look = look if look else String(_looks.pop_back())
+	if look == "":
+		e.porte = _porte(e.look)
 	e.route = route
 	e.position = Vector3(pos.x, maxf(pos.y, Relief.at(pos.x, pos.z) + 0.02), pos.z)
 	add_child(e)
 	Game.enemies.append(e)
 	return e
+
+
+## O porte do próximo inimigo com esta aparência: vão se revezando. Depois da guarnição, só os que já estão prontos.
+func _porte(id: String) -> String:
+	var cast: Array = Porte.CAST.get(id, ["padrao"])
+	var n: int = _turn.get(id, absi(hash([mission.get("seed", 0), id])))
+	for k in cast.size():
+		var p: String = cast[(n + k) % cast.size()]
+		if _known.is_empty() or Porte.ready(id, p):
+			_turn[id] = n + k + 1
+			return p
+	return "padrao"
 
 
 ## Munição deixada por um inimigo abatido: um anel no chão e um facho de luz que passa do mato, para ser vista de longe.
@@ -1418,6 +1434,7 @@ func _warm() -> void:
 		if id not in _known and (_known.size() < 10 or id in more):
 			_known.append(id)
 			var r := Rig.new()
+			r.porte = Porte.CAST.get(id, ["padrao"])[0]
 			add_child(r)
 			r.setup(id)
 			r.queue_free()
@@ -1425,6 +1442,7 @@ func _warm() -> void:
 	_looks = []
 
 
+var _turn := {} ## de cada aparência, a vez do próximo porte
 var _known: Array = [] ## corpos de inimigo já abertos
 var _kept: Array = [] ## e os arquivos deles, que sem isto seriam soltos quando o último morresse
 
