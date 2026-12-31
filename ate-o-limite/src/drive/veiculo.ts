@@ -27,6 +27,8 @@ export class Veiculo {
   noChao = true;
   derrapando = false;
   turboLigado = false;
+  /** Ajuda de corrida para quem está atrás: multiplica velocidade e arrancada. */
+  embalo = 1;
   tempoAr = 0; giro = 0; tombo = 0;
   chao: Chao = { y: 0, tipo: 'pista', via: -1, salto: -1 };
   toques: Toque[] = [];
@@ -71,9 +73,9 @@ export class Veiculo {
   private solo(dt: number, c: Comando) {
     const f = this.f, a = Math.abs(this.v), fora = this.chao.tipo === 'terra';
     this.turboLigado = c.turbo && this.v > 3;
-    const vmax = (this.turboLigado ? f.vturbo : f.vmax) * (fora ? 0.72 : 1);
+    const vmax = (this.turboLigado ? f.vturbo : f.vmax) * (fora ? 0.72 : 1) * this.embalo;
     if (c.acel > 0 || this.turboLigado) {
-      const forca = f.acel * (this.turboLigado ? 1.55 : 1) * (this.v < 0 ? 2 : Math.max(0, 1 - (this.v / vmax) ** 2));
+      const forca = f.acel * this.embalo * (this.turboLigado ? 1.55 : 1) * (this.v < 0 ? 2 : Math.max(0, 1 - (this.v / vmax) ** 2));
       if (this.v < vmax) this.v = Math.min(vmax, this.v + Math.max(forca, 1.2) * Math.max(c.acel, this.turboLigado ? 1 : 0) * dt);
     }
     if (c.freio > 0) this.v = this.v > 0.5 ? Math.max(0, this.v - 34 * c.freio * dt) : Math.max(-13, this.v - 12 * c.freio * dt);

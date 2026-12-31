@@ -1,7 +1,11 @@
+import { clamp, damp } from '../core/util.ts';
 import { CARROS, ficha } from '../drive/carros.ts';
 import type { Mundo } from '../sim/mundo.ts';
 import { RIVAIS, type Missao } from './dados.ts';
 import { Motor, type Efeito, type Foto } from './motor.ts';
+
+/** Ajuda para quem está atrás do líder, em metros pelas ruas: nada até 20 m, crescendo até 8% de velocidade e arrancada aos 300 m. */
+export const embaloDe = (atras: number) => 1 + 0.08 * clamp((atras - 20) / 280, 0, 1);
 
 /** Liga a missão ao mundo: prepara a largada, tira as fotos e aplica os efeitos. */
 export class Partida {
@@ -9,7 +13,7 @@ export class Partida {
   contagem = 3;
   comp = 0;
   private resto: number[] = [];
-  private falta = 0; private tFalta = 0;
+  private contou = false; private falta = 0; private tFalta = 0;
   private w: Mundo;
   readonly m: Missao;
 
@@ -75,8 +79,13 @@ export class Partida {
     // Nas travessias longas, com quilômetros de reta, ele alivia mais: senão uma batida decide a corrida.
     const alivio = this.comp > 9000 && this.m.tipo === 'corrida' ? -0.95 : -0.6;
     if (this.m.tipo === 'corrida' || this.m.tipo === 'eliminacao') for (const r of w.rivais) r.folga = Math.max(alivio, Math.min(0.6, (r.piloto!.falta() - f.falta) / 260));
+    if (this.m.tipo === 'corrida' || this.m.tipo === 'eliminacao') {
+      let lider = Infinity; for (const r of f.rivais) if (!r.fora) lider = Math.min(lider, r.falta);
+      const v = w.jogador.v, e = embaloDe(f.falta - lider); v.embalo = damp(v.embalo, e, 0.8, dt);
+      if (!this.contou && this.motor.t > 8 && v.embalo > 1.03) { this.contou = true; ef.push({ e: 'aviso', txt: 'Você está atrás: o carro corre um pouco mais' }); }
+    }
     if (this.m.tipo === 'alvo') for (const r of w.rivais) r.folga = Math.max(r.folga, 0.1);
     return ef;
   }
-  acaba() { const w = this.w; w.modo = 'normal'; w.traf.distraidos = false; w.traf.so = null; w.traf.maximo = 60; w.traf.densidade = 1; w.destino = null; w.acumula = false; w.rivais.length = 0; if (w.jogador.batido) w.volta(false); w.jogador.dano.limpa(); }
+  acaba() { const w = this.w; w.modo = 'normal'; w.traf.distraidos = false; w.traf.so = null; w.traf.maximo = 60; w.traf.densidade = 1; w.destino = null; w.acumula = false; w.rivais.length = 0; w.jogador.v.embalo = 1; if (w.jogador.batido) w.volta(false); w.jogador.dano.limpa(); }
 }

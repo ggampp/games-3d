@@ -50,7 +50,7 @@ Para instalar pelo computador, com a depuração ligada no aparelho: `adb instal
 
 **Os Fire TV Stick mais novos não aceitam APK.** O Stick HD de 2026, o Stick 4K Select e o Stick 4K de 3ª geração usam o Vega OS, que só instala pela loja da Amazon.
 
-`node scripts/prova-toque.mjs` e `node scripts/prova-tv.mjs` provam os comandos num celular e numa TV simulados. `node scripts/prova-online.mjs`, `prova-batida.mjs` e `prova-corrida.mjs` põem dois ou três navegadores na mesma sala, com rede atrasada; `node scripts/prova-site-online.mjs` prova login e sala com o jogo compilado (rodar antes `bash site/monta.sh`).
+`node scripts/olha.mjs scripts/prova-menus.mjs` prova as opções, o Esc e o "Ir direto". `node scripts/prova-toque.mjs` e `node scripts/prova-tv.mjs` provam os comandos num celular e numa TV simulados. `node scripts/prova-online.mjs`, `prova-batida.mjs` e `prova-corrida.mjs` põem dois ou três navegadores na mesma sala, com rede atrasada; `node scripts/prova-site-online.mjs` prova login e sala com o jogo compilado (rodar antes `bash site/monta.sh`).
 
 Para jogar junto nesta máquina: `SEM_LOGIN=1 node site/servidor/sala.mjs` e, com o `npm run dev`, abrir duas janelas com `?nome=ana` e `?nome=bia`.
 

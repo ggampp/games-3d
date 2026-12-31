@@ -41,6 +41,8 @@ export class Paginas {
   private get foco() { return this.at ?? (this.j.ent.modo === 'teclado' ? null : this.j.cabine?.raiz ?? null); }
   fecha() { this.at?.remove(); this.at = null; this.j.ui.classList.remove('parado'); }
   get aberta() { return !!this.at; }
+  /** Na primeira tela, onde não há para onde voltar. */
+  get noMenu() { return !!this.at?.classList.contains('menu'); }
   /** Passa a escolha para o que estiver mais perto naquela direção; no fim da lista, dá a volta. */
   anda(dx: number, dy: number) {
     const l = [...(this.foco?.querySelectorAll<HTMLElement>('button, input, select') ?? [])].filter((b) => b.offsetParent && !(b as HTMLButtonElement).disabled); if (!l.length) return;
@@ -201,7 +203,7 @@ export class Paginas {
     const diz = (aviso = '') => {
       if (naMissao) { barra.replaceChildren(el('span', '', 'Durante a missão, o caminho é o do próximo ponto.')); return; }
       if (!alvo || !rota) { barra.replaceChildren(el('span', '', aviso || (j.ent.modo === 'toque' ? 'Toque numa rua para marcar aonde quer ir.' : j.ent.modo === 'remoto' ? 'Escolha uma missão na lista para marcar o caminho.' : 'Clique em qualquer rua do mapa para marcar aonde quer ir.'))); return; }
-      const d = alvo; barra.replaceChildren(el('span', '', el('b', '', d.nome), `${metros(rota.comp)} pelo caminho marcado`), el('div', 'acoes', botao('Dirigir até lá', () => { if (doMenu) { j.livre(); j.marca(d); } else j.despausa(); }, 'mini'), botao('Apagar', () => marca(null), 'liso mini')));
+      const d = alvo; barra.replaceChildren(el('span', '', el('b', '', d.nome), `${metros(rota.comp)} pelo caminho marcado`), el('div', 'acoes', botao('Dirigir até lá', () => { if (doMenu) { j.livre(); j.marca(d); } else j.despausa(); }, 'mini'), botao('Ir direto', () => j.salta(d), 'liso mini'), botao('Apagar', () => marca(null), 'liso mini')));
       (barra.querySelector('button') as HTMLButtonElement).focus({ preventScroll: true });
     };
     const marca = (d: Destino | null, aviso = '') => { alvo = d; rota = d && caminho(cid, de, d); if (!doMenu) j.marca(d); diz(aviso); pinta(); };
@@ -257,17 +259,21 @@ export class Paginas {
     for (const t of fitas) { const c = el('div', 'fita', el('div', 'valor', reais(t.info.prejuizo)), `${t.info.lugar} · ${ficha([...CARROS, ...EXTRAS][0].id) && t.info.titulo}`, el('br'), `${t.info.atingidos} carros, ${t.info.pecas} peças, ${new Date(t.info.quando).toLocaleDateString('pt-BR')}`, el('div', 'acoes', botao('Assistir', () => j.assiste(t), 'mini'), botao(t.favorita ? '★' : '☆', () => { t.favorita = !t.favorita; void album.muda(t).then(() => this.album()); }, 'mini liso'), botao('Apagar', () => { void album.tira(t.chave!).then(() => this.album()); }, 'mini liso'))); l.append(c); }
   }
 
-  opcoes(volta: () => void) {
+  /** Duas abas, para caber na tela sem rolar: o jogo e os comandos. */
+  opcoes(volta: () => void, aba: 'jogo' | 'teclas' = 'jogo') {
     const j = this.j, o = j.p.opcoes, aplica = () => { j.aplica(); j.salva(); }, faixa = (t: string, v: number, f: (n: number) => void) => { const i = el('input'); i.type = 'range'; i.min = '0'; i.max = '1'; i.step = '0.05'; i.value = String(v); i.style.setProperty('--v', String(v)); i.oninput = () => { i.style.setProperty('--v', i.value); f(Number(i.value)); aplica(); }; return el('label', '', t, i); };
     const marca = (t: string, v: boolean, f: (b: boolean) => void) => { const i = el('input'); i.type = 'checkbox'; i.checked = v; i.style.justifySelf = 'start'; i.onchange = () => { f(i.checked); aplica(); }; return el('label', '', t, i); };
     const q = el('select'); for (const [v, t] of [['auto', 'Automática'], ['alta', 'Alta'], ['baixa', 'Baixa']]) { const x = el('option', '', t); x.value = v; q.append(x); } q.value = o.qualidade; q.onchange = () => { o.qualidade = q.value as typeof o.qualidade; aplica(); };
-    const teclas = (Object.keys(PADRAO) as Acao[]).map((a) => { const b = botao(nomeTecla(o.teclas[a] ?? PADRAO[a]), () => { b.textContent = 'Aperte uma tecla…'; j.ent.captura = (c) => { for (const k of Object.keys(PADRAO) as Acao[]) if ((o.teclas[k] ?? PADRAO[k]) === c && k !== a) o.teclas[k] = o.teclas[a] ?? PADRAO[a]; o.teclas[a] = c; aplica(); this.opcoes(volta); }; }, 'mini liso'); b.style.justifySelf = 'start'; return el('label', '', NOME_ACAO[a], b); });
+    const teclas = (Object.keys(PADRAO) as Acao[]).map((a) => { const b = botao(nomeTecla(o.teclas[a] ?? PADRAO[a]), () => { b.textContent = 'Aperte uma tecla…'; j.ent.captura = (c) => { if (c === 'Escape' && a !== 'pausa') { this.opcoes(volta, aba); return; } for (const k of Object.keys(PADRAO) as Acao[]) if ((o.teclas[k] ?? PADRAO[k]) === c && k !== a) o.teclas[k] = o.teclas[a] ?? PADRAO[a]; o.teclas[a] = c; aplica(); this.opcoes(volta, aba); }; }, 'mini liso'); b.style.justifySelf = 'start'; return el('label', '', NOME_ACAO[a], b); });
     const sens = faixa('Sensibilidade ao inclinar', o.sensivel, (n) => { o.sensivel = n; }); sens.classList.toggle('some', !o.inclina);
-    this.abre(this.cartaz('opcoes', el('div', 'folha', el('header', '', el('h1', 'faixa', 'Opções'), botao('Voltar', volta, 'liso')),
-      el('div', 'opcoes', faixa('Volume geral', o.som.geral, (n) => { o.som.geral = n; }), faixa('Motor', o.som.motor, (n) => { o.som.motor = n; }), faixa('Batidas e pista', o.som.efeitos, (n) => { o.som.efeitos = n; }), faixa('Narrador e rádio', o.som.voz, (n) => { o.som.voz = n; }), faixa('Música', o.som.musica, (n) => { o.som.musica = n; }), faixa('Tremor da câmera', o.tremor, (n) => { o.tremor = n; }), marca('Clarões na tela', o.clarao, (b) => { o.clarao = b; }), marca('Câmera das derrubadas', o.cortes, (b) => { o.cortes = b; }), marca('Rádio Limite', o.radio, (b) => { o.radio = b; }), ...(aparelho === 'celular' ? [marca('Acelerar sozinho', o.sozinho, (b) => { o.sozinho = b; }), marca('Virar inclinando', o.inclina, (b) => { o.inclina = b; sens.classList.toggle('some', !b); }), sens] : []), el('label', '', 'Qualidade', q)),
-      ...(aparelho === 'pc' ? [el('h3', '', 'Teclas'), el('div', 'opcoes', ...teclas), el('div', 'acoes', botao('Teclas de fábrica', () => { o.teclas = {}; aplica(); this.opcoes(volta); }, 'mini liso'))] : [el('h3', '', 'Comandos')]),
+    const pc = aparelho === 'pc', abas = el('div', 'abas', ...([['jogo', 'Jogo'], ['teclas', pc ? 'Teclas' : 'Comandos']] as const).map(([k, t]) => { const b = botao(t, () => { if (k !== aba) this.opcoes(volta, k); }, k === aba ? 'on' : 'liso'); b.setAttribute('aria-pressed', String(k === aba)); return b; }));
+    const jogo = () => [el('div', 'opcoes', faixa('Volume geral', o.som.geral, (n) => { o.som.geral = n; }), faixa('Motor', o.som.motor, (n) => { o.som.motor = n; }), faixa('Batidas e pista', o.som.efeitos, (n) => { o.som.efeitos = n; }), faixa('Narrador e rádio', o.som.voz, (n) => { o.som.voz = n; }), faixa('Música', o.som.musica, (n) => { o.som.musica = n; }), faixa('Tremor da câmera', o.tremor, (n) => { o.tremor = n; }), marca('Clarões na tela', o.clarao, (b) => { o.clarao = b; }), marca('Câmera das derrubadas', o.cortes, (b) => { o.cortes = b; }), marca('Rádio Limite', o.radio, (b) => { o.radio = b; }), ...(aparelho === 'celular' ? [marca('Acelerar sozinho', o.sozinho, (b) => { o.sozinho = b; }), marca('Virar inclinando', o.inclina, (b) => { o.inclina = b; sens.classList.toggle('some', !b); }), sens] : []), el('label', '', 'Qualidade', q))];
+    const comandos = () => [
+      pc ? el('div', 'opcoes teclas', ...teclas) : null, pc ? el('div', 'acoes', botao('Teclas de fábrica', () => { o.teclas = {}; aplica(); this.opcoes(volta, aba); }, 'mini liso')) : null,
       aparelho === 'celular' ? el('p', '', 'Na tela: arraste o dedo do lado esquerdo para virar; os pedais ficam do lado direito. Com “Virar inclinando”, gire o celular como um volante.') : aparelho === 'tv' ? el('p', '', 'No controle remoto, o carro acelera sozinho: ◀ ▶ viram, ▲ liga o turbo, ▼ freia e dá ré, OK puxa o freio de mão e Voltar abre a pausa.') : null,
-      el('p', '', 'No controle: RT acelera, LT freia, A turbo, X freio de mão, B explosão, LB + RB Show de Batidas, direcional para cima revê a batida.'))));
+      el('p', '', 'No controle: RT acelera, LT freia, A turbo, X freio de mão, B explosão, LB + RB Show de Batidas, direcional para cima revê a batida.')];
+    this.j.ent.captura = null; this.abre(this.cartaz('opcoes', el('div', 'folha ajustes', el('header', '', el('h1', 'faixa', 'Opções'), botao('Voltar', volta, 'liso')), abas, ...(aba === 'jogo' ? jogo() : comandos()))));
+    (abas.children[aba === 'jogo' ? 0 : 1] as HTMLElement).focus({ preventScroll: true });
   }
 
   festa() {
