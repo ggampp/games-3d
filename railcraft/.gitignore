@@ -7,3 +7,6 @@ generated_images
 generated_models
 *.local
 .herenow
+artifacts
+scripts/mundo/pecas/tex
+__pycache__

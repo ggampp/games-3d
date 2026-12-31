@@ -9,9 +9,12 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "audio:mundo": "node --env-file=../acrobatic-train/.env node_modules/vite-node/vite-node.mjs scripts/mundo/gera-audio.ts",
     "sons": "node --env-file=../acrobatic-train/.env scripts/generate-sounds.mjs"
   },
   "dependencies": {
+    "@fontsource/alegreya-sans": "^6.0.2",
+    "@fontsource/bevan": "^6.0.2",
     "three": "^0.180.0"
   },
   "devDependencies": {
