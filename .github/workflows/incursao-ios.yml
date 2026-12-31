@@ -44,16 +44,17 @@ jobs:
           ls -la "$RUNNER_TEMP/ios"
       - name: Compilar para aparelho, sem assinar
         run: |
+          # as saídas ficam fora da pasta do projeto: o Xcode procura bibliotecas nela inteira, e pegaria as de uma versão para montar a outra
           cd "$RUNNER_TEMP/ios"; xcodebuild -version
-          xcodebuild -project incursao.xcodeproj -scheme incursao -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath d CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO > "$GITHUB_WORKSPACE/incursao/incursao/fotos/xcode-aparelho.log" 2>&1 && echo "compila para aparelho" || { tail -30 "$GITHUB_WORKSPACE/incursao/incursao/fotos/xcode-aparelho.log"; exit 1; }
-          du -sh d/Build/Products/*/*.app
+          xcodebuild -project incursao.xcodeproj -scheme incursao -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/aparelho" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO > "$GITHUB_WORKSPACE/incursao/incursao/fotos/xcode-aparelho.log" 2>&1 && echo "compila para aparelho" || { tail -30 "$GITHUB_WORKSPACE/incursao/incursao/fotos/xcode-aparelho.log"; exit 1; }
+          du -sh "$RUNNER_TEMP"/aparelho/Build/Products/*/*.app
       - name: Compilar para o simulador
         id: simula
         if: always()
         run: |
           cd "$RUNNER_TEMP/ios"; L="$GITHUB_WORKSPACE/incursao/incursao/fotos/xcode-simulador"
           # o Godot só traz a biblioteca do simulador para Intel; mirando o iOS 17, as partes do Swift que ela usa já estão no sistema
-          monta() { n=$1; shift; xcodebuild -project incursao.xcodeproj -scheme incursao -configuration Debug -sdk iphonesimulator -arch x86_64 ONLY_ACTIVE_ARCH=NO EXCLUDED_ARCHS=arm64 IPHONEOS_DEPLOYMENT_TARGET=17.0 -derivedDataPath s CODE_SIGNING_ALLOWED=NO "$@" > "$L-$n.log" 2>&1; }
+          monta() { n=$1; shift; xcodebuild -project incursao.xcodeproj -scheme incursao -configuration Debug -sdk iphonesimulator -arch x86_64 ONLY_ACTIVE_ARCH=NO EXCLUDED_ARCHS=arm64 IPHONEOS_DEPLOYMENT_TARGET=17.0 -derivedDataPath "$RUNNER_TEMP/simulador" CODE_SIGNING_ALLOWED=NO "$@" > "$L-$n.log" 2>&1; }
           if monta 1; then echo "compila para o simulador"
           elif monta 2 'OTHER_LDFLAGS=$(inherited) -L$(SDKROOT)/usr/lib/swift -lswift_Concurrency'; then echo "compila para o simulador, com o Swift ligado à mão"
           else grep -vE "warning: ignoring" "$L-2.log" | tail -30; exit 1; fi
@@ -72,7 +73,7 @@ jobs:
       - name: Abrir no iPhone e no iPad
         if: always() && steps.simula.outcome == 'success'
         run: |
-          F="$PWD/fotos"; A=$(ls -d "$RUNNER_TEMP"/ios/s/Build/Products/*simulator/*.app); I=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$A/Info.plist"); echo "$I em $RODA"
+          F="$PWD/fotos"; A=$(ls -d "$RUNNER_TEMP"/simulador/Build/Products/*simulator/*.app); I=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$A/Info.plist"); echo "$I em $RODA"
           abre() { # nome, aparelho, argumentos a mais
             n=$1; U=$2; shift 2
             perl -e 'alarm 660; exec @ARGV' xcrun simctl launch --console-pty "$U" "$I" "$@" > "$F/$n.log" 2>&1 &
