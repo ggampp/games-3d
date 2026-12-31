@@ -29,6 +29,9 @@ if "import_etc2_astc" not in projeto.read_text("utf8"): # o formato do PC não s
     troca(projeto, 'renderer/rendering_method="mobile"', 'renderer/rendering_method="mobile"\ntextures/vram_compression/import_etc2_astc=true\ntextures/vram_compression/import_s3tc_bptc=false')
 # o Metal e as placas Adreno mais comuns só aceitam 16 filtros por efeito, e o anisotrópico é o de número 17
 n = sum(troca(f, "filter_linear_mipmap_anisotropic", "filter_linear_mipmap", 0) for f in (pasta / "shaders").iterdir() if f.suffix in (".gdshader", ".gdshaderinc"))
+n += sum(troca(f, "TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC", "TEXTURE_FILTER_LINEAR_WITH_MIPMAPS", 0) for f in (pasta / "scripts").glob("*.gd")) # os materiais feitos no código: barcos e acampamentos
+if sobrou := [str(f) for d in ("scripts", "shaders", "scenes", "temas") for f in (pasta / d).rglob("*") if f.suffix in (".gd", ".gdshader", ".gdshaderinc", ".tres", ".tscn") and "anisotropic" in f.read_text("utf8").lower()]:
+    sys.exit(f"filtro que o iPhone não aceita em {sobrou}")
 # as variantes de clima que o jogo escreve na hora (Terrain.shade), já em arquivo: assim saem compiladas, e o aparelho não espera
 usa = "".join(f.read_text("utf8") for f in (pasta / "scripts").glob("*.gd"))
 (pasta / "shaders/pronto").mkdir(exist_ok=True)

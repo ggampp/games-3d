@@ -123,23 +123,30 @@ jobs:
   metal:
     runs-on: macos-26
     timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        tela: [1000x461, 860x645] # iPhone e iPad, no que cabe na tela da máquina, de 1024x768
     steps:
       - *codigo
       - *godot
       - *importar
-      - name: O teste de toque no Metal, no formato do iPhone e do iPad
+      - name: O teste de toque no Metal, o mesmo modo do aparelho
         run: |
-          passou=0
-          for t in 1000x461 860x645; do # a tela da máquina tem 1024x768
-            perl -e 'alarm 900; exec @ARGV' "$GODOT" --path . --audio-driver Dummy --rendering-method mobile --rendering-driver metal --resolution $t res://tests/toque.tscn > fotos/metal-$t.log 2>&1 || true
-            head -5 fotos/metal-$t.log; grep -E "^FALHA|RESULTADO|ERROR" fotos/metal-$t.log | sort | uniq -c | sort -rn | head -30 || true
-            grep -q "Forward Mobile" fotos/metal-$t.log && ! grep -q "Failed to compile" fotos/metal-$t.log && grep -q "RESULTADO: 0 falha" fotos/metal-$t.log || passou=1
+          L=fotos/metal.log
+          "$GODOT" --path . --audio-driver Dummy --rendering-method mobile --rendering-driver metal --resolution ${{ matrix.tela }} res://tests/toque.tscn > $L 2>&1 &
+          P=$!; C=$SECONDS
+          while kill -0 $P 2> /dev/null; do
+            sleep 10; T=$((SECONDS - C))
+            if [ $T -gt 420 ] && [ ! -f fotos/parado.txt ]; then sample $P 5 -file fotos/parado.txt > /dev/null 2>&1 || true; screencapture -x fotos/parado.png || true; fi
+            if [ $T -gt 1200 ]; then echo "parou no meio"; kill -9 $P; fi
           done
           cp shots/toque_*.png fotos/ || true
-          exit $passou
+          grep -E "^(ok|FALHA|PARTE|RESULTADO|Metal)|ERROR| error:" $L | cut -c1-200 | uniq -c
+          grep -q "Forward Mobile" $L && ! grep -qE "Error compiling|Failed to compile" $L && grep -q "RESULTADO: 0 falha" $L
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: metal
+          name: metal-${{ matrix.tela }}
           path: incursao/incursao/fotos
           retention-days: 7
