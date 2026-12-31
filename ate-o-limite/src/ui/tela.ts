@@ -17,6 +17,7 @@ const ICONES = {
   mapa: '<path d="M3 6l6-2.5L15 6l6-2.5V18l-6 2.5L9 18l-6 2.5zM9 3.5V18M15 6v14.5"/>',
   chave: '<path d="M20.4 6.6a5 5 0 0 1-6.7 6L6 20.4a2 2 0 0 1-2.8-2.8l7.8-7.8a5 5 0 0 1 6-6.6L14 6.1l.6 3 3 .6z"/>',
   camera: '<path d="M3 7.5h4.3L9 5h6l1.700 2.5H21V19H3z"/><circle cx="12" cy="13" r="3.6"/>',
+  gente: '<circle cx="8.500" cy="8" r="3.300"/><path d="M2.500 19.500q0-6 6-6t6 6z"/><circle cx="16.800" cy="9" r="2.600"/><path d="M16 13.600q5.500-.6 5.500 5.400h-4"/>',
   bandeira: '<path d="M5 21V4h15v10H5"/><path d="M5 4h5v5H5zM10 9h5v5h-5zM15 4h5v5h-5z" fill="currentColor" stroke="none"/>',
   engrenagem: '<path d="M12 2.8l1.500 2.900 3.200-.9.9 3.200 2.900 1.500-1.600 2.900 1.600 2.900-2.900 1.500-.9 3.200-3.200-.9L12 21.800l-1.500-2.700-3.200.9-.9-3.200-2.900-1.500 1.600-2.900-1.600-2.900 2.900-1.500.9-3.200 3.200.9z"/><circle cx="12" cy="12.300" r="3"/>',
   toca: '<path d="M7 4l12 8-12 8z" fill="currentColor"/>', refaz: '<path d="M19.500 12a7.500 7.500 0 1 1-2.400-5.500M19.800 3v4.500h-4.500"/>', sai: '<path d="M6 6l12 12M18 6L6 18" stroke-width="3.200"/>', casa: '<path d="M3.500 11.500L12 4l8.500 7.500M6 10v10h12V10M10 20v-5.500h4V20"/>',
@@ -31,7 +32,7 @@ export const COR_TIPO: Record<TipoMissao, string> = { corrida: '#ffc400', furia:
 /** Cor do caminho marcado, no mapa e na pista. */
 export const ROTA = '#ff5fa2';
 export const metros = (m: number) => (m > 950 ? `${(m / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(m / 10) * 10} m`);
-type Ponto = { x: number; z: number; cor: string; r?: number; forma?: 'seta' | 'losango' | 'bola' | 'alfinete'; pisca?: boolean; txt?: string };
+type Ponto = { x: number; z: number; cor: string; r?: number; forma?: 'seta' | 'losango' | 'bola' | 'alfinete'; pisca?: boolean; txt?: string; /** Fora do mapinha, fica na beirada. */ beira?: boolean; /** Escrito embaixo, no mapa grande. */ nome?: string };
 
 /** Mapa pequeno e grande, desenhado a partir das mesmas ruas da corrida. */
 export class Mapa {
@@ -67,13 +68,13 @@ export class Mapa {
     for (const p of pontos) {
       let px = p.x - x, pz = p.z - z;
       const r = (p.r ?? 6) / k;
-      if (gira && p.forma !== 'seta') { const lim = (w * 0.44) / k, d = Math.hypot(px, pz); if (d > lim) { if (!p.pisca && p.forma !== 'losango') continue; px *= lim / d; pz *= lim / d; } }
+      if (gira && p.forma !== 'seta') { const lim = (w * 0.44) / k, d = Math.hypot(px, pz); if (d > lim) { if (!p.pisca && !p.beira && p.forma !== 'losango') continue; px *= lim / d; pz *= lim / d; } }
       g.save(); g.translate(px, pz); g.fillStyle = p.cor; g.strokeStyle = '#10232b'; g.lineWidth = 2 / k;
       if (p.pisca) { const q = (t * 1.6) % 1; g.globalAlpha = 1 - q; g.beginPath(); g.arc(0, 0, r * (1 + q * 3), 0, 7); g.fill(); g.globalAlpha = 1; }
       if (p.forma === 'seta') { g.rotate(-yaw + Math.PI); g.scale(1, -1); g.beginPath(); g.moveTo(0, r * 1.7); g.lineTo(r * 1.1, -r); g.lineTo(0, -r * 0.4); g.lineTo(-r * 1.1, -r); g.closePath(); g.rotate(Math.PI); g.fill(); g.stroke(); }
       else if (p.forma === 'losango') { if (gira) g.rotate(-yaw - Math.PI); g.rotate(Math.PI / 4); g.beginPath(); g.rect(-r, -r, r * 2, r * 2); g.fill(); g.stroke(); if (p.txt) { g.rotate(-Math.PI / 4); g.fillStyle = '#10232b'; g.font = `400 ${r * 1.5}px Limite`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(p.txt, 0, r * 0.1); } }
       else if (p.forma === 'alfinete') { if (gira) g.rotate(-yaw - Math.PI); g.beginPath(); g.moveTo(0, 0); g.lineTo(-r * 0.86, -r * 1.7); g.arc(0, -r * 2.2, r, Math.PI * 0.83, Math.PI * 0.17); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(0, -r * 2.2, r * 0.42, 0, 7); g.fill(); }
-      else { g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.stroke(); }
+      else { g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.stroke(); if (p.nome && !gira) { g.font = `700 ${17 / k}px "Barlow Condensed"`; g.textAlign = 'center'; g.lineWidth = 4 / k; g.strokeText(p.nome, 0, r + 17 / k); g.fillText(p.nome, 0, r + 17 / k); } }
       g.restore();
     }
     g.restore();

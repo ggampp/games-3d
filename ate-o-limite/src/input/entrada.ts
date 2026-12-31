@@ -2,14 +2,16 @@ import { aparelho } from '../core/aparelho.ts';
 import { clamp } from '../core/util.ts';
 import type { Comando } from '../drive/veiculo.ts';
 
-export type Acao = 'acelera' | 'freia' | 'esquerda' | 'direita' | 'turbo' | 'mao' | 'atras' | 'giraE' | 'giraD' | 'explode' | 'show' | 'replay' | 'mapa' | 'gps' | 'pausa' | 'camera' | 'ok' | 'volta';
-export const PADRAO: Record<Acao, string> = { acelera: 'KeyW', freia: 'KeyS', esquerda: 'KeyA', direita: 'KeyD', turbo: 'ShiftLeft', mao: 'Space', atras: 'KeyC', giraE: 'KeyQ', giraD: 'KeyE', explode: 'KeyF', show: 'KeyT', replay: 'KeyR', mapa: 'KeyM', gps: 'KeyG', pausa: 'Escape', camera: 'KeyV', ok: 'Enter', volta: 'Backspace' };
-export const NOME_ACAO: Record<Acao, string> = { acelera: 'Acelerar', freia: 'Frear e ré', esquerda: 'Virar à esquerda', direita: 'Virar à direita', turbo: 'Turbo', mao: 'Freio de mão', atras: 'Olhar para trás', giraE: 'Girar no ar (esq.)', giraD: 'Girar no ar (dir.)', explode: 'Explosão', show: 'Show de Batidas', replay: 'Rever batida', mapa: 'Mapa', gps: 'Marcar o da rádio ou apagar caminho', pausa: 'Pausa', camera: 'Trocar câmera', ok: 'Confirmar', volta: 'Voltar' };
+export type Acao = 'acelera' | 'freia' | 'esquerda' | 'direita' | 'turbo' | 'mao' | 'atras' | 'giraE' | 'giraD' | 'explode' | 'show' | 'replay' | 'mapa' | 'gps' | 'pausa' | 'camera' | 'ok' | 'volta' | 'buzina' | 'sinal1' | 'sinal2' | 'sinal3' | 'sinal4';
+export const PADRAO: Record<Acao, string> = { acelera: 'KeyW', freia: 'KeyS', esquerda: 'KeyA', direita: 'KeyD', turbo: 'ShiftLeft', mao: 'Space', atras: 'KeyC', giraE: 'KeyQ', giraD: 'KeyE', explode: 'KeyF', show: 'KeyT', replay: 'KeyR', mapa: 'KeyM', gps: 'KeyG', pausa: 'Escape', camera: 'KeyV', ok: 'Enter', volta: 'Backspace', buzina: 'KeyH', sinal1: 'Digit1', sinal2: 'Digit2', sinal3: 'Digit3', sinal4: 'Digit4' };
+export const NOME_ACAO: Record<Acao, string> = { acelera: 'Acelerar', freia: 'Frear e ré', esquerda: 'Virar à esquerda', direita: 'Virar à direita', turbo: 'Turbo', mao: 'Freio de mão', atras: 'Olhar para trás', giraE: 'Girar no ar (esq.)', giraD: 'Girar no ar (dir.)', explode: 'Explosão', show: 'Show de Batidas', replay: 'Rever batida', mapa: 'Mapa', gps: 'Marcar o da rádio ou apagar caminho', pausa: 'Pausa', camera: 'Trocar câmera', ok: 'Confirmar', volta: 'Voltar', buzina: 'Buzina', sinal1: 'Sinal: Vamos!', sinal2: 'Sinal: Espera aí!', sinal3: 'Sinal: Boa!', sinal4: 'Sinal: Foi mal!' };
 const EXTRA: Record<string, Acao> = { ArrowUp: 'acelera', ArrowDown: 'freia', ArrowLeft: 'esquerda', ArrowRight: 'direita', ShiftRight: 'turbo' };
-const BOTAO: Partial<Record<Acao, number>> = { turbo: 0, explode: 1, mao: 2, camera: 3, giraE: 4, atras: 5, mapa: 8, pausa: 9, replay: 12, gps: 13, ok: 0, volta: 1 };
+const BOTAO: Partial<Record<Acao, number>> = { turbo: 0, explode: 1, mao: 2, camera: 3, giraE: 4, atras: 5, mapa: 8, pausa: 9, replay: 12, gps: 13, ok: 0, volta: 1, buzina: 10 };
 /** Controle remoto de TV: cinco botões que todos têm, e os de vídeo para quem tiver. O carro acelera sozinho. */
 const REMOTO: Record<string, Acao[]> = { ArrowUp: ['turbo', 'explode'], ArrowDown: ['freia'], ArrowLeft: ['esquerda'], ArrowRight: ['direita'], Enter: ['mao', 'ok'], MediaPlayPause: ['pausa'], ContextMenu: ['pausa'], MediaRewind: ['replay'], MediaFastForward: ['camera'] };
 
+/** Campos em que se escreve. */
+export const ESCRITA = 'input[type=text], input[type=password]';
 export const nomeTecla = (c: string) => ({ Space: 'Espaço', ShiftLeft: 'Shift', ShiftRight: 'Shift dir.', Escape: 'Esc', Enter: 'Enter', Backspace: 'Apagar', ControlLeft: 'Ctrl' })[c] ?? c.replace(/^Key|^Digit/, '').replace('Arrow', 'Seta ');
 /** Controle remoto não diz a posição da tecla, só o nome dela. */
 export const codigo = (e: KeyboardEvent) => (/^(Enter|Arrow|Media|ContextMenu)/.test(e.key) ? e.key : e.code);
@@ -68,7 +70,8 @@ export class Entrada {
       const c = codigo(e);
       if (this.captura) { e.preventDefault(); const f = this.captura; this.captura = null; f(c); return; }
       this.gesto?.();
-      if ((e.target as HTMLElement).tagName === 'INPUT' && aparelho !== 'tv') return;
+      // Escrevendo num campo, as letras são do campo; na TV, as setas saem dele.
+      const f = e.target as HTMLElement; if (f.tagName === 'INPUT' && (aparelho !== 'tv' || (f.matches(ESCRITA) && !/^Arrow(Up|Down)/.test(c)))) return;
       if (aparelho !== 'tv' || /^(Key|Space|Shift|Digit)/.test(c)) this.modo = 'teclado'; else if (this.modo !== 'teclado') this.modo = 'remoto';
       const l = this.acoes(c);
       if (l.length || c === 'Tab') e.preventDefault();

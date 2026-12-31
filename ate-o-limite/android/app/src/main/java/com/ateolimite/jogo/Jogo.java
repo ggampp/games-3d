@@ -14,6 +14,7 @@ import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.view.inputmethod.InputMethodManager;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -28,7 +29,7 @@ import java.util.Map;
 
 /** A janela do jogo: o navegador interno do Android em tela cheia, lendo os arquivos de dentro do aplicativo. */
 public class Jogo extends Activity {
-    /** Endereço de mentira. Nada sai do aparelho: todo pedido é respondido por {@link #arquivo}. */
+    /** Endereço de mentira: todo pedido é respondido por {@link #arquivo}, menos o login e a conferência dele, que vão ao site do jogo. */
     private static final String CASA = "https://ateolimite.invalid/";
     private static final Map<String, String> TIPOS = new HashMap<>();
     static {
@@ -89,6 +90,7 @@ public class Jogo extends Activity {
     }
 
     private WebResourceResponse arquivo(String url) {
+        if (!BuildConfig.SITE.isEmpty() && (url.equals(BuildConfig.SITE + "/entrar-app") || url.equals(BuildConfig.SITE + "/sessao-app"))) return null;
         if (url.startsWith("data:") || url.startsWith("blob:")) return null;
         Map<String, String> h = Collections.singletonMap("Cache-Control", "no-cache");
         if (url.startsWith(CASA)) {
@@ -106,6 +108,9 @@ public class Jogo extends Activity {
             if (e.getAction() == KeyEvent.ACTION_UP && !e.isCanceled() && (e.getFlags() & KeyEvent.FLAG_FALLBACK) == 0) web.evaluateJavascript("window.__VOLTA__ ? __VOLTA__() : false", v -> { if (!"true".equals(v)) finish(); });
             return true;
         }
+        // OK do controle remoto num campo de escrever: o navegador interno não abre o teclado da TV sozinho.
+        if ((e.getKeyCode() == KeyEvent.KEYCODE_DPAD_CENTER || e.getKeyCode() == KeyEvent.KEYCODE_ENTER) && e.getAction() == KeyEvent.ACTION_UP && web != null && ehTv())
+            web.evaluateJavascript("!!document.activeElement && document.activeElement.matches('input[type=text], input[type=password]')", v -> { if ("true".equals(v) && web != null) ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(web, 0); });
         return super.dispatchKeyEvent(e);
     }
 

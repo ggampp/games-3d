@@ -23,7 +23,7 @@ export class Partida {
     this.motor = new Motor(m, this.comp);
     const T = m.tipo, l0 = w.cid.ligacoes[m.no].map((l) => ({ via: l.via, direto: w.cid.vias[l.via].a === m.no })).sort((a, b) => w.cid.vias[b.via].meia - w.cid.vias[a.via].meia)[0];
     const linha = ['corrida', 'eliminacao'].includes(T), nr = m.rivais ?? 0;
-    w.largada(w.jogador, m.no, rota[0] ?? l0, linha ? nr : 0);
+    w.largada(w.jogador, m.no, rota[0] ?? l0, m.turma ? m.turma.vaga : linha ? nr : 0);
     if (m.so) w.traf.so = m.so;
     w.traf.densidade = m.dens ?? (linha ? 0.75 : 1);
     if (linha) for (let i = 0; i < nr; i++) {
@@ -52,16 +52,18 @@ export class Partida {
     this.falta = this.comp;
   }
 
+  /** Metros até a chegada, pelas ruas. */
+  get faltam() { return this.falta; }
   get alvo(): string | null { return this.motor.ponto < this.m.pontos.length ? this.m.pontos[this.motor.ponto] : null; }
 
   foto(): Foto {
     const w = this.w, j = w.jogador, v = j.v, a = this.alvo, n = a ? w.cid.nos[a] : null;
     const d = n ? Math.hypot(v.x - n.x, v.z - n.z) : 0, chegou = !!n && !j.batido && d < w.cid.raioNo[a!] + 17 && Math.abs(v.y - n.y) < 26;
     this.tFalta -= 1 / 60;
-    if (this.tFalta <= 0 && a && this.m.rivais) { this.tFalta = 0.4; this.falta = w.distancia(v, a) + this.resto.slice(this.motor.ponto + 1).reduce((x, y) => x + y, 0); }
+    if (this.tFalta <= 0 && a && (this.m.rivais || this.m.turma)) { this.tFalta = this.m.turma ? 0.1 : 0.4; this.falta = w.distancia(v, a) + this.resto.slice(this.motor.ponto + 1).reduce((x, y) => x + y, 0); }
     return {
       faltaPonto: d, falta: this.falta, chegouPonto: chegou, batido: j.batido, acabouBatida: w.acabouBatida, prejuizo: w.prejuizo,
-      rivais: w.rivais.map((r) => ({ id: r.id, falta: r.piloto!.falta(), fora: r.fora })), derrapando: v.derrapando, v: v.v, noChao: v.noChao,
+      rivais: this.m.turma?.rivais() ?? w.rivais.map((r) => ({ id: r.id, falta: r.piloto!.falta(), fora: r.fora })), derrapando: v.derrapando, v: v.v, noChao: v.noChao,
     };
   }
 

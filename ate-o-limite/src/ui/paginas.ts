@@ -2,7 +2,10 @@ import { CARROS, EXTRAS, ficha } from '../drive/carros.ts';
 import { CACADAS, LICENCAS, MISSOES, NOME_TIPO, OBJETIVO, type Missao } from '../missions/dados.ts';
 import { reais, tempoTxt } from '../missions/motor.ts';
 import { aparelho, noApp } from '../core/aparelho.ts';
-import { codigo, NOME_ACAO, PADRAO, nomeTecla, type Acao } from '../input/entrada.ts';
+import { codigo, ESCRITA, NOME_ACAO, PADRAO, nomeTecla, type Acao } from '../input/entrada.ts';
+import { conta } from '../rede/conta.ts';
+import { PERCURSOS } from '../rede/corrida.ts';
+import { CORES, LETRAS, SINAIS } from '../rede/sala.ts';
 import type { Fita } from '../replay/fita.ts';
 import { album, licenca, totalEstrelas, type Progresso } from '../save/save.ts';
 import type { Jogo } from '../jogo.ts';
@@ -32,7 +35,7 @@ export class Paginas {
     j.ui.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('button'); if (b && !b.closest('.replay')) som(b.closest('.menu .faixas') && b === b.parentElement!.firstElementChild ? 'menu_partida' : 'menu_escolhe', 0.6); }, true);
     addEventListener('keydown', (e) => { const c = codigo(e), f = document.activeElement, campo = !!f?.matches('select, input[type=range]'); if (!this.foco) return;
       if ((c === 'Enter' || c === 'Space') && !e.repeat && (f instanceof HTMLButtonElement || (c === 'Enter' && f?.matches('input[type=checkbox]')))) { e.preventDefault(); this.aciona(); return; }
-      const d = SETA[c]; if (!d || (campo && j.ent.modo === 'teclado')) return; e.preventDefault(); this.anda(...d); });
+      const d = SETA[c]; if (!d || (d[0] && f?.matches(ESCRITA)) || (campo && j.ent.modo === 'teclado')) return; e.preventDefault(); this.anda(...d); });
   }
   /** Onde as setas andam: a página aberta ou, sem teclado, os botões da sala de replay. */
   private get foco() { return this.at ?? (this.j.ent.modo === 'teclado' ? null : this.j.cabine?.raiz ?? null); }
@@ -42,6 +45,7 @@ export class Paginas {
   anda(dx: number, dy: number) {
     const l = [...(this.foco?.querySelectorAll<HTMLElement>('button, input, select') ?? [])].filter((b) => b.offsetParent && !(b as HTMLButtonElement).disabled); if (!l.length) return;
     const de = document.activeElement as HTMLElement, i = l.indexOf(de); if (i < 0) { l[0].focus(); return; }
+    if (dy && de.matches(ESCRITA) && l[i + dy]) { l[i + dy].focus(); return; } // num formulário, para baixo é o próximo campo e depois o sim
     if (dx && de.matches('select, input[type=range]')) { this.ajusta(de as HTMLInputElement | HTMLSelectElement, dx); return; }
     const caixa = (b: HTMLElement) => { const r = b.getBoundingClientRect(); return [(r.left + r.right) / 2, (r.top + r.bottom) / 2, r.left, r.right, r.top, r.bottom]; }, a = caixa(de); let melhor: HTMLElement | null = null, m = Infinity;
     for (const b of l) {
@@ -67,9 +71,65 @@ export class Paginas {
   menu() {
     const p = this.j.p, e = totalEstrelas(p), l = licenca(e), prox = LICENCAS[l + 1], barra = el('span', 'cresce', el('i')), ini = LICENCAS[l].estrelas; (barra.firstChild as HTMLElement).style.transform = `scaleX(${prox ? (e - ini) / (prox.estrelas - ini) : 1})`;
     const lado = el('div', 'lado', logo(), el('div', 'licenca', el('b', '', `Licença ${LICENCAS[l].nome}`), barra, prox ? `${e} de ${prox.estrelas} ★ para ${prox.nome}` : `${e} ★ · todas as licenças`),
-      el('nav', 'faixas', opcao(e || p.visto.length ? 'Continuar' : 'Jogar', 'volante', () => this.j.livre()), opcao('Mapa e missões', 'mapa', () => this.mapa(true)), opcao('Garagem', 'chave', () => this.j.garagem()), opcao('Álbum de batidas', 'camera', () => void this.album()), opcao('Festa', 'bandeira', () => this.festa()), opcao('Opções', 'engrenagem', () => this.opcoes(() => this.menu()))));
-    const f = el('form', 'conta'); if (this.j.pessoa) { f.append(el('span', 'quem', this.j.pessoa), el('button', 'liso mini', 'Sair')); f.method = 'post'; f.action = './sair'; } f.append(botao('Créditos', () => this.creditos(), 'liso mini')); lado.append(f);
+      el('nav', 'faixas', opcao(e || p.visto.length ? 'Continuar' : 'Jogar', 'volante', () => this.j.livre()), opcao('Mapa e missões', 'mapa', () => this.mapa(true)), ...(this.j.turma.pode ? [opcao('Jogar com amigos', 'gente', () => this.sala())] : []), opcao('Garagem', 'chave', () => this.j.garagem()), opcao('Álbum de batidas', 'camera', () => void this.album()), ...(this.j.turma.pode ? [] : [opcao('Festa', 'bandeira', () => this.festa())]), opcao('Opções', 'engrenagem', () => this.opcoes(() => this.menu()))));
+    const f = el('form', 'conta'); if (this.j.pessoa && noApp) f.append(el('span', 'quem', this.j.pessoa), botao('Sair da conta', () => { conta.sai(); this.j.pessoa = ''; this.j.turma.sala.sai(); this.menu(); }, 'liso mini')); else if (this.j.pessoa) { f.append(el('span', 'quem', this.j.pessoa), el('button', 'liso mini', 'Sair')); f.method = 'post'; f.action = './sair'; } f.append(botao('Créditos', () => this.creditos(), 'liso mini')); lado.append(f);
     this.abre(el('div', 'pagina menu', lado));
+    // Quem abriu um convite cai direto na sala.
+    if (this.convite && this.j.turma.pode && !this.j.turma.dentro) { const c = this.convite; this.convite = ''; this.sala(c); }
+  }
+
+  /** Código que veio no endereço ou, para quem precisou entrar antes, no cookie que o site deixou. */
+  private convite = (() => { const c = /(?:^|; )convite=([A-Za-z]{4})/.exec(document.cookie)?.[1]; if (c) document.cookie = 'convite=; Path=/; Max-Age=0; SameSite=Lax'; return (new URLSearchParams(location.search).get('sala') ?? c ?? '').toUpperCase(); })();
+  /** Passeio junto: cria uma sala, entra numa pelo código ou, já dentro, mostra quem está nela. */
+  sala(cod = '') {
+    if (noApp && !conta.nome) { this.entrar(cod); return; }
+    const j = this.j, T = j.turma, S = T.sala, volta = () => { T.aoMudar = null; if (j.estado === 'pausa') this.pausa(); else this.menu(); }, voltar = botao('Voltar', volta, 'liso'), pg = (...f: (Node | null)[]) => this.abre(this.cartaz('festa', el('div', 'placa-verde resultado sala', ...f)));
+    if (T.dentro) {
+      const l = el('div', 'gente'), pinta = () => {
+        if (!T.dentro) { if (this.at?.contains(l)) this.sala(); return; } const de = document.activeElement, i = l.contains(de) ? [...l.querySelectorAll('button')].indexOf(de as HTMLButtonElement) : -1;
+        l.replaceChildren(...(S.gente.size ? [...S.gente.values()].map((p) => { const e = el('div', '', el('b', '', T.nomeDe(p.id)), el('small', '', T.onde(p)), j.partida ? null : botao('Ir até', () => { T.aoMudar = null; T.vaiAte(p.id); }, 'mini')); e.style.setProperty('--cor', CORES[p.id]); return e; }) : [el('p', '', 'Só você por enquanto. Passe o código para os amigos.')])); if (i >= 0) l.querySelectorAll('button')[Math.min(i, S.gente.size - 1)]?.focus({ preventScroll: true });
+      };
+      const manda = el('div', 'acoes manda'), pintaManda = () => { const k = S.ehDono ? 'eu' : 'outro'; if (manda.dataset.k === k) return; manda.dataset.k = k; manda.replaceChildren(S.ehDono ? botao('Fazer uma corrida', () => this.percursos(), 'mini') : el('small', '', `${T.nomeDe(S.dono) || 'Quem criou a sala'} escolhe as corridas.`)); };
+      const copia = botao('Copiar convite', () => { navigator.clipboard?.writeText(T.convite()).then(() => { copia.textContent = 'Copiado!'; }, () => { copia.textContent = T.convite(); }); }, 'liso mini');
+      pg(el('h2', 'faixa', 'Sala'), el('div', 'codigo', ...[...S.cod].map((c) => el('b', '', c))), aparelho === 'tv' ? null : copia, l,
+        S.gente.size ? el('div', 'acoes sinais', ...SINAIS.slice(1).map((t, i) => botao(t, () => { T.manda(i + 1); if (j.estado === 'pausa') { T.aoMudar = null; j.despausa(); } }, 'liso mini'))) : null,
+        manda, el('div', 'acoes', j.estado === 'pausa' ? botao('Seguir', () => { T.aoMudar = null; j.despausa(); }) : botao('Dirigir', () => { T.aoMudar = null; j.livre(); }), botao('Sair da sala', () => { T.aoMudar = null; S.sai(); this.sala(); }, 'liso'), ...(j.estado === 'pausa' ? [] : [voltar])));
+      const tudo = () => { pinta(); if (T.dentro) pintaManda(); }; tudo(); T.aoMudar = tudo; return;
+    }
+    // As letras do código servem ao dedo, ao controle e ao remoto; no teclado, é só digitar.
+    let c = cod.replace(new RegExp(`[^${LETRAS}]`, 'g'), '').slice(0, 4), indo = false; const casas = el('div', 'codigo'), diz = el('p', 'diz', ''), entra = botao('Entrar', () => vai(c)), cria = botao('Criar sala', () => vai(''));
+    const pinta = () => { casas.replaceChildren(...[0, 1, 2, 3].map((i) => el('b', c[i] ? '' : 'vaga', c[i] ?? '·'))); entra.disabled = indo || c.length < 4; cria.disabled = indo; };
+    const poe = (l: string) => { if (indo || c.length > 3) return; c += l; diz.textContent = ''; pinta(); if (c.length === 4) entra.focus({ preventScroll: true }); }, tira = () => { if (indo) return; c = c.slice(0, -1); pinta(); };
+    const vai = (cod: string) => { indo = true; pinta(); diz.textContent = cod ? 'Procurando a sala…' : 'Abrindo a sala…'; const p = j.p.carro, f = ficha(p); S.entra(cod, p, j.p.cores[p] ?? f.cores[0]).then(() => { if (!teclas.isConnected) return; if (!cod) { this.sala(); return; } if (j.estado === 'pausa') j.som.pausa(false); j.livre(); }, (e: Error) => { indo = false; diz.textContent = e.message; pinta(); if (noApp) void conta.vale().then((v) => { if (!v && teclas.isConnected) { j.pessoa = ''; this.entrar(cod, 'Entre de novo para jogar com os amigos.'); } }); }); };
+    const teclas = el('div', 'letras', ...[...LETRAS].map((l) => botao(l, () => poe(l), 'liso mini')), botao('⌫', tira, 'liso mini')); teclas.lastElementChild!.setAttribute('aria-label', 'Apagar');
+    const tecla = (e: KeyboardEvent) => { if (!teclas.isConnected) { removeEventListener('keydown', tecla, true); return; } const l = e.key.toUpperCase(); if (e.ctrlKey || e.metaKey || e.altKey) return; if (l.length === 1 && LETRAS.includes(l)) { e.preventDefault(); e.stopPropagation(); j.ent.modo = 'teclado'; poe(l); } else if (e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); tira(); } };
+    addEventListener('keydown', tecla, true); pg(el('h2', 'faixa', 'Jogar com amigos'), el('p', '', 'Até 8 pessoas na mesma cidade. Crie uma sala e passe o código, ou digite o código de um amigo.'), cria, casas, teclas, diz, el('div', 'acoes', entra, voltar), j.estado === 'pausa' ? null : el('p', 'outra', 'No mesmo aparelho, um de cada vez: ', botao('Festa', () => this.festa(), 'liso mini'))); pinta();
+    if (c.length === 4) vai(c);
+  }
+
+  /** Login do aplicativo, com a mesma conta do site. */
+  private entrar(cod = '', aviso = '') {
+    const j = this.j, campo = (t: string, tipo: string, dica: AutoFill) => { const i = el('input'); i.type = tipo; i.autocomplete = dica; i.maxLength = tipo === 'password' ? 200 : 40; i.autocapitalize = 'none'; i.spellcheck = false; i.enterKeyHint = tipo === 'password' ? 'go' : 'next'; return [el('label', '', t, i), i] as const; }, [lu, usuario] = campo('Usuário', 'text', 'username'), [ls, senha] = campo('Senha', 'password', 'current-password'), diz = el('p', 'diz', aviso);
+    const vai = () => { if (!usuario.value.trim() || !senha.value) { diz.textContent = 'Preencha usuário e senha.'; return; } b.disabled = true; diz.textContent = 'Entrando…'; conta.entra(usuario.value.trim(), senha.value).then(() => { senha.value = ''; j.pessoa = conta.nome; if (f.isConnected) this.sala(cod); }, (e: Error) => { b.disabled = false; senha.value = ''; diz.textContent = e.message; if (f.isConnected) senha.focus({ preventScroll: true }); }); };
+    const b = botao('Entrar', vai), f = el('form', 'login', lu, ls, diz, el('div', 'acoes', b, botao('Voltar', () => { if (j.estado === 'pausa') this.pausa(); else this.menu(); }, 'liso'))); f.onsubmit = (e) => { e.preventDefault(); vai(); };
+    usuario.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); if (aparelho !== 'tv') senha.focus(); } }; senha.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); if (aparelho !== 'tv') vai(); } }; // na TV, OK num campo abre o teclado
+    this.abre(this.cartaz('festa', el('div', 'placa-verde resultado sala', el('h2', 'faixa', 'Entrar'), el('p', '', 'Para jogar com amigos, use a mesma conta do site. O resto do jogo não precisa dela.'), f))); usuario.focus({ preventScroll: true });
+  }
+  /** Quem comanda a sala escolhe o percurso; todos largam juntos. */
+  percursos() {
+    const j = this.j, T = j.turma, cid = j.w.cid, l = el('div', 'percursos'), comp = (m: Missao) => { let c = 0, de = m.no; for (const p of m.pontos) { c += cid.rota(de, p).reduce((s, t) => s + cid.vias[t.via].len, 0); de = p; } return c; }; T.aoMudar = () => { if (!T.dentro || !T.sala.ehDono) this.sala(); };
+    for (const m of PERCURSOS) { const b = el('button', 'item', el('span', '', m.nome, el('small', '', m.lugar)), el('b', '', metros(comp(m)))); b.type = 'button'; b.onclick = () => { l.querySelectorAll('button').forEach((q) => { q.disabled = true; }); T.sala.diz({ t: 'corrida', n: m.n }); }; l.append(b); }
+    this.abre(this.cartaz('festa', el('div', 'placa-verde resultado sala', el('h2', 'faixa', 'Corrida da sala'), el('p', '', 'Todos largam juntos. O trânsito é diferente na tela de cada um; os carros da turma são os mesmos, e batem.'), l, el('div', 'acoes', botao('Voltar', () => this.sala(), 'liso')))));
+  }
+  /** Chegada da corrida da sala. Vai se completando enquanto os outros chegam. */
+  placar() {
+    const j = this.j, T = j.turma, l = el('div', 'gente chegada'), aviso = el('p', 'diz'), acoes = el('div', 'acoes'); let feito = '';
+    const pinta = () => {
+      const c = T.corr; if (!l.isConnected && feito) { T.aoMudar = null; return; } if (!c) return;
+      l.replaceChildren(...T.colocados().map((q) => { const e = el('div', q.id === T.sala.eu ? 'eu' : '', el('b', 'lugar', q.estado === 'chegou' ? `${q.lugar}º` : '–'), el('b', '', q.nome), el('small', '', q.txt)); e.style.setProperty('--cor', CORES[q.id]); return e; })); aviso.textContent = c.fim ? '' : 'Esperando os outros chegarem…';
+      const k = `${c.fim}${T.sala.ehDono}`; if (k === feito) return; feito = k; acoes.replaceChildren(botao('Seguir', () => j.livre(true)), ...(c.fim && T.sala.ehDono ? [botao('Outra corrida', () => this.percursos(), 'liso')] : [])); acoes.querySelector('button')?.focus({ preventScroll: true });
+    };
+    const nosso = T.colocados().find((q) => q.id === T.sala.eu); this.abre(el('div', 'pagina fim', el('div', 'placa-verde resultado', el('h2', '', T.corr?.nome ?? 'Corrida'), nosso ? el('div', 'num', nosso.estado === 'fora' ? 'Você não chegou' : 'Você chegou!') : null, l, aviso, acoes))); T.aoMudar = pinta; pinta();
   }
 
   creditos() {
@@ -84,7 +144,8 @@ export class Paginas {
     const j = this.j, l = el('nav', 'faixas', opcao('Continuar', 'toca', () => j.despausa())); (l.firstChild as HTMLElement).dataset.volta = '';
     // O controle remoto não tem botões de sobra: o que não coube nele fica aqui.
     if (j.ent.modo === 'remoto' && !j.partida && !j.w.jogador.batido) { if (j.ultimaFita) l.append(opcao('Rever batida', 'camera', () => { j.despausa(); j.replay('ultima'); })); l.append(opcao('Show de Batidas', 'toca', () => { j.despausa(); j.ent.novas.add('show'); })); }
-    if (j.partida) l.append(opcao('Recomeçar', 'refaz', () => j.comeca(j.partida!.m, true)), opcao('Desistir', 'sai', () => j.desiste()));
+    if (j.partida) l.append(...(j.partida.m.turma ? [] : [opcao('Recomeçar', 'refaz', () => j.comeca(j.partida!.m, true))]), opcao('Desistir', 'sai', () => j.desiste()));
+    if (j.turma.pode && !j.partida?.m.turma) l.append(opcao(j.turma.dentro ? `Sala ${j.turma.sala.cod}` : 'Jogar com amigos', 'gente', () => this.sala()));
     l.append(opcao('Mapa', 'mapa', () => this.mapa(false))); if (!j.partida) l.append(opcao('Garagem', 'chave', () => j.garagem()));
     l.append(opcao('Opções', 'engrenagem', () => this.opcoes(() => this.pausa())), opcao('Menu', 'casa', () => j.menu()));
     this.abre(el('div', 'pagina pausa', el('div', 'miolo', el('h2', 'faixa', 'Pausa'), l), el('div', 'onde', el('small', '', j.partida ? NOME_TIPO[j.partida.m.tipo] : 'Você está em'), j.partida?.m.nome ?? j.ondeEstou())));
@@ -135,7 +196,7 @@ export class Paginas {
     const pinta = (rapido = false) => {
       const pts = MISSOES.map((m) => ({ x: NO[m.no].x, z: NO[m.no].z, cor: m.licenca <= lic ? COR_TIPO[m.tipo] : '#6d7f86', forma: 'losango' as const, r: m.n === sel ? 14 : 9, txt: String(m.n % 100), pisca: m.n === sel }));
       const s = cid.servicos.map((q) => ({ x: q.x, z: q.z, cor: { oficina: '#2a9d8f', posto: '#e63946', pintura: '#b77bff', ferrovelho: '#c49a6c' }[q.tipo], r: 5 }));
-      cv.dataset.vista = `${vista.x},${vista.z},${vista.k}`; j.mapa.desenha(cv, vista.x, vista.z, de.rumo, vista.k, false, [...s, ...pts, ...(alvo ? [{ x: alvo.x, z: alvo.z, cor: ROTA, forma: 'alfinete' as const, r: 11 }] : []), ...(doMenu && !alvo ? [] : [{ x: de.x, z: de.z, cor: '#fff', forma: 'seta' as const, r: 9 }])], rota ? [[de.x, de.z], ...rota.p.map((q) => [q[0], q[2]])] : null, 0.3, rapido ? 'rapido' : 'fino');
+      cv.dataset.vista = `${vista.x},${vista.z},${vista.k}`; j.mapa.desenha(cv, vista.x, vista.z, de.rumo, vista.k, false, [...s, ...pts, ...j.turma.pontos(), ...(alvo ? [{ x: alvo.x, z: alvo.z, cor: ROTA, forma: 'alfinete' as const, r: 11 }] : []), ...(doMenu && !alvo ? [] : [{ x: de.x, z: de.z, cor: '#fff', forma: 'seta' as const, r: 9 }])], rota ? [[de.x, de.z], ...rota.p.map((q) => [q[0], q[2]])] : null, 0.3, rapido ? 'rapido' : 'fino');
     };
     const diz = (aviso = '') => {
       if (naMissao) { barra.replaceChildren(el('span', '', 'Durante a missão, o caminho é o do próximo ponto.')); return; }

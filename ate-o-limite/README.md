@@ -42,7 +42,7 @@ O jogo descobre sozinho em que aparelho está. No computador, `?aparelho=celular
 | Google TV e Android TV | O mesmo APK | Controle remoto: acelera sozinho, ◀ ▶ viram, ▲ turbo, ▼ freio e ré, OK freio de mão, Voltar pausa. Controle de videogame também funciona |
 | Fire TV com Fire OS | O mesmo APK | Os mesmos |
 
-O APK leva o jogo inteiro: não usa internet, não pede login e guarda o progresso no próprio aparelho.
+O APK leva o jogo inteiro e guarda o progresso no próprio aparelho. Só "Jogar com amigos" usa internet e pede a conta do site; o endereço vem de `site/local.env` ou de `SITE=…` na hora de compilar.
 
 `bash android/monta.sh` compila o jogo e deixa o APK em `android/saida/`. Precisa do SDK do Android, Java 17 ou mais novo e Gradle 8.13. Sai com a chave de testes da máquina, que serve para instalar à mão; para loja, crie `android/assina.properties` (fora do Git) como explica `android/app/build.gradle`.
 
@@ -50,7 +50,9 @@ Para instalar pelo computador, com a depuração ligada no aparelho: `adb instal
 
 **Os Fire TV Stick mais novos não aceitam APK.** O Stick HD de 2026, o Stick 4K Select e o Stick 4K de 3ª geração usam o Vega OS, que só instala pela loja da Amazon.
 
-`node scripts/prova-toque.mjs` e `node scripts/prova-tv.mjs` provam os comandos num celular e numa TV simulados.
+`node scripts/prova-toque.mjs` e `node scripts/prova-tv.mjs` provam os comandos num celular e numa TV simulados. `node scripts/prova-online.mjs`, `prova-batida.mjs` e `prova-corrida.mjs` põem dois ou três navegadores na mesma sala, com rede atrasada; `node scripts/prova-site-online.mjs` prova login e sala com o jogo compilado (rodar antes `bash site/monta.sh`).
+
+Para jogar junto nesta máquina: `SEM_LOGIN=1 node site/servidor/sala.mjs` e, com o `npm run dev`, abrir duas janelas com `?nome=ana` e `?nome=bia`.
 
 ## O mapa
 
@@ -90,6 +92,7 @@ https://ateolimite.meusaplicativos.com, com usuário e senha. O jogo só é entr
 | `src/crash` | Forma dos carros em peças, dano por zona e física dos destroços |
 | `src/traffic`, `src/rivals` | Trânsito e rivais |
 | `src/missions` | As missões em `dados.ts` e as regras em `motor.ts` |
+| `src/rede` | Jogar com amigos: posição pela rede, conversa com a sala, carros dos outros, corrida da sala e a conta do aplicativo |
 | `src/replay` | Gravação e sala de replay |
 | `src/sim` | O mundo que junta tudo, sem Three.js, e o robô |
 | `src/render`, `src/ui`, `src/audio`, `src/save` | Visual, telas, som e salvamento |

@@ -14,11 +14,16 @@ android {
         targetSdk 36
         versionCode Integer.parseInt(project.findProperty('numero') ?: '1')
         versionName project.findProperty('versao') ?: '1.0'
+        // O único endereço com que o aplicativo fala, para jogar com amigos. Vazio: não fala com ninguém.
+        buildConfigField 'String', 'SITE', "\"${project.findProperty('site') ?: ''}\""
+        manifestPlaceholders = [claro: 'false']
     }
     // O jogo compilado vai inteiro dentro do aplicativo.
     sourceSets { main { assets.srcDirs = ['../../dist'] } }
     signingConfigs { if (fa.exists()) loja { storeFile rootProject.file(assina.arquivo); storePassword assina.senha; keyAlias assina.nome; keyPassword assina.senhaNome } }
-    buildTypes { release { minifyEnabled false; signingConfig fa.exists() ? signingConfigs.loja : signingConfigs.debug } }
+    buildFeatures { buildConfig true }
+    // Sem criptografia, só no de testes, para falar com um site de mentira nesta máquina.
+    buildTypes { debug { manifestPlaceholders = [claro: 'true'] }; release { minifyEnabled false; signingConfig fa.exists() ? signingConfigs.loja : signingConfigs.debug } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
     lint { checkReleaseBuilds false }
 }
