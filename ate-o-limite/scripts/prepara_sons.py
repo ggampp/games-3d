@@ -1,11 +1,12 @@
 """Prepara para o jogo os sons gerados no ElevenLabs (projeto "Até o Limite: sons do jogo").
 
-Uso: python scripts/prepara_sons.py   (SO=menu refaz só um grupo)
+Uso: python scripts/prepara_sons.py   (SO=menu refaz só um grupo; SO=radios refaz as duas rádios)
 Lê    originais/sons/*.mp3   gravações como vieram, fora do Git
 Grava public/audio/<grupo>/<nome>_<n>.ogg e public/audio/manifesto.json
 
 - Laços (motores, turbo, pneu, vento, raspão): o fim se funde ao começo, sem emenda.
 - Sons únicos: perdem o silêncio das pontas.
+- Rádios: data/radios.json diz o que há em originais/radios; cada música leva o segundo em que a voz entra.
 - Falas: cada gravação traz oito frases separadas por pausas longas; aqui viram um arquivo por frase.
 """
 import json
@@ -88,13 +89,38 @@ def unico(x):
     return nivel(x, -14)
 
 
-def frases(x, quantas):
-    """Corta nas (quantas - 1) pausas mais longas. Devolve as frases e a folga entre a menor pausa usada e a maior ignorada."""
+def escolhe(vaos, a, b, tam):
+    """Pausas que separam as frases: as mais longas que também dão a cada frase um tempo proporcional ao tamanho do texto."""
+    v = sorted(q for q in vaos if q[0] >= 12)
+    v.sort(key=lambda q: q[1])
+    n, ritmo = len(tam), (b - a) / sum(tam)
+    # custo[i][k]: melhor jeito de a frase k terminar na pausa i.
+    melhor = {(-1, -1): (0.0, None)}
+    for k in range(n):
+        for i in range(len(v)) if k < n - 1 else [len(v)]:
+            fim, pausa = (v[i][1], v[i][0]) if i < len(v) else (b, 0)
+            for j in range(-1, i):
+                if (j, k - 1) not in melhor:
+                    continue
+                ini = a if j < 0 else v[j][2]
+                c = melhor[j, k - 1][0] + 6 * np.log(max(1, fim - ini) / (tam[k] * ritmo)) ** 2 - 0.02 * min(pausa, 120)
+                if (i, k) not in melhor or c < melhor[i, k][0]:
+                    melhor[i, k] = (c, j)
+    r, i, k = [], len(v), n - 1
+    while k > 0:
+        i = melhor[i, k][1]
+        r.append(v[i])
+        k -= 1
+    return r
+
+
+def frases(x, quantas, tam=None):
+    """Corta nas (quantas - 1) pausas mais longas, ou, com `tam` (letras de cada frase), nas que `escolhe` achar. Devolve as frases e a folga entre a menor pausa usada e a maior ignorada."""
     e = volume(x)
     fala = np.flatnonzero(e > np.percentile(e, 95) - 32)
     vaos = sorted(((fala[i + 1] - fala[i], fala[i], fala[i + 1]) for i in range(len(fala) - 1)), reverse=True)
-    usados = sorted(vaos[:quantas - 1], key=lambda v: v[1])
-    folga = (usados and min(v[0] for v in usados) / 100, vaos[quantas - 1][0] / 100)
+    usados = sorted(escolhe(vaos, fala[0], fala[-1], tam) if tam else vaos[:quantas - 1], key=lambda v: v[1])
+    folga = (usados and min(v[0] for v in usados) / 100, max([v[0] for v in vaos if v not in usados] or [0]) / 100)
     ini = [fala[0]] + [v[2] for v in usados]
     fim = [v[1] for v in usados] + [fala[-1]]
     saida = []
@@ -104,6 +130,49 @@ def frases(x, quantas):
         y[-n:] *= np.linspace(1, 0, n)
         saida.append(nivel(y, -16))
     return saida, folga
+
+
+def radios(manifesto):
+    """As duas rádios: 56 falas de cada locutor e as músicas."""
+    dados, de = json.loads((RAIZ / 'data' / 'radios.json').read_text(encoding='utf-8')), RAIZ / 'originais' / 'radios'
+    avisos = []
+    for n in [n for n in manifesto if n.startswith(('rock_', 'samba_', 'musica_rock_', 'musica_samba_'))]:
+        manifesto.pop(n)
+
+    def lote(est, b, ids):
+        x = le(de / f'fala_{est}_{b + 1}.mp3')
+        cortes, folga = ([nivel(unico(x), -16)], (9, 0)) if len(ids) == 1 else frases(x, len(ids), [len(dados[est]['falas'][i]) for i in ids] if len(ids) > 1 else None)
+        if ids[0] != 'missao_101' and folga[0] < folga[1] * 1.25:
+            avisos.append(f'{est} lote {b + 1}: corte incerto, {folga[0]:.2f} e {folga[1]:.2f} s')
+        saida = []
+        for i, y in zip(ids, cortes):
+            t, s = dados[est]['falas'][i], len(y) / R
+            if not 8 < len(t) / s < 26:
+                avisos.append(f'{est} {i}: {len(t)} letras em {s:.1f} s')
+            grava(f'radios/{est}/{i}.ogg', y)
+            saida.append((f'{est}_{i}', [{'arquivo': f'radios/{est}/{i}.ogg', 'laco': False, 'segundos': round(s, 2), 'texto': t}]))
+        return saida
+
+    def musica(est, m):
+        rel, arq = f'radios/{est}/{m["id"]}.ogg', PARA / f'radios/{est}/{m["id"]}.ogg'
+        arq.parent.mkdir(parents=True, exist_ok=True)
+        # O silêncio do fim deixaria a rádio muda entre uma música e a fala.
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(de / f'musica_{est}_{m["id"]}.mp3'), '-af', 'areverse,silenceremove=start_periods=1:start_threshold=-46dB,areverse,loudnorm=I=-15:TP=-1.5',
+                        '-ar', str(R), '-c:a', 'libvorbis', '-q:a', '2', str(arq)], check=True)
+        s = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(arq)], capture_output=True, check=True, text=True).stdout)
+        return [(f'musica_{est}_{m["id"]}', [{'arquivo': rel, 'laco': False, 'segundos': round(s, 2), 'texto': m['nome'], 'entra': m['entra']}])]
+
+    with ThreadPoolExecutor(4) as ex:
+        f = []
+        for est, d in dados.items():
+            ids = [i for i in d['falas']]
+            f += [ex.submit(lote, est, b, ids[b * 8:b * 8 + 8]) for b in range(7)] + [ex.submit(musica, est, m) for m in d['musicas']]
+        for q in f:
+            manifesto.update(q.result())
+        # Regravadas sozinhas, depois do lote.
+        for est in dados:
+            manifesto.update(lote(est, 7, ['missao_101']))
+    return avisos
 
 
 def main():
@@ -143,7 +212,7 @@ def main():
         sons = [ex.submit(som, g, n, a) for g, ns in GRUPOS.items() if so in (None, g) for n in ns for a in
                 ([DE / (ESCOLHA[n]['gravacao'] + '.mp3')] if n in LACOS else sorted(DE.glob(f'{n}_[0-9].mp3')))]
         falas = []
-        for quem in () if so else ('radio', 'narrador'):
+        for quem in () if so else ('narrador',):
             ids = list(FALAS[quem])
             for b in range(0, len(ids), 8):
                 falas += [ex.submit(fala, quem, ids[b:b + 8], a) for a in sorted(DE.glob(f'falas_{quem}_{b // 8 + 1}_[0-9].mp3'))]
@@ -156,11 +225,10 @@ def main():
             if folga[0] < folga[1] * 1.25:
                 avisos.append(f'{nome}: corte incerto')
             for i, d in saida:
-                if i.startswith('missao'):  # chamadas das missões da antiga baía
-                    Path(PARA / d['arquivo']).unlink(missing_ok=True)
-                    continue
                 manifesto.setdefault(f'{nome.split("_")[1]}_{i}', []).append(d)
 
+    if so in (None, 'radios'):
+        avisos += radios(manifesto)
     faltam = [n for ns in GRUPOS.values() for n in ns if n not in manifesto]
     (PARA / 'manifesto.json').write_text(json.dumps(manifesto, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
     arqs = list(PARA.rglob('*.ogg'))

@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { ESTACOES, Radio, SEGUINTE } from './audio/radio.ts';
 import { Som } from './audio/som.ts';
 import { acordado, aparelho, perfil, telaCheia } from './core/aparelho.ts';
 import { ATALHO, type Cidade } from './city/cidade.ts';
@@ -54,7 +55,7 @@ export class Jogo {
   readonly turma: Turma; get carregado() { return !this.cortina && this.ensaiado === 'pronto' && this.pal.cidade.pronto(this.w.jogador.v.x, this.w.jogador.v.z, 210); } get freando() { return this.freio; }
   /** Milissegundos que passaram desde o último passo do mundo: a posição do carro é de antes deles. */
   get sobra() { return this.acc * 1000; }
-  private radioT = 5; private radioNo = ''; private radioAte = 0; readonly guia: Guia;
+  private radioNo = ''; private radioAte = 0; readonly guia: Guia;
   private caca: { c: Carro; carro: string; t: number } | null = null; private cacaT = 45; private combo = 0; private comboT = 0; private climaT = 0; private climaI = 0; private rajada = 0;
   private rua = { nome: '', t: 0, dist: 0, fora: 0, x: 0, z: 0 }; private tam: Record<string, number> = {}; private showRua = '';
   private quadros: number[] = [];
@@ -75,7 +76,7 @@ export class Jogo {
   }
   private cor() { return this.p.cores[this.p.carro] ?? ficha(this.p.carro).cores[0]; }
   salva() { guarda(this.p); }
-  aplica() { const o = this.p.opcoes; this.som.volumes(o.som); this.pal.tremor = o.tremor; this.pal.define(o.qualidade); this.ent.teclas(o.teclas); this.ent.acelSozinho = o.sozinho; this.ent.sensivel = o.sensivel; this.ent.usaInclinacao(aparelho === 'celular' && o.inclina); }
+  aplica() { const o = this.p.opcoes; if (this.estado !== 'menu') this.trilha(this.inst); this.som.volumes(o.som); this.pal.tremor = o.tremor; this.pal.define(o.qualidade); this.ent.teclas(o.teclas); this.ent.acelSozinho = o.sozinho; this.ent.sensivel = o.sensivel; this.ent.usaInclinacao(aparelho === 'celular' && o.inclina); }
   /** Como se chama o comando no que a pessoa tem na mão. Vazio quando não há botão para ele. */
   private tc(a: Acao) {
     const N: Partial<Record<Modo, Partial<Record<Acao, string>>>> = { pad: { turbo: 'A', explode: 'B', mao: 'X', show: 'LB+RB', replay: '↑', gps: '↓', ok: 'A' }, remoto: { turbo: '▲', explode: '▲', mao: 'OK', ok: 'OK' }, toque: { turbo: 'Turbo', explode: 'Explode', ok: 'Pista', gps: 'Toque aqui' } }, n = N[this.ent.modo];
@@ -110,7 +111,7 @@ export class Jogo {
     this.limpaTudo(); this.festa = null;
     this.w.trocaCarro(ficha(this.p.carro), this.cor()); const v = this.w.cid.inicio();
     this.w.largada(this.w.jogador, v.a, { via: v.i, direto: true }, 0, 20);
-    this.w.abasteceTudo(); this.achados(true); this.robo = null; this.w.traf.limpa(); (this.cena ??= new CenaMenu(this.w.cid)).comeca(indice(this.p.carro), this.cor()); this.pal.cidade.guarda = this.saida(); this.estado = 'menu'; this.hud.mostra(false); this.pal.marcos([]); this.pal.muda('tarde'); this.som.silencia(); this.som.toca('passeio'); this.pag.menu();
+    this.w.abasteceTudo(); this.achados(true); this.robo = null; this.w.traf.limpa(); (this.cena ??= new CenaMenu(this.w.cid)).comeca(indice(this.p.carro), this.cor()); this.pal.cidade.guarda = this.saida(); this.estado = 'menu'; this.hud.mostra(false); this.pal.marcos([]); this.pal.muda('tarde'); this.som.silencia(); this.rad.liga(null); this.som.cala(); this.som.toca('passeio'); this.pag.menu();
   }
   /** Passeio livre. Depois de uma missão, continua do mesmo lugar. */
   livre(daqui = false) {
@@ -121,9 +122,9 @@ export class Jogo {
     if (daqui) { const q = this.w.cid.viaPerto(...([pos[0], pos[2], Math.max(1, pos[1])] as [number, number, number]), 400); this.w.jogador.v.coloca(...pos, h, 0); if (q) this.w.volta(false); }
     else { const a = this.saida(); this.w.jogador.v.coloca(a.x, a.y, a.z, a.rumo, 14); }
     this.w.ev.length = 0; this.w.abasteceTudo(); this.achados(true);
-    telaCheia(); acordado(); this.w.turbo.barra = 100; this.estado = 'livre'; this.hud.mostra(true); this.fachos(); this.som.toca('passeio'); this.ent.limpa(); this.pal.corta();
+    telaCheia(); acordado(); this.w.turbo.barra = 100; this.estado = 'livre'; this.hud.mostra(true); this.fachos(); this.trilha('passeio'); this.ent.limpa(); this.pal.corta();
     if (eraMissao) this.outroClima();
-    if (!this.p.visto.includes('inicio')) { this.p.visto.push('inicio'); this.salva(); this.radioT = 2.5; }
+    if (!this.p.visto.includes('inicio')) { this.p.visto.push('inicio'); this.salva(); }
   }
   /** De onde o passeio começa quando se vem do menu. */
   saida(): Lugar { const v = this.w.cid.inicio(), a = this.w.cid.ponto(v, 12, 2); return { x: a.x, y: a.y, z: a.z, rumo: Math.atan2(a.dx, a.dz) }; }
@@ -159,7 +160,7 @@ export class Jogo {
     this.w.ev.length = 0; this.achados(false); this.grav.conserta(this.w.jogador.id);
     this.estado = 'missao'; this.contagem = m.tipo === 'cruzamento' ? 1.2 : 3; this.hud.mostra(true); this.ent.limpa(); this.pal.corta(); this.alvoMissao();
     if (m.neblina) this.pal.muda('neblina'); else if (this.pal.clima === 'neblina') this.pal.muda('tarde');
-    this.som.toca(m.tipo === 'furia' || m.tipo === 'alvo' || m.tipo === 'cruzamento' || m.tipo === 'ataque' ? 'briga' : 'corrida');
+    this.trilha(m.tipo === 'furia' || m.tipo === 'alvo' || m.tipo === 'cruzamento' || m.tipo === 'ataque' ? 'briga' : 'corrida');
     if (m.tipo !== 'cruzamento') { const v = this.w.jogador.v, d = 17 + (['corrida', 'eliminacao'].includes(m.tipo) ? Math.floor((m.rivais ?? 0) / 2) * 9 : 0), x = v.x + Math.sin(v.rumo) * d, z = v.z + Math.cos(v.rumo) * d; this.pal.semaforo([x, this.w.cid.chao(x, z, v.y + 1).y, z], v.rumo); }
     if (!rapida) { const a = this.pag.abertura(m, this.partida.motor.metas, this.percurso(m), () => { if (this.abre) this.abre.pula = true; }); this.abre = { t: 0, ...a, pula: false }; }
     this.poses();
@@ -259,6 +260,7 @@ export class Jogo {
   /** Um quadro inteiro. Os testes chamam direto, com tempo fixo. */
   passo(real: number) {
     this.t += real; this.ent.le(); this.turma.passo(); if (this.ent.apertou('pausa')) this.esc();
+    if (this.estado !== 'menu' && this.estado !== 'pausa' && this.estado !== 'replay') { if (this.ent.apertou('estacao')) this.trocaRadio(); this.rad.passo(real, this.estado === 'livre' && !this.w.jogador.batido && this.w.modo === 'normal' && !this.cortina && !this.pag.aberta); }
     if (this.ent.usandoPad && (this.pag.aberta || this.estado === 'replay')) { if (this.ent.menu) this.pag.anda(...this.ent.menu); if (this.ent.apertou('ok')) this.pag.aciona(); if (this.ent.apertou('volta')) this.volta(); this.ent.apertou('replay'); this.ent.apertou('gps'); }
     const bt = this.w.jogador.batido; this.dedos.mostra(this.ent.modo === 'toque' && (this.estado === 'livre' || this.estado === 'missao') && !this.pag.aberta && !this.abre && !this.cortina && this.contagem <= 0 && !this.corte && !this.fimEm ? { batido: bt, explode: this.w.carga >= 100, livre: this.estado === 'livre', sozinho: this.ent.sozinho, inclina: this.ent.inclinando, fita: !!this.ultimaFita, turma: this.turma.dentro, show: bt && this.w.modo !== 'normal' } : null);
     if (this.modoAntes !== this.ent.modo) { this.modoAntes = this.ent.modo; this.ui.dataset.modo = this.ent.modo; this.cartao = 0; }
@@ -474,7 +476,7 @@ export class Jogo {
     if (!j.batido && Math.abs(v.v) < 1.5) for (const s of w.cid.servicos) if (s.tipo === 'ferrovelho' && Math.hypot(s.x - v.x, s.z - v.z) < 6) { this.garagem(); v.coloca(s.x + Math.sin(s.yaw) * 14, s.y, s.z + Math.cos(s.yaw) * 14, s.yaw); return; }
     // Diz o nome do ponto famoso ao passar por ele.
     if ((this.famosoT -= real) <= 0) { this.famosoT = 0.4; for (const m of w.cid.modelos) if (m.famoso && Math.hypot(m.x - v.x, m.z - v.z) < Math.max(m.w, m.d) / 2 + 55 && this.t - (this.vistos.get(m.m) ?? -999) > 150) { this.vistos.set(m.m, this.t); this.hud.aviso(m.nome, 'bom'); break; } }
-    this.missaoPerto(real, cmd); this.radioLimite(real); this.cacada(real); this.donoDaRua(real);
+    this.missaoPerto(real, cmd); this.cacada(real); this.donoDaRua(real);
     this.climaT += real; if (this.climaT > 210 && v.chao.via >= 0 && w.cid.vias[v.chao.via].tipo === 'tunel') this.outroClima();
     // Rajada na ponte
     if (this.rajada > 0) { this.rajada -= real; if (this.rajada <= 0) w.vento = 0; } else if (v.y > 20 && w.cid.regiao(v.x, v.z) === 'ponte' && this.R.next() < real * 0.03) { this.rajada = 3.5; w.vento = this.R.next() < 0.5 ? 9 : -9; this.radio('radio_ponte_vento', 1, true); }
@@ -491,18 +493,29 @@ export class Jogo {
     if (pode && cmd.acel > 0.5 && cmd.freio > 0.5) { v.v *= Math.exp(-6 * real); this.segura += real; const e = v.f.eixo, s = Math.sin(v.yaw), c = Math.cos(v.yaw); this.pal.fx.fumaPneu([v.x - s * e + (this.R.next() - 0.5) * 1.6 * c, v.y, v.z - c * e], false); this.som.laco('pneu_derrapa', 0.7, 1.05); if (this.segura > 0.7) { this.segura = 0; this.comeca(m); } } else this.segura = 0;
   }
 
-  private radio(id: string, chance = 1, forte = false) { if (!this.p.opcoes.radio || this.R.next() > chance) return; const f = this.som.fala(id, forte); if (f) this.hud.fala(f.texto, f.seg, 'Rádio Limite'); }
-  private radioLimite(real: number) {
-    this.radioT -= real;
-    if (this.radioT > 0 || !this.p.opcoes.radio || this.w.jogador.batido) return;
-    this.radioT = this.R.range(60, 90);
-    if (this.p.visto.includes('inicio') && !this.p.visto.includes('radio')) { this.p.visto.push('radio'); this.salva(); this.som.um('radio_vinheta', { vol: 0.5 }); this.radioT = 16; setTimeout(() => this.radio('radio_abertura_1', 1, true), 1500); return; }
-    if (this.R.next() < 0.12) { this.radio(this.R.pick(['radio_abertura_2', 'radio_ponte_obra', 'radio_sequencia'])); return; }
-    // Primeiro o que está liberado, ainda sem estrela e perto.
-    const l = licenca(totalEstrelas(this.p)), v = this.w.jogador.v, op = MISSOES.filter((m) => m.licenca <= l).map((m) => ({ m, k: Math.hypot(this.w.cid.nos[m.no].x - v.x, this.w.cid.nos[m.no].z - v.z) * (0.7 + this.R.next() * 0.6) + (this.p.estrelas[m.n] ? 2500 : 0) })).sort((a, b) => a.k - b.k)[0];
-    if (!op) { this.radio(this.R.pick(['radio_abertura_2', 'radio_sequencia'])); return; }
-    this.som.um('radio_sintoniza', { vol: 0.3 }); const f = { texto: op.m.dica ? `${NOME_TIPO[op.m.tipo]} em ${op.m.lugar}: ${op.m.nome}. ${op.m.dica}` : op.m.nome, seg: 5 };
-    if (f) { this.hud.fala(this.tc('gps') ? `${f.texto}  [${this.tc('gps')}] marca o caminho` : f.texto, f.seg + 1.5, 'Rádio Limite'); this.radioNo = op.m.no; this.radioAte = this.t + f.seg + 22; }
+  /** Comentário do locutor sobre o que acabou de acontecer. */
+  private radio(id: string, chance = 1, forte = false) { if (!this.p.opcoes.radio || this.R.next() > chance) return; this.locutor(id.slice(6), forte); }
+  private locutor(id: string, forte = false) { const e = this.p.opcoes.estacao, f = this.som.fala(`${e}_${id}`, forte); if (f) this.hud.fala(f.texto, f.seg, this.quemFala); return f?.seg ?? 0; }
+  private get quemFala() { const e = ESTACOES[this.p.opcoes.estacao]; return `${e.locutor} · ${e.nome}`; }
+  private ouvidas: number[] = [];
+  /** O locutor diz onde há missão: primeiro as liberadas, sem estrela e perto, sem repetir as três últimas. */
+  private chamaMissao() {
+    if (this.estado !== 'livre' || this.w.jogador.batido) return 0;
+    const l = licenca(totalEstrelas(this.p)), v = this.w.jogador.v, longe = (m: Missao) => Math.hypot(this.w.cid.nos[m.no].x - v.x, this.w.cid.nos[m.no].z - v.z), op = MISSOES.filter((m) => m.licenca <= l && !this.ouvidas.includes(m.n)).map((m) => ({ m, k: longe(m) * (0.7 + this.R.next() * 0.6) + (this.p.estrelas[m.n] ? 2500 : 0) })).sort((a, b) => a.k - b.k)[0];
+    if (!op) return 0; const f = this.som.fala(`${this.p.opcoes.estacao}_missao_${op.m.n}`); if (!f) return 0; this.ouvidas = [...this.ouvidas.slice(-2), op.m.n];
+    this.som.um('radio_sintoniza', { vol: 0.3 }); this.hud.fala(`${f.texto} (a ${metros(longe(op.m))})${this.tc('gps') ? `  [${this.tc('gps')}] marca o caminho` : ''}`, f.seg + 1.5, this.quemFala); this.radioNo = op.m.no; this.radioAte = this.t + f.seg + 22; return f.seg;
+  }
+  readonly rad = new Radio({
+    musica: (n) => this.som.dados(n), poe: (n, de) => this.som.poeRadio(n, de), tira: () => this.som.tiraRadio(), onde: () => this.som.ondeRadio(),
+    fala: (id) => this.locutor(id), missao: () => this.chamaMissao(), tocando: (n, e) => this.hud.aviso(`♪ ${this.som.dados(n)?.texto ?? ''} · ${ESTACOES[e].nome}${this.tc('estacao') ? `  [${this.tc('estacao')}] troca` : ''}`, 'musica'),
+  });
+  private inst = 'passeio';
+  /** Música de fundo: a rádio do carro ou, com ela desligada, a trilha sem voz que combina com o momento. */
+  private trilha(inst: string) { this.inst = inst; const o = this.p.opcoes; this.rad.liga(o.radio ? o.estacao : null); this.som.toca(o.radio ? '' : inst); }
+  /** Rock, samba, desligada. Vale também com o jogo em pausa. */
+  trocaRadio() {
+    const o = this.p.opcoes, e = SEGUINTE(o.radio ? o.estacao : null); o.radio = !!e; if (e) o.estacao = e; this.salva(); this.som.cala(); this.som.um('radio_sintoniza', { vol: 0.4 }); this.trilha(this.inst);
+    this.hud.aviso(e ? `${ESTACOES[e].nome}: ${ESTACOES[e].toca}` : 'Rádio desligada', 'musica');
   }
 
   private cacada(real: number) {

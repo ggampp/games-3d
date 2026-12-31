@@ -410,118 +410,6 @@
    "oscila_db": 13.2
   }
  ],
- "radio_abertura_1": [
-  {
-   "arquivo": "radio/abertura_1_1.ogg",
-   "laco": false,
-   "segundos": 7.85,
-   "texto": "Você está na Rádio Limite, a voz de quem não usa o freio! Do Rio a Niterói, a gente conta onde está a confusão."
-  },
-  {
-   "arquivo": "radio/abertura_1_2.ogg",
-   "laco": false,
-   "segundos": 8.08,
-   "texto": "Você está na Rádio Limite, a voz de quem não usa o freio! Do Rio a Niterói, a gente conta onde está a confusão."
-  }
- ],
- "radio_abertura_2": [
-  {
-   "arquivo": "radio/abertura_2_1.ogg",
-   "laco": false,
-   "segundos": 6.37,
-   "texto": "Rádio Limite, no ar! O trânsito está um caos, e a culpa, meu amigo, é toda sua."
-  },
-  {
-   "arquivo": "radio/abertura_2_2.ogg",
-   "laco": false,
-   "segundos": 6.68,
-   "texto": "Rádio Limite, no ar! O trânsito está um caos, e a culpa, meu amigo, é toda sua."
-  }
- ],
- "radio_ponte_vento": [
-  {
-   "arquivo": "radio/ponte_vento_1.ogg",
-   "laco": false,
-   "segundos": 4.95,
-   "texto": "Ventania na ponte! Segura firme esse volante, que o carro quer ir ver o mar."
-  },
-  {
-   "arquivo": "radio/ponte_vento_2.ogg",
-   "laco": false,
-   "segundos": 5.21,
-   "texto": "Ventania na ponte! Segura firme esse volante, que o carro quer ir ver o mar."
-  }
- ],
- "radio_ponte_obra": [
-  {
-   "arquivo": "radio/ponte_obra_1.ogg",
-   "laco": false,
-   "segundos": 5.11,
-   "texto": "Faixa fechada para obra na ponte. Começou ontem, termina... um dia."
-  },
-  {
-   "arquivo": "radio/ponte_obra_2.ogg",
-   "laco": false,
-   "segundos": 5.2,
-   "texto": "Faixa fechada para obra na ponte. Começou ontem, termina... um dia."
-  }
- ],
- "radio_ponte_queda": [
-  {
-   "arquivo": "radio/ponte_queda_1.ogg",
-   "laco": false,
-   "segundos": 4.79,
-   "texto": "Mais um carro caiu na baía. Os peixes já estão pedindo semáforo."
-  },
-  {
-   "arquivo": "radio/ponte_queda_2.ogg",
-   "laco": false,
-   "segundos": 4.79,
-   "texto": "Mais um carro caiu na baía. Os peixes já estão pedindo semáforo."
-  }
- ],
- "radio_batida_grande": [
-  {
-   "arquivo": "radio/batida_grande_1.ogg",
-   "laco": false,
-   "segundos": 4.67,
-   "texto": "Que batida foi essa? Eu ouvi daqui do estúdio! Alguém anota o prejuízo."
-  },
-  {
-   "arquivo": "radio/batida_grande_2.ogg",
-   "laco": false,
-   "segundos": 4.74,
-   "texto": "Que batida foi essa? Eu ouvi daqui do estúdio! Alguém anota o prejuízo."
-  }
- ],
- "radio_rival_solto": [
-  {
-   "arquivo": "radio/rival_solto_1.ogg",
-   "laco": false,
-   "segundos": 4.59,
-   "texto": "Tem um carro bonito rodando sozinho por aí. Quem derrubar, leva."
-  },
-  {
-   "arquivo": "radio/rival_solto_2.ogg",
-   "laco": false,
-   "segundos": 4.61,
-   "texto": "Tem um carro bonito rodando sozinho por aí. Quem derrubar, leva."
-  }
- ],
- "radio_sequencia": [
-  {
-   "arquivo": "radio/sequencia_1.ogg",
-   "laco": false,
-   "segundos": 5.41,
-   "texto": "Tem um motorista derrubando todo mundo na cidade. Se é você, a audiência agradece!"
-  },
-  {
-   "arquivo": "radio/sequencia_2.ogg",
-   "laco": false,
-   "segundos": 5.41,
-   "texto": "Tem um motorista derrubando todo mundo na cidade. Se é você, a audiência agradece!"
-  }
- ],
  "narrador_derrubada_1": [
   {
    "arquivo": "narrador/derrubada_1_1.ogg",
@@ -802,6 +690,1010 @@
    "laco": false,
    "segundos": 2.29,
    "oscila_db": 9.0
+  }
+ ],
+ "rock_missao_101": [
+  {
+   "arquivo": "radios/rock/missao_101.ogg",
+   "laco": false,
+   "segundos": 7.98,
+   "texto": "Corrida no Centro de Niterói! É a Boas-Vindas: larga na Jansen de Mello e vai até a Itapuca. Chega entre os três, ou volta de ônibus!"
+  }
+ ],
+ "rock_missao_102": [
+  {
+   "arquivo": "radios/rock/missao_102.ogg",
+   "laco": false,
+   "segundos": 6.61,
+   "texto": "Tá tendo pancadaria na Avenida Amaral Peixoto, bem na Hora do Almoço. Fecha o rival contra as lojas, que a fome é grande!"
+  }
+ ],
+ "rock_missao_103": [
+  {
+   "arquivo": "radios/rock/missao_103.ogg",
+   "laco": false,
+   "segundos": 6.64,
+   "texto": "Cobrador rondando Santa Rosa! É o Condomínio Atrasado. Se você deve, meu irmão, acelera até as Barcas!"
+  }
+ ],
+ "rock_missao_104": [
+  {
+   "arquivo": "radios/rock/missao_104.ogg",
+   "laco": false,
+   "segundos": 7.63,
+   "texto": "Show de manobras na Praia de Icaraí! É a Orla Voadora: salta, gira, derrapa, e não bate em nada. Fácil, né?"
+  }
+ ],
+ "rock_missao_105": [
+  {
+   "arquivo": "radios/rock/missao_105.ogg",
+   "laco": false,
+   "segundos": 5.74,
+   "texto": "A Última Barca sai de Vital Brazil. Quer dizer, você sai de lá. A barca não espera ninguém!"
+  }
+ ],
+ "rock_missao_106": [
+  {
+   "arquivo": "radios/rock/missao_106.ogg",
+   "laco": false,
+   "segundos": 7.62,
+   "texto": "Praça Arariboia, em frente às Barcas! Todo ônibus da cidade passa naquele cruzamento. Vai lá e faz o maior estrago que der!"
+  }
+ ],
+ "rock_missao_107": [
+  {
+   "arquivo": "radios/rock/missao_107.ogg",
+   "laco": false,
+   "segundos": 6.38,
+   "texto": "Rodízio na Alameda, no Fonseca! Sessenta segundos pra empurrar o trânsito. Quem roda é o carro dos outros!"
+  }
+ ],
+ "rock_missao_108": [
+  {
+   "arquivo": "radios/rock/missao_108.ogg",
+   "laco": false,
+   "segundos": 7.03,
+   "texto": "Volta da Boa Viagem, saindo do Ingá! Só você, o mar e o relógio. E o relógio, meu amigo, é roqueiro."
+  }
+ ],
+ "rock_missao_109": [
+  {
+   "arquivo": "radios/rock/missao_109.ogg",
+   "laco": false,
+   "segundos": 7.82,
+   "texto": "Eliminação em Icaraí! É o Último da Orla: a cada volta do relógio, o último vai pra casa a pé. Não seja o último!"
+  }
+ ],
+ "rock_missao_110": [
+  {
+   "arquivo": "radios/rock/missao_110.ogg",
+   "laco": false,
+   "segundos": 7.8,
+   "texto": "Alô, Charitas! Tem corrida pelo Túnel do Cafubá até Piratininga. Lá dentro, a contramão enche o turbo. Eu não disse nada!"
+  }
+ ],
+ "rock_missao_111": [
+  {
+   "arquivo": "radios/rock/missao_111.ogg",
+   "laco": false,
+   "segundos": 6.56,
+   "texto": "Pé na Areia, em Piratininga! De um lado o mar, do outro a lagoa, e no meio cinco malucos querendo a tua vaga!"
+  }
+ ],
+ "rock_missao_112": [
+  {
+   "arquivo": "radios/rock/missao_112.ogg",
+   "laco": false,
+   "segundos": 7.17,
+   "texto": "Serra Abaixo, largando de Pendotiba e descendo até São Francisco. Quem freia por último, ganha. Quem não freia, voa!"
+  }
+ ],
+ "rock_missao_113": [
+  {
+   "arquivo": "radios/rock/missao_113.ogg",
+   "laco": false,
+   "segundos": 5.86,
+   "texto": "Briga feia na Beira da Lagoa, lá no Cafubá! Cada rival derrubado te dá mais tempo. Capricha!"
+  }
+ ],
+ "rock_missao_114": [
+  {
+   "arquivo": "radios/rock/missao_114.ogg",
+   "laco": false,
+   "segundos": 7.08,
+   "texto": "Precisam de motorista de Ambulância em Itaipu! Destino, Santa Rosa. O paciente pediu pra você não correr. Corre!"
+  }
+ ],
+ "rock_missao_115": [
+  {
+   "arquivo": "radios/rock/missao_115.ogg",
+   "laco": false,
+   "segundos": 6.14,
+   "texto": "Boca do Túnel, em Charitas! O cruzamento do Preventório tá cheio, e seria uma pena se alguém fechasse aquilo tudo."
+  }
+ ],
+ "rock_missao_116": [
+  {
+   "arquivo": "radios/rock/missao_116.ogg",
+   "laco": false,
+   "segundos": 6.3,
+   "texto": "Caminhão-tanque reunido na Alameda, no Fonseca! Chama Combustível na Alameda, e o nome já é um aviso."
+  }
+ ],
+ "rock_missao_117": [
+  {
+   "arquivo": "radios/rock/missao_117.ogg",
+   "laco": false,
+   "segundos": 7.52,
+   "texto": "Neblina na Serra, no Largo da Batalha! Ninguém enxerga nada. Se aparecer um farol atrás de você, não é carona!"
+  }
+ ],
+ "rock_missao_118": [
+  {
+   "arquivo": "radios/rock/missao_118.ogg",
+   "laco": false,
+   "segundos": 6.96,
+   "texto": "De Ponta a Ponta! Larga na chegada da ponte, em Niterói, e só para em Piratininga. Guarda turbo pro túnel!"
+  }
+ ],
+ "rock_missao_119": [
+  {
+   "arquivo": "radios/rock/missao_119.ogg",
+   "laco": false,
+   "segundos": 7.64,
+   "texto": "Travessia! Sobe a ponte no sentido Rio: treze quilômetros de asfalto até a Praça Mauá. Isso sim é estrada pra rock!"
+  }
+ ],
+ "rock_missao_120": [
+  {
+   "arquivo": "radios/rock/missao_120.ogg",
+   "laco": false,
+   "segundos": 7.09,
+   "texto": "Comboio no vão central da ponte! As muretas cedem, e o mar tá sessenta metros lá embaixo. Derruba quem puder!"
+  }
+ ],
+ "rock_missao_121": [
+  {
+   "arquivo": "radios/rock/missao_121.ogg",
+   "laco": false,
+   "segundos": 7.09,
+   "texto": "Tem um Inimigo Público na subida da ponte, com meio mundo atrás dele. E olha só, é você! Acelera até a Rodoviária!"
+  }
+ ],
+ "rock_missao_122": [
+  {
+   "arquivo": "radios/rock/missao_122.ogg",
+   "laco": false,
+   "segundos": 6.7,
+   "texto": "Volta para Casa, saindo da Rodoviária do Rio! Quem chega na frente à ponte escolhe a faixa. O resto engole poeira."
+  }
+ ],
+ "rock_missao_123": [
+  {
+   "arquivo": "radios/rock/missao_123.ogg",
+   "laco": false,
+   "segundos": 6.68,
+   "texto": "Sinal Verde na Praça Mauá! A corrida corta o Centro do Rio até a Cruz Vermelha. A Primeiro de Março é estreita, hein!"
+  }
+ ],
+ "rock_missao_124": [
+  {
+   "arquivo": "radios/rock/missao_124.ogg",
+   "laco": false,
+   "segundos": 6.21,
+   "texto": "Hora do Rush na Presidente Vargas, em frente à Central! Quatro pistas de avenida, e dá pra brigar em todas!"
+  }
+ ],
+ "rock_missao_125": [
+  {
+   "arquivo": "radios/rock/missao_125.ogg",
+   "laco": false,
+   "segundos": 6.79,
+   "texto": "Boleto Vencido na Uruguaiana! A cobrança vem de van preta, e não aceita parcelar. Foge pro Estácio!"
+  }
+ ],
+ "rock_missao_126": [
+  {
+   "arquivo": "radios/rock/missao_126.ogg",
+   "laco": false,
+   "segundos": 7.09,
+   "texto": "Boulevard no Ar, lá no Porto! A roda-gigante é a plateia. Faz bonito, encadeia as manobras e não bate!"
+  }
+ ],
+ "rock_missao_127": [
+  {
+   "arquivo": "radios/rock/missao_127.ogg",
+   "laco": false,
+   "segundos": 6.25,
+   "texto": "Pizza Quente saindo da Lapa! O cliente da Gamboa já ligou duas vezes, e ele não tá nada feliz."
+  }
+ ],
+ "rock_missao_128": [
+  {
+   "arquivo": "radios/rock/missao_128.ogg",
+   "laco": false,
+   "segundos": 7.16,
+   "texto": "Largo da Candelária! Todos os ônibus do Centro do Rio fazem a volta ali. Você sabe o que fazer. Eu sei que você sabe!"
+  }
+ ],
+ "rock_missao_129": [
+  {
+   "arquivo": "radios/rock/missao_129.ogg",
+   "laco": false,
+   "segundos": 6.97,
+   "texto": "Faixa Seletiva, na Cidade Nova! Pega os carros por trás e segue reto. Sessenta segundos de pura gentileza!"
+  }
+ ],
+ "rock_missao_130": [
+  {
+   "arquivo": "radios/rock/missao_130.ogg",
+   "laco": false,
+   "segundos": 6.37,
+   "texto": "Volta dos Arcos, na Cinelândia! Uma volta no Centro do Rio, contra o relógio. Sem plateia, sem desculpa!"
+  }
+ ],
+ "rock_missao_131": [
+  {
+   "arquivo": "radios/rock/missao_131.ogg",
+   "laco": false,
+   "segundos": 6.49,
+   "texto": "Último Bonde, no Largo da Carioca! Eliminação de esquina em esquina. O último perde o bonde, e a carteira!"
+  }
+ ],
+ "rock_missao_132": [
+  {
+   "arquivo": "radios/rock/missao_132.ogg",
+   "laco": false,
+   "segundos": 6.21,
+   "texto": "Feriadão na Rodoviária! Todo mundo quer viajar ao mesmo tempo, e aquele cruzamento tá pedindo confusão!"
+  }
+ ],
+ "rock_missao_133": [
+  {
+   "arquivo": "radios/rock/missao_133.ogg",
+   "laco": false,
+   "segundos": 7.26,
+   "texto": "Último Embarque, saindo do Estácio pro aeroporto! O portão fecha, o avião não espera, e o passageiro tá suando."
+  }
+ ],
+ "rock_missao_134": [
+  {
+   "arquivo": "radios/rock/missao_134.ogg",
+   "laco": false,
+   "segundos": 7.77,
+   "texto": "Domingo no Aterro! Larga no Passeio Público e vai até Copacabana. Curva longa, pé embaixo, e o Túnel Novo decide!"
+  }
+ ],
+ "rock_missao_135": [
+  {
+   "arquivo": "radios/rock/missao_135.ogg",
+   "laco": false,
+   "segundos": 6.3,
+   "texto": "Princesinha do Mar! Corrida em Copacabana, largando do Leme. Vai pela praia, volta pela Nossa Senhora!"
+  }
+ ],
+ "rock_missao_136": [
+  {
+   "arquivo": "radios/rock/missao_136.ogg",
+   "laco": false,
+   "segundos": 7.26,
+   "texto": "Fiador Sumido em Botafogo! Assinou, sumiu, e agora tão atrás de você. Dentro do túnel não tem pra onde fugir!"
+  }
+ ],
+ "rock_missao_137": [
+  {
+   "arquivo": "radios/rock/missao_137.ogg",
+   "laco": false,
+   "segundos": 6.03,
+   "texto": "Noite de Réveillon na Avenida Atlântica! Dois milhões de pessoas querendo ir embora agora. Atrapalha aí!"
+  }
+ ],
+ "rock_missao_138": [
+  {
+   "arquivo": "radios/rock/missao_138.ogg",
+   "laco": false,
+   "segundos": 5.59,
+   "texto": "Guerra na Orla, no Posto Seis! Joga o rival no canteiro, joga no quiosque, joga onde couber!"
+  }
+ ],
+ "rock_missao_139": [
+  {
+   "arquivo": "radios/rock/missao_139.ogg",
+   "laco": false,
+   "segundos": 5.96,
+   "texto": "Pastel do Posto Seis, saindo do Largo do Machado! Pastel frio volta, e o cliente é meu primo. Corre!"
+  }
+ ],
+ "rock_missao_140": [
+  {
+   "arquivo": "radios/rock/missao_140.ogg",
+   "laco": false,
+   "segundos": 6.38,
+   "texto": "Volta de Copacabana, na Rua Bolívar! Só você e o relógio. O calçadão é lindo, mas olha pra frente!"
+  }
+ ],
+ "rock_abertura_1": [
+  {
+   "arquivo": "radios/rock/abertura_1.ogg",
+   "laco": false,
+   "segundos": 8.58,
+   "texto": "Você tá na Limite Rock, a rádio de quem não usa o freio! Aqui é o Beto Contramão, e do Rio a Niterói eu te conto onde tá a confusão!"
+  }
+ ],
+ "rock_abertura_2": [
+  {
+   "arquivo": "radios/rock/abertura_2.ogg",
+   "laco": false,
+   "segundos": 6.61,
+   "texto": "Beto Contramão no ar, na Limite Rock! O trânsito tá um caos, e a culpa, meu amigo, é toda sua!"
+  }
+ ],
+ "rock_ponte_vento": [
+  {
+   "arquivo": "radios/rock/ponte_vento.ogg",
+   "laco": false,
+   "segundos": 4.08,
+   "texto": "Ventania na ponte! Segura esse volante, que o carro quer ir ver o mar!"
+  }
+ ],
+ "rock_ponte_obra": [
+  {
+   "arquivo": "radios/rock/ponte_obra.ogg",
+   "laco": false,
+   "segundos": 4.79,
+   "texto": "Faixa fechada pra obra na ponte. Começou ontem e termina... um dia."
+  }
+ ],
+ "rock_ponte_queda": [
+  {
+   "arquivo": "radios/rock/ponte_queda.ogg",
+   "laco": false,
+   "segundos": 4.08,
+   "texto": "Mais um carro caiu na baía! Os peixes já tão pedindo semáforo!"
+  }
+ ],
+ "rock_batida_grande": [
+  {
+   "arquivo": "radios/rock/batida_grande.ogg",
+   "laco": false,
+   "segundos": 5.95,
+   "texto": "Que batida foi essa? Eu ouvi daqui do estúdio, e olha que o som tá alto! Alguém anota o prejuízo!"
+  }
+ ],
+ "rock_rival_solto": [
+  {
+   "arquivo": "radios/rock/rival_solto.ogg",
+   "laco": false,
+   "segundos": 4.09,
+   "texto": "Tem um carro bonito rodando sozinho por aí. Quem derrubar, leva!"
+  }
+ ],
+ "rock_sequencia": [
+  {
+   "arquivo": "radios/rock/sequencia.ogg",
+   "laco": false,
+   "segundos": 5.81,
+   "texto": "Tem um motorista derrubando todo mundo na cidade. Se é você, a Limite Rock agradece a audiência!"
+  }
+ ],
+ "rock_vem_limite": [
+  {
+   "arquivo": "radios/rock/vem_limite.ogg",
+   "laco": false,
+   "segundos": 4.32,
+   "texto": "Sobe o volume e afunda o pé! Na Limite Rock, Até o Limite!"
+  }
+ ],
+ "rock_vem_ponte": [
+  {
+   "arquivo": "radios/rock/vem_ponte.ogg",
+   "laco": false,
+   "segundos": 4.43,
+   "texto": "Essa é pra quem tá em cima da ponte agora. Treze Quilômetros, na Limite Rock!"
+  }
+ ],
+ "rock_vem_contramao": [
+  {
+   "arquivo": "radios/rock/vem_contramao.ogg",
+   "laco": false,
+   "segundos": 5.36,
+   "texto": "Atenção, Fonseca! Essa é um hino, e também uma infração. Contramão na Alameda!"
+  }
+ ],
+ "rock_vem_cafuba": [
+  {
+   "arquivo": "radios/rock/vem_cafuba.ogg",
+   "laco": false,
+   "segundos": 4.22,
+   "texto": "Fecha o vidro que lá dentro ecoa. Túnel do Cafubá, na Limite Rock!"
+  }
+ ],
+ "rock_vem_barca": [
+  {
+   "arquivo": "radios/rock/vem_barca.ogg",
+   "laco": false,
+   "segundos": 3.1,
+   "texto": "Pra quem já perdeu a hora por amor: Última Barca!"
+  }
+ ],
+ "rock_vem_lataria": [
+  {
+   "arquivo": "radios/rock/vem_lataria.ogg",
+   "laco": false,
+   "segundos": 3.43,
+   "texto": "Dedicada a todas as oficinas de Niterói: Lataria!"
+  }
+ ],
+ "rock_volta_1": [
+  {
+   "arquivo": "radios/rock/volta_1.ogg",
+   "laco": false,
+   "segundos": 3.18,
+   "texto": "Limite Rock, a trilha sonora do seu prejuízo!"
+  }
+ ],
+ "rock_volta_2": [
+  {
+   "arquivo": "radios/rock/volta_2.ogg",
+   "laco": false,
+   "segundos": 5.01,
+   "texto": "Tá procurando corrida? Abre o mapa e escolhe um losango, que a cidade inteira tá te esperando!"
+  }
+ ],
+ "musica_rock_limite": [
+  {
+   "arquivo": "radios/rock/limite.ogg",
+   "laco": false,
+   "segundos": 134.2,
+   "texto": "Até o Limite",
+   "entra": 13.6
+  }
+ ],
+ "musica_rock_ponte": [
+  {
+   "arquivo": "radios/rock/ponte.ogg",
+   "laco": false,
+   "segundos": 137.9,
+   "texto": "Treze Quilômetros",
+   "entra": 15.7
+  }
+ ],
+ "musica_rock_contramao": [
+  {
+   "arquivo": "radios/rock/contramao.ogg",
+   "laco": false,
+   "segundos": 108.9,
+   "texto": "Contramão na Alameda",
+   "entra": 1.4
+  }
+ ],
+ "musica_rock_cafuba": [
+  {
+   "arquivo": "radios/rock/cafuba.ogg",
+   "laco": false,
+   "segundos": 128.8,
+   "texto": "Túnel do Cafubá",
+   "entra": 5.7
+  }
+ ],
+ "musica_rock_barca": [
+  {
+   "arquivo": "radios/rock/barca.ogg",
+   "laco": false,
+   "segundos": 133.7,
+   "texto": "Última Barca",
+   "entra": 7.5
+  }
+ ],
+ "musica_rock_lataria": [
+  {
+   "arquivo": "radios/rock/lataria.ogg",
+   "laco": false,
+   "segundos": 119.2,
+   "texto": "Lataria",
+   "entra": 7.0
+  }
+ ],
+ "samba_missao_101": [
+  {
+   "arquivo": "radios/samba/missao_101.ogg",
+   "laco": false,
+   "segundos": 7.71,
+   "texto": "Tem corrida de Boas-Vindas no Centro de Niterói, meu bem! Sai da Jansen de Mello e termina na Itapuca, com vista pro mar."
+  }
+ ],
+ "samba_missao_102": [
+  {
+   "arquivo": "radios/samba/missao_102.ogg",
+   "laco": false,
+   "segundos": 7.0,
+   "texto": "Hora do Almoço na Avenida Amaral Peixoto, e o prato do dia é lataria amassada. Quem chegar com fome, já sabe."
+  }
+ ],
+ "samba_missao_103": [
+  {
+   "arquivo": "radios/samba/missao_103.ogg",
+   "laco": false,
+   "segundos": 6.44,
+   "texto": "Lá em Santa Rosa, o síndico perdeu a paciência. É o Condomínio Atrasado: foge deles até as Barcas, vai!"
+  }
+ ],
+ "samba_missao_104": [
+  {
+   "arquivo": "radios/samba/missao_104.ogg",
+   "laco": false,
+   "segundos": 8.24,
+   "texto": "Praia de Icaraí, sol, brisa, e gente fazendo manobra no calçadão. É a Orla Voadora. Dança bonito, sem encostar em ninguém!"
+  }
+ ],
+ "samba_missao_105": [
+  {
+   "arquivo": "radios/samba/missao_105.ogg",
+   "laco": false,
+   "segundos": 6.6,
+   "texto": "Quem tá em Vital Brazil, corre, que a Última Barca já apitou! Ela sai com você ou sem você, coração."
+  }
+ ],
+ "samba_missao_106": [
+  {
+   "arquivo": "radios/samba/missao_106.ogg",
+   "laco": false,
+   "segundos": 9.28,
+   "texto": "Praça Arariboia, ali nas Barcas: o cacique olha, os ônibus passam, e você... ai, você apronta. Causa um estrago daqueles!"
+  }
+ ],
+ "samba_missao_107": [
+  {
+   "arquivo": "radios/samba/missao_107.ogg",
+   "laco": false,
+   "segundos": 6.16,
+   "texto": "No Fonseca, hoje é dia de Rodízio na Alameda. Um minuto pra empurrar todo mundo. Com carinho, claro."
+  }
+ ],
+ "samba_missao_108": [
+  {
+   "arquivo": "radios/samba/missao_108.ogg",
+   "laco": false,
+   "segundos": 7.16,
+   "texto": "Volta da Boa Viagem, saindo do Ingá. O mar de um lado, o morro do outro. Uma volta só, e perfeita, viu?"
+  }
+ ],
+ "samba_missao_109": [
+  {
+   "arquivo": "radios/samba/missao_109.ogg",
+   "laco": false,
+   "segundos": 5.81,
+   "texto": "Último da Orla, em Icaraí! Não precisa ser o primeiro, meu amor. Só não seja o último."
+  }
+ ],
+ "samba_missao_110": [
+  {
+   "arquivo": "radios/samba/missao_110.ogg",
+   "laco": false,
+   "segundos": 8.3,
+   "texto": "De Charitas sai a corrida do Túnel do Cafubá, até Piratininga. É entrar no escuro e sair na praia. Que coisa linda!"
+  }
+ ],
+ "samba_missao_111": [
+  {
+   "arquivo": "radios/samba/missao_111.ogg",
+   "laco": false,
+   "segundos": 6.38,
+   "texto": "Pé na Areia, em Piratininga! De um lado o mar, do outro a lagoa. Só não vale parar pra tomar banho."
+  }
+ ],
+ "samba_missao_112": [
+  {
+   "arquivo": "radios/samba/missao_112.ogg",
+   "laco": false,
+   "segundos": 6.61,
+   "texto": "Serra Abaixo, em Pendotiba! Desce até São Francisco com o coração na mão e o pé longe do freio."
+  }
+ ],
+ "samba_missao_113": [
+  {
+   "arquivo": "radios/samba/missao_113.ogg",
+   "laco": false,
+   "segundos": 6.0,
+   "texto": "Tem briga na Beira da Lagoa, no Cafubá. Cada rival que cai te dá mais um tempinho. Aproveita!"
+  }
+ ],
+ "samba_missao_114": [
+  {
+   "arquivo": "radios/samba/missao_114.ogg",
+   "laco": false,
+   "segundos": 6.27,
+   "texto": "Itaipu precisa de quem dirija uma Ambulância até Santa Rosa. É por uma boa causa, então pode correr."
+  }
+ ],
+ "samba_missao_115": [
+  {
+   "arquivo": "radios/samba/missao_115.ogg",
+   "laco": false,
+   "segundos": 6.96,
+   "texto": "Boca do Túnel, em Charitas: o cruzamento do Preventório tá lotado. Você não vai fazer isso... ou vai?"
+  }
+ ],
+ "samba_missao_116": [
+  {
+   "arquivo": "radios/samba/missao_116.ogg",
+   "laco": false,
+   "segundos": 5.81,
+   "texto": "Combustível na Alameda, no Fonseca! É tanto caminhão-tanque que eu nem acendo vela por aqui."
+  }
+ ],
+ "samba_missao_117": [
+  {
+   "arquivo": "radios/samba/missao_117.ogg",
+   "laco": false,
+   "segundos": 8.58,
+   "texto": "No Largo da Batalha tem Neblina na Serra. Não se vê um palmo. Se piscar um farol atrás de você, não pisca de volta: foge!"
+  }
+ ],
+ "samba_missao_118": [
+  {
+   "arquivo": "radios/samba/missao_118.ogg",
+   "laco": false,
+   "segundos": 8.04,
+   "texto": "De Ponta a Ponta, meu bem: começa na chegada da ponte e termina no mar de Piratininga. É Niterói inteirinha pela janela!"
+  }
+ ],
+ "samba_missao_119": [
+  {
+   "arquivo": "radios/samba/missao_119.ogg",
+   "laco": false,
+   "segundos": 7.98,
+   "texto": "Travessia, com o nome da nossa rádio! Sobe a ponte no sentido Rio e só para na Praça Mauá. A baía é toda sua."
+  }
+ ],
+ "samba_missao_120": [
+  {
+   "arquivo": "radios/samba/missao_120.ogg",
+   "laco": false,
+   "segundos": 5.97,
+   "texto": "Comboio no vão central da ponte! A vista é maravilhosa, principalmente se você não cair."
+  }
+ ],
+ "samba_missao_121": [
+  {
+   "arquivo": "radios/samba/missao_121.ogg",
+   "laco": false,
+   "segundos": 6.4,
+   "texto": "Tem Inimigo Público na subida da ponte, e ele tá ouvindo a gente. Corre pra Rodoviária, que eu despisto eles daqui!"
+  }
+ ],
+ "samba_missao_122": [
+  {
+   "arquivo": "radios/samba/missao_122.ogg",
+   "laco": false,
+   "segundos": 5.28,
+   "texto": "Volta para Casa, saindo da Rodoviária do Rio. Quem tem saudade de Niterói chega na frente."
+  }
+ ],
+ "samba_missao_123": [
+  {
+   "arquivo": "radios/samba/missao_123.ogg",
+   "laco": false,
+   "segundos": 7.12,
+   "texto": "Sinal Verde na Praça Mauá! Uma corrida pelo Centro do Rio, passando pela Lapa. Cuidado com o samba no caminho!"
+  }
+ ],
+ "samba_missao_124": [
+  {
+   "arquivo": "radios/samba/missao_124.ogg",
+   "laco": false,
+   "segundos": 7.3,
+   "texto": "Hora do Rush na Presidente Vargas, em frente à Central do Brasil. Respira fundo, conta até três, e sai derrubando!"
+  }
+ ],
+ "samba_missao_125": [
+  {
+   "arquivo": "radios/samba/missao_125.ogg",
+   "laco": false,
+   "segundos": 7.44,
+   "texto": "Boleto Vencido na Uruguaiana! Quem nunca, né? Só que esse vem de van preta. Foge até o Estácio!"
+  }
+ ],
+ "samba_missao_126": [
+  {
+   "arquivo": "radios/samba/missao_126.ogg",
+   "laco": false,
+   "segundos": 6.71,
+   "texto": "Boulevard no Ar, no Porto do Rio! A roda-gigante parou só pra te ver saltar. Capricha no espetáculo!"
+  }
+ ],
+ "samba_missao_127": [
+  {
+   "arquivo": "radios/samba/missao_127.ogg",
+   "laco": false,
+   "segundos": 5.35,
+   "texto": "Pizza Quente na Lapa, pra entregar na Gamboa! Se esfriar, a gorjeta esfria junto."
+  }
+ ],
+ "samba_missao_128": [
+  {
+   "arquivo": "radios/samba/missao_128.ogg",
+   "laco": false,
+   "segundos": 7.47,
+   "texto": "Largo da Candelária, no Centro do Rio: a igreja é linda, o cruzamento é um horror. E você pode deixar pior!"
+  }
+ ],
+ "samba_missao_129": [
+  {
+   "arquivo": "radios/samba/missao_129.ogg",
+   "laco": false,
+   "segundos": 6.35,
+   "texto": "Faixa Seletiva, na Cidade Nova. Um minuto pra abrir caminho no trânsito. Pede licença com o para-choque!"
+  }
+ ],
+ "samba_missao_130": [
+  {
+   "arquivo": "radios/samba/missao_130.ogg",
+   "laco": false,
+   "segundos": 7.35,
+   "texto": "Volta dos Arcos, na Cinelândia! Passa pela Lapa, passa pela Carioca, e volta no compasso. Sem errar o passo!"
+  }
+ ],
+ "samba_missao_131": [
+  {
+   "arquivo": "radios/samba/missao_131.ogg",
+   "laco": false,
+   "segundos": 6.26,
+   "texto": "Último Bonde, no Largo da Carioca! A cada volta, um desce. Segura firme, que o bonde é seu."
+  }
+ ],
+ "samba_missao_132": [
+  {
+   "arquivo": "radios/samba/missao_132.ogg",
+   "laco": false,
+   "segundos": 7.33,
+   "texto": "Feriadão na Rodoviária! Mala, criança, isopor, e ninguém sai do lugar. Dá uma animada naquele cruzamento!"
+  }
+ ],
+ "samba_missao_133": [
+  {
+   "arquivo": "radios/samba/missao_133.ogg",
+   "laco": false,
+   "segundos": 7.45,
+   "texto": "Último Embarque! Sai do Estácio, passa pelo Sambódromo e chega no aeroporto. Se der tempo, samba um pouquinho."
+  }
+ ],
+ "samba_missao_134": [
+  {
+   "arquivo": "radios/samba/missao_134.ogg",
+   "laco": false,
+   "segundos": 8.59,
+   "texto": "Domingo no Aterro! Larga no Passeio Público e vai beirando a praia até Copacabana. Que passeio, gente. Que passeio!"
+  }
+ ],
+ "samba_missao_135": [
+  {
+   "arquivo": "radios/samba/missao_135.ogg",
+   "laco": false,
+   "segundos": 8.29,
+   "texto": "Princesinha do Mar, em Copacabana! Larga no Leme, vai pela praia e volta pela Nossa Senhora. Com todo o respeito à princesa."
+  }
+ ],
+ "samba_missao_136": [
+  {
+   "arquivo": "radios/samba/missao_136.ogg",
+   "laco": false,
+   "segundos": 6.64,
+   "texto": "Procura-se um Fiador Sumido em Botafogo. Se for você, meu bem, entra no túnel e não olha pra trás!"
+  }
+ ],
+ "samba_missao_137": [
+  {
+   "arquivo": "radios/samba/missao_137.ogg",
+   "laco": false,
+   "segundos": 7.27,
+   "texto": "Noite de Réveillon na Avenida Atlântica! Todo mundo de branco, todo mundo indo embora, e você no meio do cruzamento."
+  }
+ ],
+ "samba_missao_138": [
+  {
+   "arquivo": "radios/samba/missao_138.ogg",
+   "laco": false,
+   "segundos": 6.74,
+   "texto": "Guerra na Orla, no Posto Seis! Só peço uma coisa: poupa o quiosque do coco. O resto, pode."
+  }
+ ],
+ "samba_missao_139": [
+  {
+   "arquivo": "radios/samba/missao_139.ogg",
+   "laco": false,
+   "segundos": 6.81,
+   "texto": "Pastel do Posto Seis, saindo quentinho do Largo do Machado! Pastel frio volta, e coração partido também."
+  }
+ ],
+ "samba_missao_140": [
+  {
+   "arquivo": "radios/samba/missao_140.ogg",
+   "laco": false,
+   "segundos": 6.86,
+   "texto": "Volta de Copacabana, na Rua Bolívar! O calçadão faz onda, a rua faz curva, e o relógio faz pressão."
+  }
+ ],
+ "samba_abertura_1": [
+  {
+   "arquivo": "radios/samba/abertura_1.ogg",
+   "laco": false,
+   "segundos": 9.3,
+   "texto": "Você está na Travessia, a rádio que liga o Rio a Niterói! Eu sou a Nanda Maré, e trago samba, MPB e as confusões do trânsito."
+  }
+ ],
+ "samba_abertura_2": [
+  {
+   "arquivo": "radios/samba/abertura_2.ogg",
+   "laco": false,
+   "segundos": 8.95,
+   "texto": "Nanda Maré com você, na Travessia! O dia tá lindo, o mar tá calmo, e o trânsito... bom, o trânsito é com você."
+  }
+ ],
+ "samba_ponte_vento": [
+  {
+   "arquivo": "radios/samba/ponte_vento.ogg",
+   "laco": false,
+   "segundos": 5.41,
+   "texto": "Ventania na ponte, gente! Segura o volante com as duas mãos e o chapéu com a terceira."
+  }
+ ],
+ "samba_ponte_obra": [
+  {
+   "arquivo": "radios/samba/ponte_obra.ogg",
+   "laco": false,
+   "segundos": 5.88,
+   "texto": "Tem faixa fechada pra obra na ponte. Paciência, meu bem. Põe um samba e respira."
+  }
+ ],
+ "samba_ponte_queda": [
+  {
+   "arquivo": "radios/samba/ponte_queda.ogg",
+   "laco": false,
+   "segundos": 5.23,
+   "texto": "Mais um carro foi conhecer o fundo da baía. Iemanjá mandou dizer que já não tem vaga!"
+  }
+ ],
+ "samba_batida_grande": [
+  {
+   "arquivo": "radios/samba/batida_grande.ogg",
+   "laco": false,
+   "segundos": 4.83,
+   "texto": "Nossa Senhora, que batida foi essa? Balançou até o pandeiro aqui no estúdio!"
+  }
+ ],
+ "samba_rival_solto": [
+  {
+   "arquivo": "radios/samba/rival_solto.ogg",
+   "laco": false,
+   "segundos": 5.81,
+   "texto": "Tem um carrão rodando sozinho pela cidade. Quem derrubar leva pra casa. Não fui eu que contei!"
+  }
+ ],
+ "samba_sequencia": [
+  {
+   "arquivo": "radios/samba/sequencia.ogg",
+   "laco": false,
+   "segundos": 5.86,
+   "texto": "Tem alguém derrubando todo mundo por aí. Se for você, manda um beijo pra rádio e continua!"
+  }
+ ],
+ "samba_vem_icarai": [
+  {
+   "arquivo": "radios/samba/vem_icarai.ogg",
+   "laco": false,
+   "segundos": 4.8,
+   "texto": "Abre o vidro e deixa a brisa entrar. Na Travessia, Domingo em Icaraí."
+  }
+ ],
+ "samba_vem_retrovisor": [
+  {
+   "arquivo": "radios/samba/vem_retrovisor.ogg",
+   "laco": false,
+   "segundos": 4.57,
+   "texto": "Essa é pra quem ficou pra trás e ainda quis dar conselho. Samba do Retrovisor!"
+  }
+ ],
+ "samba_vem_ladodeca": [
+  {
+   "arquivo": "radios/samba/vem_ladodeca.ogg",
+   "laco": false,
+   "segundos": 3.96,
+   "texto": "Pra quem mora em Niterói e não troca por nada: Do Lado de Cá."
+  }
+ ],
+ "samba_vem_arariboia": [
+  {
+   "arquivo": "radios/samba/vem_arariboia.ogg",
+   "laco": false,
+   "segundos": 4.89,
+   "texto": "Agora levanta do banco, que vem a bateria! Praça Arariboia, na Travessia!"
+  }
+ ],
+ "samba_vem_lua": [
+  {
+   "arquivo": "radios/samba/vem_lua.ogg",
+   "laco": false,
+   "segundos": 4.1,
+   "texto": "Baixa o farol e o volume da saudade. Lua de Piratininga."
+  }
+ ],
+ "samba_vem_fubica": [
+  {
+   "arquivo": "radios/samba/vem_fubica.ogg",
+   "laco": false,
+   "segundos": 3.42,
+   "texto": "Pra todo mundo que ama um carro velho: Minha Fubica!"
+  }
+ ],
+ "samba_volta_1": [
+  {
+   "arquivo": "radios/samba/volta_1.ogg",
+   "laco": false,
+   "segundos": 4.65,
+   "texto": "Travessia: o Rio de um lado, Niterói do outro, e a música no meio."
+  }
+ ],
+ "samba_volta_2": [
+  {
+   "arquivo": "radios/samba/volta_2.ogg",
+   "laco": false,
+   "segundos": 5.5,
+   "texto": "Quer uma corrida, meu bem? Abre o mapa e escolhe um losango. A cidade tá cheia de convites!"
+  }
+ ],
+ "musica_samba_icarai": [
+  {
+   "arquivo": "radios/samba/icarai.ogg",
+   "laco": false,
+   "segundos": 133.5,
+   "texto": "Domingo em Icaraí",
+   "entra": 9.2
+  }
+ ],
+ "musica_samba_retrovisor": [
+  {
+   "arquivo": "radios/samba/retrovisor.ogg",
+   "laco": false,
+   "segundos": 128.7,
+   "texto": "Samba do Retrovisor",
+   "entra": 0.8
+  }
+ ],
+ "musica_samba_ladodeca": [
+  {
+   "arquivo": "radios/samba/ladodeca.ogg",
+   "laco": false,
+   "segundos": 132.1,
+   "texto": "Do Lado de Cá",
+   "entra": 15.7
+  }
+ ],
+ "musica_samba_arariboia": [
+  {
+   "arquivo": "radios/samba/arariboia.ogg",
+   "laco": false,
+   "segundos": 126.7,
+   "texto": "Praça Arariboia",
+   "entra": 6.6
+  }
+ ],
+ "musica_samba_lua": [
+  {
+   "arquivo": "radios/samba/lua.ogg",
+   "laco": false,
+   "segundos": 134.0,
+   "texto": "Lua de Piratininga",
+   "entra": 9.9
+  }
+ ],
+ "musica_samba_fubica": [
+  {
+   "arquivo": "radios/samba/fubica.ogg",
+   "laco": false,
+   "segundos": 130.0,
+   "texto": "Minha Fubica",
+   "entra": 8.3
   }
  ]
 }

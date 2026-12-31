@@ -441,11 +441,11 @@ Dois são dados no início, quatro vêm das licenças e seis precisam ser tomado
 | Tempo de Impacto | Tudo abafa e sobra o grave | Gerado |
 | Narrador | Grita o destaque quando você destrói um carro | Gerado |
 | Rádio | Locutor avisa onde estão os eventos | Gerado |
-| Música | Três faixas originais: passeio, corrida e briga | Gerado |
+| Música | Doze canções nas rádios e três faixas sem voz: passeio, corrida e briga | Gerado |
 
 **Narrador.** São 24 frases curtas, uma para cada feito: "Derrubada!", "Esmagou no muro!", "Jogou no trânsito!", "Foi pra baía!", "Vingança!". Vale sempre o feito mais raro, a mesma frase não se repete em seguida e duas nunca se atropelam.
 
-**Rádio Limite.** Uma estação que toca enquanto você passeia pela cidade:
+**Rádio Limite.** Uma estação que toca enquanto você passeia pela cidade (trocada pelas duas da seção 15u):
 
 - Cada uma das 40 missões tem a sua chamada, com o nome do lugar. Quando ela toca, o ponto pisca no minimapa e uma tecla marca o caminho.
 - Escolhe primeiro missões liberadas, ainda não vencidas e perto de você. Uma chamada a cada 60 a 90 segundos, no máximo.
@@ -845,6 +845,21 @@ Pedido: melhorar o mar e a praia com base no [Ultra Water](https://github.com/Ia
 - **Esc** volta uma tela em qualquer lugar (opções, garagem, mapa, álbum, créditos, resultado, replay), abre e fecha a pausa na rua e, no menu, segue o passeio. Vale mesmo se a pausa for trocada para outra tecla. O botão Voltar mostra "Esc" para quem usa teclado.
 - **Ir direto** no mapa (`salta` em `jogo.ts`): põe o carro parado no ponto escolhido, na mão certa da rua. Não existe durante missão nem corrida.
 - **Ajuda para quem está atrás** (`embaloDe` em `partida.ts`): nas corridas e eliminações, contra o computador ou na sala, até 8% a mais de velocidade e arrancada, crescendo de 20 a 300 m atrás do primeiro. Os rivais do computador já faziam isso, e aliviam quando estão na frente. Um aviso aparece uma vez por corrida.
+
+## 15u. Duas rádios com locutor (31/12/2026)
+
+A antiga Rádio Limite, com uma trilha sem voz e um locutor só, deu lugar a duas rádios que tocam no passeio, nas missões e nas corridas:
+
+| Rádio | Locutor | Músicas |
+|---|---|---|
+| **Limite Rock** | Beto Contramão | Até o Limite, Treze Quilômetros, Contramão na Alameda, Túnel do Cafubá, Última Barca, Lataria |
+| **Travessia** (samba e MPB) | Nanda Maré | Domingo em Icaraí, Samba do Retrovisor, Do Lado de Cá, Praça Arariboia, Lua de Piratininga, Minha Fubica |
+
+- **Missões:** cada locutor tem gravada a chamada das 40, com o nome e o lugar. No passeio, há uma no meio da música e quase sempre outra entre uma música e a seguinte. A legenda mostra a distância, o ponto pisca no mapinha e G marca o caminho. Durante missão ou corrida ele só apresenta a música.
+- **Programação** (`src/audio/radio.ts`): regra pura, com teste. Toca as seis antes de repetir; o locutor fala em cima da introdução e termina antes de a voz entrar; trocar e voltar continua de onde parou.
+- **Trocar:** X no teclado, R3 no controle, Opções em qualquer aparelho, e a tela de pausa no celular e na TV. A ordem é rock, samba, desligada. Desligada, voltam as três trilhas sem voz.
+- **Origem:** letras e falas próprias, em `data/radios.json`; vozes e músicas geradas no ElevenLabs. `SO=radios python scripts/prepara_sons.py` corta as falas pela pausa e pelo tamanho de cada frase. Ocupam 26 MB.
+- **Provas:** `tests/radio.test.ts` e `scripts/prova-radio.mjs`, que liga o áudio num navegador mudo.
 
 ## 16. Medições
 
