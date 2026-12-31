@@ -100,6 +100,8 @@ jobs:
           diz() { find "$D" -name "godot.log" -exec cat {} \; 2>/dev/null; }
           xcrun simctl spawn "$U" log stream --style compact --level info --predicate 'process == "incursao" OR eventMessage CONTAINS "br.ggampp.incursao"' > "$F/sistema.log" 2>&1 &
           P=$(xcrun simctl launch "$U" "$I" --audio-driver Dummy --rendering-method gl_compatibility -- ${{ matrix.partes }} | grep -oE '[0-9]+$'); echo "processo $P"; sysctl hw.memsize
+          # se o jogo cair, o depurador diz em que ponto; sem ele, segue igual
+          lldb --batch -o "process attach --pid $P" -o "process handle SIGPIPE SIGUSR1 -n false -p true -s false" -o continue -k "bt 45" -k "image list -b" -k "thread backtrace all -c 12" -k quit > "$F/queda.log" 2>&1 &
           C=$SECONDS; n=0
           while [ $((SECONDS - C)) -lt 5400 ]; do
             sleep 20; n=$((n + 1))
@@ -108,10 +110,11 @@ jobs:
             xcrun simctl spawn "$U" launchctl list 2>/dev/null | grep -q "$I" || { echo "fechou sozinho aos $((SECONDS - C)) s"; break; }
           done
           diz > "$F/jogo.log"; find "$D" -name "toque_*.png" -exec cp {} "$F/" \;
-          kill %1 || true; tail -4000 "$F/sistema.log" > "$F/s" && mv "$F/s" "$F/sistema.log"
+          sleep 15; kill %1 %2 2> /dev/null || true; tail -4000 "$F/sistema.log" > "$F/s" && mv "$F/s" "$F/sistema.log"
           grep -q RESULTADO "$F/jogo.log" || { sleep 60; tail -5 "$F/sistema.log" | cut -c1-300; } # o relatório de queda demora a ser escrito
           find "$HOME/Library/Logs/DiagnosticReports" /Library/Logs/DiagnosticReports \( -name "*.ips" -o -name "*.diag" \) -exec cp {} "$F/" \; 2>/dev/null || true
           grep -E "^(ok|FALHA|PARTE|RESULTADO)|SCRIPT ERROR|SHADER ERROR" "$F/jogo.log" | cut -c1-200
+          grep -E "stop reason|frame #" "$F/queda.log" | head -50 | cut -c1-220 || true
           grep -q "RESULTADO: 0 falha" "$F/jogo.log" # sem resultado escrito, não passou
       - uses: actions/upload-artifact@v4
         if: always()
