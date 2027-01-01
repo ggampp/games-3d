@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/panos.gd" id="1"]
+
+[node name="Panos" type="Node"]
+script = ExtResource("1")
