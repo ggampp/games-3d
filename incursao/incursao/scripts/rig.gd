@@ -11,6 +11,7 @@ const HEIGHTS := {"batedora": 1.72, "lider": 1.86, "pesado": 1.92, "inimigo": 1.
 const FOES := ["inimigo", "aventureiro", "barbudo", "camuflado", "colono", "jaqueta", "pistoleiro", "rua", "russo", "sobrevivente", "vanguarda", "veterano", "escolta", "digital"]
 ## Altura dos olhos sobre a altura total, para quem usa chapéu ou é calvo; os outros, 0,932.
 const EYES := {"pesado": 0.950, "pistoleiro": 0.900, "russo": 0.917, "capitao": 0.900, "escolta": 0.912, "digital": 0.900}
+const Porte := preload("res://scripts/porte.gd")
 const BONE := "mixamorig_"
 ## Do eixo do corpo até a frente do colete, mais a grossura do braço: o pulso não passa daí.
 ## As medidas saem de models/fontes/personagens/preparar.py.
@@ -26,6 +27,10 @@ static var _mesh_cache := {}
 
 var kind := ""
 var wide := 1.0
+var porte := "padrao" ## proporções do corpo (scripts/porte.gd); escolher antes de setup()
+var stature := 1.0 ## altura sobre a do modelo original: a área de tiro e os olhos do soldado a seguem
+var front := 0.28 ## FRONT deste corpo, já com o porte
+var brow := 0.1 ## do osso da cabeça até os olhos
 var torso: Node3D
 var gun: Node3D
 var muzzle := Vector3(0, 0.05, -0.6)
@@ -184,6 +189,16 @@ func _build_body(k: String) -> void:
 		mesh.mesh.surface_set_material(0, mat)
 	# o modelo olha para +Z; o jogo, para -Z
 	body.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * HEIGHTS[k] / mesh.mesh.get_aabb().size.y), Vector3.ZERO)
+	front = FRONT[k]
+	var nape := sk.find_bone(BONE + "Head")
+	var nape_y := (body.transform * sk.get_bone_global_rest(nape).origin).y
+	brow = HEIGHTS[k] * float(EYES.get(k, 0.932)) - nape_y
+	if porte != "padrao":
+		Porte.apply(porte, k, sk, mesh, BONE)
+		var d: Dictionary = Porte.SHAPES[porte]
+		front *= maxf(d.spine_2_f, d.spine_3_f)
+		wide *= clampf(d.hips_l, 0.95, 1.12)
+		stature = ((body.transform * sk.get_bone_global_rest(nape).origin).y + HEIGHTS[k] - nape_y) / HEIGHTS[k]
 	for i in sk.get_bone_count():
 		var id := sk.get_bone_name(i).trim_prefix(BONE)
 		_rest[id] = [i, sk.get_bone_global_rest(i)]
@@ -920,7 +935,7 @@ func update(delta: float, vel_local: Vector3, crouch: bool, aiming: bool, pitch:
 	if over_vest > 0.0:
 		var w := tt.affine_inverse() * (gun.transform * wrist_at)
 		var round_ := sqrt(1.0 - pow(clampf(w.x / (shoulders[1].x + 0.08), -0.85, 0.85), 2.0)) # o colete é redondo
-		var deep := (w.z + float(FRONT[kind]) * round_) * (1.0 - smoothstep(0.47, 0.54, w.y) * a)
+		var deep := (w.z + front * round_) * (1.0 - smoothstep(0.47, 0.54, w.y) * a)
 		deep += 0.02 * reload.weight # recarregando, a arma sobe e o antebraço passa rente aos bolsos
 		if deep > 0.0:
 			gun.position += (_firm if captured else tt.basis) * Vector3(0, 0, -deep * over_vest)
@@ -1251,7 +1266,7 @@ func _sit_armed(tt: Transform3D, joint: Array, bank: bool, delta: float) -> Arra
 		var held := ((joint[1] as Vector3) + offset * arm_k).lerp((joint[1] as Vector3) + Vector3(0.14 + float(ride.get("near", 0.0)), -(len_arm[0] + len_arm[1]) * 0.70, -0.02 * arm_k), lone)
 		gun.transform = Transform3D(basis, held - basis * wrist)
 		var w := tt.affine_inverse() * (gun.transform * wrist) # o pulso não entra no colete
-		var deep := w.z + float(FRONT[kind]) * sqrt(1.0 - pow(clampf(w.x / (shoulders[1].x + 0.08), -0.85, 0.85), 2.0))
+		var deep := w.z + front * sqrt(1.0 - pow(clampf(w.x / (shoulders[1].x + 0.08), -0.85, 0.85), 2.0))
 		if deep > 0.0: gun.position += tt.basis * Vector3(0, 0, -deep)
 		if ride.has("sills"): # piso ou degrau adiante: ergue a arma o bastante para a ponta passar por cima
 			var tip := gun.transform * muzzle
@@ -1774,7 +1789,7 @@ func _pose_trunk(pelvis: Transform3D, look_pitch: float, a: float, short: float)
 	var look := Basis.from_euler(Vector3(look_pitch * 0.9 - 0.05 + turn.y * 0.7, turn.x, -0.17 * (1.0 - short) * a))
 	_set_bone("Head", look, neck)
 	head_gear.transform = Transform3D(look, neck) * Transform3D(Basis.IDENTITY, _at("Head") - base).affine_inverse()
-	eye = neck + look * Vector3(0.032, HEIGHTS[kind] * EYES.get(kind, 0.932) - _at("Head").y, -0.10)
+	eye = neck + look * Vector3(0.032, brow, -0.10)
 
 
 ## Clavículas: cada uma aponta para onde a articulação do ombro foi parar.

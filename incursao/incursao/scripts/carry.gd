@@ -84,7 +84,7 @@ func stowed(is_side: bool, lap := -1.0) -> Transform3D:
 	if is_side and _small:
 		return _thigh() * _hip
 	var tt := rig.torso.transform
-	var deep := float(Rig.FRONT[rig.kind])
+	var deep := rig.front
 	if is_side: # nas costas, cano para baixo e punho atrás do ombro direito
 		return tt * Transform3D(_aim(Vector3(-0.10, -1.0, 0.10), Vector3(-0.3, 0.0, 1.0)), Vector3(0.31, 0.58, 0.17))
 	# de través no peito, coronha perto do ombro direito e cano para a coxa esquerda
@@ -108,7 +108,7 @@ func _thigh() -> Transform3D:
 
 ## Meio do caminho: pistola junto do peito, com o cano para a frente; ou fuzil erguido pela mão esquerda.
 func _middle(sidearm: bool) -> Transform3D:
-	var deep := float(Rig.FRONT[rig.kind])
+	var deep := rig.front
 	if sidearm:
 		return rig.torso.transform * Transform3D(Basis.from_euler(Vector3(0.0, 0.12, 0.0)), Vector3(0.04, 0.33, -deep - 0.10))
 	return rig.torso.transform * Transform3D(Basis.from_euler(Vector3(0.42, 0.22, -0.15)), Vector3(0.12, 0.33, -deep - 0.05))
