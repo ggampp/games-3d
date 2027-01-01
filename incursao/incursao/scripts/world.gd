@@ -22,6 +22,7 @@ const FACING := [1.1, -0.2, 2.4] ## para que lado cada um faz a segurança
 const HOVER := 8.0 ## a que altura ele paira para a equipe descer
 
 var hostage: Hostage
+var panos: Panos ## a roupa dos varais e as redes camufladas que o vento mexe
 var _guns: Array = [] ## monte de armas dos inimigos
 var _brought: Array = [] ## armas longas que a guarnição trouxe
 var _looks: Array = [] ## monte de aparências dos inimigos
@@ -62,6 +63,7 @@ func build() -> void:
 	add_child(fauna)
 	fauna.setup(forest)
 	_fill_cages()
+	panos = Panos.pendura(self)
 
 
 func _gear(id: String, at: Vector3, yaw: float) -> void:

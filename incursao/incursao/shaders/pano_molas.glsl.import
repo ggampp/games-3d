@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dg3o2v76o7hib"
+path="res://.godot/imported/pano_molas.glsl-f04163a5bd7b21bcd9dafa2c7d87a0d9.res"
+
+[deps]
+
+source_file="res://shaders/pano_molas.glsl"
+dest_files=["res://.godot/imported/pano_molas.glsl-f04163a5bd7b21bcd9dafa2c7d87a0d9.res"]
+
+[params]
+
