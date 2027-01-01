@@ -16,6 +16,10 @@ const int MEXIDAS = 24;
 uniform vec4 ondas[MEXIDAS]; // onde uma roda ou bota mexeu na poça: x, z, há quantos segundos, força (Terrain.stir)
 uniform int quantas = 0;
 varying vec3 wpos;
+uniform sampler2D espelho : filter_linear, repeat_disable; // a mata vista de cabeça para baixo (scripts/espelho.gd)
+uniform mat4 espelho_de; // da posição no mundo para a foto do espelho
+uniform float espelho_nivel = 0.0;
+uniform float reflete = 0.0;
 
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 
@@ -83,5 +87,18 @@ void fragment() {
 	tilt += (vec2(texture(noise_tex, at * 0.9 + TIME * 0.035).r, texture(noise_tex, at.yx * 0.9 - TIME * 0.028).r) - 0.5) * 0.055 * puddle; // a brisa
 	vec3 up = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, puddle)); // a água é plana, mesmo no fundo do buraco
 	NORMAL = normalize(up + (VIEW_MATRIX * vec4(tilt.x, 0.0, tilt.y, 0.0)).xyz * 1.1);
+	if (reflete > 0.0 && puddle > 0.02) {
+		// a foto pode ser do quadro anterior: o lugar nela sai da posição na água, e não da tela
+		vec4 q = espelho_de * vec4(wpos.x, espelho_nivel, wpos.z, 1.0);
+		vec2 uv = q.xy / max(q.w, 0.01) * 0.5 + 0.5;
+		uv.y = 1.0 - uv.y;
+		uv += tilt * vec2(0.09, 0.14);
+		vec2 fora = max(-uv, uv - 1.0);
+		float raspa = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+		float quanto = puddle * reflete * (0.30 + 0.62 * raspa * raspa) * (1.0 - 0.7 * turva) * smoothstep(0.08, 0.0, max(fora.x, fora.y));
+		ALBEDO *= 1.0 - quanto;
+		SPECULAR *= 1.0 - 0.6 * quanto;
+		EMISSION = texture(espelho, clamp(uv, 0.003, 0.997)).rgb * quanto;
+	}
 	FOG = mata_nevoa(wpos - CAMERA_POSITION_WORLD, CAMERA_POSITION_WORLD);
 }

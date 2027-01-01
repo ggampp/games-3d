@@ -23,6 +23,8 @@ const FACING := [1.1, -0.2, 2.4] ## para que lado cada um faz a segurança
 const HOVER := 8.0 ## a que altura ele paira para a equipe descer
 
 var hostage: Hostage
+const Espelho := preload("res://scripts/espelho.gd")
+var espelho: Node ## a mata refletida nas poças da trilha de veículos; nulo onde não há poça
 var panos: Panos ## a roupa dos varais e as redes camufladas que o vento mexe
 var _guns: Array = [] ## monte de armas dos inimigos
 var _brought: Array = [] ## armas longas que a guarnição trouxe
@@ -66,6 +68,7 @@ func build() -> void:
 	fauna.setup(forest)
 	_fill_cages()
 	panos = Panos.pendura(self)
+	espelho = Espelho.poe(self)
 
 
 func _gear(id: String, at: Vector3, yaw: float) -> void:
