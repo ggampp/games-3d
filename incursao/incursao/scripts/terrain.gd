@@ -623,7 +623,9 @@ func _rise(p: Vector2) -> float:
 	h += _swell(p) + _heave(p) - _bed(p.x, p.y - 10.0)
 	if p.y > Rio.north: # o rio navegável cava o leito dele; a beira é torta, menos nos portos
 		var dry := h
-		h = Rio.bed(p, h, 2.4 * _hill.get_noise_2d(p.x * 2.4 + 60.0, p.y * 2.4) * smoothstep(7.0, 16.0, Rio.by_port(p)))
+		var far := smoothstep(7.0, 16.0, Rio.by_port(p))
+		var steep := smoothstep(-0.10, 0.10, _hill.get_noise_2d(p.x * 0.9 + 420.0, p.y * 0.9)) * far * (0.0 if mata.beach > 5.0 else 1.0)
+		h = Rio.bed(p, h, 2.4 * _hill.get_noise_2d(p.x * 2.4 + 60.0, p.y * 2.4) * far, steep)
 		h = lerpf(dry, h, smoothstep(EXTRACTION_R + 0.5, EXTRACTION_R + 7.0, p.distance_to(Vector2(EXTRACTION.x, EXTRACTION.z)))) # a clareira do porto é plana
 	return h
 
@@ -669,7 +671,9 @@ func _ground() -> void:
 	gm.set_shader_parameter("map_size", all.size)
 	gm.set_shader_parameter("wet", wet)
 	var soil: Dictionary = Themes.now.ground
-	for id: Array in [["folhico", soil.leaf], ["musgo", soil.moss], ["lama", soil.mud], ["rocha", soil.get("rock", "rocha")], ["cascalho", soil.get("gravel", "cascalho")]]:
+	var crag: String = mata.get("rock", soil.get("rock", "rocha"))
+	gm.set_shader_parameter("argila", 1.0 if crag == "barranco" else 0.0)
+	for id: Array in [["folhico", soil.leaf], ["musgo", soil.moss], ["lama", soil.mud], ["rocha", crag], ["cascalho", soil.get("gravel", "cascalho")]]:
 		gm.set_shader_parameter(id[0], load("res://art/mata/%s.png" % id[1]))
 		gm.set_shader_parameter(id[0] + "_n", load("res://art/mata/%s_n.png" % id[1]))
 	gm.set_shader_parameter("tom", soil.tone)

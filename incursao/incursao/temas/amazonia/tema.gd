@@ -18,9 +18,9 @@ const TEMA := {
 		{"id": "curio", "name": "Base Curió", "state": "TO", "region": "TOCANTINS", "at": Vector2(-47.95, -8.85), "clima": "neblina", "mata": "galeria", "seed": 248, "captain": "Capitão Ramos", "medic": "Tenente Melo"},
 	],
 	## Quanto há de cada espécie de temas/comum/arvores.gd, em porcentagem. As fases mudam isso com `mix`.
-	"trees": {"realista": 20.0, "canforeira": 17.0, "frondosa": 12.0, "carvalho": 5.0, "sentinela": 8.0, "antigo": 6.0, "palmeira": 8.0, "embauba": 9.0, "bambu": 4.0},
-	"camp_trees": ["frondosa", "canforeira", "realista"], # copas largas, que se fecham por cima das barracas
-	"trail_tree": "canforeira", # no lugar das de tronco largo, à beira do rastro
+	"trees": {"angelim": 30.0, "macaranduba": 20.0, "realista": 9.0, "canforeira": 5.0, "frondosa": 3.0, "sentinela": 2.0, "antigo": 2.0, "palmeira": 7.0, "paxiuba": 7.0, "embauba": 9.0, "bambu": 4.0},
+	"camp_trees": ["angelim", "canforeira", "macaranduba"], # copas largas, que se fecham por cima das barracas
+	"trail_tree": "macaranduba", # no lugar das de tronco largo, à beira do rastro
 	## Animais: espécie, quantos por grupo, onde ficam os grupos (no traçado original).
 	"fauna": [
 		["sapo", 3, [Vector2(6, 15), Vector2(-40, 5)]],

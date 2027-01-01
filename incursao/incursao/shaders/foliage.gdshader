@@ -50,6 +50,11 @@ void fragment() {
 		if (t.a * (1.0 + far * 0.30) < 0.45) { discard; }
 		if (perto < 0.98 && fract(52.98 * fract(dot(floor(FRAGCOORD.xy), vec2(0.0671, 0.00584)))) > perto) { discard; }
 		c *= t.rgb * tone;
+	} else { // haste, cipó, estipe: anéis e manchas, para a vara lisa não parecer de plástico
+		vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		float anel = smoothstep(0.80, 1.0, sin(w.y * 27.0 + 0.8 * sin(w.x * 7.0 + w.z * 9.0)));
+		float mancha = sin(w.y * 5.3 + w.x * 11.0) * sin(w.y * 8.7 - w.z * 13.0);
+		c *= 0.98 - 0.24 * anel + 0.20 * mancha;
 	}
 #ifdef NEVE
 	c = mata_neve_folha(c, abs((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y), punhado);

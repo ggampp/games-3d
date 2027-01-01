@@ -506,7 +506,7 @@ func _treads() -> void:
 			var s := dice.randf_range(0.45, 0.8)
 			var b := Basis(Vector3.UP, atan2(-ahead.y, ahead.x) + dice.randf_range(-0.7, 0.7)) * Basis(Vector3.BACK, -1.40)
 			list.append(Transform3D(b * Basis.from_scale(Vector3(s, s, s)), Relief.on(Vector3(q.x, 0, q.y), 0.12)))
-	_scatter(_sapling(9), _photo_leaf("ramo_a", Color(1.05, 0.98, 0.62), Color(0.20, 0.19, 0.07), 0.01), list, 50.0, false)
+	_scatter(Folhagem.faz(44, "arvoreta", [9]), Folhagem.material(Color(1.05, 0.98, 0.62), 0.01), list, 50.0, false)
 	var last_way := way[-1] - way[-4]
 	Game.machine = Machine.new()
 	Game.machine.transform = Transform3D(Basis(Vector3.UP, atan2(-last_way.x, -last_way.y)), Relief.on(Vector3(way[-1].x, 0, way[-1].y)))

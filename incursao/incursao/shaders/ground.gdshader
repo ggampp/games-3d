@@ -19,6 +19,7 @@ uniform sampler2D cascalho_n : filter_linear_mipmap, repeat_enable;
 uniform vec3 tom = vec3(1.0); // cor do tema sobre o chão e sobre o musgo
 uniform vec3 tom_musgo = vec3(1.0);
 uniform float wet = 1.0; // 0 = sem poças
+uniform float argila = 0.0; // 1 = o que aflora na rampa é barro, em camadas deitadas, e não rocha
 uniform float folhas = 0.0; // 1 = debaixo de copa fechada: só folhiço, quase sem musgo
 uniform vec3 barro = vec3(1.0); // cor por cima da terra batida: areia, terra ocre de garimpo
 uniform vec3 leito = vec3(1.0); // cor do fundo do rio
@@ -52,15 +53,16 @@ void fragment() {
 	float steep = smoothstep(0.93, 0.80, wn.y) * step(0.5, wn.y);
 	float soaked = smoothstep(-0.45, -0.85, wpos.y) * step(0.5, wn.y);
 	// rocha: aflora nas rampas mais fortes, primeiro pelas saliências dela
-	float crag = smoothstep(0.925, 0.872, wn.y) * step(0.5, wn.y) * (1.0 - soaked);
+	float crag = smoothstep(0.925, 0.872, wn.y) * step(0.5, wn.y) * (1.0 - soaked * (1.0 - argila));
 	float stone = 0.0;
 	vec2 ur = mat2(vec2(0.97, 0.26), vec2(-0.26, 0.97)) * at * 0.23;
+	if (argila > 0.5) { ur = vec2((abs(wn.x) > abs(wn.z) ? wpos.z : wpos.x) * 0.27, -wpos.y * 0.52 + n1 * 0.25); }
 	vec2 rx = dFdx(ur);
 	vec2 ry = dFdy(ur);
 	if (crag > 0.02) {
 		vec3 nr = textureGrad(rocha_n, ur, rx, ry).rgb;
 		stone = smoothstep(0.34, 0.60, crag * 0.9 + (nr.b - bump.b) * 0.45 + (n2 - 0.5) * 0.4 - path);
-		soil = mix(soil, textureGrad(rocha, ur, rx, ry).rgb * mix(0.95, 0.70, green * 0.5), stone);
+		soil = mix(soil, textureGrad(rocha, ur, rx, ry).rgb * mix(0.95, 0.70, green * 0.5) * mix(vec3(1.0), barro, argila * 0.6), stone);
 		bump = mix(bump, nr, stone);
 	}
 	float bare = max(path, steep * 0.75 * (1.0 - stone));
