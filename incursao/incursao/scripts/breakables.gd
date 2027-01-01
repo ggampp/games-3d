@@ -81,7 +81,9 @@ const STUFF := {
 const MAX_ROLLING := 40 ## pedaços com física ao mesmo tempo; os outros caem do jeito simples
 const BIG := 0.34 ## diagonal, em metros, a partir da qual o pedaço tem física
 const BLAST := 5.0 ## explosão contra o cenário vale isto a mais
+const Marcas := preload("res://scripts/marcas.gd") ## o desenho do furo em cada material
 const MAX_MARKS := 220
+const TORRAO := Color(0.075, 0.045, 0.026) ## terra que o tiro espirra
 const MAX_CHIPS := 240
 const MAX_CHUNKS := 130
 const MAX_FALLEN := 26
@@ -119,25 +121,9 @@ func _ready() -> void:
 	_dice.seed = 31
 	_yard = Node3D.new()
 	add_child(_yard)
-	var g := Gradient.new() # furo: centro escuro, borda lascada e clara
-	g.colors = PackedColorArray([Color(0.05, 0.04, 0.03, 1), Color(0.12, 0.1, 0.08, 1), Color(1, 1, 1, 1), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0)])
-	g.offsets = PackedFloat32Array([0.0, 0.25, 0.42, 0.68, 1.0])
-	var t := GradientTexture2D.new()
-	t.gradient = g
-	t.width = 32
-	t.height = 32
-	t.fill = GradientTexture2D.FILL_RADIAL
-	t.fill_from = Vector2(0.5, 0.5)
-	t.fill_to = Vector2(1.0, 0.5)
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = t
-	m.vertex_color_use_as_albedo = true
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.roughness = 1.0
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
-	_marks = _pool(quad, m, MAX_MARKS)
+	_marks = _pool(quad, Marcas.material(), MAX_MARKS, true)
 	_mark_owner.resize(MAX_MARKS)
 	var solid := StandardMaterial3D.new()
 	solid.vertex_color_use_as_albedo = true
@@ -149,10 +135,11 @@ func _ready() -> void:
 		_chip.append({"left": 0.0})
 
 
-func _pool(mesh: Mesh, material: Material, n: int) -> MultiMesh:
+func _pool(mesh: Mesh, material: Material, n: int, custom := false) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
+	mm.use_custom_data = custom
 	mm.mesh = mesh
 	mm.instance_count = n
 	for i in n:
@@ -184,7 +171,7 @@ func add(kind: String, body: CollisionObject3D, pos: Vector3, r: float, extra :=
 		_prepare(id, _mesh_of(rec.node).mesh)
 		if not _warm.has(id):
 			_warm[id] = [_mesh_of(rec.node).get_active_material(0), KINDS[kind].core]
-		rec.tri = _tri(id, _mesh_of(rec.node).mesh)
+		_tri(_mesh_of(rec.node).mesh) # já pronta para o primeiro tiro
 	return rec
 
 
@@ -215,7 +202,8 @@ func hit(body: Object, at: Vector3, normal: Vector3, dir: Vector3, damage: float
 	var look: Dictionary = KINDS[rec.get("kind", "chao")]
 	if not rec.get("broken", false):
 		_mark(rec, at, normal, dir, look)
-	_spray(at, normal, look.chip, 4 if look.snd != "terra" else 3, 2.6, false, STUFF.get(look.snd, STUFF.madeira).chip)
+	var lasca: Color = TORRAO if rec.is_empty() else look.chip
+	_spray(at, normal, lasca, 4 if look.snd != "terra" else 3, 2.6, false, STUFF.get(look.snd, STUFF.madeira).chip)
 	Fx.puff(at, look.dust)
 	_sound(look.snd, at)
 	if rec.is_empty() or rec.broken:
@@ -1522,28 +1510,66 @@ func _mow(p: Dictionary, bite: int, show_leaves := true) -> void:
 
 # --- furos, lascas e som --------------------------------------------------------------
 
-func _tri(id: String, mesh: Mesh) -> TriangleMesh:
-	if not _tris.has(id):
-		_tris[id] = mesh.generate_triangle_mesh()
-	return _tris[id]
+func _tri(mesh: Mesh) -> TriangleMesh:
+	if not _tris.has(mesh):
+		_tris[mesh] = mesh.generate_triangle_mesh()
+	return _tris[mesh]
+
+
+## Onde a bala toca o modelo de verdade: {at, normal, face, mi}. Vazio se ela passa por um vão: a caixa de colisão é
+## maior que o objeto, e a marca ficaria no ar.
+func _touch(rec: Dictionary, at: Vector3, dir: Vector3) -> Dictionary:
+	var mi := _mesh_of(rec.node)
+	if mi.mesh == null or mi.mesh.get_surface_count() == 0:
+		return {}
+	var inv := mi.global_transform.affine_inverse()
+	var h: Dictionary = _tri(mi.mesh).intersect_ray(inv * (at - dir * 0.6), (inv.basis * dir).normalized())
+	if h.is_empty():
+		return {}
+	var p := mi.global_transform * (h.position as Vector3)
+	if p.distance_to(at) > 1.6: # do outro lado, ou em outra parte
+		return {}
+	var n := (inv.basis.transposed() * (h.normal as Vector3)).normalized()
+	return {"at": p, "normal": -n if n.dot(dir) > 0.0 else n, "face": h.get("face_index", -1), "mi": mi}
+
+
+## Quanto do lado da marca cabe ali, de 1 a 0,3: em cano fino ou beirada ela encolhe, para não sobrar no ar.
+func _fits(hit_: Dictionary, lado: float) -> float:
+	var mi: MeshInstance3D = hit_.mi
+	var inv := mi.global_transform.affine_inverse()
+	var n: Vector3 = hit_.normal
+	var x := n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized()
+	var y := n.cross(x)
+	for k: float in [1.0, 0.7, 0.5]:
+		var all := true
+		for o: Vector3 in [x, -x, y, -y]:
+			var from: Vector3 = hit_.at + o * lado * k * 0.36 + n * 0.05
+			var h: Dictionary = _tri(mi.mesh).intersect_ray(inv * from, (inv.basis * -n).normalized())
+			if h.is_empty() or (mi.global_transform * (h.position as Vector3)).distance_to(from) > 0.05 + maxf(0.03, lado * k * 0.3):
+				all = false
+				break
+		if all:
+			return k
+	return 0.3
 
 
 ## Furo na superfície de verdade: a colisão é uma caixa ou cilindro simples, o modelo não.
 func _mark(rec: Dictionary, at: Vector3, normal: Vector3, dir: Vector3, look: Dictionary) -> void:
-	if rec.has("tri"):
-		var inv := _mesh_of(rec.node).global_transform.affine_inverse()
-		var h: Dictionary = (rec.tri as TriangleMesh).intersect_ray(inv * (at - dir * 0.6), (inv.basis * dir).normalized())
-		if h.is_empty():
+	var there := {}
+	if rec.get("kind", "") == "bambu" or rec.has("nomark"):
+		return
+	if is_instance_valid(rec.get("node")) and not rec.has("xf_trunk") and (rec.node is MeshInstance3D or not (rec.node as Node).find_children("*", "MeshInstance3D", true, false).is_empty()):
+		there = _touch(rec, at, dir)
+		if there.is_empty():
 			return
-		at = inv.affine_inverse() * (h.position as Vector3)
-		normal = (inv.basis.transposed() * (h.normal as Vector3)).normalized()
-		if normal.dot(dir) > 0.0:
-			normal = -normal
+		at = there.at
+		normal = there.normal
 	elif rec.has("xf_trunk") and not World.clump(rec.species):
 		var xf: Transform3D = rec.xf_trunk
 		var out := Vector3(normal.x, 0, normal.z).normalized()
 		at = Vector3(rec.pos.x, at.y, rec.pos.z) + out * xf.basis.x.length() * _radius(rec.species, clampf((at.y - xf.origin.y) / xf.basis.y.length(), 0.0, 1.0))
-	elif rec.get("kind", "") == "bambu" or rec.has("nomark"):
+	var nome := Marcas.qual(rec, look, at, there)
+	if nome == "": # água, palha solta, corda: a bala passa
 		return
 	var i := _mark_i
 	_mark_i = (_mark_i + 1) % MAX_MARKS
@@ -1552,11 +1578,23 @@ func _mark(rec: Dictionary, at: Vector3, normal: Vector3, dir: Vector3, look: Di
 	_mark_owner[i] = rec
 	if not rec.is_empty():
 		rec.marks.append(i)
-	var size := _dice.randf_range(0.07, 0.15)
-	var side := normal.cross(Vector3.UP if absf(normal.y) < 0.9 else Vector3.RIGHT).normalized()
-	var b := Basis(side, normal.cross(side), normal).rotated(normal, _dice.randf() * TAU)
-	_marks.set_instance_transform(i, Transform3D(b * Basis.from_scale(Vector3(size, size * _dice.randf_range(0.6, 1.0), 1)), at + normal * 0.012))
-	_marks.set_instance_color(i, look.core)
+	var jeito: Array = Marcas.JEITO[nome]
+	var lado := _dice.randf_range(jeito[0], jeito[1])
+	if rec.get("r", 0.0) > 0.0: # em objeto pequeno a marca não passa da beira
+		lado = minf(lado, maxf(rec.r * 1.4, 0.05))
+	if there:
+		lado = maxf(lado * _fits(there, lado), minf(lado, 0.045))
+	var b := Marcas.base(nome, rec, normal, _dice.randf())
+	_marks.set_instance_transform(i, Transform3D(b * Basis.from_scale(Vector3(lado, lado * _dice.randf_range(0.88, 1.08), 1)), at + normal * (0.008 if not rec.is_empty() else 0.02)))
+	var tom := _dice.randf_range(0.86, 1.08)
+	_marks.set_instance_color(i, Color(tom, tom, tom))
+	var agora: float = Game.world.vento._now if Game.world and Game.world.get("vento") else 0.0
+	var quente := 1.0 if nome in ["lata", "aco", "esmalte"] else 0.0
+	_marks.set_instance_custom_data(i, Color(Marcas.NOMES.find(nome), jeito[2], agora, quente))
+	if quente > 0.0: # faísca
+		_spray(at, normal, Color(1.0, 0.75, 0.3), 4, 5.5, false, Vector3(0.032, 0.003, 0.003))
+	elif nome in ["terra", "capim"]: # o chão espirra para cima
+		_spray(at, normal, TORRAO, 5, 3.6, false, Vector3(0.020, 0.016, 0.018))
 
 
 func _spray(at: Vector3, normal: Vector3, c: Color, n: int, speed: float, leaf := false, chip := Vector3(0.07, 0.014, 0.022)) -> void:

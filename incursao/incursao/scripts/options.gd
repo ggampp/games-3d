@@ -12,6 +12,7 @@ const ROWS := [
 	["borda", "Vídeo", "Suavização de bordas", ["Desligada", "2x", "4x"], 1, "Tira o serrilhado de folhas, cercas e armas."],
 	["grama", "Vídeo", "Gramado", ["Cheio", "Leve", "Desligado"], 0, "F2 também muda isto durante o jogo."],
 	["mata", "Vídeo", "Distância da mata", ["Longa", "Média", "Curta"], 0, "Até onde árvores e moitas aparecem com todos os galhos. Mais longe, viram desenhos simples."],
+	["reflexo", "Vídeo", "Reflexo nas poças", ["Desligado", "Ligado"], 1, "A mata e o jipe aparecem na água das trilhas de veículo. Desligue se a fase do jipe ficar pesada."],
 	["geral", "Som", "Volume geral", [], 10, "Todos os sons do jogo."],
 	["musica", "Som", "Música", [], 7, "A trilha, que muda conforme a missão esquenta. Em 0, fica só a mata."],
 	["vozes", "Som", "Vozes", [], 10, "As falas da equipe e do rádio. O que importa também aparece escrito."],
@@ -23,7 +24,7 @@ const ROWS := [
 	["vibra", "Controle", "Vibração", ["Não", "Sim"], 1, "O controle treme com os tiros e com o que acerta quem você comanda."],
 	["inverte", "Controle", "Inverter mira vertical", ["Não", "Sim"], 0, "Mouse, dedo ou analógico para a frente olha para baixo."],
 ]
-const HANDHELD := {"escala": 3, "quadros": 0, "sombra": 0, "borda": 0, "grama": 1, "mata": 2} ## o padrão do celular e do tablet
+const HANDHELD := {"escala": 3, "quadros": 0, "sombra": 0, "borda": 0, "grama": 1, "mata": 2, "reflexo": 0} ## o padrão do celular e do tablet
 const ONLY_TOUCH := ["toque", "auto"]
 const NO_TOUCH := ["janela", "mouse"]
 const LODS := [1.0, 2.5, 5.0] ## e quantos pontos de erro se aceita na malha simples dos objetos de longe

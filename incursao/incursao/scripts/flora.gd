@@ -1000,6 +1000,14 @@ func _undergrowth() -> void:
 	_vines()
 
 
+## Há água de poça ali, ou a menos de `perto` metros?
+func _na_agua(p: Vector2, perto: float) -> bool:
+	for o: Vector2 in [Vector2.ZERO, Vector2(perto, 0), Vector2(-perto, 0), Vector2(0, perto), Vector2(0, -perto)]:
+		if Road.water(p.x + o.x, p.y + o.y) > 0.012:
+			return true
+	return false
+
+
 ## O mato que toma a trilha dos veículos: fecha as beiras, cresce no lombo entre as rodas e, aqui e ali,
 ## uma muda alta no meio do caminho. Tudo deita quando um carro passa (Breakables.run_over).
 func _verge(sets: Array) -> void:
@@ -1009,7 +1017,7 @@ func _verge(sets: Array) -> void:
 	var put := func(which: int, i: int, off: float, k: float) -> void:
 		var d := (Road.line[mini(i + 1, Road.line.size() - 1)] - Road.line[maxi(i - 1, 0)]).normalized()
 		var p := Road.line[i] + Vector2(-d.y, d.x) * off
-		if p.distance_to(Vector2(START.x, START.z)) > START_R + 1.0:
+		if p.distance_to(Vector2(START.x, START.z)) > START_R + 1.0 and not _na_agua(p, 0.22 + 0.45 * k): # na poça e na beira dela não nasce mato
 			lists[which].append(_yaw_xf(Vector3(p.x, Ragdoll.ground(Vector3(p.x, 0, p.y)) - 0.03, p.y), Vector3(k, k, k)))
 	var tall := 30
 	for i in range(8, Road.line.size() - 8):

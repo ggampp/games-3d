@@ -98,8 +98,8 @@ func _also() -> Array:
 	return super() + ["carvalho", "antigo", "bambu"] # as da mesa de testes
 
 
-func floor_of(_p: Vector3) -> String:
-	return "terra"
+func floor_of(p: Vector3) -> String: # fora da pista já é mata
+	return "terra" if _mask_at(Vector2(p.x, p.z)) > 0.4 else "folha"
 
 
 func path_dist(p: Vector2) -> float:
