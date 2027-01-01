@@ -1,6 +1,7 @@
 class_name Enemy
 extends Soldier
-## Mercenário: patrulha, investiga ruídos, combate com cobertura e procura.
+## Mercenário: patrulha, investiga ruídos, combate com cobertura e procura. O que ele faz junto com os outros, e o quanto é
+## esperto em cada dificuldade, está em tatica.gd.
 
 enum State { PATROL, INVESTIGATE, COMBAT, SEARCH }
 
@@ -34,6 +35,12 @@ var _cover := Vector3.INF
 var _cover_t := 0.0
 var _dash := false ## correndo de uma cobertura a outra, sem atirar
 var _goal := Vector3.INF
+var ultimo: Soldier ## o último que viu
+var sem_ver := 99.0 ## segundos desde que viu alguém da equipe
+var folga := 0.0 ## descanso até poder pedir a vez de atirar
+var _rota: Array[Vector3] = [] ## dando a volta: por onde ainda passa
+var _rota_t := 0.0
+var _espiadas := 0 ## deste abrigo
 var _base_yaw := 0.0
 var _sway := randf() * 50.0
 var _icon: Label3D
@@ -110,7 +117,9 @@ func _physics_process(delta: float) -> void:
 		return
 	_tick(delta)
 	marked = maxf(0.0, marked - delta)
-	suppressed = maxf(0.0, suppressed - delta * 0.35)
+	suppressed = maxf(0.0, suppressed - delta * float(Tatica.nivel().calma))
+	sem_ver += delta
+	folga = maxf(0.0, folga - delta)
 	_sense -= delta
 	if _sense <= 0.0:
 		_sense = 0.15
@@ -228,6 +237,8 @@ func _look(dt: float) -> void:
 		detect = minf(1.0, detect + best_rate * dt)
 		if state == State.COMBAT:
 			target = best
+			ultimo = best
+			sem_ver = 0.0
 			last_known = best.global_position
 			_lost_t = 0.0
 		elif detect >= 1.0:
@@ -293,7 +304,7 @@ func alert(pos: Vector3) -> void:
 func suppress(amount: float) -> void:
 	if mount is Vehicle:
 		(mount as Vehicle).halt()
-	suppressed = minf(1.0, suppressed + amount)
+	suppressed = minf(1.0, suppressed + amount * float(Tatica.nivel().medo))
 	if state != State.COMBAT and Game.player:
 		alert(Game.player.global_position)
 
@@ -380,15 +391,21 @@ func _combat(delta: float) -> void:
 	# só quem está vendo a equipe avisa os outros e dispara o alarme
 	if target:
 		_combat_t += delta
-	if target and _combat_t > 1.2 and _combat_t - delta <= 1.2:
+	var aviso: Array = Tatica.nivel().aviso
+	if target and _combat_t > aviso[0] and _combat_t - delta <= aviso[0]:
 		for e in Game.enemies:
-			if e != self and not e.dead and e.global_position.distance_to(global_position) < 24.0:
+			if e != self and not e.dead and e.global_position.distance_to(global_position) < aviso[1]:
 				e.alert(last_known)
+				e.sem_ver = minf(e.sem_ver, 1.0) # contaram onde a equipe está
+				e.ultimo = target
 	if target and _combat_t > 7.0 and not Game.alarm and Game.flat_dist(global_position, World.CAMP) < 38.0:
 		Game.raise_alarm()
 	aim_point = (target.chest() if target else last_known + Vector3.UP * 1.2)
 	if shield == null:
 		shield = Abrigo.new(self)
+		shield.exposto = Tatica.nivel().fora
+	if cercando() and _cerca(delta):
+		return
 	_cover_t -= delta
 	var threat := target.global_position if target else last_known
 	if _cover_t <= 0.0 and not shield.out:
@@ -397,17 +414,26 @@ func _combat(delta: float) -> void:
 			_cover_t = randf_range(5.0, 9.0)
 		else:
 			_cover_t = randf_range(0.8, 1.6) if not shield.has() else 2.0
-	if shield.has() and _lost_t < 3.0:
+	var insiste := maxf(3.0, float(Tatica.nivel().memoria)) # segundos sem ver ninguém até largar o abrigo e ir procurar
+	if shield.has() and _lost_t < insiste:
 		if target == null and not shield.tucked(): # encolhido não vê ninguém: só conta quando espia
 			_lost_t += delta
-		if shield.step(delta, threat, target != null, suppressed):
+		# só sai para atirar quem está com a vez; os outros esperam encolhidos
+		var fora := shield.out
+		var medo := suppressed
+		if (fora or shield.pronto()) and not Game.tatica.pede(self):
+			medo = maxf(medo, 0.9)
+		if shield.step(delta, threat, target != null, medo):
+			if fora and not shield.out:
+				_voltou()
 			_covered(delta)
 			return
+		Game.tatica.larga(self)
 		_cover_t = 0.0 # deram a volta, ou o abrigo se desfez: procura outro já
 	var goal := Vector3.INF
 	if target == null:
 		_lost_t += delta
-		if _lost_t > 3.0:
+		if _lost_t > insiste:
 			shield.drop()
 			if hunter and Game.flat_dist(last_known, global_position) < 5.0 and Game.flat_dist(_quarry(), global_position) > 20.0:
 				last_known = _quarry()
@@ -448,12 +474,13 @@ func _combat(delta: float) -> void:
 	_face(aim_point - global_position, delta, 8.0)
 	if ammo == 0:
 		start_reload()
-	if target and target.active() and can_fire() and suppressed < 0.85:
+	if target and target.active() and can_fire() and suppressed < 0.85 and Game.tatica.pede(self, true):
 		_shoot(aim_point, weapon.spread + suppressed * 7.0 + (1.2 if dir != Vector3.ZERO else 0.0))
 		_burst += 1
 		if _burst >= weapon.get("burst", 4):
 			_burst = 0
 			cooldown = randf_range(0.8, 1.6) + suppressed
+			Game.tatica.larga(self)
 
 
 ## Lutando de trás do abrigo: corre até ele, encolhe-se, sai para uma rajada e volta.
@@ -478,7 +505,7 @@ func _covered(delta: float) -> void:
 	_face(aim_point - global_position, delta, 8.0)
 	if ammo == 0 or hid and ammo < weapon.mag * 0.35:
 		start_reload()
-	if not hid and target and target.active() and can_fire() and suppressed < 0.85:
+	if not hid and target and target.active() and can_fire() and suppressed < 0.85 and Game.tatica.pede(self, true):
 		_shoot(aim_point, weapon.spread + suppressed * 7.0 + (1.2 if dir != Vector3.ZERO else 0.0))
 		_burst += 1
 		if _burst >= weapon.get("burst", 4):
@@ -486,6 +513,81 @@ func _covered(delta: float) -> void:
 			cooldown = randf_range(0.5, 0.9) + suppressed
 			if shield.out:
 				shield.duck()
+				_voltou()
+			else: # atirava a caminho do abrigo
+				Game.tatica.larga(self)
+	elif not hid and target == null and sem_ver < _lembra() and can_fire() and suppressed < 0.5 and Game.tatica.pede(self):
+		# não vê mais ninguém, mas atira onde viu: quem ficou ali não levanta a cabeça, e quem saiu de mansinho ganha tempo
+		_shoot(last_known + Vector3(randf_range(-0.7, 0.7), randf_range(0.5, 1.3), randf_range(-0.7, 0.7)), weapon.spread + 1.5)
+		_burst += 1
+		if _burst >= 3:
+			_burst = 0
+			cooldown = randf_range(0.7, 1.3)
+
+
+## Segundos que ele insiste no último lugar em que viu alguém; mais, se um companheiro está dando a volta.
+func _lembra() -> float:
+	return float(Tatica.nivel().memoria) * (1.5 if not Game.tatica.cercando().is_empty() else 1.0)
+
+
+## Encolheu-se de novo: passa a vez e, nos níveis altos, não espia muitas vezes do mesmo lugar.
+func _voltou() -> void:
+	Game.tatica.larga(self)
+	_espiadas += 1
+	var muda: int = Tatica.nivel().muda
+	if muda > 0 and _espiadas >= muda and suppressed < 0.3 and not rooted:
+		if shield.troca(target.global_position if target else last_known, 10.0, Game.enemies):
+			_espiadas = 0
+
+
+# --- dar a volta ----------------------------------------------------------------------------
+
+func cercando() -> bool:
+	return not _rota.is_empty()
+
+
+## Ordem de Tatica: sair do abrigo e ir por estes pontos, enquanto os outros seguram a equipe.
+func cerca(por: Array[Vector3]) -> void:
+	_rota = por
+	_rota_t = 0.0
+	Game.tatica.larga(self)
+	if shield:
+		shield.drop()
+
+
+## Corre agachado de atenção, sem atirar, até ficar de lado. Falso quando a volta acabou: daí em diante, luta dali.
+func _cerca(delta: float) -> bool:
+	_rota_t += delta
+	var olho := last_known
+	var chegou := Game.flat_dist(_rota[0], global_position) < 1.8
+	if chegou:
+		_rota.remove_at(0)
+	var acaba := _rota.is_empty() or _rota_t > 18.0 or suppressed > 0.7
+	if not acaba and target and _rota.size() == 1 and Game.flat_dist(target.global_position, global_position) < 22.0: # já o vê de lado
+		acaba = true
+	if acaba:
+		_rota.clear()
+		_dash = false
+		folga = 0.0
+		_espiadas = 0
+		_cover_t = 0.0
+		cooldown = maxf(cooldown, 0.35)
+		return false
+	var ultimo_trecho := _rota.size() == 1 and Game.flat_dist(_rota[0], global_position) < 7.0
+	_dash = not ultimo_trecho
+	aiming = ultimo_trecho
+	crouching = false
+	aim_point = olho + Vector3.UP * 1.2
+	var dir := _nav_dir(_rota[0])
+	if dir == Vector3.ZERO:
+		_rota.remove_at(0)
+		return cercando()
+	_shortcut(_rota[0], delta)
+	_move((dir + _separation(Game.enemies)).limit_length(1.0), 3.4 if ultimo_trecho else 5.3, delta)
+	_face((olho - global_position) if ultimo_trecho else dir, delta, 9.0)
+	return true
+
+
 
 
 # --- dano --------------------------------------------------------------------------------
@@ -498,10 +600,13 @@ func hurt(amount: float, from: Vector3) -> void:
 	hp -= amount * (1.6 if state == State.PATROL else 1.0)
 	if shield and shield.out: # levou tiro: volta para trás
 		shield.duck(randf_range(1.0, 1.8))
+		Game.tatica.larga(self)
 	if hp <= 0.0:
 		_die()
 	else:
 		alert(from)
+		if Tatica.nivel().muda > 0: # dos níveis altos, responde para onde veio o tiro
+			sem_ver = minf(sem_ver, 0.5)
 
 
 func takedown() -> void:

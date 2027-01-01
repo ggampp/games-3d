@@ -159,6 +159,25 @@ Quem protege é a física: a bala para no obstáculo, que vai se quebrando (`scr
 
 Os inimigos atiram quase o mesmo que antes (9,2 tiros por segundo em seis, eram 10,4). De 300 tiros contra o jogador, acertam 185 em campo aberto e 3 atrás dos sacos de areia; atrás de uma árvore, 18 em vez de 225.
 
+### O quanto os inimigos são espertos
+
+Cada dificuldade tem a sua linha em `Tatica.NIVEIS` (`scripts/tatica.gd`). Abrigo e espiada são de todos; o resto cresce com o nível.
+
+| | Fácil | Normal | Difícil | Veterano |
+|---|---|---|---|---|
+| Atiram juntos no mesmo alvo | 2 | 3 | 4 | 5 |
+| Segundos atirando onde viram alguém pela última vez | 0 | 2,5 | 4,5 | 7 |
+| Dão a volta ao mesmo tempo | 0 | 1 | 1 | 2, um por lado |
+| Segundos entre uma volta e outra | | 26 | 15 | 9 |
+| Espiadas até trocar de abrigo | não troca | não troca | 4 | 2 |
+| Cinco balas perto seguram por | 3 s | 0,9 s | 0,3 s | 0,2 s |
+| Dano por minuto, seis inimigos e o jogador parado | 750 a 820 | 1.270 a 1.940 | 2.170 a 2.370 | 2.200 a 3.580 |
+
+- Antes dos níveis, o Normal dava 1.460 de dano por minuto.
+- **A vez de atirar:** quem espera fica encolhido; quem está exposto passa na frente. Enquanto alguém dá a volta, um a mais pode atirar.
+- **A volta** só sai com pelo menos três lutando, e usa a última posição que o grupo conhece, não a verdadeira. Quando alguém da equipe vê, avisa por que lado.
+- `--headless --fixed-fps 60 --path . res://tests/tatica.tscn -- 0|1|2|3 [semente]` refaz a tabela; com `antes`, o comportamento sem níveis, e com `rastro`, guarda os caminhos em `shots/tatica_<nível>.json`.
+
 `res://tests/abrigo.tscn -- tropa|mata|equipe|jogador|atras [semente]` refaz essas contas; com janela e `foto`, fotografa as posturas.
 
 ## Campo de tiro
