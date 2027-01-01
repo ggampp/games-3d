@@ -38,6 +38,7 @@ var interactables: Array[Dictionary] = []
 var ammo_drops: Array[Node3D] = []
 var vehicles: Array[Vehicle] = []
 var heli: Heli ## o helicóptero em cena, se houver
+var tatica := Tatica.new() ## o que os inimigos combinam: a vez de atirar e quem dá a volta
 var boarding := false ## no chão, esperando a equipe embarcar
 var skip := false ## Enter pula a cena de voo
 var flying := false ## cena de voo: ninguém comanda nada
@@ -84,6 +85,7 @@ func reset() -> void:
 	depots.clear()
 	vehicles.clear()
 	heli = null
+	tatica = Tatica.new()
 	boarding = false
 	flying = false
 	skip = false
@@ -128,6 +130,7 @@ func _physics_process(delta: float) -> void:
 		return
 	elapsed += delta
 	player_shot_ago += delta
+	tatica.passo(delta)
 	hit_flash = maxf(0.0, hit_flash - delta * 5.0)
 	_collect_ammo()
 	if phase == Phase.LOCATE and flat_dist(player.global_position, World.CAMP) < World.THICKET_R + 3.0:

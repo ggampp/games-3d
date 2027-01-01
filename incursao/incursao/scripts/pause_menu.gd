@@ -580,7 +580,8 @@ func _base(h: Hud, b: Dictionary) -> void:
 func _level(h: Hud, l: Dictionary) -> void:
 	var p := MenuSkin.paper(h)
 	_head(h, p, l.name, l.note + ".")
-	_wrap(h, p + Vector2(0, 336), "A campanha recomeça sem nenhuma fase cumprida. A dificuldade pode ser mudada depois, no mapa das missões.", 600, MenuSkin.INK, 26)
+	_wrap(h, p + Vector2(0, 336), l.plan, 600, MenuSkin.INK, 26)
+	_wrap(h, p + Vector2(0, 520), "A campanha recomeça sem nenhuma fase cumprida. A dificuldade pode ser mudada depois, no mapa das missões.", 600, MenuSkin.INK, 26)
 	MenuSkin.paper_end(h)
 
 

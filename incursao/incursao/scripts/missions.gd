@@ -10,10 +10,10 @@ static var _texts := {} ## temas/comum/objetivos.gd
 ## Escolhida no mapa: quantos inimigos, quanto machucam, quanto enxergam, quantos vêm no alarme e
 ## quanto vale a experiência.
 const LEVELS := [
-	{"name": "Fácil", "note": "Menos inimigos, que acertam menos", "foes": 0.75, "damage": 0.6, "sight": 0.85, "backup": 3, "gain": 0.7},
-	{"name": "Normal", "note": "Como a missão foi planejada", "foes": 1.0, "damage": 1.0, "sight": 1.0, "backup": 5, "gain": 1.0},
-	{"name": "Difícil", "note": "Mais inimigos, mais atentos", "foes": 1.3, "damage": 1.3, "sight": 1.12, "backup": 7, "gain": 1.3},
-	{"name": "Veterano", "note": "Muitos inimigos, e cada tiro pesa", "foes": 1.6, "damage": 1.7, "sight": 1.25, "backup": 9, "gain": 1.6},
+	{"name": "Fácil", "note": "Poucos, e sem tática", "plan": "Os inimigos se abrigam, mas só dois atiram em você por vez. Assustam-se com bala perto, perdem você de vista logo e nunca dão a volta.", "foes": 0.75, "damage": 0.6, "sight": 0.85, "backup": 3, "gain": 0.7},
+	{"name": "Normal", "note": "Às vezes, um dá a volta", "plan": "Três atiram por vez e, de vez em quando, um dá a volta enquanto os outros seguram você. Quem some de vista ainda leva uns tiros onde estava.", "foes": 1.0, "damage": 1.0, "sight": 1.0, "backup": 5, "gain": 1.0},
+	{"name": "Difícil", "note": "Trocam de abrigo e cercam", "plan": "Mais inimigos, e quatro atiram por vez. Não aparecem sempre no mesmo lugar, respondem para onde veio o tiro e sempre mandam alguém pelo lado.", "foes": 1.3, "damage": 1.3, "sight": 1.12, "backup": 7, "gain": 1.3},
+	{"name": "Veterano", "note": "Cercam pelos dois lados", "plan": "Muitos inimigos, e cada tiro pesa. Cinco atiram por vez, quase não se assustam, mudam de abrigo o tempo todo e cercam pelos dois lados.", "foes": 1.6, "damage": 1.7, "sight": 1.25, "backup": 9, "gain": 1.6},
 ]
 const MAX_FOES := 34
 ## Depois do alarme, conforme o perigo da fase (1 a 4): quantos vêm por grupo, de quantos em quantos segundos,

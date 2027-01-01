@@ -17,6 +17,7 @@ var low := false
 var out := false ## fora do abrigo, atirando
 var top := 0.0
 var cover := Vector3.INF ## o registro em Game.covers
+var exposto := 1.0 ## quanto cada espiada dura, em relação ao normal
 var _t := 0.0
 var _check := 0.0
 var _going := false
@@ -42,6 +43,21 @@ func drop() -> void:
 ## Chegou e está encolhido.
 func tucked() -> bool:
 	return has() and not out and Game.flat_dist(spot, who.global_position) < (0.35 if low else 0.18) # atrás de um tronco, dois palmos já é fora
+
+
+## Encolhido há tempo bastante para querer espiar.
+func pronto() -> bool:
+	return tucked() and _t <= 0.0
+
+
+## Procura outro lugar, para não aparecer sempre no mesmo. Falso se não há, e fica onde está.
+func troca(threat: Vector3, reach: float, mates: Array) -> bool:
+	var old := _bad
+	_bad = cover
+	if seek(threat, who.global_position, reach, mates):
+		return true
+	_bad = old
+	return false
 
 
 # --- achar --------------------------------------------------------------------------------------
@@ -188,7 +204,7 @@ func step(delta: float, threat: Vector3, sees: bool, scared: float) -> bool:
 		if _t <= 0.0 and who.reload_left <= 0.0 and scared < 0.6:
 			out = true
 			_saw = false
-			_t = randf_range(1.8, 2.8)
+			_t = randf_range(1.8, 2.8) * exposto
 			who.cooldown = maxf(who.cooldown, 0.30) # primeiro sai, depois atira
 	elif out:
 		_saw = _saw or sees
