@@ -29,6 +29,19 @@ func build(w: World) -> void:
 			"barreira":
 				world._campo("barreira", at, t[2])
 				Rio.add_deck(at, t[2], Vector2(2.6, 1.7), Relief.WATER + 0.545)
+			"balseiro":
+				var n := world._prop("balseiro", at + Vector3.DOWN * 0.42, t[2])
+				n.rotation += Vector3(0.10 * sin(at.x), 0, 0.10 * cos(at.z)) # cada um assentou de um jeito
+				var m: MeshInstance3D = n.find_children("*", "MeshInstance3D", true, false)[0]
+				m.material_override = world.lenho(m)
+				m.visibility_range_end = 190.0
+				var s := BoxShape3D.new()
+				s.size = Vector3(6.2, 1.9, 5.6)
+				var rec := world.breaks.add("tronco", world._collider(s, at, t[2], Game.L_WORLD, true), at, 3.0, {"node": n, "model": "balseiro"})
+				rec.hp = INF # bala e granada não desmancham
+			"tombada":
+				var out := Vector2(sin(t[2]), cos(t[2]))
+				world.beira.tomba(t[1] + out * 4.6, t[1] - out * 5.0, 0.35, Relief.WATER + 0.12)
 			"pesqueiro", "canoa":
 				_moor(t[0], at, t[2])
 	if world.mission.has("barco"):

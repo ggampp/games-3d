@@ -7,8 +7,10 @@ from scipy import ndimage as nd
 
 src, out = map(pathlib.Path, sys.argv[1:3])
 out.mkdir(parents=True, exist_ok=True)
-SURF = {"folhico": 2.2, "musgo": 1.8, "lama": 1.6, "casca_escura": 2.6, "casca_clara": 1.2, "casca_palmeira": 2.0, "rocha": 2.6, "cascalho": 2.0}
-TONE = {"cascalho": (0.50, (0.80, 0.84, 0.90)), "rocha": (0.15, (0.95, 0.95, 0.93))}  # quanto perde de cor, e a cor que multiplica
+SURF = {"folhico": 2.2, "musgo": 1.8, "lama": 1.6, "casca_escura": 2.6, "casca_clara": 1.2, "casca_palmeira": 2.0, "rocha": 2.6, "cascalho": 2.0,
+        "casca_liquen": 1.3, "barranco": 2.4, "folhico_b": 2.2, "pedra_musgo": 2.4}
+TONE = {"cascalho": (0.50, (0.80, 0.84, 0.90)), "rocha": (0.15, (0.95, 0.95, 0.93)),
+        "barranco": (0.52, (0.88, 0.80, 0.70)), "folhico_b": (0.0, (1.28, 1.14, 0.98)), "pedra_musgo": (0.15, (1.25, 1.22, 1.15))}  # quanto perde de cor, e a cor que multiplica
 CUT = {"ramo_a": (512, 512), "ramo_b": (512, 512), "palma": (256, 512), "samambaia": (256, 512),
        "folha_larga": (128, 512), "embauba": (256, 256), "bambu": (256, 256), "capim": (512, 256)}
 IMPORT = """[remap]

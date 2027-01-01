@@ -9,11 +9,12 @@ extends RefCounted
 ## `broad` folha larga, `vines` cipós, `litter` palha seca no chão: quantos no mapa original.
 ## `grass`: quanto do chão tem capim, de 0 a 1; `leaves`: quanto é folhiço em vez de musgo.
 ## `soil`: cor por cima da terra batida; `bare`: metros a mais de terra nua em volta do acampamento.
+## `rock`: textura que aflora nas rampas fortes: barro na Amazônia quase toda, rocha só no escudo.
 ## `beach`: metros de areia ou barro nu em cada margem. `water`: um de AGUAS; `wet`: poças a mais; `sight`: quanto se enxerga nela, vezes o do clima.
 
 const MATAS := {
 	# copa fechada, tronco alto, chão de folha, sub-bosque de muda e palmeirinha
-	"terra_firme": {"trees": 0.78, "giants": 9, "poles": {"linheira": 620, "acai": 14}, "mix": {},
+	"terra_firme": {"rock": "barranco", "trees": 0.78, "giants": 9, "poles": {"linheira": 620, "acai": 14}, "mix": {},
 		"shrub": 3000, "sapling": 1300, "palmlet": 620, "fern": 1300, "broad": 260, "vines": 150, "litter": 700,
 		"grass": 0.10, "leaves": 0.85, "soil": Vector3(1, 1, 1), "bare": 0.0, "beach": 0.0, "water": "branca", "wet": 0.0, "sight": 0.9},
 	# beira de rio de água branca: palmeira, embaúba, lama e folha larga
@@ -43,7 +44,7 @@ const MATAS := {
 	# mata alta de escudo, sobre pedra e água clara
 	"escudo": {"trees": 0.84, "giants": 12, "poles": {"linheira": 600, "acai": 40}, "mix": {"antigo": 1.4, "canforeira": 1.2, "embauba": 0.7},
 		"shrub": 1900, "sapling": 1050, "palmlet": 520, "fern": 1500, "broad": 200, "vines": 170, "litter": 560,
-		"grass": 0.08, "leaves": 0.80, "water": "clara"},
+		"grass": 0.08, "leaves": 0.80, "water": "clara", "rock": "rocha"},
 	# praia de rio na seca: areia, vista longa, mata rala na borda
 	"praia": {"trees": 0.56, "giants": 4, "poles": {"linheira": 330, "acai": 50}, "mix": {"embauba": 1.8, "palmeira": 1.5, "antigo": 0.6},
 		"shrub": 1600, "sapling": 620, "palmlet": 560, "fern": 500, "broad": 420, "vines": 70, "litter": 560,

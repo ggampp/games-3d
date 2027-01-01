@@ -85,6 +85,66 @@ func _foto() -> void:
 	cam.make_current()
 
 
+## A margem vista de um barco, em seis pontos do curso, e as duas coisas que a cheia deixa nela.
+func _margem() -> void:
+	DirAccess.make_dir_recursive_absolute("res://shots")
+	for k in 6:
+		var i := lerpf(12.0, Rio.line.size() - 14.0, k / 5.0)
+		var p := Rio.along(i)
+		var h := Rio.heading(i)
+		var lado := Vector2(-h.y, h.x) * (1.0 if k % 2 else -1.0)
+		var olho := p + lado * (Rio.wide[int(i)] - 9.0)
+		var alvo := olho + h * 13.0 + lado * 7.0
+		Game.player.global_position = Vector3(olho.x, Relief.WATER + 0.5, olho.y)
+		await _shoot("margem_%d" % k, Vector3(olho.x, 0.95, olho.y), Vector3(alvo.x, 0.9, alvo.y), 0.5)
+	for qual: String in ["balseiro", "tombada"]:
+		for t: Array in Rio.things:
+			if t[0] == qual:
+				var p: Vector2 = t[1]
+				var q := Rio.along(Rio.near(p).y)
+				var olho := p + (q - p).normalized() * 10.0
+				await _shoot("margem_" + qual, Vector3(olho.x, 1.6, olho.y), Vector3(p.x, 0.0, p.y), 0.5)
+				break
+
+
+## Quanto pesa na placa cada camada do mato, parado no meio do rio: esconde uma de cada vez e compara com tudo à vista.
+func _camadas() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	var i := Rio.line.size() * 0.55
+	var p := Rio.along(i)
+	var h := Rio.heading(i)
+	await _shoot("camadas", Vector3(p.x, 1.6, p.y), Vector3(p.x + h.x * 20.0, 1.4, p.y + h.y * 20.0), 1.0)
+	var w := Game.world
+	var grupos := {"nada": []}
+	for n: MultiMeshInstance3D in w.find_children("*", "MultiMeshInstance3D", true, false):
+		var id := "árvores" if n.get_parent() == w.forest else String(n.get_meta("mato", "outros"))
+		if n.get_parent() == w.forest:
+			for k: Dictionary in w.forest.kinds.values():
+				if n.multimesh in [k.shadow_bark, k.shadow_leaf]:
+					id = "sombra das árvores"
+				elif n.multimesh == k.far:
+					id = "árvores longe"
+		grupos.get_or_add(id, []).append(n)
+	var mede := func() -> float:
+		var ms := []
+		for f in 24:
+			await get_tree().process_frame
+			ms.append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
+		ms.sort()
+		return ms[12]
+	for id: String in grupos:
+		var vista: float = await mede.call()
+		for n: Node3D in grupos[id]:
+			n.visible = false
+		var sem: float = await mede.call()
+		for n: Node3D in grupos[id]:
+			n.visible = true
+		print("MEDIDA %-20s %5.1f ms de %.1f" % [id, vista - sem, vista])
+
+
 ## O que se vê da metralhadora: olhando para a proa, a câmera não pode ficar por cima da cabine.
 func _mira() -> void:
 	DirAccess.make_dir_recursive_absolute("res://shots")

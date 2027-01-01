@@ -7,6 +7,7 @@ extends RefCounted
 const STEP := 4.0 ## metros entre dois pontos do curso
 const CELL := 16.0
 const REACH := 52.0 ## até onde `near` responde
+const BANK := 2.5 ## largura da rampa do barranco; mais íngreme que isso ninguém sobe de volta
 const DEEP := 3.4 ## fundo no meio do canal
 const WADE := 1.2 ## mais fundo que isso, ninguém vai a pé
 const PIER := 5.2 ## da beira d'água ao começo da cabeça do trapiche
@@ -77,10 +78,33 @@ static func plan(d: Dictionary, flip: float, shift: float, salt: int, raft := fa
 		var at := line[i] + Vector2(-along.y, along.x) * wide[i] * float(t[2]) * flip
 		things.append([t[0], at, atan2(-along.x, -along.y) + float(t[3]) * flip])
 		_block(i, wide[i] * float(t[2]) * flip, t[0], float(t[3]))
+	_drift(salt)
 	_find_lane()
 
 
-const SIZES := {"tronqueira": Vector2(1.6, 5.2), "canoa": Vector2(0.8, 3.2), "pesqueiro": Vector2(1.9, 5.8), "barreira": Vector2(3.2, 2.2), "boias": Vector2(4.3, 0.5)} ## meia largura e meio comprimento
+## O que a cheia trouxe e ficou preso nas margens: balseiros, de preferência por fora das curvas, e árvores tombadas na água.
+static func _drift(salt: int) -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 77 + salt
+	var i := 10.0
+	while i < line.size() - 10:
+		i += dice.randf_range(11.0, 21.0)
+		var k := mini(int(i), line.size() - 3)
+		var bend := heading(k - 6).angle_to(heading(mini(k + 6, line.size() - 2)))
+		var side := signf(bend) if absf(bend) > 0.12 and dice.randf() < 0.75 else (1.0 if dice.randf() < 0.5 else -1.0)
+		var along_ := heading(k)
+		var kind := "balseiro" if dice.randf() < 0.6 else "tombada"
+		var at := line[k] + Vector2(-along_.y, along_.x) * side * (wide[k] - (1.6 if kind == "balseiro" else 2.4))
+		if by_port(at) < 26.0 or things.any(func(t: Array) -> bool: return (t[1] as Vector2).distance_to(at) < 20.0):
+			continue
+		# a balseiro, um giro qualquer; a tombada, com a raiz na margem e a ponta rio abaixo
+		var out := Vector2(-along_.y, along_.x) * side
+		var turn := dice.randf() * TAU if kind == "balseiro" else atan2(out.x, out.y) + dice.randf_range(0.25, 0.7) * (1.0 if dice.randf() < 0.5 else -1.0)
+		things.append([kind, at, turn])
+		_block(k, (wide[k] - 2.0) * side, kind, PI / 2)
+
+
+const SIZES := {"balseiro": Vector2(3.4, 3.4), "tombada": Vector2(1.8, 5.0), "tronqueira": Vector2(1.6, 5.2), "canoa": Vector2(0.8, 3.2), "pesqueiro": Vector2(1.9, 5.8), "barreira": Vector2(3.2, 2.2), "boias": Vector2(4.3, 0.5)} ## meia largura e meio comprimento
 const ROOM := 3.8 ## folga entre o meio do barco e a coisa
 static var _shut := {} ## ponto do curso -> faixas tomadas, em metros a partir do meio
 
@@ -184,13 +208,15 @@ static func inside(p: Vector2) -> float:
 
 
 ## Altura do terreno já com o leito; `h` é a que ele teria sem o rio, e `wobble` entorta a beira.
-static func bed(p: Vector2, h: float, wobble: float) -> float:
+## `steep`: 0 a beira sobe em rampa; 1 é barranco, que a água comeu: sobe um metro e meio de uma vez e fica plano.
+static func bed(p: Vector2, h: float, wobble: float, steep := 0.0) -> float:
 	var s := inside(p)
 	if s < -26.0:
 		return h
 	s += wobble
 	if s <= 0.0:
-		return lerpf(Relief.WATER + 0.03 - s * 0.26, h, smoothstep(2.0, 24.0, -s))
+		var ramp := lerpf(-s * 0.26, minf(-s, BANK) * 0.62 + maxf(0.0, -s - BANK) * 0.05, steep)
+		return lerpf(Relief.WATER + 0.03 + ramp, h, smoothstep(2.0 + 3.0 * steep, 24.0, -s))
 	return Relief.WATER - minf(DEEP, 0.05 + s * 0.40)
 
 
