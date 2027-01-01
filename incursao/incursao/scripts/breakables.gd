@@ -206,6 +206,8 @@ func hit(body: Object, at: Vector3, normal: Vector3, dir: Vector3, damage: float
 	_spray(at, normal, lasca, 4 if look.snd != "terra" else 3, 2.6, false, STUFF.get(look.snd, STUFF.madeira).chip)
 	Fx.puff(at, look.dust)
 	_sound(look.snd, at)
+	if rec.get("model", "") == "barraco_lona" and Game.world.get("panos"):
+		Game.world.panos.tranco(at, dir)
 	if rec.is_empty() or rec.broken:
 		struck.emit(rec, at, damage)
 		return
